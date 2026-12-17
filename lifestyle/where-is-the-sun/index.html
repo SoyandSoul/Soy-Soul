@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Where is the Sun · Soy &amp; Soul</title>
+<meta name="description" content="Wo ist gerade Sonne, wo Schatten? Karte mit 3D-Gebäuden, Zeit-Slider, Lieblingsorten und Sonnen-Erinnerungen.">
+<meta name="theme-color" content="#FFC531">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Where is the Sun">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFC531'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%231c1d22'/%3E%3C/svg%3E">
+<link href="lib/maplibre-gl.css" rel="stylesheet">
+<style>
+@font-face{font-family:"Bricolage";src:url("../../assets/fonts/bricolage-latin.woff2") format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Bricolage";src:url("../../assets/fonts/bricolage-latin-ext.woff2") format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0}
+:root{--sun:#FFC531;--sun2:#FF9F1C;--shade:#3B4373;--night:#1E2238;--bg:#ffffff;--ink:#1c1d22;--mute:#6b6e7a;--line:#e8e6e1;--soft:#f5f3ee;--sh:0 8px 30px rgba(20,20,40,.16);color-scheme:light}
+:root[data-ui=dark]{--bg:#1b1d26;--ink:#f3f2ee;--mute:#9a9cab;--line:#2d3040;--soft:#252836;--sh:0 8px 30px rgba(0,0,0,.45);color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink);background:#ddd}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--sun2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#map{position:fixed;inset:0}
+.hidden{display:none!important}
+.clock,.sh-t h2{font-family:"Bricolage",-apple-system,"Segoe UI",Roboto,sans-serif}
+.home svg{width:26px;height:26px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<style>
+.top{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;display:flex;gap:8px;align-items:flex-start}
+.search{flex:1;position:relative}
+.search input{width:100%;height:48px;border:0;border-radius:16px;padding:0 14px 0 44px;background:var(--bg);box-shadow:var(--sh);font-size:16px}
+.search svg{position:absolute;left:14px;top:14px;width:20px;height:20px;color:var(--mute)}
+.ibtn{width:48px;height:48px;flex:none;border-radius:16px;background:var(--bg);box-shadow:var(--sh);display:grid;place-items:center}
+.ibtn svg{width:22px;height:22px}
+.results{position:absolute;top:54px;left:0;right:0;background:var(--bg);border-radius:16px;box-shadow:var(--sh);overflow:hidden;max-height:50vh;overflow-y:auto}
+.results button{display:block;width:100%;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line)}
+.results b{display:block;font-weight:700}.results span{font-size:13px;color:var(--mute)}
+.pop{position:fixed;z-index:7;top:calc(env(safe-area-inset-top) + 66px);right:10px;width:min(320px,calc(100vw - 20px));background:var(--bg);border-radius:18px;box-shadow:var(--sh);padding:14px}
+.pop h3{margin:0 0 10px;font-size:15px}
+.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.styles button{border-radius:14px;padding:8px 4px;border:2px solid transparent;font-size:13px;font-weight:600}
+.styles button i{display:block;height:54px;border-radius:10px;margin-bottom:6px}
+.styles button[aria-pressed=true]{border-color:var(--sun2)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row small{display:block;color:var(--mute);font-size:13px}
+.sw{position:relative;width:50px;height:30px;flex:none}
+.sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.sw span{position:absolute;inset:0;border-radius:30px;background:var(--line);transition:.2s}
+.sw span::after{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:.2s}
+.sw input:checked+span{background:var(--sun2)}.sw input:checked+span::after{left:23px}
+select{height:40px;border-radius:12px;border:1px solid var(--line);background:var(--soft);padding:0 8px;font-size:16px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:12px;background:var(--soft);font-weight:600;font-size:14px}
+.fine{font-size:12px;color:var(--mute);margin:10px 0 0}
+.fine a{color:inherit}
+.wx{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 66px);left:10px;display:flex;align-items:center;gap:8px;background:var(--bg);box-shadow:var(--sh);border-radius:14px;padding:8px 12px;font-size:14px;font-weight:600;max-width:calc(100vw - 20px)}
+.wx svg{width:20px;height:20px;flex:none}
+.wx span{color:var(--mute);font-weight:400}
+.hint{position:fixed;z-index:4;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 116px);background:rgba(28,29,34,.86);color:#fff;border-radius:12px;padding:8px 14px;font-size:14px;white-space:nowrap}
+</style>
+<div class="top">
+  <a class="ibtn home" href="../../#lifestyle" aria-label="Zurück zu Soy &amp; Soul"><svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(20 20)"><ellipse rx="9.5" ry="6" transform="rotate(-45) translate(0 -8.5)" fill="#ff6a3d"/><ellipse rx="9.5" ry="6" transform="rotate(45) translate(0 -8.5)" fill="#2f7bff"/><ellipse rx="9.5" ry="6" transform="rotate(135) translate(0 -8.5)" fill="#22b06b"/><ellipse rx="9.5" ry="6" transform="rotate(225) translate(0 -8.5)" fill="#8b5cf6"/></g></svg></a>
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Ort oder Café suchen" autocomplete="off" enterkeyhint="search" aria-label="Ort suchen">
+    <div id="results" class="results hidden"></div>
+  </div>
+  <button class="ibtn" id="locBtn" aria-label="Mein Standort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button class="ibtn" id="layBtn" aria-label="Kartenstil und Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
+</div>
+
+<div id="wx" class="wx hidden" aria-live="polite"></div>
+<div id="hint" class="hint hidden">Näher heranzoomen für Schatten</div>
+
+<div id="pop" class="pop hidden" role="dialog" aria-label="Einstellungen">
+  <h3>Kartenstil</h3>
+  <div class="styles" id="styles">
+    <button data-s="hell"><i style="background:linear-gradient(135deg,#f6f2e8 0 45%,#cfe3ea 45% 60%,#efe9dc 60%)"></i>Hell</button>
+    <button data-s="dunkel"><i style="background:linear-gradient(135deg,#1f2230 0 45%,#2c3145 45% 60%,#262a3a 60%)"></i>Dunkel</button>
+    <button data-s="minimal"><i style="background:linear-gradient(135deg,#f4f1ea 0 30%,#fff 30% 36%,#f4f1ea 36% 70%,#d8d4ca 70%)"></i>Minimal</button>
+  </div>
+  <h3 style="margin-top:16px">Optionen</h3>
+  <div class="row">
+    <div>Wolken-Ebene<small>Bewölkung und Sonnenchance in Prozent</small></div>
+    <label class="sw"><input type="checkbox" id="wxToggle" aria-label="Wolken-Ebene"><span></span></label>
+  </div>
+  <div class="row">
+    <div>Vorwarnzeit<small>für „Sonne beginnt“ und „Sonne endet“</small></div>
+    <select id="lead" aria-label="Vorwarnzeit"><option value="5">5 Min</option><option value="15">15 Min</option><option value="30">30 Min</option><option value="60">60 Min</option></select>
+  </div>
+  <div class="row">
+    <div>Benachrichtigungen<small id="permTxt">noch nicht erlaubt</small></div>
+    <button class="pill" id="permBtn">Erlauben</button>
+  </div>
+  <p class="fine">Benachrichtigungen kommen, solange die App geöffnet ist. Für Erinnerungen bei geschlossener App: bei einem Lieblingsort „In Kalender“ nutzen. Auf dem iPhone die Seite erst über Teilen → „Zum Home-Bildschirm“ hinzufügen.</p>
+  <p class="fine">v0.1 · Karte © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Wetter <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) · Suche Nominatim · MapLibre (BSD). Lieblingsorte bleiben nur auf diesem Gerät.</p>
+</div>
+
+<style>
+.panel{position:fixed;z-index:6;left:0;right:0;bottom:0;background:var(--bg);border-radius:24px 24px 0 0;box-shadow:0 -6px 30px rgba(20,20,40,.18);padding:12px 16px calc(env(safe-area-inset-bottom) + 14px);max-height:78vh;overflow-y:auto;max-width:720px;margin:0 auto}
+.grab{width:40px;height:5px;border-radius:5px;background:var(--line);margin:0 auto 10px}
+.sheet{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:12px}
+.sh-head{display:flex;align-items:flex-start;gap:12px}
+.badge{flex:none;width:56px;height:56px;border-radius:18px;display:grid;place-items:center}
+.badge svg{width:30px;height:30px}
+.b-sun{background:var(--sun);color:#1c1d22}.b-shade{background:var(--shade);color:#fff}.b-night{background:var(--night);color:#c9cbe0}.b-wait{background:var(--soft);color:var(--mute)}
+.sh-t{flex:1}
+.sh-t h2{margin:0;font-size:20px;line-height:1.15;font-weight:800;overflow-wrap:anywhere}
+.sh-t p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.sh-t p b{color:var(--ink)}
+.x{width:40px;height:40px;border-radius:12px;background:var(--soft);display:grid;place-items:center;flex:none}
+.x svg{width:18px;height:18px}
+.tl{position:relative;height:30px;border-radius:10px;overflow:hidden;margin:14px 0 4px;background:var(--night);display:flex}
+.tl i{height:100%}
+.tl .s{background:var(--sun)}.tl .d{background:var(--shade)}.tl .n{background:var(--night)}
+.tl .now{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--ink);box-shadow:0 0 0 2px var(--bg);border-radius:2px}
+.tlx{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.ivs{margin:10px 0 0;font-size:15px}
+.ivs b{font-weight:800}
+.wxrow{display:flex;gap:4px;overflow-x:auto;margin-top:10px;padding-bottom:2px}
+.wxrow div{flex:none;text-align:center;font-size:12px;color:var(--mute);background:var(--soft);border-radius:10px;padding:6px 8px;min-width:48px}
+.wxrow div b{display:block;font-size:14px;color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts .pill[aria-pressed=true]{background:var(--sun);color:#1c1d22}
+.acts .pill svg{width:18px;height:18px}
+.namebox{display:flex;gap:8px;margin-top:12px}
+.namebox input{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--soft);padding:0 12px;font-size:16px}
+.namebox button{height:44px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700}
+.favs{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin:0 -16px;padding-inline:16px;scroll-snap-type:x proximity}
+.fav{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 8px;border-radius:20px;background:var(--soft);font-weight:600;font-size:14px;max-width:220px}
+.fav span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center}
+.dot svg{width:14px;height:14px}
+.favs .empty{color:var(--mute);font-size:14px;padding:8px 0}
+.trow{display:flex;align-items:center;gap:10px}
+.clock{font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.sunline{font-size:13px;color:var(--mute)}
+.days{margin-left:auto;display:flex;align-items:center;gap:4px}
+.days button{width:40px;height:44px;border-radius:12px;background:var(--soft);display:grid;place-items:center}
+.days button svg{width:18px;height:18px}
+.days .dl{min-width:84px;text-align:center;font-weight:700;font-size:14px;width:auto;padding:0 8px}
+.nowb{height:44px;padding:0 12px;border-radius:12px;background:var(--sun);color:#1c1d22;font-weight:800;font-size:14px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:6px 0 0}
+input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:10px;background:var(--trk,var(--soft))}
+input[type=range]::-moz-range-track{height:14px;border-radius:10px;background:var(--trk,var(--soft))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid var(--ink);margin-top:-8px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:-4px;padding:0 4px}
+.toast{position:fixed;z-index:9;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 66px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;font-size:14px;font-weight:600;box-shadow:var(--sh);max-width:calc(100vw - 20px)}
+.mk{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer}
+.mk svg{width:14px;height:14px}
+.mk.sel{width:22px;height:22px;border-width:4px}
+.maplibregl-ctrl-bottom-left{bottom:var(--ph,200px)!important}
+</style>
+<section class="panel" id="panel" aria-label="Zeit und Orte">
+  <div class="grab"></div>
+  <div id="sheet" class="sheet hidden"></div>
+  <div class="favs" id="favs"></div>
+  <div class="trow">
+    <div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="sunline" id="sunline">&nbsp;</div>
+    </div>
+    <div class="days">
+      <button id="dPrev" aria-label="Vorheriger Tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button class="dl" id="dLbl">Heute</button>
+      <button id="dNext" aria-label="Nächster Tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <button class="nowb" id="nowBtn">Jetzt</button>
+  </div>
+  <input type="range" id="slider" min="0" max="1435" step="5" aria-label="Uhrzeit">
+  <div class="ticks"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></div>
+  <input type="date" id="datePick" class="hidden" aria-label="Datum wählen">
+</section>
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script src="lib/maplibre-gl.js"></script>
+<script>
+{
+/* ---------- Helpers & storage ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+const settings = Object.assign({style:'hell', weather:false, lead:15}, LS.get('wits.settings.v1', {}));
+const saveSettings = () => LS.set('wits.settings.v1', settings);
+let favs = LS.get('wits.favs.v1', []);
+const saveFavs = () => LS.set('wits.favs.v1', favs);
+const bcache = {};
+const getB = id => (id in bcache) ? bcache[id] : (bcache[id] = prepB(LS.get('wits.b.' + id, null)));
+const setB = (id, b) => { bcache[id] = b; LS.set('wits.b.' + id, stripB(b)); };
+const pad = n => String(n).padStart(2, '0');
+const fmtMin = m => pad(Math.floor(m / 60) % 24) + ':' + pad(Math.round(m) % 60);
+const ICON = {
+  sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>',
+  shade:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 21V9l6-4v16M9 21V3l8 4v14M3 21h18"/></svg>',
+  night:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>',
+  wait:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9L12 2.8Z"/></svg>',
+  starO:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9L12 2.8Z"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/></svg>',
+  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7Z"/></svg>'
+};
+let toastT;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 4200); }
+
+/* ---------- Sun position (after SunCalc, V. Agafonkin, BSD) ---------- */
+const RAD = Math.PI / 180, DAYMS = 864e5, J1970 = 2440588, J2000 = 2451545, OBL = RAD * 23.4397;
+function sunPos(date, lat, lng){
+  const d = date.valueOf() / DAYMS - 0.5 + J1970 - J2000;
+  const M = RAD * (357.5291 + 0.98560028 * d);
+  const L = M + RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)) + RAD * 102.9372 + Math.PI;
+  const dec = Math.asin(Math.sin(L) * Math.sin(OBL));
+  const ra = Math.atan2(Math.sin(L) * Math.cos(OBL), Math.cos(L));
+  const H = RAD * (280.16 + 360.9856235 * d) - RAD * -lng - ra;
+  const phi = RAD * lat;
+  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi));
+  const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
+  return { alt, bearing: az + Math.PI }; // bearing: from north, clockwise, towards the sun
+}
+const atMin = (dayDate, m) => { const d = new Date(dayDate); d.setHours(0, Math.round(m), 0, 0); return d; };
+function sunTimes(lat, lng, dayDate){
+  let rise = null, set = null, prev = sunPos(atMin(dayDate, 0), lat, lng).alt;
+  const h0 = -0.833 * RAD;
+  for(let m = 2; m <= 1440; m += 2){
+    const a = sunPos(atMin(dayDate, m), lat, lng).alt;
+    if(prev < h0 && a >= h0 && rise === null) rise = m - 2 + 2 * (h0 - prev) / (a - prev);
+    if(prev >= h0 && a < h0) set = m - 2 + 2 * (prev - h0) / (prev - a);
+    prev = a;
+  }
+  return { rise, set };
+}
+
+/* ---------- Time state ---------- */
+const startOfDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const nowMin = () => { const n = new Date(); return Math.min(1435, Math.round((n.getHours() * 60 + n.getMinutes()) / 5) * 5); };
+let day = startOfDay(new Date());
+let minute = nowMin();
+const curDate = () => atMin(day, minute);
+const dayKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+
+/* ---------- Building geometry around a point (local metres) ---------- */
+const M_LAT = 110574;
+const mLng = lat => 111320 * Math.cos(lat * RAD);
+const R_CAPTURE = 500;
+let srcName = 'openmaptiles';
+
+function bHeight(p){ const h = +(p.render_height ?? p.height); return h > 0 ? h : 9; }
+function bMin(p){ const h = +(p.render_min_height ?? p.min_height); return h > 0 ? h : 0; }
+
+function captureBuildings(lng, lat){
+  if(!map.isStyleLoaded() || !map.getSource(srcName)) return null;
+  let feats;
+  try{ feats = map.querySourceFeatures(srcName, { sourceLayer: 'building' }); }catch(e){ return null; }
+  if(!feats.length) return null;
+  const kx = mLng(lat), out = [];
+  for(const f of feats){
+    const p = f.properties || {};
+    if(p.hide_3d === true || p.hide_3d === 'true') continue;
+    const g = f.geometry; if(!g) continue;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    for(const poly of polys){
+      const ring = poly[0]; if(!ring || ring.length < 4) continue;
+      const r = []; let cx = 0, cy = 0, near = false;
+      for(const c of ring){
+        const x = (c[0] - lng) * kx, y = (c[1] - lat) * M_LAT;
+        r.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+        cx += x; cy += y;
+        if(Math.abs(x) < R_CAPTURE && Math.abs(y) < R_CAPTURE) near = true;
+      }
+      if(!near) continue;
+      out.push({ h: Math.round(bHeight(p) * 10) / 10, m: Math.round(bMin(p) * 10) / 10, r });
+    }
+  }
+  return prepB(out);
+}
+// add derived fields (not stored): bounding circle + inside flag
+function prepB(list){
+  if(!list) return null;
+  for(const b of list){
+    const r = b.r, n = r.length / 2; let cx = 0, cy = 0;
+    for(let i = 0; i < n; i++){ cx += r[2 * i]; cy += r[2 * i + 1]; }
+    cx /= n; cy /= n; let rad = 0;
+    for(let i = 0; i < n; i++) rad = Math.max(rad, Math.hypot(r[2 * i] - cx, r[2 * i + 1] - cy));
+    b._d = Math.hypot(cx, cy) - rad;
+    let inside = false;
+    if(b._d < 0.5){
+      for(let i = 0, j = n - 1; i < n; j = i++){
+        const xi = r[2 * i], yi = r[2 * i + 1], xj = r[2 * j], yj = r[2 * j + 1];
+        if(((yi > 0) !== (yj > 0)) && (0 < (xj - xi) * (0 - yi) / (yj - yi) + xi)) inside = !inside;
+      }
+    }
+    b._in = inside;
+  }
+  return list;
+}
+const stripB = list => list.map(b => ({ h: b.h, m: b.m, r: b.r }));
+
+// 'sun' | 'shade' | 'night'
+function stateAt(blist, lat, lng, date){
+  const s = sunPos(date, lat, lng);
+  if(s.alt <= 0.5 * RAD) return 'night';
+  const dx = Math.sin(s.bearing), dy = Math.cos(s.bearing), tA = Math.tan(s.alt);
+  for(const b of blist){
+    if(b._in) continue;
+    if(b._d > b.h / tA) continue;
+    const r = b.r, n = r.length / 2;
+    for(let i = 0; i < n - 1; i++){
+      const ax = r[2 * i], ay = r[2 * i + 1], ex = r[2 * i + 2] - ax, ey = r[2 * i + 3] - ay;
+      const det = ex * dy - dx * ey;
+      if(Math.abs(det) < 1e-9) continue;
+      const t = (ex * ay - ax * ey) / det;
+      if(t < 0.3) continue;
+      const u = (dx * ay - dy * ax) / det;
+      if(u < 0 || u > 1) continue;
+      const z = t * tA;
+      if(z < b.h && z >= b.m) return 'shade';
+    }
+  }
+  return 'sun';
+}
+// day timeline in 5-min steps
+function dayStates(blist, lat, lng, dayDate){
+  const st = [];
+  for(let m = 0; m < 1440; m += 5) st.push(stateAt(blist, lat, lng, atMin(dayDate, m + 2.5)));
+  return st;
+}
+function sunIntervals(st){
+  const iv = []; let s = null;
+  st.forEach((v, i) => { if(v === 'sun' && s === null) s = i; if(v !== 'sun' && s !== null){ iv.push([s * 5, i * 5]); s = null; } });
+  if(s !== null) iv.push([s * 5, 1440]);
+  return iv.filter(([a, b]) => b - a >= 10);
+}
+
+/* ---------- Weather (Open-Meteo) ---------- */
+const wxCache = {};
+async function getWx(lat, lng){
+  const k = lat.toFixed(2) + ',' + lng.toFixed(2);
+  const c = wxCache[k];
+  if(c && Date.now() - c.t < 30 * 60e3) return c.data;
+  if(c && c.p) return c.p;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&hourly=cloud_cover,sunshine_duration&timezone=auto&forecast_days=16`;
+  const p = fetch(url).then(r => r.json()).then(j => {
+    const map = {};
+    (j.hourly?.time || []).forEach((t, i) => { map[t] = { cc: j.hourly.cloud_cover[i], sd: j.hourly.sunshine_duration[i] }; });
+    wxCache[k] = { t: Date.now(), data: map };
+    return map;
+  }).catch(() => { delete wxCache[k]; return null; });
+  wxCache[k] = { t: 0, p };
+  return p;
+}
+const hourKey = d => dayKey(d) + 'T' + pad(d.getHours()) + ':00';
+// probability (0..1) that the sun is visible during the hour of `date`, or null
+function sunChance(wx, lat, lng, date){
+  if(!wx) return null;
+  const e = wx[hourKey(date)]; if(!e || e.sd == null) return null;
+  const h0 = new Date(date); h0.setMinutes(0, 0, 0);
+  let up = 0;
+  for(let i = 0; i < 12; i++){ const d = new Date(h0.getTime() + (i + 0.5) * 300e3); if(sunPos(d, lat, lng).alt > 0) up++; }
+  if(!up) return null;
+  return Math.max(0, Math.min(1, e.sd / (up * 300)));
+}
+function dayCloud(wx, lat, lng, dayDate){
+  if(!wx) return null; let s = 0, n = 0;
+  for(let h = 0; h < 24; h++){
+    const d = atMin(dayDate, h * 60 + 30); const e = wx[hourKey(d)];
+    if(e && sunPos(d, lat, lng).alt > 0){ s += e.cc; n++; }
+  }
+  return n ? s / n : null;
+}
+
+/* ---------- Map ---------- */
+const OFM = 'https://tiles.openfreemap.org';
+const MINIMAL = {
+  version: 8,
+  sources: { openmaptiles: { type: 'vector', url: OFM + '/planet' } },
+  layers: [
+    { id: 'bg', type: 'background', paint: { 'background-color': '#f4f1ea' } },
+    { id: 'park', type: 'fill', source: 'openmaptiles', 'source-layer': 'park', paint: { 'fill-color': '#e8eddf' } },
+    { id: 'water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', paint: { 'fill-color': '#d3e4e8' } },
+    { id: 'roads', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation',
+      filter: ['!in', 'class', 'rail', 'transit', 'ferry'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 12, 0.6, 15, 3, 18, 16] } }
+  ]
+};
+const STYLES = { hell: OFM + '/styles/liberty', dunkel: OFM + '/styles/dark', minimal: MINIMAL };
+const THEME = {
+  hell:    { bld: '#ece7df', shadow: '#28305e', op: 0.42, night: 0.45, tint: 'rgba(255,196,40,0.17)' },
+  dunkel:  { bld: '#3a3f55', shadow: '#000000', op: 0.55, night: 0.55, tint: 'rgba(255,184,60,0.13)' },
+  minimal: { bld: '#ffffff', shadow: '#2b3466', op: 0.36, night: 0.42, tint: 'rgba(255,197,49,0.22)' }
+};
+if(!STYLES[settings.style]) settings.style = 'hell';
+
+const lastView = LS.get('wits.view.v1', null);
+const map = new maplibregl.Map({
+  container: 'map',
+  style: STYLES[settings.style],
+  center: lastView ? lastView.c : [8.6821, 50.1109],
+  zoom: lastView ? lastView.z : 16,
+  pitch: lastView ? lastView.p : 45,
+  bearing: lastView ? lastView.b : 0,
+  maxPitch: 60,
+  attributionControl: false
+});
+map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+map.touchZoomRotate.enableRotation();
+
+const shadowCanvas = document.createElement('canvas');
+shadowCanvas.width = 256; shadowCanvas.height = 256;
+const sctx = shadowCanvas.getContext('2d');
+let bldCache = null; // projected buildings for current view
+
+function setupLayers(){
+  const st = map.getStyle();
+  srcName = Object.keys(st.sources).find(k => st.sources[k].type === 'vector') || 'openmaptiles';
+  for(const l of st.layers) if(l.type === 'fill-extrusion') map.removeLayer(l.id);
+  const firstSym = map.getStyle().layers.find(l => l.type === 'symbol');
+  const before = firstSym ? firstSym.id : undefined;
+  const b = map.getBounds();
+  map.addSource('wits-shadow', { type: 'image', url: BLANK,
+    coordinates: [[b.getWest(), b.getNorth()], [b.getEast(), b.getNorth()], [b.getEast(), b.getSouth()], [b.getWest(), b.getSouth()]] });
+  const th = THEME[settings.style];
+  map.addLayer({ id: 'wits-shadow', type: 'raster', source: 'wits-shadow', paint: { 'raster-opacity': 1, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, before);
+  map.addLayer({ id: 'wits-bld', type: 'fill-extrusion', source: srcName, 'source-layer': 'building', minzoom: 14,
+    filter: ['!=', ['get', 'hide_3d'], true],
+    paint: {
+      'fill-extrusion-color': th.bld,
+      'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 9],
+      'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+      'fill-extrusion-opacity': 0.92,
+      'fill-extrusion-vertical-gradient': true
+    } }, before);
+  bldCache = null;
+}
+
+/* Project buildings in view to mercator units, cached per view */
+function collectView(){
+  if(!map.getSource(srcName) || map.getZoom() < 14){ bldCache = null; return; }
+  let feats;
+  try{ feats = map.querySourceFeatures(srcName, { sourceLayer: 'building' }); }catch(e){ bldCache = null; return; }
+  const b = map.getBounds();
+  const pad = 0.012; // ~1 km margin in degrees
+  const W = b.getWest() - pad * 1.6, E = b.getEast() + pad * 1.6, S = b.getSouth() - pad, N = b.getNorth() + pad;
+  const list = [];
+  for(const f of feats){
+    const p = f.properties || {};
+    if(p.hide_3d === true || p.hide_3d === 'true') continue;
+    const g = f.geometry; if(!g) continue;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    for(const poly of polys){
+      const ring = poly[0]; if(!ring || ring.length < 4) continue;
+      const c0 = ring[0]; if(c0[0] < W || c0[0] > E || c0[1] < S || c0[1] > N) continue;
+      const arr = new Float64Array(ring.length * 2);
+      ring.forEach((c, i) => { const m = maplibregl.MercatorCoordinate.fromLngLat({ lng: c[0], lat: c[1] }); arr[2 * i] = m.x; arr[2 * i + 1] = m.y; });
+      list.push({ h: bHeight(p), m: bMin(p), a: arr });
+    }
+  }
+  bldCache = list;
+}
+
+let drawQueued = false;
+function queueDraw(){ if(drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; drawShadows(); }); }
+
+// Shadow raster goes to the map as an image (canvas sources render black on some GPUs)
+const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+let imgBusy = false, imgAgain = false, lastUrl = null;
+function uploadCanvas(coords){
+  if(imgBusy){ imgAgain = true; return; }
+  imgBusy = true;
+  shadowCanvas.toBlob(blob => {
+    const src = map.getSource('wits-shadow');
+    const old = lastUrl;
+    if(src && blob){ lastUrl = URL.createObjectURL(blob); src.updateImage({ url: lastUrl, coordinates: coords }); }
+    setTimeout(() => {
+      if(old) URL.revokeObjectURL(old);
+      imgBusy = false;
+      if(imgAgain){ imgAgain = false; drawShadows(); }
+    }, 40);
+  }, 'image/png');
+}
+
+function drawShadows(){
+  if(!map.getSource('wits-shadow')) return;
+  const th = THEME[settings.style];
+  const z = map.getZoom();
+  const c = map.getCenter();
+  const sp = sunPos(curDate(), c.lat, c.lng);
+  $('hint').classList.toggle('hidden', z >= 14 || sp.alt <= 0);
+  const b = map.getBounds();
+  const w = b.getWest(), e = b.getEast(), n = b.getNorth(), s = b.getSouth();
+  const coords = [[w, n], [e, n], [e, s], [w, s]];
+  const m0 = maplibregl.MercatorCoordinate.fromLngLat({ lng: w, lat: n });
+  const m1 = maplibregl.MercatorCoordinate.fromLngLat({ lng: e, lat: s });
+  const spanX = m1.x - m0.x, spanY = m1.y - m0.y;
+  const maxDim = Math.min(2048, Math.round(Math.max(innerWidth, innerHeight) * Math.min(2, devicePixelRatio || 1) * 1.3));
+  const asp = spanX / spanY;
+  // power-of-two sizes: NPOT textures can render black on some GPUs
+  const p2 = v => Math.pow(2, Math.max(6, Math.min(innerWidth > 900 ? 11 : 10, Math.round(Math.log2(v)))));
+  const CW = p2(asp >= 1 ? maxDim : maxDim * asp);
+  const CH = p2(asp >= 1 ? maxDim / asp : maxDim);
+  if(shadowCanvas.width !== CW) shadowCanvas.width = CW;
+  if(shadowCanvas.height !== CH) shadowCanvas.height = CH;
+  sctx.clearRect(0, 0, CW, CH);
+  if(sp.alt <= 0){
+    sctx.globalAlpha = th.night; sctx.fillStyle = th.shadow; sctx.fillRect(0, 0, CW, CH); sctx.globalAlpha = 1;
+    uploadCanvas(coords); return;
+  }
+  if(z < 14 || !bldCache){ uploadCanvas(coords); return; }
+  const sx = CW / spanX, sy = CH / spanY;
+  const k = maplibregl.MercatorCoordinate.fromLngLat(c).meterInMercatorCoordinateUnits();
+  const sb = sp.bearing + Math.PI; // shadow direction
+  const tA = Math.tan(sp.alt);
+  const ux = Math.sin(sb) * k * sx, uy = -Math.cos(sb) * k * sy; // px per metre of shadow length
+  const MAXL = 900;
+  sctx.fillStyle = th.shadow;
+  sctx.beginPath();
+  const P = [];
+  const quad = (x1, y1, x2, y2, x3, y3, x4, y4) => {
+    const ar = (x1 * y2 - x2 * y1) + (x2 * y3 - x3 * y2) + (x3 * y4 - x4 * y3) + (x4 * y1 - x1 * y4);
+    if(ar >= 0){ sctx.moveTo(x1, y1); sctx.lineTo(x2, y2); sctx.lineTo(x3, y3); sctx.lineTo(x4, y4); }
+    else { sctx.moveTo(x4, y4); sctx.lineTo(x3, y3); sctx.lineTo(x2, y2); sctx.lineTo(x1, y1); }
+    sctx.closePath();
+  };
+  for(const bd of bldCache){
+    const Lt = Math.min(MAXL, bd.h / tA), Lb = Math.min(MAXL, bd.m / tA);
+    const tx = ux * Lt, ty = uy * Lt, bx = ux * Lb, by = uy * Lb;
+    const a = bd.a, nPts = a.length / 2;
+    P.length = 0;
+    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    for(let i = 0; i < nPts; i++){
+      const x = (a[2 * i] - m0.x) * sx, y = (a[2 * i + 1] - m0.y) * sy;
+      P.push(x, y);
+      if(x < minx) minx = x; if(x > maxx) maxx = x; if(y < miny) miny = y; if(y > maxy) maxy = y;
+    }
+    // cull if neither footprint nor shadow touches the canvas
+    if(Math.max(maxx, maxx + tx) < 0 || Math.min(minx, minx + tx) > CW || Math.max(maxy, maxy + ty) < 0 || Math.min(miny, miny + ty) > CH) continue;
+    // footprint at shadow tip + side walls
+    let ar = 0;
+    for(let i = 0; i < nPts - 1; i++) ar += P[2 * i] * P[2 * i + 3] - P[2 * i + 2] * P[2 * i + 1];
+    const ring = (ox, oy) => {
+      if(ar >= 0){ sctx.moveTo(P[0] + ox, P[1] + oy); for(let i = 1; i < nPts; i++) sctx.lineTo(P[2 * i] + ox, P[2 * i + 1] + oy); }
+      else { sctx.moveTo(P[2 * nPts - 2] + ox, P[2 * nPts - 1] + oy); for(let i = nPts - 2; i >= 0; i--) sctx.lineTo(P[2 * i] + ox, P[2 * i + 1] + oy); }
+      sctx.closePath();
+    };
+    ring(tx, ty);
+    if(bd.m > 0) ring(bx, by);
+    for(let i = 0; i < nPts - 1; i++){
+      const x1 = P[2 * i], y1 = P[2 * i + 1], x2 = P[2 * i + 2], y2 = P[2 * i + 3];
+      quad(x1 + bx, y1 + by, x2 + bx, y2 + by, x2 + tx, y2 + ty, x1 + tx, y1 + ty);
+    }
+  }
+  sctx.fill('nonzero');
+  // apply opacity in one pass so overlaps never get darker
+  sctx.globalCompositeOperation = 'destination-in';
+  sctx.globalAlpha = th.op; sctx.fillRect(0, 0, CW, CH);
+  // warm tint for sunlit ground, behind the shadows
+  sctx.globalAlpha = 1; sctx.globalCompositeOperation = 'destination-over';
+  sctx.fillStyle = th.tint; sctx.fillRect(0, 0, CW, CH);
+  sctx.globalCompositeOperation = 'source-over';
+  uploadCanvas(coords);
+}
+
+/* ---------- Selection & markers ---------- */
+let sel = null; // {lng,lat,name,favId,b}
+let selMarker = null;
+const favMarkers = {};
+const stateColor = s => s === 'sun' ? 'var(--sun)' : s === 'shade' ? 'var(--shade)' : s === 'night' ? 'var(--night)' : '#9a9cab';
+const stateFg = s => s === 'sun' ? '#1c1d22' : '#fff';
+
+function mkEl(cls){ const d = document.createElement('div'); d.className = 'mk ' + cls; return d; }
+
+function renderFavMarkers(){
+  for(const id in favMarkers){ if(!favs.find(f => f.id === id)){ favMarkers[id].remove(); delete favMarkers[id]; } }
+  for(const f of favs){
+    if(!favMarkers[f.id]){
+      const el = mkEl('fav');
+      el.addEventListener('click', ev => { ev.stopPropagation(); openFav(f.id, false); });
+      favMarkers[f.id] = new maplibregl.Marker({ element: el }).setLngLat([f.lng, f.lat]).addTo(map);
+    }
+  }
+}
+function pointState(lat, lng, blist){
+  if(!blist) return sunPos(curDate(), lat, lng).alt <= 0.5 * RAD ? 'night' : 'wait';
+  return stateAt(blist, lat, lng, curDate());
+}
+function updateMarkerColors(){
+  for(const f of favs){
+    const m = favMarkers[f.id]; if(!m) continue;
+    const s = pointState(f.lat, f.lng, getB(f.id));
+    const el = m.getElement();
+    el.style.background = stateColor(s); el.style.color = stateFg(s);
+    el.innerHTML = ICON.star;
+    el.setAttribute('aria-label', f.name);
+  }
+  if(selMarker && sel){
+    const s = pointState(sel.lat, sel.lng, sel.b);
+    const el = selMarker.getElement(); el.style.background = stateColor(s);
+  }
+}
+
+function selectPoint(lng, lat, name, favId){
+  sel = { lng, lat, name: name || null, favId: favId || null, b: favId ? getB(favId) : null };
+  if(selMarker){ selMarker.remove(); selMarker = null; }
+  if(!favId){ selMarker = new maplibregl.Marker({ element: mkEl('sel') }).setLngLat([lng, lat]).addTo(map); }
+  if(!sel.b) tryCaptureSel(false);
+  updateMarkerColors();
+  renderSheet().then(() => keepVisible(lng, lat));
+}
+const viewPad = () => ({ top: 80, bottom: $('panel').offsetHeight + 20, left: 20, right: 20 });
+function keepVisible(lng, lat){
+  if(map.isMoving()) return;
+  const p = map.project([lng, lat]);
+  if(p.y > innerHeight - $('panel').offsetHeight - 30 || p.y < 80 || p.x < 10 || p.x > innerWidth - 10) map.easeTo({ center: [lng, lat], padding: viewPad(), duration: 500 });
+}
+function tryCaptureSel(final){
+  if(!sel) return;
+  const b = captureBuildings(sel.lng, sel.lat);
+  if(b && (b.length || final)){
+    const old = sel.b;
+    if(!old || b.length >= old.length){
+      sel.b = b;
+      if(sel.favId){ setB(sel.favId, b); clearIv(sel.favId); }
+    }
+  }
+}
+function clearIv(id){ Object.keys(ivCache).forEach(k => { if(k.startsWith(id)) delete ivCache[k]; }); }
+function openFav(id, fly){
+  const f = favs.find(x => x.id === id); if(!f) return;
+  if(fly) map.flyTo({ center: [f.lng, f.lat], zoom: Math.max(map.getZoom(), 16.5), speed: 1.6, padding: viewPad() });
+  selectPoint(f.lng, f.lat, f.name, f.id);
+}
+
+/* ---------- Bottom sheet ---------- */
+const STATE_TXT = { sun: 'Sonne', shade: 'Schatten', night: 'Sonne untergegangen', wait: 'Gebäude laden …' };
+let sheetToken = 0;
+async function renderSheet(){
+  const sh = $('sheet');
+  if(!sel){ sh.classList.add('hidden'); sh.innerHTML = ''; measurePanel(); return; }
+  const tok = ++sheetToken;
+  const fav = sel.favId ? favs.find(f => f.id === sel.favId) : null;
+  const st = pointState(sel.lat, sel.lng, sel.b);
+  const t = curDate();
+  let wx = null, chance = null, cloud = null;
+  if(settings.weather){ wx = await getWx(sel.lat, sel.lng); if(tok !== sheetToken) return; }
+  if(wx){ chance = sunChance(wx, sel.lat, sel.lng, t); cloud = dayCloud(wx, sel.lat, sel.lng, day); }
+  const title = fav ? fav.name : (sel.name || 'Gewählter Ort');
+  let sub = `<b>${STATE_TXT[st]}</b> um ${fmtMin(minute)} Uhr`;
+  if(st === 'sun' && chance != null) sub += ` · Prognose <b>${Math.round(chance * 100)} %</b> Sonne`;
+  else if(st === 'sun' && settings.weather && !wx) sub += ' · keine Prognose';
+  let tl = '', ivTxt = '', wxRow = '';
+  if(sel.b){
+    const states = dayStates(sel.b, sel.lat, sel.lng, day);
+    const segs = []; let cur = states[0], len = 0;
+    for(const s of states){ if(s === cur) len++; else { segs.push([cur, len]); cur = s; len = 1; } }
+    segs.push([cur, len]);
+    tl = `<div class="tl" aria-hidden="true">${segs.map(([s, l]) => `<i class="${s === 'sun' ? 's' : s === 'shade' ? 'd' : 'n'}" style="width:${(l / 288 * 100).toFixed(3)}%"></i>`).join('')}<span class="now" style="left:calc(${(minute / 1440 * 100).toFixed(2)}% - 1px)"></span></div>
+      <div class="tlx"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>`;
+    const iv = sunIntervals(states);
+    ivTxt = iv.length ? 'Sonne ' + iv.map(([a, b]) => `<b>${fmtMin(a)}–${fmtMin(b)}</b>`).join(', ') : 'An diesem Tag <b>keine direkte Sonne</b> an diesem Punkt';
+    if(wx && iv.length){
+      const hours = new Set();
+      iv.forEach(([a, b]) => { for(let h = Math.floor(a / 60); h * 60 < b; h++) hours.add(h); });
+      const cells = [...hours].sort((x, y) => x - y).map(h => {
+        const c = sunChance(wx, sel.lat, sel.lng, atMin(day, h * 60 + 30));
+        return c == null ? '' : `<div>${pad(h)} Uhr<b>${Math.round(c * 100)} %</b></div>`;
+      }).join('');
+      if(cells) wxRow = `<div class="wxrow" aria-label="Sonnenchance pro Stunde">${cells}</div>`;
+    }
+    if(cloud != null) ivTxt += ` <span style="color:var(--mute)">· Ø Bewölkung ${Math.round(cloud)} %</span>`;
+  }
+  let acts = '';
+  if(fav){
+    acts = `<div class="acts">
+      <button class="pill" data-act="nstart" aria-pressed="${!!fav.notify?.start}">${ICON.bell}Sonne beginnt</button>
+      <button class="pill" data-act="nend" aria-pressed="${!!fav.notify?.end}">${ICON.bell}Sonne endet</button>
+      <button class="pill" data-act="ics">${ICON.cal}In Kalender</button>
+      <button class="pill" data-act="del" aria-label="Lieblingsort entfernen">${ICON.trash}</button>
+    </div>`;
+  } else {
+    acts = `<form class="namebox" id="saveForm"><input id="favName" maxlength="40" placeholder="Name, z. B. Café am Eck" value="${esc(sel.name || '')}" aria-label="Name des Lieblingsorts"><button type="submit">${'Speichern'}</button></form>`;
+  }
+  sh.innerHTML = `<div class="sh-head">
+      <div class="badge b-${st}">${ICON[st]}</div>
+      <div class="sh-t"><h2>${esc(title)}</h2><p>${sub}</p></div>
+      <button class="x" data-act="close" aria-label="Schließen">${ICON.x}</button>
+    </div>${tl}${ivTxt ? `<p class="ivs">${ivTxt}</p>` : ''}${wxRow}${acts}`;
+  sh.classList.remove('hidden');
+  measurePanel();
+}
+$('sheet').addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]'); if(!btn) return;
+  const act = btn.dataset.act;
+  if(act === 'close'){ sel = null; if(selMarker){ selMarker.remove(); selMarker = null; } renderSheet(); return; }
+  const fav = sel && favs.find(f => f.id === sel.favId); if(!fav) return;
+  if(act === 'nstart' || act === 'nend'){
+    fav.notify = fav.notify || {};
+    const key = act === 'nstart' ? 'start' : 'end';
+    fav.notify[key] = !fav.notify[key];
+    saveFavs(); renderSheet(); scheduleCheck();
+    if(fav.notify[key]) ensurePermission();
+  }
+  if(act === 'ics') exportIcs(fav);
+  if(act === 'del'){
+    if(btn.dataset.sure){
+      favs = favs.filter(f => f.id !== fav.id); saveFavs(); LS.del('wits.b.' + fav.id); delete bcache[fav.id];
+      const { lng, lat } = fav; renderFavs(); renderFavMarkers(); selectPoint(lng, lat, fav.name, null); toast('Lieblingsort entfernt');
+    } else { btn.dataset.sure = '1'; btn.textContent = 'Wirklich entfernen?'; }
+  }
+});
+$('sheet').addEventListener('submit', e => {
+  e.preventDefault();
+  if(!sel) return;
+  const name = ($('favName').value || '').trim() || 'Lieblingsort ' + (favs.length + 1);
+  const id = 'f' + Date.now().toString(36);
+  favs.push({ id, name, lng: sel.lng, lat: sel.lat, notify: { start: false, end: false } });
+  saveFavs();
+  if(sel.b) setB(id, sel.b);
+  if(selMarker){ selMarker.remove(); selMarker = null; }
+  renderFavs(); renderFavMarkers(); updateMarkerColors();
+  selectPoint(sel.lng, sel.lat, name, id);
+  toast('Als Lieblingsort gespeichert');
+});
+
+/* ---------- Favourites row ---------- */
+function renderFavs(){
+  const box = $('favs');
+  if(!favs.length){ box.innerHTML = '<div class="empty">Tippe auf die Karte und speichere deinen ersten Lieblingsort.</div>'; measurePanel(); return; }
+  box.innerHTML = favs.map(f => {
+    const s = pointState(f.lat, f.lng, getB(f.id));
+    return `<button class="fav" data-id="${esc(f.id)}"><span class="dot" style="background:${stateColor(s)};color:${stateFg(s)}">${ICON.star}</span><span>${esc(f.name)}</span></button>`;
+  }).join('');
+  measurePanel();
+}
+$('favs').addEventListener('click', e => { const b = e.target.closest('.fav'); if(b) openFav(b.dataset.id, true); });
+
+/* ---------- Time UI ---------- */
+function dayLabel(){
+  const t = startOfDay(new Date()), diff = Math.round((day - t) / DAYMS);
+  if(diff === 0) return 'Heute'; if(diff === 1) return 'Morgen'; if(diff === -1) return 'Gestern';
+  return day.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+let trackKey = '';
+function updateTimeUI(){
+  $('clock').textContent = fmtMin(minute);
+  $('slider').value = minute;
+  $('dLbl').textContent = dayLabel();
+  const c = map.getCenter();
+  const sp = sunPos(curDate(), c.lat, c.lng);
+  const deg = Math.round(sp.alt / RAD);
+  const dirs = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+  const dir = dirs[Math.round(((sp.bearing / RAD) % 360 + 360) % 360 / 45) % 8];
+  $('sunline').textContent = deg > 0 ? `Sonne ${deg}° hoch aus ${dir}` : 'Sonne unter dem Horizont';
+  const k = dayKey(day) + c.lat.toFixed(1) + c.lng.toFixed(1);
+  if(k !== trackKey){
+    trackKey = k;
+    const { rise, set } = sunTimes(c.lat, c.lng, day);
+    const n = 'var(--night)', d = 'var(--sun)';
+    let g;
+    if(rise == null || set == null) g = sp.alt > 0 ? d : n;
+    else { const r = rise / 14.4, s = set / 14.4; g = `linear-gradient(90deg,${n} 0 ${r - 2}%,#ffd98a ${r + 1}%,${d} ${r + 6}% ${s - 6}%,#ffb36b ${s - 1}%,${n} ${s + 2}%)`; }
+    $('slider').style.setProperty('--trk', g);
+  }
+}
+function timeChanged(){
+  updateTimeUI(); queueDraw(); updateMarkerColors(); renderFavsDots(); renderSheetDebounced(); updateWxChip();
+}
+let sheetT;
+function renderSheetDebounced(){ clearTimeout(sheetT); sheetT = setTimeout(renderSheet, 60); }
+function renderFavsDots(){
+  document.querySelectorAll('#favs .fav').forEach(btn => {
+    const f = favs.find(x => x.id === btn.dataset.id); if(!f) return;
+    const s = pointState(f.lat, f.lng, getB(f.id));
+    const dot = btn.querySelector('.dot'); dot.style.background = stateColor(s); dot.style.color = stateFg(s);
+  });
+}
+$('slider').addEventListener('input', e => { minute = +e.target.value; timeChanged(); });
+$('nowBtn').addEventListener('click', () => { day = startOfDay(new Date()); minute = nowMin(); timeChanged(); });
+$('dPrev').addEventListener('click', () => { day = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1); timeChanged(); });
+$('dNext').addEventListener('click', () => { day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1); timeChanged(); });
+$('dLbl').addEventListener('click', () => {
+  const dp = $('datePick'); dp.value = dayKey(day);
+  try{ dp.showPicker(); }catch(e){ dp.classList.remove('hidden'); dp.focus(); }
+});
+$('datePick').addEventListener('change', e => {
+  const v = e.target.value; if(!v) return;
+  const [y, m, d] = v.split('-').map(Number); day = new Date(y, m - 1, d); e.target.classList.add('hidden'); timeChanged();
+});
+
+/* ---------- Weather chip ---------- */
+let wxTok = 0;
+async function updateWxChip(){
+  const chip = $('wx');
+  if(!settings.weather){ chip.classList.add('hidden'); return; }
+  const tok = ++wxTok;
+  const c = map.getCenter();
+  const wx = await getWx(c.lat, c.lng);
+  if(tok !== wxTok || !settings.weather) return;
+  chip.classList.remove('hidden');
+  if(!wx){ chip.innerHTML = `${ICON.cloud}<div>Wetter nicht erreichbar</div>`; return; }
+  const t = curDate();
+  const e = wx[hourKey(t)];
+  if(!e){ chip.innerHTML = `${ICON.cloud}<div>Keine Prognose <span>für dieses Datum</span></div>`; return; }
+  const ch = sunChance(wx, c.lat, c.lng, t);
+  const cl = dayCloud(wx, c.lat, c.lng, day);
+  chip.innerHTML = `${ICON.cloud}<div>${Math.round(e.cc)} % Bewölkung` + (ch != null ? ` <span>·</span> Sonnenchance ${Math.round(ch * 100)} %` : '') + (cl != null ? ` <span>· Tag Ø ${Math.round(cl)} %</span>` : '') + '</div>';
+}
+
+/* ---------- Search (Nominatim) ---------- */
+let qT, qAbort;
+$('q').addEventListener('input', e => {
+  clearTimeout(qT);
+  const v = e.target.value.trim();
+  if(v.length < 3){ $('results').classList.add('hidden'); return; }
+  qT = setTimeout(() => search(v), 500);
+});
+$('q').addEventListener('keydown', e => { if(e.key === 'Enter'){ clearTimeout(qT); const v = e.target.value.trim(); if(v.length >= 2) search(v); } if(e.key === 'Escape') $('results').classList.add('hidden'); });
+async function search(q){
+  if(qAbort) qAbort.abort(); qAbort = new AbortController();
+  const b = map.getBounds();
+  const vb = [b.getWest() - 0.1, b.getNorth() + 0.1, b.getEast() + 0.1, b.getSouth() - 0.1].map(x => x.toFixed(4)).join(',');
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=de&viewbox=${vb}&q=${encodeURIComponent(q)}`;
+  const box = $('results');
+  try{
+    const r = await fetch(url, { signal: qAbort.signal }); const j = await r.json();
+    if(!j.length){ box.innerHTML = '<button disabled><b>Nichts gefunden</b></button>'; box.classList.remove('hidden'); return; }
+    box.innerHTML = j.map((x, i) => {
+      const parts = String(x.display_name).split(', ');
+      return `<button data-i="${i}"><b>${esc(x.name || parts[0])}</b><span>${esc(parts.slice(1, 4).join(', '))}</span></button>`;
+    }).join('');
+    box._data = j; box.classList.remove('hidden');
+  }catch(err){ if(err.name !== 'AbortError'){ box.innerHTML = '<button disabled><b>Suche gerade nicht erreichbar</b></button>'; box.classList.remove('hidden'); } }
+}
+$('results').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if(!b) return;
+  const x = $('results')._data[+b.dataset.i];
+  $('results').classList.add('hidden'); $('q').blur();
+  const lng = +x.lon, lat = +x.lat;
+  const name = x.name || String(x.display_name).split(', ')[0];
+  map.flyTo({ center: [lng, lat], zoom: 17, speed: 1.6, padding: viewPad() });
+  selectPoint(lng, lat, name, null);
+});
+
+/* ---------- Location ---------- */
+$('locBtn').addEventListener('click', () => {
+  if(!navigator.geolocation){ toast('Standort wird nicht unterstützt'); return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    const { longitude: lng, latitude: lat } = p.coords;
+    map.flyTo({ center: [lng, lat], zoom: 17, speed: 1.6, padding: viewPad() });
+    selectPoint(lng, lat, 'Mein Standort', null);
+  }, () => toast('Standort nicht verfügbar'), { enableHighAccuracy: true, timeout: 10000 });
+});
+
+/* ---------- Settings popover ---------- */
+$('layBtn').addEventListener('click', e => { e.stopPropagation(); $('pop').classList.toggle('hidden'); syncPop(); });
+document.addEventListener('click', e => { if(!e.target.closest('#pop') && !e.target.closest('#layBtn')) $('pop').classList.add('hidden'); if(!e.target.closest('.search')) $('results').classList.add('hidden'); });
+function syncPop(){
+  document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === settings.style));
+  $('wxToggle').checked = settings.weather;
+  $('lead').value = String(settings.lead);
+  const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+  $('permTxt').textContent = perm === 'granted' ? 'erlaubt' : perm === 'denied' ? 'im Browser blockiert' : perm === 'unsupported' ? 'nicht unterstützt (nur In-App-Hinweis)' : 'noch nicht erlaubt';
+  $('permBtn').classList.toggle('hidden', perm !== 'default');
+}
+$('styles').addEventListener('click', e => {
+  const b = e.target.closest('button[data-s]'); if(!b || b.dataset.s === settings.style) return;
+  settings.style = b.dataset.s; saveSettings(); applyUiTheme(); syncPop();
+  map.setStyle(STYLES[settings.style], { diff: false });
+});
+$('wxToggle').addEventListener('change', e => { settings.weather = e.target.checked; saveSettings(); updateWxChip(); renderSheet(); });
+$('lead').addEventListener('change', e => { settings.lead = +e.target.value; saveSettings(); scheduleCheck(); });
+$('permBtn').addEventListener('click', () => ensurePermission().then(syncPop));
+function applyUiTheme(){
+  const dark = settings.style === 'dunkel';
+  document.documentElement.dataset.ui = dark ? 'dark' : '';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#1b1d26' : '#FFC531';
+}
+
+/* ---------- Notifications ---------- */
+let swReg = null;
+if('serviceWorker' in navigator && location.protocol === 'https:'){
+  navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
+}
+async function ensurePermission(){
+  if(!('Notification' in window)) { toast('Hinweise erscheinen in der App, solange sie offen ist'); return 'unsupported'; }
+  if(Notification.permission === 'default'){ try{ await Notification.requestPermission(); }catch(e){} }
+  return Notification.permission;
+}
+async function notify(title, body){
+  toast(title + ' – ' + body);
+  if(!('Notification' in window) || Notification.permission !== 'granted') return;
+  try{
+    const reg = swReg || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
+    if(reg){ await reg.showNotification(title, { body, tag: title + body, icon: undefined }); return; }
+  }catch(e){}
+  try{ new Notification(title, { body }); }catch(e){}
+}
+const ivCache = {};
+function favIntervalsFor(f, dayDate){
+  const b = getB(f.id); if(!b) return null;
+  const k = f.id + dayKey(dayDate);
+  if(!ivCache[k]) ivCache[k] = sunIntervals(dayStates(b, f.lat, f.lng, dayDate));
+  return ivCache[k];
+}
+const fired = new Set(LS.get('wits.fired.v1', []));
+async function scheduleCheck(){
+  const now = new Date(), today = startOfDay(now);
+  const nm = (now - today) / 60e3, lead = settings.lead;
+  for(const f of favs){
+    if(!f.notify || (!f.notify.start && !f.notify.end)) continue;
+    const iv = favIntervalsFor(f, today); if(!iv) continue;
+    for(const [a, b] of iv){
+      const evs = [];
+      if(f.notify.start && a > 0) evs.push(['s', a]);
+      if(f.notify.end && b < 1440) evs.push(['e', b]);
+      for(const [kind, m] of evs){
+        const due = m - lead;
+        if(nm >= due && nm < m){
+          const key = f.id + dayKey(today) + kind + m;
+          if(fired.has(key)) continue;
+          fired.add(key); LS.set('wits.fired.v1', [...fired].slice(-200));
+          const left = Math.max(1, Math.round(m - nm));
+          let body = kind === 's' ? `Sonne ab ${fmtMin(m)} Uhr (in ${left} Min)` : `Sonne bis ${fmtMin(m)} Uhr (noch ${left} Min)`;
+          if(kind === 's' && settings.weather){
+            const wx = await getWx(f.lat, f.lng); const c = sunChance(wx, f.lat, f.lng, atMin(today, m + 5));
+            if(c != null) body += ` · Prognose ${Math.round(c * 100)} %`;
+          }
+          notify((kind === 's' ? 'Sonne beginnt: ' : 'Sonne endet: ') + f.name, body);
+        }
+      }
+    }
+  }
+}
+setInterval(scheduleCheck, 30e3);
+
+/* ---------- Calendar export (.ics) ---------- */
+function exportIcs(f){
+  const b = getB(f.id);
+  if(!b){ toast('Erst die Karte am Ort laden lassen'); return; }
+  const ut = d => d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + '00Z';
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Where is the Sun//DE', 'CALSCALE:GREGORIAN'];
+  const t0 = startOfDay(new Date()); let n = 0;
+  for(let i = 0; i < 7; i++){
+    const d = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + i);
+    for(const [a, e] of favIntervalsFor(f, d) || []){
+      if(e - a < 15) continue;
+      const s = atMin(d, a), en = atMin(d, e); n++;
+      lines.push('BEGIN:VEVENT', `UID:${f.id}-${dayKey(d)}-${a}@whereisthesun`, `DTSTAMP:${ut(new Date())}`, `DTSTART:${ut(s)}`, `DTEND:${ut(en)}`,
+        `SUMMARY:Sonne – ${f.name.replace(/[,;\\]/g, ' ')}`, `GEO:${f.lat.toFixed(6)};${f.lng.toFixed(6)}`,
+        'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:Sonne beginnt – ${f.name.replace(/[,;\\]/g, ' ')}`, `TRIGGER:-PT${settings.lead}M`, 'END:VALARM', 'END:VEVENT');
+    }
+  }
+  lines.push('END:VCALENDAR');
+  if(!n){ toast('In den nächsten 7 Tagen keine Sonnenphasen'); return; }
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'Sonne ' + f.name.replace(/[^\p{L}\p{N} _-]/gu, '') + '.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(n + ' Sonnenphasen für 7 Tage exportiert');
+}
+
+/* ---------- Layout helpers ---------- */
+function measurePanel(){ document.documentElement.style.setProperty('--ph', ($('panel').offsetHeight + 6) + 'px'); }
+new ResizeObserver(measurePanel).observe($('panel'));
+
+/* ---------- Map events ---------- */
+map.on('style.load', () => { setupLayers(); });
+map.once('load', () => setTimeout(() => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 50));
+map.on('click', e => {
+  if(map.getZoom() < 14){ map.flyTo({ center: e.lngLat, zoom: 16.5 }); }
+  selectPoint(e.lngLat.lng, e.lngLat.lat, null, null);
+});
+let viewT;
+map.on('moveend', () => {
+  clearTimeout(viewT);
+  viewT = setTimeout(() => { const c = map.getCenter(); LS.set('wits.view.v1', { c: [c.lng, c.lat], z: map.getZoom(), p: map.getPitch(), b: map.getBearing() }); }, 800);
+  updateTimeUI(); updateWxChip();
+});
+let needsCollect = true;
+map.on('moveend', () => { needsCollect = true; });
+map.on('sourcedata', e => { if(e.sourceId === srcName && e.tile) needsCollect = true; });
+map.on('style.load', () => { needsCollect = true; });
+map.on('idle', () => {
+  if(!needsCollect) return; // our own canvas repaint also ends in 'idle'
+  needsCollect = false;
+  collectView(); drawShadows();
+  // refresh building sets of the selected point and nearby favourites
+  let changed = false;
+  if(sel && map.getZoom() >= 14 && map.getBounds().contains([sel.lng, sel.lat])){
+    const before = sel.b ? sel.b.length : -1; tryCaptureSel(true); if((sel.b ? sel.b.length : -1) !== before) changed = true;
+  }
+  if(map.getZoom() >= 14){
+    const bnd = map.getBounds();
+    for(const f of favs){
+      if(!bnd.contains([f.lng, f.lat])) continue;
+      const nb = captureBuildings(f.lng, f.lat); const old = getB(f.id);
+      if(nb && (!old || nb.length > old.length)){ setB(f.id, nb); clearIv(f.id); changed = true; }
+    }
+  }
+  if(changed){ updateMarkerColors(); renderFavsDots(); renderSheet(); }
+});
+map.on('error', e => { if(e && e.error && /Failed to fetch|NetworkError/i.test(String(e.error.message))) toast('Karte lädt nicht – Internetverbindung prüfen'); });
+
+/* ---------- Start ---------- */
+applyUiTheme();
+renderFavs(); renderFavMarkers();
+updateMarkerColors();
+updateTimeUI(); updateWxChip(); measurePanel();
+scheduleCheck();
+}
+</script>
+</body>
+</html>
