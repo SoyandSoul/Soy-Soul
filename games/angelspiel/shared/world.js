@@ -5,7 +5,9 @@ import * as THREE from 'three';
 /* ------------------------------------------------------------------ */
 /* Datenmodell                                                         */
 /* ------------------------------------------------------------------ */
-export const G = { LAWN: 0, MEADOW: 1, PATH: 2, SAND: 3, THICKET: 4, FOREST: 5, PINES: 6 };
+export const G = { LAWN: 0, MEADOW: 1, PATH: 2, SAND: 3, THICKET: 4, FOREST: 5, PINES: 6, GRAVEL: 7, BEES: 8 };
+export const BLOCKING = new Set([4, 5, 6]);
+export const GRASSY = new Set([0, 1, 8]);
 export const GROUND = [
   { id: 0, key: 'lawn',    name: 'Rasen',     color: '#5c9a45', walk: true },
   { id: 1, key: 'meadow',  name: 'Wiese',     color: '#78a94a', walk: true },
@@ -13,7 +15,9 @@ export const GROUND = [
   { id: 3, key: 'sand',    name: 'Strand',    color: '#d8c38c', walk: true },
   { id: 4, key: 'thicket', name: 'Gestrüpp',  color: '#3e6b35', walk: false },
   { id: 5, key: 'forest',  name: 'Laubwald',  color: '#355e2f', walk: false },
-  { id: 6, key: 'pines',   name: 'Nadelwald', color: '#2d5131', walk: false }
+  { id: 6, key: 'pines',   name: 'Nadelwald', color: '#2d5131', walk: false },
+  { id: 7, key: 'gravel',  name: 'Kies',      color: '#a39e92', walk: true },
+  { id: 8, key: 'bees',    name: 'Bienenwiese', color: '#84ad4c', walk: true }
 ];
 export const DECO = { REEDS: 1, LILIES: 2 };
 export const MARGIN = 9;          // Wald-Rand außerhalb der Map, nicht editierbar
@@ -44,9 +48,10 @@ export const LOOK_STEPS = {
   outline: [0, 0.2, 0.35, 0.45, 0.55, 0.6, 0.7, 0.75, 0.8, 0.9, 1]
 };
 export const LOOK_NAMES = ['Scharf', 'Sehr detailliert', 'Detailliert', 'Fein', 'Ausgewogen', 'Ausgewogen', 'Retro', 'Retro', 'Grob', 'Sehr pixelig', '8-Bit'];
-export function lookFromGrade(t, deco = 1) {
+export const TILE_NAMES = ['', '1 m', '50 cm', '33 cm', '25 cm', '20 cm'];
+export function lookFromGrade(t, deco = 1, tile = 3) {
   t = Math.max(0, Math.min(10, Math.round(t)));
-  return { grade: t, pixel: LOOK_STEPS.pixel[t], colors: LOOK_STEPS.colors[t], bands: LOOK_STEPS.bands[t], outline: LOOK_STEPS.outline[t], deco };
+  return { grade: t, pixel: LOOK_STEPS.pixel[t], colors: LOOK_STEPS.colors[t], bands: LOOK_STEPS.bands[t], outline: LOOK_STEPS.outline[t], deco, tile };
 }
 export const DEFAULT_LOOK = lookFromGrade(4);
 export function normalizeLook(l) {
@@ -113,7 +118,14 @@ export function createStarterMap() {
   // kleiner Strand und Weg
   for (let z = 15; z < 25; z++) for (let x = 25; x < 36; x++) { const i = z * W + x, dx = (x - 30.5) / 4.6, dz = (z - 20) / 3.2; if (dx * dx + dz * dz + (vnoise(x * 0.5, z * 0.5, m.seed + 11) - 0.5) * 0.6 < 1 && (!m.water[i] || dist[i] <= 2)) m.ground[i] = G.SAND; }
   for (let t = 0; t < 1; t += 0.02) { const x = Math.round(20 + 4 * t), z = Math.round(14 + 6 * t + Math.sin(t * 5)); m.ground[z * W + x] = G.PATH; m.ground[z * W + x + 1] = G.PATH; }
+  for (let z = 30; z < 40; z++) for (let x = 30; x < 40; x++) { const i = z * W + x, dx = (x - 35) / 4.5, dz = (z - 35.5) / 3.5; if (!m.water[i] && m.ground[i] <= G.MEADOW && dx * dx + dz * dz + (vnoise(x * 0.5, z * 0.5, m.seed + 13) - 0.5) * 0.7 < 1) m.ground[i] = G.BEES; }
+  for (let z = 11; z < 18; z++) for (let x = 16; x < 25; x++) { const i = z * W + x, dx = (x - 20.5) / 4.2, dz = (z - 14.5) / 3.2; if (m.ground[i] !== G.PATH && dx * dx + dz * dz + (vnoise(x * 0.6, z * 0.6, m.seed + 17) - 0.5) * 0.6 < 1) m.ground[i] = G.GRAVEL; }
   m.objects.push(
+    { t: 'raspberry', x: 12.6, z: 22.4, r: 0.4, s: 1 }, { t: 'raspberry', x: 13.6, z: 24.2, r: 2, s: 0.9 },
+    { t: 'blueberry', x: 35.6, z: 15.2, r: 1, s: 1 }, { t: 'blueberry', x: 36.8, z: 16.4, r: 3, s: 0.85 }, { t: 'blueberry', x: 34.6, z: 16.8, r: 5, s: 0.9 },
+    { t: 'mushrooms', x: 14.8, z: 18.2, r: 0.3, s: 1 }, { t: 'fern', x: 13.4, z: 19.6, r: 1.2, s: 1.1 }, { t: 'fern', x: 33.2, z: 12.6, r: 2.2, s: 1 },
+    { t: 'lavender', x: 25.6, z: 12.6, r: 0, s: 1 }, { t: 'lavender', x: 26.6, z: 13.4, r: 1, s: 0.9 },
+    { t: 'sunflower', x: 37.2, z: 32.4, r: 3.4, s: 1 }, { t: 'sunflower', x: 38.2, z: 33.6, r: 3.1, s: 0.9 },
     { t: 'tent', x: 19.5, z: 13.2, r: 0.25, s: 1 },
     { t: 'campfire', x: 23.5, z: 15.5, r: 0, s: 1 },
     { t: 'chair', x: 22.2, z: 16.6, r: -0.9, s: 1 },
@@ -256,6 +268,9 @@ function buildDecoModels() {
     part(Cyl(0.035, 0.035, 0.05, 5), '#f5d04a', [0, 0.22, 0])
   ]);
   M.pebble = merge([part(Dode(0.2), '#8a8b82', [0, 0.06, 0], [0.3, 0.2, 0], [1, 0.55, 0.85])]);
+  M.gravel = merge([part(Dode(0.09), '#ffffff', [0, 0.02, 0], [0.3, 0.2, 0], [1, 0.6, 0.85]), part(Dode(0.07), '#e8e8e8', [0.16, 0.02, 0.1], [0.8, 1, 0], [1, 0.6, 1]), part(Dode(0.06), '#f4f4f4', [-0.12, 0.02, 0.14], [0.1, 0.4, 0.6], [1, 0.7, 1])]);
+  M.stem = merge([part(Cyl(0.014, 0.014, 0.52, 3), '#5f9a42', [0, 0.26, 0]), part(Cone(0.04, 0.16, 3), '#6aa548', [0.05, 0.12, 0], [0, 0, -0.7])]);
+  M.bloom = merge([part(Cyl(0.16, 0.07, 0.06, 6), '#ffffff', [0, 0.53, 0]), part(Cyl(0.055, 0.055, 0.07, 5), '#ffe9a0', [0, 0.57, 0])]);
   return M;
 }
 
@@ -268,6 +283,12 @@ export const OBJECTS = {
   rock:     { name: 'Felsen',        group: 'ground', radius: 0.55, natural: true },
   stump:    { name: 'Baumstumpf',    group: 'ground', radius: 0.35, natural: true },
   log:      { name: 'Baumstamm',     group: 'ground', radius: 0.55, natural: true },
+  raspberry:{ name: 'Himbeerstrauch', group: 'plants', radius: 0.5, natural: true },
+  blueberry:{ name: 'Blaubeerbusch', group: 'plants', radius: 0.4, natural: true },
+  lavender: { name: 'Lavendel',      group: 'plants', radius: 0.3, natural: true },
+  fern:     { name: 'Farn',          group: 'plants', radius: 0,   natural: true },
+  mushrooms:{ name: 'Pilze',         group: 'plants', radius: 0,   natural: true },
+  sunflower:{ name: 'Sonnenblume',   group: 'plants', radius: 0.2, natural: true },
   // Wasser-Objekte
   dock:     { name: 'Steg',          group: 'water', radius: 0, onWater: 'any' },
   boat:     { name: 'Ruderboot',     group: 'water', radius: 0, onWater: true },
@@ -291,6 +312,46 @@ function propGeometry(t, o) {
     case 'oak': case 'pine': case 'bush': g = null; break; // nutzt Deko-Geometrie
     case 'rock': g = merge([part(Dode(0.55), '#7f817a', [0, 0.18, 0], [0.4, 0.2, 0.1], [1, 0.62, 0.9]), part(Dode(0.3), '#8f9189', [0.42, 0.1, 0.2], [0.2, 1, 0], [1, 0.6, 1])]); break;
     case 'waterrock': g = merge([part(Dode(0.6), '#6f736c', [0, -0.05, 0], [0.4, 0.2, 0.1], [1, 0.7, 0.9]), part(Dode(0.3), '#7d8079', [0.45, -0.1, 0.25], [0.2, 1, 0], [1, 0.7, 1])]); break;
+    case 'raspberry': {
+      const ps = [part(Ico(0.5), '#3c7a33', [0, 0.45, 0], [0.2, 0, 0.3], [1, 0.9, 1]), part(Ico(0.38), '#47893a', [0.32, 0.35, 0.18], [0.5, 0.2, 0]), part(Ico(0.36), '#336b2c', [-0.3, 0.32, -0.16], [0.1, 0.9, 0])];
+      for (let i = 0; i < 16; i++) { const a = hash(i, 1, 2, 9) * 6.28, e = 0.2 + hash(i, 2, 2, 9) * 1.1, r = 0.5; ps.push(part(Oct(0.055), i % 5 ? '#d8344a' : '#f06a7a', [Math.cos(a) * Math.cos(e) * r, 0.42 + Math.sin(e) * r * 0.85, Math.sin(a) * Math.cos(e) * r])); }
+      g = merge(ps); break;
+    }
+    case 'blueberry': {
+      const ps = [part(Ico(0.34), '#4a7d3a', [0, 0.24, 0], [0.2, 0, 0.3], [1.2, 0.7, 1.1]), part(Ico(0.26), '#567f3c', [0.28, 0.2, 0.1], [0.5, 0.2, 0], [1, 0.7, 1]), part(Ico(0.25), '#3f6f32', [-0.24, 0.18, -0.12], [0.1, 0.9, 0], [1, 0.7, 1])];
+      for (let i = 0; i < 14; i++) { const a = hash(i, 3, 2, 9) * 6.28, e = 0.15 + hash(i, 4, 2, 9) * 1.0, r = 0.38; ps.push(part(Dode(0.045), i % 4 ? '#3b4fb0' : '#6d7fd6', [Math.cos(a) * Math.cos(e) * r * 1.1, 0.2 + Math.sin(e) * r * 0.6, Math.sin(a) * Math.cos(e) * r])); }
+      g = merge(ps); break;
+    }
+    case 'lavender': {
+      const ps = [];
+      for (let i = 0; i < 11; i++) { const a = i / 11 * 6.28 + hash(i, 5, 2, 9), d = 0.05 + hash(i, 6, 2, 9) * 0.18, tl = (hash(i, 7, 2, 9) - 0.5) * 0.5, h = 0.45 + hash(i, 8, 2, 9) * 0.2;
+        const x = Math.cos(a) * d, z = Math.sin(a) * d;
+        ps.push(part(Cyl(0.012, 0.012, h, 3), '#6f8f5a', [x, h / 2, z], [Math.sin(a) * 0.25, 0, Math.cos(a) * 0.25 + tl]));
+        ps.push(part(Cyl(0.035, 0.03, 0.16, 4), i % 3 ? '#9a6fd8' : '#b892ee', [x + Math.cos(a) * h * 0.24, h + 0.04, z + Math.sin(a) * h * 0.24])); }
+      ps.push(part(Ico(0.18), '#6d8f5e', [0, 0.08, 0], [0, 0, 0], [1.3, 0.5, 1.3]));
+      g = merge(ps); break;
+    }
+    case 'fern': {
+      const ps = [];
+      for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; ps.push(part(Cone(0.09, 0.75, 3), i % 2 ? '#4f9a3f' : '#5aa848', [Math.cos(a) * 0.28, 0.22, Math.sin(a) * 0.28], [0, -a, 0], [1.6, 1, 0.35]).applyMatrix4(new THREE.Matrix4())); }
+      g = merge(ps.map((q, i) => { const a = i / 7 * 6.28; const m4 = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), 0.9); const t = new THREE.Matrix4().makeTranslation(Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12); q.applyMatrix4(new THREE.Matrix4().makeTranslation(-Math.cos(a) * 0.28, -0.22, -Math.sin(a) * 0.28)); q.applyMatrix4(m4); q.applyMatrix4(new THREE.Matrix4().makeTranslation(Math.cos(a) * 0.28, 0.12, Math.sin(a) * 0.28)); return q; }));
+      break;
+    }
+    case 'mushrooms': {
+      const ps = [];
+      [[0, 0, 1], [0.22, 0.12, 0.7], [-0.16, 0.18, 0.55]].forEach(([x, z, k], i) => {
+        ps.push(part(Cyl(0.035 * k, 0.045 * k, 0.2 * k, 5), '#f1ead8', [x, 0.1 * k, z]));
+        ps.push(part(new THREE.SphereGeometry(0.13 * k, 7, 3, 0, 6.29, 0, 1.4), '#d8382c', [x, 0.18 * k, z]));
+        for (let j = 0; j < 4; j++) { const a = j * 1.7 + i; ps.push(part(Box(0.035 * k, 0.02 * k, 0.035 * k), '#ffffff', [x + Math.cos(a) * 0.08 * k, 0.27 * k + (j === 0 ? 0.02 * k : 0), z + Math.sin(a) * 0.08 * k])); }
+      });
+      g = merge(ps); break;
+    }
+    case 'sunflower': {
+      const ps = [part(Cyl(0.03, 0.04, 1.5, 5), '#4f8a36', [0, 0.75, 0]), part(Cone(0.12, 0.35, 3), '#5a9a40', [0.12, 0.6, 0], [0, 0, -1.0], [1, 1, 0.3]), part(Cone(0.12, 0.35, 3), '#5a9a40', [-0.12, 0.9, 0], [0, 0, 1.0], [1, 1, 0.3])];
+      ps.push(part(Cyl(0.26, 0.26, 0.04, 10), '#f5c21b', [0, 1.55, 0.06], [Math.PI / 2 - 0.35, 0, 0]));
+      ps.push(part(Cyl(0.13, 0.13, 0.06, 8), '#5a3a1a', [0, 1.56, 0.09], [Math.PI / 2 - 0.35, 0, 0]));
+      g = merge(ps); break;
+    }
     case 'stump': g = merge([part(Cyl(0.26, 0.32, 0.38, 7), '#6a472c', [0, 0.19, 0]), part(Cyl(0.24, 0.24, 0.02, 7), '#c49a68', [0, 0.39, 0])]); break;
     case 'log': g = merge([part(Cyl(0.19, 0.19, 1.7, 7), '#6a472c', [0, 0.19, 0], [0, 0, Math.PI / 2]), part(Cyl(0.17, 0.17, 0.02, 7), '#c49a68', [0.86, 0.19, 0], [0, 0, Math.PI / 2]), part(Cyl(0.17, 0.17, 0.02, 7), '#c49a68', [-0.86, 0.19, 0], [0, 0, Math.PI / 2])]); break;
     case 'dock': {
@@ -439,7 +500,7 @@ export class PixelPass {
 export class World {
   constructor(scene) {
     this.scene = scene; this.time = 0; this.uTime = { value: 0 }; this.uWind = { value: 1 };
-    this.grad = toonGradient(); this.decoDensity = 1;
+    this.grad = toonGradient(); this.decoDensity = 1; this.tile = 3;
     this.matTerrain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad });
     this.matProp = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad });
     this.matSway = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad, side: THREE.DoubleSide });
@@ -476,7 +537,7 @@ export class World {
     this.water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), makeWaterMaterial());
     this.water.rotation.x = -Math.PI / 2; this.water.renderOrder = 2; scene.add(this.water);
 
-    this._initRain(); this._initFlies();
+    this._initRain(); this._initFlies(); this._initBees();
   }
 
   /* ---------- Verdeckung: Objekte zwischen Kamera und Spieler werden gerastert ausgeblendet ---------- */
@@ -503,6 +564,7 @@ export class World {
 
   /* ---------- Look ---------- */
   setBands(n) { fillGradient(this.grad.image.data, n); this.grad.needsUpdate = true; }
+  setTile(n) { if (n === this.tile) return false; this.tile = n; if (this.map) this.rebuildTerrain(); return true; }
   setDecoDensity(d) { if (d === this.decoDensity) return false; this.decoDensity = d; if (this.map) this.rebuildDeco(); return true; }
 
   /* ---------- Map laden & bauen ---------- */
@@ -525,7 +587,8 @@ export class World {
     let h = 0.2 + vnoise(x * 0.17, z * 0.17, s + 2) * 0.16;
     if (g === G.SAND) h = 0.1 + vnoise(x * 0.3, z * 0.3, s) * 0.05;
     if (g === G.PATH) h -= 0.04;
-    if (g >= G.THICKET) h += 0.1 + vnoise(x * 0.25, z * 0.25, s + 4) * 0.25;
+    if (g === G.GRAVEL) h -= 0.03;
+    if (BLOCKING.has(g)) h += 0.1 + vnoise(x * 0.25, z * 0.25, s + 4) * 0.25;
     return h;
   }
 
@@ -547,7 +610,7 @@ export class World {
     }
 
     // feines, sichtbares Netz: Unterzellen mit weichen Übergängen
-    const SUB = m.w * m.h > 4096 ? 2 : 3, st = 1 / SUB, GW = W * SUB, GH = H * SUB, vw = GW + 1;
+    const SUB = Math.max(1, Math.min(this.tile || 3, Math.floor(Math.sqrt(170000 / (W * H))))), st = 1 / SUB, GW = W * SUB, GH = H * SUB, vw = GW + 1;
     const vh = new Float32Array(vw * (GH + 1));
     for (let gz = 0; gz <= GH; gz++) for (let gx = 0; gx <= GW; gx++) vh[gz * vw + gx] = this.heightAt(gx * st - M, gz * st - M);
     const pos = new Float32Array(GW * GH * 18), col = new Float32Array(GW * GH * 18);
@@ -568,8 +631,8 @@ export class World {
       const hm = (h00 + h10 + h01 + h11) / 4;
       c.copy(base[g]);
       if (hm < -0.03) c.lerp(g === G.SAND ? base[G.SAND] : mud, 0.75).lerp(deep, Math.min(1, Math.max(0, (-hm - 0.25) / 2.2)));
-      else if (hm < 0.13 && g <= G.MEADOW) c.lerp(shore, 0.5 * (1 - hm / 0.13));
-      const v = 1 + (hash(gx, gz, 7, sd) - 0.5) * 0.06 + (vnoise(wx * 0.35, wz * 0.35, sd + 30) - 0.5) * 0.08;
+      else if (hm < 0.13 && GRASSY.has(g)) c.lerp(shore, 0.5 * (1 - hm / 0.13));
+      const v = 1 + (hash(gx, gz, 7, sd) - 0.5) * (SUB === 1 ? 0.09 : 0.06) + (vnoise(wx * 0.35, wz * 0.35, sd + 30) - 0.5) * 0.08;
       const X0 = x0, X1 = x0 + st, Z0 = z0, Z1 = z0 + st;
       const tris = ((gx + gz) & 1)
         ? [X0, h00, Z0, X0, h01, Z1, X1, h10, Z0, X1, h10, Z0, X0, h01, Z1, X1, h11, Z1]
@@ -616,9 +679,10 @@ export class World {
   }
 
   rebuildDeco() {
-    const m = this.map, M = MARGIN, s = m.seed, lists = { pine: [], oak: [], bush: [], tuft: [], flower: [], reeds: [], lily: [], lotus: [], pebble: [] };
+    const m = this.map, M = MARGIN, s = m.seed, lists = { pine: [], oak: [], bush: [], tuft: [], flower: [], reeds: [], lily: [], lotus: [], pebble: [], gravel: [], stem: [], bloom: [] };
     const add = (k, x, z, y, rot, sc, col) => lists[k].push([x, y, z, rot, sc, col]);
     const FL = ['#e86fb0', '#b680e6', '#f4f1ea', '#f5d04a', '#ff8f62'];
+    const BEE = ['#e8402e', '#e8402e', '#4f7de0', '#f4f1ea', '#f4f1ea', '#f5c542', '#b680e6', '#ff8f62', '#e86fb0'];
     for (let cz = -M; cz < m.h + M; cz++) for (let cx = -M; cx < m.w + M; cx++) {
       const g = this.groundAt(cx, cz), wet = this.waterAt(cx, cz), dc = this.decoAt(cx, cz);
       const r = k => hash(cx, cz, k, s);
@@ -639,6 +703,8 @@ export class World {
         case G.LAWN: if (r(1) < 0.35) tufts(1, 100); if (r(2) < 0.05 * D) { const x = cx + r(3), z = cz + r(4); add('flower', x, z, hy(x, z), 0, 1, FL[(r(5) * 5) | 0]); } break;
         case G.MEADOW: tufts(4, 100); { const n = r(2) < 0.35 * D ? 1 + (r(6) < 0.4 * D ? 1 : 0) : 0; for (let i = 0; i < n; i++) { const x = cx + r(3 + i), z = cz + r(8 + i); add('flower', x, z, hy(x, z), 0, 0.9 + r(9) * 0.4, FL[(r(5 + i) * 5) | 0]); } } break;
         case G.PATH: if (r(1) < 0.08) { const x = cx + r(2), z = cz + r(3); add('pebble', x, z, hy(x, z), r(4) * 6, 0.8 + r(5)); } break;
+        case G.GRAVEL: { const n = dn(5, 200); for (let i = 0; i < n; i++) { const x = cx + r(210 + i), z = cz + r(220 + i), v = 0.42 + r(230 + i) * 0.38; add('gravel', x, z, hy(x, z), r(240 + i) * 6.28, 0.5 + r(250 + i) * 0.6, [v, v * 0.97, v * 0.9]); } if (r(1) < 0.1) { const x = cx + r(2), z = cz + r(3); add('pebble', x, z, hy(x, z), r(4) * 6, 0.7 + r(5) * 0.6); } break; }
+        case G.BEES: { tufts(3, 100); const n = dn(7, 300); for (let i = 0; i < n; i++) { const x = cx + r(310 + i), z = cz + r(320 + i), y = hy(x, z), sc = 0.85 + r(330 + i) * 0.65, rot = r(340 + i) * 6.28; add('stem', x, z, y, rot, sc); add('bloom', x, z, y, rot, sc, BEE[(r(350 + i) * BEE.length) | 0]); } break; }
         case G.SAND: if (r(1) < 0.05) { const x = cx + r(2), z = cz + r(3); add('pebble', x, z, hy(x, z), r(4) * 6, 0.6 + r(5) * 0.6); } break;
         case G.THICKET: {
           const n = 1 + (r(1) < 0.5 ? 1 : 0);
@@ -658,11 +724,11 @@ export class World {
     const col = new THREE.Color(), tint = new THREE.Color();
     for (const k of Object.keys(lists)) {
       const L = lists[k], shadow = k === 'pine' || k === 'oak' || k === 'bush' || k === 'reeds';
-      const im = this._ensureInst(k, L.length, k === 'lily' || k === 'pebble' || k === 'lotus' ? this.matProp : this.matSway, shadow);
+      const im = this._ensureInst(k, L.length, k === 'lily' || k === 'pebble' || k === 'lotus' || k === 'gravel' ? this.matProp : this.matSway, shadow);
       for (let i = 0; i < L.length; i++) {
         const [x, y, z, rot, sc, cc] = L[i];
         _q.setFromAxisAngle(_v.set(0, 1, 0), rot); _m.compose(_v.set(x, y, z), _q, _s.set(sc, sc, sc)); im.setMatrixAt(i, _m);
-        if (cc) col.set(cc); else { const v = 0.9 + hash(i, L.length, 9, s) * 0.2; col.setRGB(v, v, v); if (k === 'oak' || k === 'bush') col.multiply(tint.setHSL(0.25 + hash(i, 3, 4, s) * 0.06, 0.5, 0.5).lerp(new THREE.Color(1, 1, 1), 0.8)); }
+        if (Array.isArray(cc)) col.setRGB(cc[0], cc[1], cc[2]); else if (cc) col.set(cc); else { const v = 0.9 + hash(i, L.length, 9, s) * 0.2; col.setRGB(v, v, v); if (k === 'oak' || k === 'bush') col.multiply(tint.setHSL(0.25 + hash(i, 3, 4, s) * 0.06, 0.5, 0.5).lerp(new THREE.Color(1, 1, 1), 0.8)); }
         im.setColorAt(i, col);
       }
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -745,7 +811,7 @@ export class World {
     u.uLight.value.setRGB(Math.min(lt.r, 1.25), Math.min(lt.g, 1.25), Math.min(lt.b, 1.25));
     u.uSpark.value.set(L.sun).multiplyScalar(key === 'night' ? 0.6 : 1);
     this.uWind.value = L.rain ? 2.2 : key === 'overcast' ? 1.4 : 1;
-    this.rain.visible = L.rain > 0; this.flies.visible = L.flies > 0;
+    this.rain.visible = L.rain > 0; this.flies.visible = L.flies > 0; this.beeLight = !L.rain && key !== 'night';
     this._applyFire();
   }
   _applyFire() { for (const f of this.fireLights) f.l.intensity = f.base * this.light.fire; }
@@ -765,9 +831,23 @@ export class World {
     this.flies.frustumCulled = false; this.flies.visible = false; this.scene.add(this.flies);
     this._fliesPlaced = false;
   }
+  _initBees() {
+    const N = 40, pos = new Float32Array(N * 3), col = new Float32Array(N * 3); this.beeData = [];
+    for (let i = 0; i < N; i++) { this.beeData.push({ x: 0, z: 0, ph: Math.random() * 100, sp: 1.5 + Math.random() }); col[i * 3] = 1; col[i * 3 + 1] = 0.82; col[i * 3 + 2] = 0.2; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.bees = new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, fog: false }));
+    this.bees.frustumCulled = false; this.bees.visible = false; this.scene.add(this.bees);
+  }
+  placeBees() {
+    const m = this.map, spots = [];
+    for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) if (!m.water[z * m.w + x] && m.ground[z * m.w + x] === G.BEES) spots.push([x, z]);
+    this.beeSpots = spots.length;
+    for (const b of this.beeData) { const s = spots[(Math.random() * spots.length) | 0] || [0, 0]; b.x = s[0] + Math.random(); b.z = s[1] + Math.random(); }
+    this._beesPlaced = true;
+  }
   placeFlies() {
     const m = this.map, spots = [];
-    for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) { const g = m.ground[z * m.w + x]; if (!m.water[z * m.w + x] && (g === G.MEADOW || g === G.THICKET || (m.deco[z * m.w + x] & DECO.REEDS))) spots.push([x, z]); }
+    for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) { const g = m.ground[z * m.w + x]; if (!m.water[z * m.w + x] && (g === G.MEADOW || g === G.BEES || g === G.THICKET || (m.deco[z * m.w + x] & DECO.REEDS))) spots.push([x, z]); }
     if (!spots.length) for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) if (!m.water[z * m.w + x]) spots.push([x, z]);
     for (const f of this.flyData) { const s = spots[(Math.random() * spots.length) | 0] || [m.w / 2, m.h / 2]; f.x = s[0] + Math.random(); f.z = s[1] + Math.random(); }
     this._fliesPlaced = true;
@@ -790,6 +870,16 @@ export class World {
       }
       p.needsUpdate = true;
     }
+    if (this.beeLight) {
+      if (!this._beesPlaced) this.placeBees();
+      this.bees.visible = this.beeSpots > 0;
+      if (this.bees.visible) {
+        const p = this.bees.geometry.attributes.position.array;
+        for (let i = 0; i < this.beeData.length; i++) { const b = this.beeData[i], ph = b.ph + t * b.sp;
+          p[i * 3] = b.x + Math.sin(ph * 1.3) * 0.7 + Math.sin(ph * 4.1) * 0.08; p[i * 3 + 1] = this.heightAt(b.x, b.z) + 0.55 + Math.sin(ph * 2.7) * 0.15; p[i * 3 + 2] = b.z + Math.cos(ph * 0.9) * 0.7 + Math.cos(ph * 5.3) * 0.08; }
+        this.bees.geometry.attributes.position.needsUpdate = true;
+      }
+    } else this.bees.visible = false;
     if (this.flies.visible) {
       if (!this._fliesPlaced) this.placeFlies();
       const p = this.flies.geometry.attributes.position.array, c = this.flies.geometry.attributes.color.array, k = this.light.flies;

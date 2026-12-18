@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
 import { World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, DOCK_Y, WATER_Y,
   createMap, createStarterMap, encodeMap, decodeMap, vnoise, hash, makeAngler,
-  lookFromGrade, normalizeLook, DEFAULT_LOOK, LOOK_NAMES } from '../shared/world.js';
+  lookFromGrade, normalizeLook, DEFAULT_LOOK, LOOK_NAMES, TILE_NAMES } from '../shared/world.js';
+import { Player, CAM_PRESETS, gameCamPos, cameraPanelHTML, bindCameraPanel } from '../shared/player.js';
 
-const VERSION = 'v0.3';
+const VERSION = 'v0.4';
 const STORE = 'angelspiel.editor.map', LOOK_STORE = 'angelspiel.look';
 const $ = id => document.getElementById(id);
 
@@ -28,7 +29,7 @@ controls.maxPolarAngle = 1.52; controls.minDistance = 3; controls.maxDistance = 
 let map, look = { ...DEFAULT_LOOK };
 try { const l = localStorage.getItem(LOOK_STORE); if (l) look = normalizeLook(JSON.parse(l)); } catch (e) { }
 const S = { tool: 'ground', brush: { ground: 'meadow', water: 'water', camp: 'tent', select: 'pick' }, size: 3, soft: true,
-  ghostRot: 0, ghostScale: 1, dockLen: 4, preview: false, testing: false, selected: null };
+  ghostRot: 0, ghostScale: 1, dockLen: 4, scatter: false, scatterDens: 0.5, preview: false, testing: false, selected: null };
 
 /* ------------------------------------------------------------------ */
 /* Werkzeuge & Pinsel                                                  */
@@ -41,6 +42,8 @@ const PAINT = {
   thicket:  { name: 'Gestrüpp',  tool: 'ground', icon: sw('#3e6b35', '<circle cx="11" cy="20" r="7" fill="#4f8a3f"/><circle cx="23" cy="17" r="8" fill="#5a9a46"/><circle cx="18" cy="26" r="6" fill="#447a37"/>') },
   forest:   { name: 'Laubwald',  tool: 'ground', icon: sw('#355e2f', '<rect x="15" y="20" width="4" height="9" fill="#5c3d26"/><circle cx="17" cy="14" r="9" fill="#5a973e"/>') },
   pines:    { name: 'Nadelwald', tool: 'ground', icon: sw('#2d5131', '<path d="M17 4l9 16H8z" fill="#3b7646"/><path d="M17 10l10 16H7z" fill="#2d5c39"/>') },
+  bees:     { name: 'Bienenwiese', tool: 'ground', icon: sw('#84ad4c', '<circle cx="9" cy="11" r="3" fill="#e8402e"/><circle cx="20" cy="9" r="3" fill="#4f7de0"/><circle cx="26" cy="19" r="3" fill="#f5c542"/><circle cx="13" cy="22" r="3" fill="#f4f1ea"/><circle cx="22" cy="27" r="3" fill="#b680e6"/><circle cx="28" cy="8" r="1.6" fill="#ffd23f"/>') },
+  gravel:   { name: 'Kies', tool: 'ground', icon: sw('#a39e92', '<circle cx="8" cy="9" r="2.5" fill="#d3cfc4"/><circle cx="20" cy="7" r="2" fill="#7f7b71"/><circle cx="26" cy="17" r="2.6" fill="#c4bfb3"/><circle cx="12" cy="20" r="2.2" fill="#8d897e"/><circle cx="21" cy="27" r="2.4" fill="#e0dcd2"/><circle cx="7" cy="28" r="1.8" fill="#77736a"/>') },
   water:    { name: 'Wasser',    tool: 'water', icon: sw('#3d8db0', '<path d="M4 14q4-3 8 0t8 0 8 0M4 22q4-3 8 0t8 0 8 0" stroke="#9fd6ee" stroke-width="2" fill="none"/>') },
   land:     { name: 'Land',      tool: 'water', icon: sw('#5c9a45', '<path d="M0 22q8-6 17 0t17 0V34H0z" fill="#3d8db0"/>') },
   sand:     { name: 'Strand',    tool: 'water', icon: sw('#d8c38c', '<path d="M0 24q8-5 17 0t17 0V34H0z" fill="#3d8db0"/>') },
@@ -64,10 +67,17 @@ const OBJ_ICON = {
   lantern: sw('#2e3440', '<rect x="12" y="10" width="10" height="15" rx="2" fill="#ffe08a"/><path d="M12 10h10M12 25h10M17 5v5" stroke="#555" stroke-width="2"/>'),
   cooler: sw('#2e3440', '<rect x="7" y="13" width="20" height="13" rx="2" fill="#3b7cc2"/><rect x="6" y="10" width="22" height="4" rx="1.5" fill="#f1f1ec"/>'),
   rodstand: sw('#2e3440', '<path d="M8 29 26 5" stroke="#ddd" stroke-width="2"/><path d="M12 29l5-10 5 10" stroke="#8a6440" stroke-width="2.2" fill="none"/>'),
+  raspberry: sw('#2e3440', '<circle cx="17" cy="18" r="11" fill="#3c7a33"/><circle cx="11" cy="14" r="2.4" fill="#d8344a"/><circle cx="21" cy="12" r="2.4" fill="#d8344a"/><circle cx="23" cy="21" r="2.4" fill="#d8344a"/><circle cx="14" cy="23" r="2.4" fill="#d8344a"/>'),
+  blueberry: sw('#2e3440', '<ellipse cx="17" cy="21" rx="12" ry="8" fill="#4a7d3a"/><circle cx="11" cy="19" r="2.4" fill="#3b4fb0"/><circle cx="18" cy="16" r="2.4" fill="#3b4fb0"/><circle cx="23" cy="22" r="2.4" fill="#6d7fd6"/><circle cx="15" cy="25" r="2.4" fill="#3b4fb0"/>'),
+  lavender: sw('#2e3440', '<path d="M10 30l3-18M17 30V8M24 30l-3-18" stroke="#6f8f5a" stroke-width="2"/><rect x="11" y="7" width="4" height="8" rx="2" fill="#9a6fd8"/><rect x="15" y="4" width="4" height="8" rx="2" fill="#b892ee"/><rect x="19" y="7" width="4" height="8" rx="2" fill="#9a6fd8"/>'),
+  fern: sw('#2e3440', '<path d="M17 29C10 22 6 16 5 9M17 29C24 22 28 16 29 9M17 29V6" stroke="#5aa848" stroke-width="4" stroke-linecap="round" fill="none"/>'),
+  mushrooms: sw('#2e3440', '<rect x="14" y="17" width="6" height="11" fill="#f1ead8"/><path d="M6 19a11 9 0 0 1 22 0z" fill="#d8382c"/><circle cx="12" cy="14" r="1.8" fill="#fff"/><circle cx="20" cy="12" r="1.8" fill="#fff"/><circle cx="24" cy="17" r="1.4" fill="#fff"/>'),
+  sunflower: sw('#2e3440', '<path d="M17 30V16" stroke="#4f8a36" stroke-width="2.4"/><circle cx="17" cy="12" r="8" fill="#f5c21b"/><circle cx="17" cy="12" r="4" fill="#5a3a1a"/>'),
   woodpile: sw('#2e3440', '<circle cx="11" cy="24" r="4.5" fill="#c49a68"/><circle cx="21" cy="24" r="4.5" fill="#c49a68"/><circle cx="16" cy="16" r="4.5" fill="#c49a68"/>')
 };
-const TOOL_OBJS = { ground: ['oak', 'pine', 'bush', 'rock', 'stump', 'log'], water: ['dock', 'boat', 'waterrock'], camp: ['tent', 'chair', 'campfire', 'lantern', 'cooler', 'rodstand', 'woodpile'] };
-const TOOL_PAINT = { ground: ['meadow', 'lawn', 'path', 'thicket', 'forest', 'pines'], water: ['water', 'land', 'sand', 'reeds', 'lilies', 'cleardeco'] };
+const PLANTS = ['raspberry', 'blueberry', 'lavender', 'fern', 'mushrooms', 'sunflower'];
+const TOOL_OBJS = { ground: ['oak', 'pine', 'bush', 'rock', 'stump', 'log', ...PLANTS], water: ['dock', 'boat', 'waterrock'], camp: ['tent', 'chair', 'campfire', 'lantern', 'cooler', 'rodstand', 'woodpile'] };
+const TOOL_PAINT = { ground: ['meadow', 'lawn', 'bees', 'path', 'gravel', 'thicket', 'forest', 'pines'], water: ['water', 'land', 'sand', 'reeds', 'lilies', 'cleardeco'] };
 const isPaint = b => !!PAINT[b];
 const isObj = b => !!OBJECTS[b];
 
@@ -76,11 +86,6 @@ const LIGHT_SW = {
   sunset: 'linear-gradient(180deg,#f7b26b,#e7745a 55%,#4b3c55)', night: 'linear-gradient(180deg,#0b1230,#1d2c5c 60%,#0f1b14)',
   overcast: 'linear-gradient(180deg,#b9c2c7,#9aa4a9 60%,#55644a)', rain: 'repeating-linear-gradient(105deg,rgba(255,255,255,.18) 0 1px,transparent 1px 7px),linear-gradient(180deg,#76828b,#5b666e 60%,#34402f)'
 };
-const CAM_PRESETS = [
-  ['3/4 schräg', { yaw: 30, pitch: 44, dist: 15, fov: 35 }], ['Top-down', { yaw: 0, pitch: 84, dist: 21, fov: 35 }],
-  ['Third Person', { yaw: 20, pitch: 20, dist: 7, fov: 50 }], ['Seitlich', { yaw: 0, pitch: 14, dist: 19, fov: 28 }],
-  ['Diorama', { yaw: 45, pitch: 36, dist: 62, fov: 12 }], ['Weit', { yaw: 30, pitch: 52, dist: 30, fov: 35 }]
-];
 
 /* ------------------------------------------------------------------ */
 /* Panel-Aufbau                                                        */
@@ -97,7 +102,10 @@ function renderPanel() {
   if (t === 'ground') {
     h = `<h2>Untergrund</h2><p class="lead">Mal Rasen, Wiese, Wege und Wald. Wald und Gestrüpp begrenzen den Spielbereich.</p>
       <h3>Magischer Pinsel</h3><div class="grid">${TOOL_PAINT.ground.map(k => tile(k, PAINT[k].name, PAINT[k].icon, b === k)).join('')}</div>${brushRows()}
-      <h3>Einzelne Objekte</h3><div class="grid">${TOOL_OBJS.ground.map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>`;
+      <h3>Bunte Pflanzen</h3><div class="grid">${PLANTS.map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>
+      <h3>Bäume & Steine</h3><div class="grid">${TOOL_OBJS.ground.filter(k => !PLANTS.includes(k)).map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>
+      ${OBJECTS[b]?.natural ? `<h3>Platzieren</h3><div class="btns"><button class="btn ${S.scatter ? '' : 'on'}" data-scatter="0">Einzeln</button><button class="btn ${S.scatter ? 'on' : ''}" data-scatter="1">Verstreuen</button></div>
+        ${S.scatter ? `<div class="row"><label for="bsize">Pinselgröße</label><input type="range" id="bsize" min="1" max="12" step="1" value="${S.size}"><output id="bsizeO">${S.size}</output></div><div class="row"><label for="sdens">Dichte</label><input type="range" id="sdens" min="10" max="100" step="10" value="${Math.round(S.scatterDens * 100)}"><output id="sdensO">${Math.round(S.scatterDens * 100)} %</output></div><p class="note">Mit gedrückter Maustaste über die Fläche ziehen. Drehung und Größe werden zufällig gewählt.</p>` : ''}` : ''}`;
   } else if (t === 'water') {
     h = `<h2>Wasser</h2><p class="lead">Mal ein Gewässer, die Tiefe und das Ufer entstehen automatisch. Danach Schilf, Seerosen und einen Steg setzen.</p>
       <h3>Magischer Pinsel</h3><div class="grid">${TOOL_PAINT.water.map(k => tile(k, PAINT[k].name, PAINT[k].icon, b === k)).join('')}</div>${brushRows()}
@@ -142,6 +150,8 @@ function renderPanel() {
       <div class="gends"><span>Detailliert</span><span>Sehr pixelig</span></div></div>
       <div class="chips">${[[0, 'Scharf'], [2, 'Detailliert'], [4, 'Ausgewogen'], [7, 'Retro'], [10, '8-Bit']].map(([v, n]) => `<button data-grade="${v}" aria-pressed="${g === v}">${n}</button>`).join('')}</div>
       <h3>Feinjustierung</h3>
+      ${fine('ltile', 'Kachelgröße', 1, 5, 1, L.tile || 3, TILE_NAMES[L.tile || 3])}
+      <p class="note" style="margin:0 0 8px">Die Kachelgröße bestimmt die Quadrate, aus denen Wiese, Wege und Ufer bestehen. Links grob, rechts fein und detailliert.</p>
       ${fine('lpix', 'Pixelgröße', 1, 8, 1, L.pixel, L.pixel)}
       ${fine('lcol', 'Farbstufen', 0, 64, 2, L.colors, L.colors ? L.colors : 'alle')}
       ${fine('lband', 'Lichtstufen', 2, 16, 1, L.bands, L.bands >= 16 ? 'weich' : L.bands)}
@@ -155,12 +165,14 @@ function renderPanel() {
 }
 
 panel.addEventListener('click', e => {
+  const sc = e.target.closest('[data-scatter]');
+  if (sc) { S.scatter = sc.dataset.scatter === '1'; renderPanel(); return; }
   const tb = e.target.closest('[data-b]');
   if (tb) { S.brush[S.tool] = tb.dataset.b; S.ghostRot = 0; S.ghostScale = 1; if (OBJECTS[tb.dataset.b]?.natural) randomizeGhost(); renderPanel(); return; }
   const lb = e.target.closest('[data-light]');
   if (lb) { pushUndo(); world.applyLight(lb.dataset.light); world._fliesPlaced = false; changed(); renderPanel(); return; }
   const gb = e.target.closest('[data-grade]');
-  if (gb) { setLook(lookFromGrade(+gb.dataset.grade, look.deco)); renderPanel(); return; }
+  if (gb) { setLook(lookFromGrade(+gb.dataset.grade, look.deco, look.tile)); renderPanel(); return; }
   const cb = e.target.closest('[data-cam]');
   if (cb) { map.camera = { ...CAM_PRESETS[+cb.dataset.cam][1] }; changed(); renderPanel(); if (!S.preview) setPreview(true); return; }
   const ab = e.target.closest('[data-act]');
@@ -175,11 +187,13 @@ panel.addEventListener('input', e => {
   const id = e.target.id, v = +e.target.value;
   if (id === 'bsize') { S.size = v; $('bsizeO').textContent = v; }
   if (id === 'soft') S.soft = e.target.checked;
+  if (id === 'sdens') { S.scatterDens = v / 100; $('sdensO').textContent = v + ' %'; }
   if (id === 'dlen') { S.dockLen = v; $('dlenO').textContent = v + ' m'; updateGhost(); }
   if (id === 'wtype') { map.waterType = e.target.value; changed(); }
   const cam = { cyaw: 'yaw', cpitch: 'pitch', cdist: 'dist', cfov: 'fov' }[id];
   if (cam) { map.camera[cam] = v; $(id + 'O').textContent = v + (cam === 'dist' ? ' m' : '°'); changedSoft(); }
-  if (id === 'lgrade') { setLook(lookFromGrade(v, look.deco)); syncLookPanel(); }
+  if (id === 'lgrade') { setLook(lookFromGrade(v, look.deco, look.tile)); syncLookPanel(); }
+  if (id === 'ltile') { setLook({ ...look, tile: v }); $('ltileO').textContent = TILE_NAMES[v]; }
   const fk = { lpix: 'pixel', lcol: 'colors', lband: 'bands', lout: 'outline', ldeco: 'deco' }[id];
   if (fk) { const nl = { ...look, grade: null }; nl[fk] = fk === 'outline' || fk === 'deco' ? v / 100 : v; setLook(nl); syncLookPanel(); }
 });
@@ -194,6 +208,7 @@ function updateHints() {
   else if (S.tool === 'look') h = '<b>Look einstellen</b> · Regler ziehen, bis es dir gefällt · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
   else if (S.tool === 'select') h = b === 'erase' ? '<b>Radierer</b> · Linke Maus löscht Objekte · <kbd>[</kbd> <kbd>]</kbd> Größe' : '<b>Klicken</b> auswählen · ziehen verschieben · <kbd>Q</kbd>/<kbd>E</kbd> drehen · <kbd>Entf</kbd> löschen';
   else if (isPaint(b)) h = `<b>${PAINT[b].name}</b> · Linke Maus malen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen`;
+  else if (isObj(b) && S.scatter && OBJECTS[b].natural) h = `<b>${OBJECTS[b].name} verstreuen</b> · Linke Maus ziehen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße`;
   else if (isObj(b)) h = `<b>${OBJECTS[b].name}</b> · Klicken platzieren · <kbd>Q</kbd>/<kbd>E</kbd> drehen` + (b === 'dock' ? ' · <kbd>+</kbd>/<kbd>−</kbd> Länge' : ' · <kbd>+</kbd>/<kbd>−</kbd> Größe');
   $('hints').innerHTML = h;
 }
@@ -217,6 +232,7 @@ function changedSoft() { save(); }
 
 function applyLook() {
   pix.px = look.pixel; pix.outline = look.outline; pix.levels = look.colors; world.setBands(look.bands);
+  if (map) world.setTile(look.tile || 3); else world.tile = look.tile || 3;
   if (map) world.setDecoDensity(look.deco); else world.decoDensity = look.deco;
   resize();
 }
@@ -236,7 +252,7 @@ function syncLookPanel() {
 }
 
 function loadMap(m, frame = true) {
-  map = m; select(null); world.decoDensity = look.deco; world.setMap(map); world._fliesPlaced = false; applyLook();
+  map = m; select(null); world.decoDensity = look.deco; world.tile = look.tile || 3; world.setMap(map); world._fliesPlaced = false; applyLook();
   $('mapName').value = map.name; $('mapLevel').value = map.level;
   if (frame) frameCamera();
 }
@@ -342,10 +358,10 @@ function nearLand(x, z, r) { for (let dz = -r; dz <= r; dz++) for (let dx = -r; 
 function paintCell(x, z, b) {
   const i = z * map.w + x;
   switch (b) {
-    case 'lawn': case 'meadow': case 'path': case 'thicket': case 'forest': case 'pines':
-      if (map.water[i]) return; map.ground[i] = G[{ lawn: 'LAWN', meadow: 'MEADOW', path: 'PATH', thicket: 'THICKET', forest: 'FOREST', pines: 'PINES' }[b]];
-      if (b === 'path') map.deco[i] &= ~DECO.REEDS; break;
-    case 'water': map.water[i] = 1; if (map.ground[i] >= G.THICKET || map.ground[i] === G.PATH) map.ground[i] = G.LAWN; break;
+    case 'lawn': case 'meadow': case 'path': case 'thicket': case 'forest': case 'pines': case 'bees': case 'gravel':
+      if (map.water[i]) return; map.ground[i] = G[{ lawn: 'LAWN', meadow: 'MEADOW', path: 'PATH', thicket: 'THICKET', forest: 'FOREST', pines: 'PINES', bees: 'BEES', gravel: 'GRAVEL' }[b]];
+      if (b === 'path' || b === 'gravel') map.deco[i] &= ~DECO.REEDS; break;
+    case 'water': map.water[i] = 1; if (map.ground[i] !== G.LAWN && map.ground[i] !== G.SAND && map.ground[i] !== G.MEADOW) map.ground[i] = G.LAWN; break;
     case 'land': map.water[i] = 0; map.deco[i] &= ~DECO.LILIES; break;
     case 'sand': map.ground[i] = G.SAND; map.deco[i] &= ~DECO.REEDS; break;
     case 'reeds': if (map.water[i] ? nearLand(x, z, 2) : world.nearWaterCell(x, z)) map.deco[i] |= DECO.REEDS; break;
@@ -364,7 +380,7 @@ function rebuildWorld(final) {
   const t0 = performance.now();
   world.rebuildTerrain(); world.rebuildDeco();
   for (const g of world.propGroup.children) world.placeProp(g, g.userData.prop);
-  if (final) world._fliesPlaced = false;
+  if (final) { world._fliesPlaced = false; world._beesPlaced = false; }
   lastRebuild = performance.now(); rebuildCost = lastRebuild - t0; dirty = false;
 }
 
@@ -381,11 +397,24 @@ canvas.addEventListener('pointerdown', e => {
   }
   if (!(S.tool in TOOL_OBJS)) return;
   if (isPaint(b)) { pushUndo(); painting = true; strokeSeed = (Math.random() * 1e6) | 0; lastCell = p; paintAt(p); canvas.setPointerCapture(e.pointerId); }
+  else if (isObj(b) && S.scatter && OBJECTS[b].natural) { pushUndo(); scattering = { last: p }; scatterAt(b, p); canvas.setPointerCapture(e.pointerId); }
   else if (isObj(b)) placeObject(b, p);
 });
+let scattering = null;
+function scatterAt(t, p) {
+  const R = brushRadius(), n = Math.max(1, Math.round(R * R * Math.PI * 0.35 * S.scatterDens));
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * R, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+    if (!objValid(t, x, z)) continue;
+    const s = 0.75 + Math.random() * 0.5, minD = 0.55 * s + (t === 'sunflower' || t === 'mushrooms' ? 0 : 0.25);
+    if (map.objects.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < minD * minD)) continue;
+    const o = { t, x, z, r: Math.random() * 6.283, s }; map.objects.push(o); world.propGroup.add(world.makeProp(o));
+  }
+}
 canvas.addEventListener('pointermove', e => {
   if (S.testing) return;
   hit = pick(e);
+  if (scattering && hit) { if (Math.hypot(hit.x - scattering.last.x, hit.z - scattering.last.z) > brushRadius() * 0.9) { scatterAt(S.brush[S.tool], hit); scattering.last = hit; } }
   if (painting && hit) {
     if (S.tool === 'select') { eraseObjectsAt(hit); return; }
     const d = Math.hypot(hit.x - lastCell.x, hit.z - lastCell.z), step = Math.max(0.4, brushRadius() * 0.5);
@@ -398,6 +427,7 @@ canvas.addEventListener('pointermove', e => {
   }
 });
 const endStroke = () => {
+  if (scattering) { scattering = null; save(); }
   if (painting) { painting = false; if (S.tool !== 'select') rebuildWorld(true); save(); }
   if (dragging) { if (!dragging.moved) undoStack.pop(), updUndo(); dragging = null; save(); }
 };
@@ -476,11 +506,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 /* ------------------------------------------------------------------ */
 /* Spielkamera                                                         */
 /* ------------------------------------------------------------------ */
-function gameCamPos(target, c, out) {
-  const y = c.yaw * Math.PI / 180, p = c.pitch * Math.PI / 180;
-  return out.set(target.x + Math.sin(y) * Math.cos(p) * c.dist, target.y + Math.sin(p) * c.dist, target.z + Math.cos(y) * Math.cos(p) * c.dist);
-}
-const saved = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 40 };
+const saved = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 40 }, _foc = new THREE.Vector3();
 const previewTarget = new THREE.Vector3();
 function spawnPoint() {
   const tent = map.objects.find(o => o.t === 'tent');
@@ -511,65 +537,44 @@ function takeViewFromEditor() {
 /* ------------------------------------------------------------------ */
 /* Testlauf                                                            */
 /* ------------------------------------------------------------------ */
-const angler = makeAngler(world.grad); angler.visible = false; scene.add(angler);
-const P = { x: 0, z: 0, y: 0, rot: 0, walk: 0 };
-const camT = new THREE.Vector3(), camP = new THREE.Vector3(), _foc = new THREE.Vector3();
+const player = new Player(world, scene, world.grad);
+let camAtStart = null, lastPrompt = '', testDrag = null;
+const syncCamPanel = bindCameraPanel($('camPanel'), () => map.camera, () => save());
 function startTest() {
   if (S.testing) return;
   if (S.preview) setPreview(false);
   S.testing = true; document.body.classList.add('testing'); $('test').classList.remove('hidden');
   saved.pos.copy(camera.position); saved.target.copy(controls.target); saved.fov = camera.fov;
   controls.enabled = false; cursor.visible = false; selBox.visible = false; if (ghost) ghost.visible = false;
-  const [x, z] = spawnPoint(); P.x = x; P.z = z; P.rot = Math.PI; P.y = world.heightAt(x, z);
-  const tent = map.objects.find(o => o.t === 'tent'); if (tent) P.rot = tent.r || 0;
-  angler.visible = true;
-  camT.set(P.x, P.y + 0.8, P.z); gameCamPos(camT, map.camera, camP); camera.position.copy(camP);
+  camAtStart = { ...map.camera }; $('camPanel').innerHTML = cameraPanelHTML(map.camera);
+  player.spawn();
   $('testInfo').textContent = `${map.name} · ${LIGHTS[map.light].name}`;
 }
 function stopTest() {
-  S.testing = false; document.body.classList.remove('testing'); $('test').classList.add('hidden'); $('prompt').classList.add('hidden');
-  angler.visible = false; camera.position.copy(saved.pos); controls.target.copy(saved.target); camera.fov = saved.fov; camera.updateProjectionMatrix();
+  S.testing = false; document.body.classList.remove('testing'); $('test').classList.add('hidden'); $('prompt').classList.add('hidden'); lastPrompt = '';
+  player.hide(); camera.position.copy(saved.pos); controls.target.copy(saved.target); camera.fov = saved.fov; camera.updateProjectionMatrix();
   controls.enabled = true; controls.update(); select(S.selected); updateGhost();
+  if (camAtStart && JSON.stringify(camAtStart) !== JSON.stringify(map.camera)) toast('Neue Spielkamera gespeichert');
+  if (S.tool === 'camera') renderPanel();
 }
 $('btnTest').onclick = startTest; $('btnExit').onclick = stopTest;
-
-function canStand(x, z) {
-  const r = 0.24;
-  return world.walkable(x, z) && world.walkable(x + r, z) && world.walkable(x - r, z) && world.walkable(x, z + r) && world.walkable(x, z - r);
-}
-let lastPrompt = '';
+$('camReset').onclick = () => { if (camAtStart) { Object.assign(map.camera, camAtStart); syncCamPanel(); save(); } };
+// Kamera im Testlauf: rechte Maus ziehen dreht/neigt, Mausrad zoomt
+canvas.addEventListener('pointerdown', e => { if (S.testing && (e.button === 2 || e.button === 1)) { testDrag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); } });
+canvas.addEventListener('pointermove', e => {
+  if (!S.testing || !testDrag) return;
+  const c = map.camera; c.yaw = ((c.yaw - (e.clientX - testDrag.x) * 0.4) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - testDrag.y) * 0.3));
+  testDrag = { x: e.clientX, y: e.clientY }; syncCamPanel();
+});
+canvas.addEventListener('pointerup', () => { if (testDrag) { testDrag = null; save(); } });
+canvas.addEventListener('wheel', e => { if (!S.testing) return; e.preventDefault(); const c = map.camera; c.dist = Math.max(4, Math.min(140, c.dist * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); syncCamPanel(); save(); }, { passive: false });
 function updateTest(dt) {
   let ix = 0, iz = 0;
   if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1;
   if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
-  const yaw = map.camera.yaw * Math.PI / 180, moving = ix || iz;
-  if (moving) {
-    const l = Math.hypot(ix, iz); ix /= l; iz /= l;
-    const wx = ix * Math.cos(yaw) + iz * Math.sin(yaw), wz = -ix * Math.sin(yaw) + iz * Math.cos(yaw);
-    const sp = (keys.shift ? 4.6 : 2.4) * dt;
-    const nx = P.x + wx * sp, nz = P.z + wz * sp;
-    if (canStand(nx, P.z)) P.x = nx; if (canStand(P.x, nz)) P.z = nz;
-    const target = Math.atan2(wx, wz); let d = target - P.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); P.rot += d * Math.min(1, dt * 12);
-    P.walk += dt * (keys.shift ? 13 : 9);
-  } else P.walk *= 0.85;
-  const gy = world.onDock(P.x, P.z) ? DOCK_Y + 0.04 : world.heightAt(P.x, P.z);
-  P.y += (gy - P.y) * Math.min(1, dt * 14);
-  angler.position.set(P.x, P.y, P.z); angler.rotation.y = P.rot;
-  const sw = moving ? Math.sin(P.walk) * 0.6 : 0, u = angler.userData;
-  u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * 0.6; u.armR.rotation.x = sw * 0.3;
-  angler.children[2].position.y = 0.8 + (moving ? Math.abs(Math.cos(P.walk)) * 0.035 : 0);
-  // Kamera folgt
-  camT.lerp(new THREE.Vector3(P.x, P.y + 0.8, P.z), Math.min(1, dt * 6));
-  gameCamPos(camT, map.camera, camP); camera.position.lerp(camP, Math.min(1, dt * 6)); camera.lookAt(camT);
-  if (camera.fov !== map.camera.fov) { camera.fov = map.camera.fov; camera.updateProjectionMatrix(); }
-  // Hinweise
-  let msg = '';
-  const tent = map.objects.find(o => o.t === 'tent');
-  if (tent && Math.hypot(tent.x - P.x, tent.z - P.z) < 2.8) msg = 'Zelt (Home Point)<small>Inventar, Kühlbox und Upgrades öffnen sich hier im nächsten Schritt</small>';
-  else {
-    const fx = Math.sin(P.rot), fz = Math.cos(P.rot);
-    for (const d of [0.9, 1.5, 2.2]) if (world.isWaterPoint(P.x + fx * d, P.z + fz * d)) { msg = 'Angelplatz<small>Hier kannst du im nächsten Schritt auswerfen</small>'; break; }
-  }
+  if (keys.q || keys.e) { const c = map.camera; c.yaw = ((c.yaw + (keys.q ? 1 : -1) * 70 * dt) % 360 + 360) % 360; syncCamPanel(); }
+  player.input.x = ix; player.input.z = iz; player.input.run = !!keys.shift;
+  const msg = player.update(dt, camera, map.camera);
   if (msg !== lastPrompt) { lastPrompt = msg; const el = $('prompt'); el.innerHTML = msg; el.classList.toggle('hidden', !msg); }
 }
 
@@ -603,21 +608,21 @@ function loop(now) {
     controls.update();
     // Cursor & Geist
     const b = S.brush[S.tool];
-    const showRing = hit && ((S.tool in TOOL_OBJS && isPaint(b)) || (S.tool === 'select' && b === 'erase'));
+    const showRing = hit && ((S.tool in TOOL_OBJS && isPaint(b)) || (S.tool === 'select' && b === 'erase') || (S.scatter && OBJECTS[b]?.natural));
     cursor.visible = !!showRing;
     if (showRing) { const R = brushRadius(); cursor.scale.set(R, R, R); cursor.position.set(hit.x, Math.max(world.heightAt(hit.x, hit.z), WATER_Y) + 0.06, hit.z); }
     if (ghost) {
-      ghost.visible = !!hit;
+      ghost.visible = !!hit && !(S.scatter && OBJECTS[b]?.natural);
       if (hit) {
         const o = { t: b, x: hit.x, z: hit.z, r: S.ghostRot, s: S.ghostScale }; world.placeProp(ghost, o);
         const ok = objValid(b, hit.x, hit.z); ghostMat.color.set(ok ? '#ffffff' : '#ff5d5d');
       }
     }
   }
-  if (S.testing) world.setFocus(true, _foc.set(P.x, P.y + 0.95, P.z), camera.position);
+  if (S.testing) world.setFocus(true, _foc.set(player.x, player.y + 0.95, player.z), camera.position);
   else if (S.preview) world.setFocus(true, previewTarget, camera.position);
   else world.setFocus(false);
-  world.update(dt, S.testing ? camT : S.preview ? previewTarget : controls.target, camera);
+  world.update(dt, S.testing ? player.camT : S.preview ? previewTarget : controls.target, camera);
   pix.render(scene, camera);
 }
 
@@ -632,4 +637,4 @@ loadMap(startMap || createStarterMap());
 resize(); renderPanel(); updUndo();
 if (!startMap) setTimeout(() => toast('Willkommen! Die Vorlage „Waldteich“ ist geladen.'), 400);
 requestAnimationFrame(loop);
-window.__editor = { S, world, get map() { return map; }, camera, controls, startTest, stopTest, setPreview, renderPanel, pix };
+window.__editor = { S, player, world, get map() { return map; }, camera, controls, startTest, stopTest, setPreview, renderPanel, pix };

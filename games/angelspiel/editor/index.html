@@ -111,6 +111,13 @@ kbd{font:600 11px/1 -apple-system,"Segoe UI",sans-serif;background:var(--bg3);bo
 .prompt small{display:block;color:var(--mute);font-weight:500;font-size:12px;margin-top:2px}
 .test .keys{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);border-radius:12px;padding:8px 14px;font-size:12.5px;color:var(--mute);white-space:nowrap}
 body.testing .ed{display:none!important}
+.camwrap{position:absolute;top:64px;right:12px;width:270px;border-radius:16px;padding:12px;pointer-events:auto}
+.cph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.cph b{font-family:var(--display);font-size:15px}
+.cpn{font-size:11.5px;color:var(--mute);margin:6px 0 0}
+.cp-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+.cp-chips button{height:28px;padding:0 10px;border-radius:99px;background:var(--bg2);font-size:12px;font-weight:600}
+.cp-chips button:hover{background:var(--acc);color:#fff}
+.cr{display:flex;align-items:center;gap:8px;margin:5px 0}.cr label{width:64px;color:var(--mute);font-size:12px}.cr output{width:44px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
 
 /* Dialog */
 .modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
@@ -171,7 +178,8 @@ body.testing .ed{display:none!important}
 <div class="test hidden" id="test">
   <div class="tbar"><div class="tag glass">Testlauf<small id="testInfo"></small></div><button class="bb prim exit" id="btnExit"><span>Testlauf beenden</span> <kbd>Esc</kbd></button></div>
   <div class="prompt glass hidden" id="prompt"></div>
-  <div class="keys glass"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> laufen &nbsp;·&nbsp; <kbd>Shift</kbd> rennen &nbsp;·&nbsp; <kbd>Esc</kbd> zurück zum Editor</div>
+  <div class="camwrap glass"><div class="cph"><b>Kamera live</b><button class="btn" id="camReset">Zurücksetzen</button></div><div id="camPanel"></div><p class="cpn">Wird automatisch als Spielkamera gespeichert.</p></div>
+  <div class="keys glass"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen · <kbd>Shift</kbd> rennen · <kbd>Q</kbd>/<kbd>E</kbd> oder rechte Maus: Kamera drehen · <kbd>Mausrad</kbd> Abstand · <kbd>Esc</kbd> zurück</div>
 </div>
 
 <div class="modal hidden" id="modalNew"><div class="dlg glass">

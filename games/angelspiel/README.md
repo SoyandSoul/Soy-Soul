@@ -3,7 +3,9 @@
 Angelspiel im Pixel-Polygon-Stil: Low-Poly-3D, in niedriger Auflösung gerendert, mit Toon-Licht und Konturen.
 
 ## Aufbau
-- `editor/` – Map-Editor (v0.1), für Maus und Tastatur
+- `index.html` + `play.js` – spielbare Vorschau (Laufen, Kamera, Licht), mit Touch-Joystick
+- `editor/` – Map-Editor, für Maus und Tastatur
+- `shared/player.js` – Spielfigur, Spielkamera und Kamera-Panel
 - `shared/world.js` – Welt-Engine, die Editor und Spiel gemeinsam nutzen (Gelände, Wasser, Deko, Objekte, Licht, Pixel-Pass)
 - `lib/` – three.js r170 und OrbitControls (MIT, siehe `LICENSE-three.txt`)
 - `maps/` – exportierte Maps für das Spiel (kommt mit v0.2)
