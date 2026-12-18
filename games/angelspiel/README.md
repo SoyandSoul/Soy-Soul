@@ -8,6 +8,7 @@ Angelspiel im Pixel-Polygon-Stil: Low-Poly-3D, in niedriger Auflösung gerendert
 - `shared/player.js` – Spielfigur, Spielkamera und Kamera-Panel
 - `shared/fishdata.js` – Fischarten (Länge-Gewicht-Formel), Köder, Ruten, Level, Drill-Logik, Pixel-Sprites
 - `shared/fishing.js` – Angel-Ablauf in 3D: Auswerfen, Pose, Schnur, Biss, Drill, Fang
+- `shared/audio.js` – Musik, Umgebung und Effekte, live per Web Audio erzeugt (keine Audiodateien)
 
 Spielstand: `localStorage` unter `angelspiel.save` (nur im Browser).
 - `shared/world.js` – Welt-Engine, die Editor und Spiel gemeinsam nutzen (Gelände, Wasser, Deko, Objekte, Licht, Pixel-Pass)

@@ -4,9 +4,10 @@ import { World, PixelPass, LIGHTS, createStarterMap, decodeMap, encodeMap, norma
 import { Player, cameraPanelHTML, bindCameraPanel } from './shared/player.js';
 import { Fishing } from './shared/fishing.js';
 import { FISH, FISH_BY_ID, BAITS, RODS, levelFromXp, unlocksAt, xpForCatch, drawFish } from './shared/fishdata.js';
+import { GameAudio, DEFAULT_SOUND } from './shared/audio.js';
 
 const $ = id => document.getElementById(id);
-const MAP_STORE = 'angelspiel.editor.map', LOOK_STORE = 'angelspiel.look', SAVE_STORE = 'angelspiel.save';
+const MAP_STORE = 'angelspiel.editor.map', LOOK_STORE = 'angelspiel.look', SAVE_STORE = 'angelspiel.save', SET_STORE = 'angelspiel.settings';
 const touch = matchMedia('(pointer:coarse)').matches; if (touch) document.body.classList.add('touch');
 
 /* ---------------- Welt ---------------- */
@@ -26,6 +27,26 @@ world.setMap(map); world.setBands(look.bands);
 pix.px = look.pixel; pix.outline = look.outline; pix.levels = look.colors;
 $('ttl').textContent = map.name;
 
+/* ---------------- Klang & Einstellungen ---------------- */
+let settings = { ...DEFAULT_SOUND };
+try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
+const audio = new GameAudio(settings); audio.light = map.light;
+const unlockAudio = () => audio.unlock();
+addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
+document.addEventListener('visibilitychange', () => { if (!audio.ctx) return; if (document.hidden) audio.ctx.suspend(); else audio.ctx.resume(); });
+const vib = p => { if (settings.vibrate && navigator.vibrate) navigator.vibrate(p); };
+function storeSettings() { try { localStorage.setItem(SET_STORE, JSON.stringify(settings)); } catch (e) { } audio.set(settings); }
+function syncSettings() {
+  for (const [chk, key] of [['sMusic', 'music'], ['sAmb', 'amb'], ['sSfx', 'sfx'], ['sVib', 'vibrate']]) $(chk).checked = settings[key];
+  for (const [rng, key, chk] of [['vMusic', 'musicVol', 'music'], ['vAmb', 'ambVol', 'amb'], ['vSfx', 'sfxVol', 'sfx']]) { $(rng).value = Math.round(settings[key] * 100); $(rng + 'O').textContent = Math.round(settings[key] * 100) + ' %'; $(rng).closest('.cr').classList.toggle('off', !settings[chk]); }
+}
+syncSettings();
+$('pSet').addEventListener('input', e => {
+  const id = e.target.id, m = { sMusic: 'music', sAmb: 'amb', sSfx: 'sfx', sVib: 'vibrate' }[id], v = { vMusic: 'musicVol', vAmb: 'ambVol', vSfx: 'sfxVol' }[id];
+  if (m) settings[m] = e.target.checked; else if (v) settings[v] = +e.target.value / 100; else return;
+  storeSettings(); syncSettings(); if (m === 'vibrate' && settings.vibrate) vib(60);
+});
+
 /* ---------------- Spielstand ---------------- */
 let save = { v: 1, xp: 0, rod: 'bamboo', bait: 'bread', fish: [], records: {}, counts: {} };
 try { const s = localStorage.getItem(SAVE_STORE); if (s) save = { ...save, ...JSON.parse(s) }; } catch (e) { }
@@ -36,6 +57,7 @@ updLevel();
 
 /* ---------------- Figur & Angeln ---------------- */
 const player = new Player(world, scene, world.grad); player.spawn();
+player.onStep = s => audio.step(s);
 player.texts = {
   tent: touch ? 'Zelt (Home Point)<small>Kühlbox, Fischbuch und Ausrüstung</small>' : 'Zelt (Home Point)<small><kbd>F</kbd> öffnen: Kühlbox, Fischbuch, Ausrüstung</small>',
   fish: touch ? 'Angelplatz' : 'Angelplatz<small><kbd>F</kbd> Angel auspacken</small>'
@@ -51,9 +73,14 @@ const fmtL = l => l.toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' cm
 
 function onFishEvent(ev, data) {
   if (ev === 'msg') toast(data);
-  if (ev === 'bite') { $('biteFx').classList.remove('hidden'); if (navigator.vibrate) navigator.vibrate(120); }
+  if (ev === 'bite') { $('biteFx').classList.remove('hidden'); vib(120); audio.bite(); }
   if (ev === 'state' && data !== 'bite') $('biteFx').classList.add('hidden');
-  if (ev === 'fightStart' && navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  if (ev === 'fightStart') { vib([60, 40, 60]); audio.splash(1.1); }
+  if (ev === 'cast') audio.cast(data);
+  if (ev === 'land') audio.splash(0.6);
+  if (ev === 'nibble') audio.nibble();
+  if (ev === 'splash') audio.splash(data);
+  if (ev === 'lost') { if (data === 'snap') audio.snap(); else audio.lost(); }
   if (ev === 'caught') landFish(data);
   if (ev === 'state') updateControls();
 }
@@ -67,6 +94,7 @@ function landFish(c) {
   if (save.fish.length > 400) save.fish.length = 400;
   store(); updLevel();
   const after = lvl().level, ups = [];
+  audio.catchJingle(after > before);
   for (let l = before + 1; l <= after; l++) ups.push(...unlocksAt(l));
   const badges = [first && 'Neu im Fischbuch', record && 'Neuer Rekord', after > before && 'Level ' + after + '!'].filter(Boolean);
   $('card').innerHTML = `<canvas id="cFish"></canvas><h2>${f.name}</h2><div class="lat">${f.latin}</div>
@@ -163,9 +191,9 @@ function saveCam() { clearTimeout(saveT); saveT = setTimeout(() => { try { local
 $('camPanel').innerHTML = cameraPanelHTML(map.camera);
 const syncCam = bindCameraPanel($('camPanel'), () => map.camera, saveCam);
 $('lights').innerHTML = Object.entries(LIGHTS).map(([k, L]) => `<button data-l="${k}" class="${map.light === k ? 'on' : ''}">${L.name}</button>`).join('');
-$('lights').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; world.applyLight(b.dataset.l); world._fliesPlaced = false; document.querySelectorAll('[data-l]').forEach(x => x.classList.toggle('on', x === b)); };
+$('lights').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; world.applyLight(b.dataset.l); audio.setLight(b.dataset.l); world._fliesPlaced = false; document.querySelectorAll('[data-l]').forEach(x => x.classList.toggle('on', x === b)); };
 const toggle = (btn, pan, other) => { $(btn).onclick = () => { const open = $(pan).classList.toggle('hidden') === false; $(btn).classList.toggle('on', open); $(other.p).classList.add('hidden'); $(other.b).classList.remove('on'); }; };
-toggle('bCam', 'pCam', { p: 'pLight', b: 'bLight' }); toggle('bLight', 'pLight', { p: 'pCam', b: 'bCam' });
+toggle('bCam', 'pCam', { p: 'pSet', b: 'bSet' }); toggle('bSet', 'pSet', { p: 'pCam', b: 'bCam' });
 
 /* ---------------- Tastatur ---------------- */
 const keys = {};
@@ -254,9 +282,12 @@ function loop(now) {
   if (msg !== lastPrompt) { lastPrompt = msg; $('prompt').innerHTML = msg; $('prompt').classList.toggle('hidden', !msg); }
   if (player.context !== lastCtx) { lastCtx = player.context; $('act').textContent = player.context === 'tent' ? 'Zelt öffnen' : 'Angeln'; updateControls(); }
   const hud = fishing.update(dt); renderMeter(hud);
+  const fighting = fishing.state === 'fight';
+  audio.reel(dt, (fighting && fishing.input.hold) || fishing.state === 'retrieve', fighting && fishing.fight.pull ? fishing.fight.tension : 0);
+  audio.setDuck(fighting ? 1 : 0); audio.update();
   world.setFocus(true, foc.set(player.x, player.y + 0.95, player.z), camera.position);
   world.update(dt, player.camT, camera);
   pix.render(scene, camera);
 }
 requestAnimationFrame(loop);
-window.__play = { world, player, map, camera, fishing, save, landFish };
+window.__play = { world, player, map, camera, fishing, save, landFish, audio };

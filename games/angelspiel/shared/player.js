@@ -120,6 +120,7 @@ export class Player {
     const u = this.mesh.userData, s = Math.min(1, this.speed / 4.6), sw = Math.sin(this.walk), amp = this.speed > 0.05 ? 0.35 + s * 0.45 : 0;
     this.mesh.position.set(this.x, this.y, this.z); this.mesh.rotation.y = this.rot;
     u.legL.rotation.x = sw * amp; u.legR.rotation.x = -sw * amp;
+    const sg = sw >= 0 ? 1 : -1; if (amp && this.onStep && sg !== this._sg) this.onStep(this.surface()); this._sg = sg;
     u.legL.userData.knee.rotation.x = Math.max(0, -Math.cos(this.walk)) * amp * 1.2; u.legR.userData.knee.rotation.x = Math.max(0, Math.cos(this.walk)) * amp * 1.2;
     u.armL.rotation.x = -sw * amp * 0.8; u.armR.rotation.x = sw * amp * 0.3 - 0.15;
     u.armL.userData.elbow.rotation.x = -0.3 - s * 0.5; u.armR.userData.elbow.rotation.x = -0.6;
@@ -133,6 +134,11 @@ export class Player {
       u.rod.rotation.z = p.rodZ || 0; u.armL.rotation.x = p.armL ?? -0.9; u.armL.userData.elbow.rotation.x = -0.9; u.armL.rotation.z = -0.35;
       u.torso.rotation.x = p.lean || 0.05; u.head.rotation.y = 0;
     } else { u.rod.rotation.x = 1.15; u.rod.rotation.z = 0; u.armL.rotation.z = 0; }
+  }
+  surface() {
+    const w = this.world; if (w.onDock(this.x, this.z)) return 'wood';
+    const g = w.groundAt(Math.floor(this.x), Math.floor(this.z));
+    return g === 7 ? 'gravel' : g === 3 ? 'sand' : g === 2 ? 'dirt' : 'grass';
   }
   rodTip(out) { const pole = this.mesh.userData.rod.children[0]; this.mesh.updateMatrixWorld(true); return pole.localToWorld(out.set(0, 0.95, 0)); }
   prompt(texts = {}) {

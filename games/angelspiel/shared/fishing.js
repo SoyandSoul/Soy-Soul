@@ -66,7 +66,7 @@ export class Fishing {
     this.to.copy(this.dir).multiplyScalar(this.castDist).add(this.tmp.set(p.x, 0, p.z)).add(this.tmp2.set(this.dir.z * side, 0, -this.dir.x * side));
     this.onWater = w.isWaterPoint(this.to.x, this.to.z);
     this.to.y = this.onWater ? WATER_Y : w.heightAt(this.to.x, this.to.z) + 0.05;
-    this.setState('casting'); this.flight = 0.35 + this.castDist * 0.045;
+    this.setState('casting'); this.flight = 0.35 + this.castDist * 0.045; this.emit('cast', this.power);
   }
   retrieve(msg) { if (msg) this.emit('msg', msg); this.from.copy(this.bobPos); this.setState('retrieve'); this.shadow.visible = false; }
   strike() {
@@ -105,7 +105,7 @@ export class Fishing {
         this.bobPos.lerpVectors(this.from, this.to, tt); this.bobPos.y += Math.sin(tt * Math.PI) * (1.2 + this.castDist * 0.25);
         if (tt >= 1) {
           if (this.onWater) {
-            this.splash(this.to, 0.8); const ctx = this.context(); this.ctx = ctx;
+            this.splash(this.to, 0.8); this.emit('land'); const ctx = this.context(); this.ctx = ctx;
             this.biteT = biteDelay(ctx); this.nibbles = [this.biteT - 1.1 - Math.random(), this.biteT - 0.5 - Math.random() * 0.3].filter(x => x > 1);
             this.setState('wait');
           } else this.retrieve('Daneben, der Köder liegt an Land.');
@@ -114,7 +114,7 @@ export class Fishing {
     }
     if (S === 'wait') {
       this.bobPos.copy(this.to); this.bobPos.y = WATER_Y + Math.sin(this.t * 2.2) * 0.015;
-      for (let i = this.nibbles.length - 1; i >= 0; i--) if (this.t > this.nibbles[i]) { const d = this.t - this.nibbles[i]; if (d < 0.35) this.bobPos.y -= Math.sin(d / 0.35 * Math.PI) * 0.07; else { this.splash(this.bobPos, 0.35); this.nibbles.splice(i, 1); } }
+      for (let i = this.nibbles.length - 1; i >= 0; i--) if (this.t > this.nibbles[i]) { const d = this.t - this.nibbles[i]; if (d < 0.35) this.bobPos.y -= Math.sin(d / 0.35 * Math.PI) * 0.07; else { this.splash(this.bobPos, 0.35); this.emit('nibble'); this.nibbles.splice(i, 1); } }
       if (this.t > this.biteT) {
         this.fish = pickFish(this.ctx);
         if (this.fish) { this.window = 0.85 + (1 - Math.min(1, this.fish.power)) * 0.35; this.setState('bite'); this.splash(this.bobPos, 0.9); this.emit('bite'); }
@@ -133,7 +133,7 @@ export class Fishing {
       this.tmp.set(this.dir.x * ca + this.dir.z * sa, 0, -this.dir.x * sa + this.dir.z * ca);
       this.bobPos.set(p.x + this.tmp.x * f.dist, WATER_Y - 0.06, p.z + this.tmp.z * f.dist);
       if (!this.world.isWaterPoint(this.bobPos.x, this.bobPos.z) && f.dist > 2) { f.angle *= 0.9; }
-      if (f.pull && Math.random() < dt * 3) this.splash(this.bobPos, 0.5 + this.fish.size * 0.6);
+      if (f.pull && Math.random() < dt * 3) { this.splash(this.bobPos, 0.5 + this.fish.size * 0.6); this.emit('splash', 0.4 + this.fish.size * 0.4); }
       const len = FISH_BY_ID[this.fish.id].len, lm = (len[0] + (len[1] - len[0]) * this.fish.size) / 100;
       this.shadow.visible = true; this.shadow.position.set(this.bobPos.x + this.tmp.x * lm * 0.5, WATER_Y - 0.08, this.bobPos.z + this.tmp.z * lm * 0.5);
       this.shadow.scale.set(lm * 0.35, lm * 1.1, 1); this.shadow.rotation.z = Math.atan2(this.tmp.x, this.tmp.z) + f.pull * 0.6 + Math.sin(this.t * 9) * 0.15;
