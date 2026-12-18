@@ -321,6 +321,8 @@ footer .priv b { color: var(--ink2); }
         d: { de: "Wann und wo wurde dieses Foto aufgenommen? Fünf historische Bilder, Jahr tippen, Pin auf die Karte setzen. Drei Modi, Themen wie Flugzeuge, Autos oder Städte, Highscore ohne Anmeldung.", en: "When and where was this photo taken? Five historical pictures, guess the year, drop a pin on the map. Three modes, themes like planes, cars or cities, high scores without signing up." } },
       { id: "airline-manager", href: "games/airline-manager/", size: "big", ver: "v0.34", name: { de: "Airline Manager", en: "Airline Manager" }, art: "airline",
         d: { de: "Gründe deine eigene Airline: Airbus- und Boeing-Flotte, Routen in Echtzeit auf der Weltkarte, A- bis D-Checks, Kerosinmarkt und eine Börse mit den Airlines aller Spieler.", en: "Found your own airline: Airbus and Boeing fleet, real-time routes on a world map, A to D checks, a fuel market and a stock exchange with every player's airline." } },
+      { id: "angelspiel", href: "games/angelspiel/editor/", ver: "v0.1", name: { de: "Angelspiel · Map-Editor", en: "Fishing game · Map editor" }, art: "fish",
+        d: { de: "Bau Angelplätze mit dem magischen Pinsel: Wald, Teich, Schilf, Seerosen, Steg und Camp, dazu Licht und Kamera wählen und als Spielfigur testen. Das Spiel selbst folgt als Nächstes.", en: "Build fishing spots with a magic brush: forest, pond, reeds, water lilies, a jetty and a camp, pick the light and camera and walk the map as a test character. The game itself comes next." } },
       { name: { de: "Denkspiele", en: "Puzzles" }, art: "dice",
         d: { de: "Knobeln, planen, um die Ecke denken. Partien bleiben in deinem Browser.", en: "Puzzle, plan, think around corners. Games stay in your browser." } },
       { name: { de: "Arcade", en: "Arcade" }, art: "joy",
@@ -371,6 +373,12 @@ footer .priv b { color: var(--ink2); }
       '<rect x="70" y="170" width="70" height="12" rx="4" fill="' + CARD + '" opacity=".5"/></g>' +
       '<g transform="translate(272 60)"><rect width="80" height="34" rx="10" fill="' + C + '"/><text x="40" y="23" text-anchor="middle" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="18" font-weight="700" fill="#fff">19<tspan class="a-blink">7</tspan>3</text></g>' +
       '<g class="a-drift" style="--x1:-6px;--x2:6px;--y1:0px;--y2:-4px"><path d="M300 150 q0 -18 16 -18 q16 0 16 18 q0 14 -16 32 q-16 -18 -16 -32z" fill="' + C + '"/><circle cx="316" cy="150" r="6" fill="#fff"/></g></svg>',
+    fish:
+      '<svg viewBox="0 0 300 180"><rect x="40" y="30" width="220" height="124" rx="16" fill="' + CARD + '"/>' +
+      '<g stroke="' + C + '" stroke-width="3" stroke-linecap="round" fill="none" opacity=".35"><path d="M60 118 q14 -8 28 0 t28 0"/><path d="M168 132 q14 -8 28 0 t28 0"/></g>' +
+      '<path d="M206 44 L206 92" stroke="' + INK + '" stroke-width="2" opacity=".5"/>' +
+      '<g class="a-drift" style="--x1:0px;--x2:0px;--y1:-3px;--y2:3px"><circle cx="206" cy="96" r="7" fill="#ff5a2e"/><rect x="199" y="96" width="14" height="6" rx="3" fill="#fff"/></g>' +
+      '<g class="a-drift" style="--x1:-10px;--x2:10px;--y1:0px;--y2:0px"><path d="M104 100 q26 -24 54 0 q-28 24 -54 0z" fill="' + C + '"/><path d="M158 100 l16 -12 v24z" fill="' + C + '"/><circle cx="118" cy="96" r="3.5" fill="#fff"/></g></svg>',
     dice:
       '<svg viewBox="0 0 300 180"><g class="a-drift" style="--x1:0px;--x2:0px;--y1:-6px;--y2:6px"><rect x="78" y="44" width="80" height="80" rx="18" fill="' + CARD + '" transform="rotate(-10 118 84)"/>' +
       '<g fill="' + C + '"><circle cx="100" cy="68" r="7"/><circle cx="120" cy="86" r="7"/><circle cx="138" cy="104" r="7"/></g></g>' +
@@ -477,6 +485,7 @@ footer .priv b { color: var(--ink2); }
     { de: "<b>Fotos in History Shots.</b> Die Fotos im Spiel liegen bei Wikimedia Commons und werden von dort geladen; die Karte kommt von OpenFreeMap. Wie bei jedem Webaufruf sehen diese Dienste deine IP-Adresse. Dein User-Code, dein Anzeigename und deine Punkte werden nur lokal in deinem Browser gespeichert.", en: "<b>Photos in History Shots.</b> The photos in the game are hosted on Wikimedia Commons and loaded from there; the map comes from OpenFreeMap. As with any web request, these services see your IP address. Your user code, display name and scores are stored only locally in your browser." },
     { de: "<b>Videos in Hochkant.</b> Videos, die du in Hochkant öffnest, werden nur in deinem Browser abgespielt, zugeschnitten und neu kodiert. Sie werden nicht hochgeladen. Alle dafür nötigen Programmteile liegen auf diesem Server.", en: "<b>Videos in Hochkant.</b> Videos you open in Hochkant are played, cropped and re-encoded only in your browser. They are never uploaded. All program parts needed for this are hosted on this server." },
     { de: "<b>Videos und Musik in Beatcut.</b> Clips, Beispielvideo und Song, die du in Beatcut öffnest, werden nur in deinem Browser analysiert, geschnitten und neu kodiert. Sie werden nicht hochgeladen.", en: "<b>Videos and music in Beatcut.</b> Clips, example video and song you open in Beatcut are analysed, cut and re-encoded only in your browser. They are never uploaded." },
+    { de: "<b>Maps im Angelspiel.</b> Maps, die du im Map-Editor baust, werden nur lokal in deinem Browser gespeichert. Beim Exportieren entsteht eine Datei auf deinem Gerät, es wird nichts hochgeladen. Die 3D-Bibliothek three.js liegt auf diesem Server.", en: "<b>Maps in the fishing game.</b> Maps you build in the map editor are stored only locally in your browser. Exporting creates a file on your device; nothing is uploaded. The 3D library three.js is hosted on this server." },
     { de: "<b>Einstellungen.</b> Deine Wahl von Sprache und Hell/Dunkel wird nur lokal in deinem Browser gespeichert.", en: "<b>Settings.</b> Your choice of language and light/dark mode is stored only locally in your browser." }
   ];
 

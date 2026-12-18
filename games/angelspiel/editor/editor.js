@@ -1,0 +1,594 @@
+// Angelspiel – Map-Editor
+import * as THREE from 'three';
+import { OrbitControls } from '../lib/OrbitControls.js';
+import { World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, DOCK_Y, WATER_Y,
+  createMap, createStarterMap, encodeMap, decodeMap, vnoise, hash, makeAngler } from '../shared/world.js';
+
+const VERSION = 'v0.1';
+const STORE = 'angelspiel.editor.map';
+const $ = id => document.getElementById(id);
+
+/* ------------------------------------------------------------------ */
+/* Grundaufbau                                                         */
+/* ------------------------------------------------------------------ */
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
+const pix = new PixelPass(renderer);
+const world = new World(scene);
+const controls = new OrbitControls(camera, canvas);
+controls.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
+controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpacePanning = false;
+controls.maxPolarAngle = 1.52; controls.minDistance = 3; controls.maxDistance = 120;
+
+let map;
+const S = { tool: 'ground', brush: { ground: 'meadow', water: 'water', camp: 'tent', select: 'pick' }, size: 3, soft: true,
+  ghostRot: 0, ghostScale: 1, dockLen: 4, preview: false, testing: false, selected: null };
+
+/* ------------------------------------------------------------------ */
+/* Werkzeuge & Pinsel                                                  */
+/* ------------------------------------------------------------------ */
+const sw = (c1, c2) => `<svg viewBox="0 0 34 34"><rect width="34" height="34" fill="${c1}"/>${c2 || ''}</svg>`;
+const PAINT = {
+  lawn:     { name: 'Rasen',     tool: 'ground', icon: sw('#5c9a45', '<path d="M8 26l2-7 2 7M20 22l2-6 2 6" stroke="#8fca6a" stroke-width="2" fill="none"/>') },
+  meadow:   { name: 'Wiese',     tool: 'ground', icon: sw('#78a94a', '<path d="M6 28l2-9 2 9M14 28l2-11 2 11M23 28l2-8 2 8" stroke="#a9d77a" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="2.5" fill="#e86fb0"/><circle cx="25" cy="14" r="2.5" fill="#f5d04a"/>') },
+  path:     { name: 'Erdweg',    tool: 'ground', icon: sw('#5c9a45', '<path d="M4 30C12 22 20 14 30 4" stroke="#9b7752" stroke-width="9" fill="none"/>') },
+  thicket:  { name: 'Gestrüpp',  tool: 'ground', icon: sw('#3e6b35', '<circle cx="11" cy="20" r="7" fill="#4f8a3f"/><circle cx="23" cy="17" r="8" fill="#5a9a46"/><circle cx="18" cy="26" r="6" fill="#447a37"/>') },
+  forest:   { name: 'Laubwald',  tool: 'ground', icon: sw('#355e2f', '<rect x="15" y="20" width="4" height="9" fill="#5c3d26"/><circle cx="17" cy="14" r="9" fill="#5a973e"/>') },
+  pines:    { name: 'Nadelwald', tool: 'ground', icon: sw('#2d5131', '<path d="M17 4l9 16H8z" fill="#3b7646"/><path d="M17 10l10 16H7z" fill="#2d5c39"/>') },
+  water:    { name: 'Wasser',    tool: 'water', icon: sw('#3d8db0', '<path d="M4 14q4-3 8 0t8 0 8 0M4 22q4-3 8 0t8 0 8 0" stroke="#9fd6ee" stroke-width="2" fill="none"/>') },
+  land:     { name: 'Land',      tool: 'water', icon: sw('#5c9a45', '<path d="M0 22q8-6 17 0t17 0V34H0z" fill="#3d8db0"/>') },
+  sand:     { name: 'Strand',    tool: 'water', icon: sw('#d8c38c', '<path d="M0 24q8-5 17 0t17 0V34H0z" fill="#3d8db0"/>') },
+  reeds:    { name: 'Schilf',    tool: 'water', icon: sw('#3d8db0', '<path d="M10 30V8M16 30V5M22 30V10" stroke="#86a44c" stroke-width="2.4"/><rect x="14.5" y="5" width="3" height="7" rx="1.5" fill="#5b3b22"/><rect x="8.5" y="8" width="3" height="6" rx="1.5" fill="#5b3b22"/>') },
+  lilies:   { name: 'Seerosen',  tool: 'water', icon: sw('#3d8db0', '<path d="M17 17L28 12A11 7 0 1 1 26 22z" fill="#4c8e3d"/><circle cx="16" cy="16" r="4" fill="#e86fb0"/>') },
+  cleardeco:{ name: 'Pflanzen weg', tool: 'water', icon: sw('#3d8db0', '<path d="M9 9l16 16M25 9 9 25" stroke="#fff" stroke-width="3" stroke-linecap="round"/>') }
+};
+const OBJ_ICON = {
+  oak: sw('#2e3440', '<rect x="15" y="19" width="4" height="10" fill="#5c3d26"/><circle cx="17" cy="14" r="9" fill="#5a973e"/>'),
+  pine: sw('#2e3440', '<rect x="15.5" y="24" width="3" height="6" fill="#5c3d26"/><path d="M17 4l8 13H9z" fill="#3b7646"/><path d="M17 10l9 15H8z" fill="#2d5c39"/>'),
+  bush: sw('#2e3440', '<circle cx="12" cy="21" r="7" fill="#4a8a3a"/><circle cx="22" cy="19" r="8" fill="#3d7633"/>'),
+  rock: sw('#2e3440', '<path d="M6 26l5-10 8-3 9 7 1 6z" fill="#8d8f88"/><path d="M11 16l8-3 2 6-9 3z" fill="#a3a59d"/>'),
+  stump: sw('#2e3440', '<rect x="10" y="15" width="14" height="13" fill="#6a472c"/><ellipse cx="17" cy="15" rx="7" ry="3" fill="#c49a68"/>'),
+  log: sw('#2e3440', '<rect x="5" y="15" width="22" height="9" rx="2" fill="#6a472c"/><ellipse cx="27" cy="19.5" rx="3" ry="4.5" fill="#c49a68"/>'),
+  dock: sw('#3d8db0', '<rect x="11" y="3" width="12" height="28" fill="#8a6440"/><path d="M11 8h12M11 13h12M11 18h12M11 23h12" stroke="#6a4a2c" stroke-width="1.4"/>'),
+  boat: sw('#3d8db0', '<path d="M17 4c5 4 6 11 6 16v8H11v-8c0-5 1-12 6-16z" fill="#b8903e"/><rect x="12" y="17" width="10" height="2.5" fill="#6a4a2c"/>'),
+  waterrock: sw('#3d8db0', '<path d="M7 24l5-9 8-2 8 7v4z" fill="#7d8079"/>'),
+  tent: sw('#2e3440', '<path d="M4 27 17 7l13 20z" fill="#d9773b"/><path d="M17 27l-4-7h8z" fill="#3a2618"/>'),
+  chair: sw('#2e3440', '<rect x="9" y="17" width="16" height="3" fill="#2e6e8e"/><rect x="10" y="7" width="14" height="10" fill="#2e6e8e"/><path d="M10 20l-2 8M24 20l2 8" stroke="#ddd" stroke-width="1.6"/>'),
+  campfire: sw('#2e3440', '<path d="M17 6c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z" fill="#ffb347"/><path d="M17 14c2 3 3 4 3 6a3 3 0 0 1-6 0c0-2 1-3 3-6z" fill="#fff0a0"/><path d="M7 28h20" stroke="#5a3a22" stroke-width="3"/>'),
+  lantern: sw('#2e3440', '<rect x="12" y="10" width="10" height="15" rx="2" fill="#ffe08a"/><path d="M12 10h10M12 25h10M17 5v5" stroke="#555" stroke-width="2"/>'),
+  cooler: sw('#2e3440', '<rect x="7" y="13" width="20" height="13" rx="2" fill="#3b7cc2"/><rect x="6" y="10" width="22" height="4" rx="1.5" fill="#f1f1ec"/>'),
+  rodstand: sw('#2e3440', '<path d="M8 29 26 5" stroke="#ddd" stroke-width="2"/><path d="M12 29l5-10 5 10" stroke="#8a6440" stroke-width="2.2" fill="none"/>'),
+  woodpile: sw('#2e3440', '<circle cx="11" cy="24" r="4.5" fill="#c49a68"/><circle cx="21" cy="24" r="4.5" fill="#c49a68"/><circle cx="16" cy="16" r="4.5" fill="#c49a68"/>')
+};
+const TOOL_OBJS = { ground: ['oak', 'pine', 'bush', 'rock', 'stump', 'log'], water: ['dock', 'boat', 'waterrock'], camp: ['tent', 'chair', 'campfire', 'lantern', 'cooler', 'rodstand', 'woodpile'] };
+const TOOL_PAINT = { ground: ['meadow', 'lawn', 'path', 'thicket', 'forest', 'pines'], water: ['water', 'land', 'sand', 'reeds', 'lilies', 'cleardeco'] };
+const isPaint = b => !!PAINT[b];
+const isObj = b => !!OBJECTS[b];
+
+const LIGHT_SW = {
+  morning: 'linear-gradient(180deg,#f7d2b6,#e7b49d 60%,#7d8c63)', noon: 'linear-gradient(180deg,#8fc8ee,#cfe9f7 60%,#6aa04a)',
+  sunset: 'linear-gradient(180deg,#f7b26b,#e7745a 55%,#4b3c55)', night: 'linear-gradient(180deg,#0b1230,#1d2c5c 60%,#0f1b14)',
+  overcast: 'linear-gradient(180deg,#b9c2c7,#9aa4a9 60%,#55644a)', rain: 'repeating-linear-gradient(105deg,rgba(255,255,255,.18) 0 1px,transparent 1px 7px),linear-gradient(180deg,#76828b,#5b666e 60%,#34402f)'
+};
+const CAM_PRESETS = [
+  ['3/4 schräg', { yaw: 30, pitch: 44, dist: 15, fov: 35 }], ['Top-down', { yaw: 0, pitch: 84, dist: 21, fov: 35 }],
+  ['Third Person', { yaw: 20, pitch: 20, dist: 7, fov: 50 }], ['Seitlich', { yaw: 0, pitch: 14, dist: 19, fov: 28 }],
+  ['Diorama', { yaw: 45, pitch: 36, dist: 62, fov: 12 }], ['Weit', { yaw: 30, pitch: 52, dist: 30, fov: 35 }]
+];
+
+/* ------------------------------------------------------------------ */
+/* Panel-Aufbau                                                        */
+/* ------------------------------------------------------------------ */
+const panel = $('panel');
+function tile(key, name, icon, on) { return `<button class="tile" data-b="${key}" aria-pressed="${on}"><i>${icon}</i>${name}</button>`; }
+function brushRows() {
+  return `<div class="row"><label for="bsize">Pinselgröße</label><input type="range" id="bsize" min="1" max="12" step="1" value="${S.size}"><output id="bsizeO">${S.size}</output></div>
+    <div class="chk"><span>Natürliche Kanten<br><small style="color:var(--mute)">Ränder werden unregelmäßig</small></span><label class="sw"><input type="checkbox" id="soft" ${S.soft ? 'checked' : ''}><span></span></label></div>`;
+}
+function renderPanel() {
+  const t = S.tool, b = S.brush[t];
+  let h = '';
+  if (t === 'ground') {
+    h = `<h2>Untergrund</h2><p class="lead">Mal Rasen, Wiese, Wege und Wald. Wald und Gestrüpp begrenzen den Spielbereich.</p>
+      <h3>Magischer Pinsel</h3><div class="grid">${TOOL_PAINT.ground.map(k => tile(k, PAINT[k].name, PAINT[k].icon, b === k)).join('')}</div>${brushRows()}
+      <h3>Einzelne Objekte</h3><div class="grid">${TOOL_OBJS.ground.map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>`;
+  } else if (t === 'water') {
+    h = `<h2>Wasser</h2><p class="lead">Mal ein Gewässer, die Tiefe und das Ufer entstehen automatisch. Danach Schilf, Seerosen und einen Steg setzen.</p>
+      <h3>Magischer Pinsel</h3><div class="grid">${TOOL_PAINT.water.map(k => tile(k, PAINT[k].name, PAINT[k].icon, b === k)).join('')}</div>${brushRows()}
+      <h3>Objekte</h3><div class="grid">${TOOL_OBJS.water.map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>
+      <div class="row ${b === 'dock' ? '' : 'hidden'}" id="dockRow"><label for="dlen">Steglänge</label><input type="range" id="dlen" min="2" max="12" step="1" value="${S.dockLen}"><output id="dlenO">${S.dockLen} m</output></div>
+      <h3>Gewässertyp</h3><div class="row"><select class="sel" id="wtype">${WATER_TYPES.map(w => `<option value="${w.key}" ${map.waterType === w.key ? 'selected' : ''} ${w.key === 'river' || w.key === 'sea' ? 'disabled' : ''}>${w.name}</option>`).join('')}</select></div>
+      <p class="note">Der Typ bestimmt später, welche Fische hier beißen. Fluss und Meer kommen in einer späteren Version.</p>`;
+  } else if (t === 'camp') {
+    const hasTent = map.objects.some(o => o.t === 'tent');
+    h = `<h2>Camp</h2><p class="lead">Das Zelt ist dein Home Point. Dort startet der Spieler und öffnet Inventar, Kühlbox und Upgrades.</p>
+      <h3>Objekte</h3><div class="grid">${TOOL_OBJS.camp.map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>
+      <p class="note">${hasTent ? '<b>Zelt gesetzt.</b> Ein neues Zelt ersetzt das alte, es gibt nur einen Home Point.' : '<b>Noch kein Zelt.</b> Ohne Zelt startet der Testlauf in der Kartenmitte.'}</p>`;
+  } else if (t === 'select') {
+    const o = S.selected;
+    h = `<h2>Auswahl</h2><p class="lead">Objekt anklicken, dann ziehen zum Verschieben. Mit dem Radierer löschst du alle Objekte unter dem Pinsel.</p>
+      <div class="btns"><button class="btn ${b === 'pick' ? 'on' : ''}" data-b="pick">Auswählen</button><button class="btn ${b === 'erase' ? 'on' : ''}" data-b="erase">Radierer</button></div>
+      ${b === 'erase' ? `<div class="row"><label for="bsize">Pinselgröße</label><input type="range" id="bsize" min="1" max="12" step="1" value="${S.size}"><output id="bsizeO">${S.size}</output></div>` : ''}
+      ${o ? `<h3>${OBJECTS[o.t].name}</h3>
+        <div class="btns"><button class="btn" data-act="rotL">↺ Drehen</button><button class="btn" data-act="rotR">↻ Drehen</button>
+        ${o.t === 'dock' ? '<button class="btn" data-act="lenM">Kürzer</button><button class="btn" data-act="lenP">Länger</button>' : '<button class="btn" data-act="scM">Kleiner</button><button class="btn" data-act="scP">Größer</button>'}
+        <button class="btn danger" data-act="del">Löschen</button></div>` : (b === 'pick' ? '<p class="note">Noch nichts ausgewählt.</p>' : '')}`;
+  } else if (t === 'light') {
+    h = `<h2>Licht</h2><p class="lead">Die Stimmung der Map. Nachts leuchten Lagerfeuer und Laternen, abends tanzen Glühwürmchen.</p>
+      <div class="lights">${Object.entries(LIGHTS).map(([k, L]) => `<button data-light="${k}" aria-pressed="${map.light === k}"><i style="background:${LIGHT_SW[k]}"></i><span>${L.name}</span></button>`).join('')}</div>`;
+  } else if (t === 'camera') {
+    const c = map.camera, lk = map.look;
+    h = `<h2>Kamera</h2><p class="lead">Stell ein, wie das Spiel die Map zeigt. Die Kamera folgt dem Spieler mit diesem Winkel.</p>
+      <h3>Voreinstellungen</h3><div class="cams">${CAM_PRESETS.map((p, i) => `<button data-cam="${i}">${p[0]}</button>`).join('')}</div>
+      <h3>Feineinstellung</h3>
+      <div class="row"><label for="cyaw">Drehung</label><input type="range" id="cyaw" min="0" max="359" value="${c.yaw}"><output id="cyawO">${c.yaw}°</output></div>
+      <div class="row"><label for="cpitch">Neigung</label><input type="range" id="cpitch" min="8" max="88" value="${c.pitch}"><output id="cpitchO">${c.pitch}°</output></div>
+      <div class="row"><label for="cdist">Abstand</label><input type="range" id="cdist" min="4" max="80" value="${c.dist}"><output id="cdistO">${c.dist} m</output></div>
+      <div class="row"><label for="cfov">Sichtfeld</label><input type="range" id="cfov" min="10" max="70" value="${c.fov}"><output id="cfovO">${c.fov}°</output></div>
+      <div class="btns" style="margin-top:6px"><button class="btn ${S.preview ? 'on' : ''}" data-act="preview">${S.preview ? 'Vorschau beenden' : 'Vorschau'}</button><button class="btn" data-act="takeView">Aus Editor-Ansicht übernehmen</button></div>
+      <h3>Pixel-Look</h3>
+      <div class="row"><label for="cpix">Pixelgröße</label><input type="range" id="cpix" min="1" max="6" value="${lk.pixel}"><output id="cpixO">${lk.pixel}</output></div>
+      <div class="chk"><span>Konturen</span><label class="sw"><input type="checkbox" id="cout" ${lk.outline ? 'checked' : ''}><span></span></label></div>
+      <div class="chk"><span>Reduzierte Farben</span><label class="sw"><input type="checkbox" id="cpost" ${lk.posterize ? 'checked' : ''}><span></span></label></div>`;
+  }
+  panel.innerHTML = h;
+  document.querySelectorAll('#rail button').forEach(x => x.setAttribute('aria-pressed', x.dataset.tool === t));
+  updateHints(); updateGhost();
+}
+
+panel.addEventListener('click', e => {
+  const tb = e.target.closest('[data-b]');
+  if (tb) { S.brush[S.tool] = tb.dataset.b; S.ghostRot = 0; S.ghostScale = 1; if (OBJECTS[tb.dataset.b]?.natural) randomizeGhost(); renderPanel(); return; }
+  const lb = e.target.closest('[data-light]');
+  if (lb) { pushUndo(); world.applyLight(lb.dataset.light); world._fliesPlaced = false; changed(); renderPanel(); return; }
+  const cb = e.target.closest('[data-cam]');
+  if (cb) { map.camera = { ...CAM_PRESETS[+cb.dataset.cam][1] }; changed(); renderPanel(); if (!S.preview) setPreview(true); return; }
+  const ab = e.target.closest('[data-act]');
+  if (ab) {
+    const a = ab.dataset.act;
+    if (a === 'preview') { setPreview(!S.preview); renderPanel(); }
+    else if (a === 'takeView') { takeViewFromEditor(); renderPanel(); toast('Ansicht als Spielkamera übernommen'); }
+    else selAction(a);
+  }
+});
+panel.addEventListener('input', e => {
+  const id = e.target.id, v = +e.target.value;
+  if (id === 'bsize') { S.size = v; $('bsizeO').textContent = v; }
+  if (id === 'soft') S.soft = e.target.checked;
+  if (id === 'dlen') { S.dockLen = v; $('dlenO').textContent = v + ' m'; updateGhost(); }
+  if (id === 'wtype') { map.waterType = e.target.value; changed(); }
+  const cam = { cyaw: 'yaw', cpitch: 'pitch', cdist: 'dist', cfov: 'fov' }[id];
+  if (cam) { map.camera[cam] = v; $(id + 'O').textContent = v + (cam === 'dist' ? ' m' : '°'); changedSoft(); }
+  if (id === 'cpix') { map.look.pixel = v; $('cpixO').textContent = v; applyLook(); changedSoft(); }
+  if (id === 'cout') { map.look.outline = e.target.checked; applyLook(); changedSoft(); }
+  if (id === 'cpost') { map.look.posterize = e.target.checked; applyLook(); changedSoft(); }
+});
+$('rail').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); });
+function setTool(t) { if (S.preview && t !== 'camera') setPreview(false); S.tool = t; if (t !== 'select') select(null); renderPanel(); }
+
+function updateHints() {
+  const b = S.brush[S.tool]; let h = '';
+  if (S.preview) h = '<b>Vorschau der Spielkamera</b> · Regler im Panel ändern · <kbd>Esc</kbd> beenden';
+  else if (S.tool === 'light') h = '<b>Licht wählen</b> · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
+  else if (S.tool === 'camera') h = '<b>Spielkamera einstellen</b> · Vorschau zeigt den Blick im Spiel';
+  else if (S.tool === 'select') h = b === 'erase' ? '<b>Radierer</b> · Linke Maus löscht Objekte · <kbd>[</kbd> <kbd>]</kbd> Größe' : '<b>Klicken</b> auswählen · ziehen verschieben · <kbd>Q</kbd>/<kbd>E</kbd> drehen · <kbd>Entf</kbd> löschen';
+  else if (isPaint(b)) h = `<b>${PAINT[b].name}</b> · Linke Maus malen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen`;
+  else if (isObj(b)) h = `<b>${OBJECTS[b].name}</b> · Klicken platzieren · <kbd>Q</kbd>/<kbd>E</kbd> drehen` + (b === 'dock' ? ' · <kbd>+</kbd>/<kbd>−</kbd> Länge' : ' · <kbd>+</kbd>/<kbd>−</kbd> Größe');
+  $('hints').innerHTML = h;
+}
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.classList.add('hidden'), 300); }, 1800); }
+
+/* ------------------------------------------------------------------ */
+/* Map laden, speichern, Undo                                          */
+/* ------------------------------------------------------------------ */
+const undoStack = [], redoStack = [];
+function pushUndo() { undoStack.push(encodeMap(map)); if (undoStack.length > 60) undoStack.shift(); redoStack.length = 0; updUndo(); }
+function updUndo() { $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length; }
+function restore(str) { const keepTool = S.tool; loadMap(decodeMap(str), false); S.tool = keepTool; renderPanel(); }
+$('undo').onclick = () => { if (!undoStack.length) return; redoStack.push(encodeMap(map)); restore(undoStack.pop()); updUndo(); save(); };
+$('redo').onclick = () => { if (!redoStack.length) return; undoStack.push(encodeMap(map)); restore(redoStack.pop()); updUndo(); save(); };
+
+let saveT;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, encodeMap(map)); } catch (e) { } }, 400); }
+function changed() { save(); }
+function changedSoft() { save(); }
+
+function applyLook() { pix.px = map.look.pixel; pix.outline = map.look.outline; pix.posterize = map.look.posterize; resize(); }
+
+function loadMap(m, frame = true) {
+  map = m; select(null); world.setMap(map); world._fliesPlaced = false; applyLook();
+  $('mapName').value = map.name; $('mapLevel').value = map.level;
+  if (frame) frameCamera();
+}
+function frameCamera() {
+  controls.target.set(map.w / 2, 0, map.h / 2);
+  const d = Math.max(map.w, map.h) * 0.95;
+  camera.position.set(map.w / 2 + d * 0.35, d * 0.75, map.h / 2 + d * 0.65);
+  camera.fov = 40; camera.updateProjectionMatrix(); controls.update();
+}
+
+$('mapName').addEventListener('input', e => { map.name = e.target.value || 'Ohne Namen'; save(); });
+$('mapLevel').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}">Level ${n}</option>`).join('');
+$('mapLevel').addEventListener('change', e => { map.level = +e.target.value; save(); });
+
+$('btnSave').onclick = () => {
+  const blob = new Blob([encodeMap(map)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = (map.name || 'map').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Map exportiert');
+};
+$('btnOpen').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const m = decodeMap(await f.text()); pushUndo(); loadMap(m); save(); renderPanel(); toast('„' + m.name + '“ geladen'); }
+  catch (err) { toast('Das ist keine gültige Map-Datei'); }
+  e.target.value = '';
+};
+
+/* Neue Map */
+let newTpl = 'clearing', newSize = 48;
+$('btnNew').onclick = () => $('modalNew').classList.remove('hidden');
+$('tplOpts').onclick = e => { const b = e.target.closest('[data-tpl]'); if (!b) return; newTpl = b.dataset.tpl; $('tplOpts').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('sizeOpts').style.opacity = newTpl === 'starter' ? .4 : 1; };
+$('sizeOpts').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; newSize = +b.dataset.s; $('sizeOpts').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+$('createMap').onclick = () => {
+  pushUndo(); let m;
+  if (newTpl === 'starter') m = createStarterMap();
+  else {
+    m = createMap(newSize, newSize); m.name = newTpl === 'clearing' ? 'Waldlichtung' : 'Neue Map';
+    if (newTpl === 'clearing') for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) {
+      const dx = (x + 0.5 - m.w / 2) / (m.w / 2), dz = (z + 0.5 - m.h / 2) / (m.h / 2), r = Math.sqrt(dx * dx + dz * dz) + (vnoise(x * 0.2, z * 0.2, m.seed) - 0.5) * 0.18;
+      m.ground[z * m.w + x] = r > 0.78 ? (vnoise(x * 0.1, z * 0.1, m.seed + 3) > 0.5 ? G.PINES : G.FOREST) : r > 0.66 ? G.THICKET : r > 0.5 ? G.MEADOW : G.LAWN;
+    }
+  }
+  loadMap(m); save(); $('modalNew').classList.add('hidden'); renderPanel(); toast('Neue Map erstellt');
+};
+document.querySelectorAll('.modal').forEach(md => md.addEventListener('click', e => { if (e.target === md || e.target.closest('[data-close]')) md.classList.add('hidden'); }));
+$('btnHelp').onclick = () => $('modalHelp').classList.remove('hidden');
+
+/* ------------------------------------------------------------------ */
+/* Zeiger, Raycast, Malen                                              */
+/* ------------------------------------------------------------------ */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y), tmp = new THREE.Vector3();
+let hit = null, painting = false, lastCell = null, strokeSeed = 1, dirty = false, lastRebuild = 0, dragging = null;
+
+function pick(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hs = ray.intersectObject(world.terrain, false);
+  let p = hs.length ? hs[0].point.clone() : null;
+  if (!p || p.y < WATER_Y) { if (ray.ray.intersectPlane(plane, tmp)) p = tmp.clone(); }
+  return p;
+}
+
+const cursor = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthTest: false }));
+cursor.rotation.x = -Math.PI / 2; cursor.renderOrder = 10; cursor.visible = false; scene.add(cursor);
+const ghostMat = new THREE.MeshToonMaterial({ vertexColors: true, transparent: true, opacity: 0.62, gradientMap: world.grad, depthWrite: false });
+let ghost = null;
+const selBox = new THREE.BoxHelper(undefined, '#ffd166'); selBox.visible = false; scene.add(selBox);
+
+function brushRadius() { return S.size * 0.5 + 0.25; }
+function randomizeGhost() { S.ghostRot = Math.random() * Math.PI * 2; S.ghostScale = 0.85 + Math.random() * 0.35; }
+
+function updateGhost() {
+  if (ghost) { scene.remove(ghost); ghost = null; }
+  const b = S.brush[S.tool];
+  if (!isObj(b) || S.testing || S.preview || !(S.tool in TOOL_OBJS)) return;
+  ghost = world.makeProp({ t: b, x: 0, z: 0, r: S.ghostRot, s: S.ghostScale, len: S.dockLen }, ghostMat);
+  ghost.visible = false; scene.add(ghost);
+}
+function objValid(t, x, z) {
+  if (x < 0 || z < 0 || x >= map.w || z >= map.h) return false;
+  const wet = world.waterAt(Math.floor(x), Math.floor(z)), info = OBJECTS[t];
+  if (info.onWater === 'any') return true;
+  if (info.onWater) return wet;
+  if (wet) return false;
+  return true;
+}
+
+function paintAt(p) {
+  const b = S.brush[S.tool], R = brushRadius(), cx = p.x, cz = p.z;
+  const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(map.w - 1, Math.floor(cx + R)), z0 = Math.max(0, Math.floor(cz - R)), z1 = Math.min(map.h - 1, Math.floor(cz + R));
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    const d = Math.hypot(x + 0.5 - cx, z + 0.5 - cz);
+    if (d > R) continue;
+    if (S.soft && S.size > 1 && d > R * 0.55) { const k = 1 - (d - R * 0.55) / (R * 0.45); if (vnoise(x * 0.45, z * 0.45, strokeSeed) > k * 0.9 + 0.05) continue; }
+    paintCell(x, z, b);
+  }
+  dirty = true;
+}
+function nearLand(x, z, r) { for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= map.w || nz >= map.h || !map.water[nz * map.w + nx]) return true; } return false; }
+function paintCell(x, z, b) {
+  const i = z * map.w + x;
+  switch (b) {
+    case 'lawn': case 'meadow': case 'path': case 'thicket': case 'forest': case 'pines':
+      if (map.water[i]) return; map.ground[i] = G[{ lawn: 'LAWN', meadow: 'MEADOW', path: 'PATH', thicket: 'THICKET', forest: 'FOREST', pines: 'PINES' }[b]];
+      if (b === 'path') map.deco[i] &= ~DECO.REEDS; break;
+    case 'water': map.water[i] = 1; if (map.ground[i] >= G.THICKET || map.ground[i] === G.PATH) map.ground[i] = G.LAWN; break;
+    case 'land': map.water[i] = 0; map.deco[i] &= ~DECO.LILIES; break;
+    case 'sand': map.ground[i] = G.SAND; map.deco[i] &= ~DECO.REEDS; break;
+    case 'reeds': if (map.water[i] ? nearLand(x, z, 2) : world.nearWaterCell(x, z)) map.deco[i] |= DECO.REEDS; break;
+    case 'lilies': if (map.water[i]) map.deco[i] |= DECO.LILIES; break;
+    case 'cleardeco': map.deco[i] = 0; break;
+  }
+}
+function eraseObjectsAt(p) {
+  const R = brushRadius(), n = map.objects.length;
+  map.objects = map.objects.filter(o => Math.hypot(o.x - p.x, o.z - p.z) > R);
+  if (map.objects.length !== n) { world.rebuildProps(); }
+}
+
+function rebuildWorld(final) {
+  world.rebuildTerrain(); world.rebuildDeco();
+  for (const g of world.propGroup.children) world.placeProp(g, g.userData.prop);
+  if (final) world._fliesPlaced = false;
+  lastRebuild = performance.now(); dirty = false;
+}
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || S.testing || S.preview) return;
+  const p = pick(e); if (!p) return;
+  const b = S.brush[S.tool];
+  if (S.tool === 'select') {
+    if (b === 'erase') { pushUndo(); painting = true; eraseObjectsAt(p); canvas.setPointerCapture(e.pointerId); return; }
+    const o = pickObject(e);
+    select(o); if (o) { pushUndo(); dragging = { dx: o.x - p.x, dz: o.z - p.z, moved: false }; canvas.setPointerCapture(e.pointerId); }
+    renderPanel(); return;
+  }
+  if (!(S.tool in TOOL_OBJS)) return;
+  if (isPaint(b)) { pushUndo(); painting = true; strokeSeed = (Math.random() * 1e6) | 0; lastCell = p; paintAt(p); canvas.setPointerCapture(e.pointerId); }
+  else if (isObj(b)) placeObject(b, p);
+});
+canvas.addEventListener('pointermove', e => {
+  if (S.testing) return;
+  hit = pick(e);
+  if (painting && hit) {
+    if (S.tool === 'select') { eraseObjectsAt(hit); return; }
+    const d = Math.hypot(hit.x - lastCell.x, hit.z - lastCell.z), step = Math.max(0.4, brushRadius() * 0.5);
+    for (let s = step; s < d; s += step) { const t = s / d; paintAt({ x: lastCell.x + (hit.x - lastCell.x) * t, z: lastCell.z + (hit.z - lastCell.z) * t }); }
+    paintAt(hit); lastCell = hit;
+  }
+  if (dragging && hit && S.selected) {
+    const o = S.selected; o.x = Math.min(map.w - 0.2, Math.max(0.2, hit.x + dragging.dx)); o.z = Math.min(map.h - 0.2, Math.max(0.2, hit.z + dragging.dz)); dragging.moved = true;
+    const g = world.propGroup.children.find(c => c.userData.prop === o); if (g) { world.placeProp(g, o); selBox.setFromObject(g); }
+  }
+});
+const endStroke = () => {
+  if (painting) { painting = false; if (S.tool !== 'select') rebuildWorld(true); save(); }
+  if (dragging) { if (!dragging.moved) undoStack.pop(), updUndo(); dragging = null; save(); }
+};
+canvas.addEventListener('pointerup', endStroke);
+canvas.addEventListener('pointercancel', endStroke);
+canvas.addEventListener('pointerleave', () => { hit = null; });
+
+function placeObject(t, p) {
+  if (!objValid(t, p.x, p.z)) { toast(OBJECTS[t].onWater ? 'Das gehört aufs Wasser' : 'Hier ist Wasser – bitte an Land setzen'); return; }
+  pushUndo();
+  if (OBJECTS[t].unique) map.objects = map.objects.filter(o => o.t !== t);
+  const o = { t, x: p.x, z: p.z, r: S.ghostRot, s: S.ghostScale };
+  if (t === 'dock') o.len = S.dockLen;
+  map.objects.push(o); world.rebuildProps(); save();
+  if (OBJECTS[t].natural) { randomizeGhost(); updateGhost(); }
+  if (t === 'tent') renderPanel();
+}
+
+function pickObject(e) {
+  const hs = ray.intersectObjects(world.propGroup.children, true);
+  for (const h of hs) { let o = h.object; while (o && !o.userData.prop) o = o.parent; if (o) return o.userData.prop; }
+  return null;
+}
+function select(o) {
+  S.selected = o;
+  const g = o && world.propGroup.children.find(c => c.userData.prop === o);
+  if (g) { selBox.setFromObject(g); selBox.visible = true; } else selBox.visible = false;
+}
+function selAction(a) {
+  const o = S.selected; if (!o) return;
+  pushUndo();
+  if (a === 'del') { map.objects = map.objects.filter(x => x !== o); select(null); world.rebuildProps(); save(); renderPanel(); return; }
+  if (a === 'rotL') o.r = (o.r || 0) + Math.PI / 12;
+  if (a === 'rotR') o.r = (o.r || 0) - Math.PI / 12;
+  if (a === 'scP') o.s = Math.min(2.5, (o.s || 1) * 1.1);
+  if (a === 'scM') o.s = Math.max(0.4, (o.s || 1) / 1.1);
+  if (a === 'lenP') o.len = Math.min(12, (o.len || 4) + 1);
+  if (a === 'lenM') o.len = Math.max(2, (o.len || 4) - 1);
+  if (a === 'lenP' || a === 'lenM') world.rebuildProps();
+  else { const g = world.propGroup.children.find(c => c.userData.prop === o); if (g) world.placeProp(g, o); }
+  select(o); save();
+}
+
+/* ------------------------------------------------------------------ */
+/* Tastatur                                                            */
+/* ------------------------------------------------------------------ */
+const keys = {};
+addEventListener('keydown', e => {
+  if (e.target.matches('input,select')) return;
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (S.testing) { if (k === 'escape') stopTest(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); (e.shiftKey ? $('redo') : $('undo')).click(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('redo').click(); return; }
+  if (e.ctrlKey || e.metaKey) return;
+  if (k === 'escape') { if (S.preview) { setPreview(false); renderPanel(); } else { select(null); renderPanel(); } document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); }
+  if ('123456'.includes(k) && k.length === 1) setTool(['ground', 'water', 'camp', 'select', 'light', 'camera'][+k - 1]);
+  if (k === 't') startTest();
+  if (k === '[' || k === ']') { S.size = Math.max(1, Math.min(12, S.size + (k === ']' ? 1 : -1))); const r = $('bsize'); if (r) { r.value = S.size; $('bsizeO').textContent = S.size; } }
+  const b = S.brush[S.tool];
+  if (k === 'q' || k === 'e') {
+    const d = (k === 'q' ? 1 : -1) * Math.PI / 12;
+    if (S.tool === 'select' && S.selected) selAction(k === 'q' ? 'rotL' : 'rotR');
+    else if (isObj(b)) { S.ghostRot += d; updateGhost(); }
+  }
+  if (k === '+' || k === '=' || k === '-' || k === '_') {
+    const up = k === '+' || k === '=';
+    if (S.tool === 'select' && S.selected) selAction(S.selected.t === 'dock' ? (up ? 'lenP' : 'lenM') : (up ? 'scP' : 'scM'));
+    else if (b === 'dock') { S.dockLen = Math.max(2, Math.min(12, S.dockLen + (up ? 1 : -1))); const r = $('dlen'); if (r) { r.value = S.dockLen; $('dlenO').textContent = S.dockLen + ' m'; } updateGhost(); }
+    else if (isObj(b)) { S.ghostScale = Math.max(0.4, Math.min(2.5, S.ghostScale * (up ? 1.1 : 1 / 1.1))); updateGhost(); }
+  }
+  if ((k === 'delete' || k === 'backspace') && S.selected) selAction('del');
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+/* ------------------------------------------------------------------ */
+/* Spielkamera                                                         */
+/* ------------------------------------------------------------------ */
+function gameCamPos(target, c, out) {
+  const y = c.yaw * Math.PI / 180, p = c.pitch * Math.PI / 180;
+  return out.set(target.x + Math.sin(y) * Math.cos(p) * c.dist, target.y + Math.sin(p) * c.dist, target.z + Math.cos(y) * Math.cos(p) * c.dist);
+}
+const saved = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 40 };
+const previewTarget = new THREE.Vector3();
+function spawnPoint() {
+  const tent = map.objects.find(o => o.t === 'tent');
+  let sx = map.w / 2, sz = map.h / 2;
+  if (tent) { sx = tent.x + Math.sin(tent.r || 0) * 2.3; sz = tent.z + Math.cos(tent.r || 0) * 2.3; }
+  if (world.walkable(sx, sz)) return [sx, sz];
+  for (let r = 1; r < Math.max(map.w, map.h); r++) for (let a = 0; a < 16; a++) { const x = sx + Math.cos(a / 16 * 6.283) * r, z = sz + Math.sin(a / 16 * 6.283) * r; if (world.walkable(x, z)) return [x, z]; }
+  return [sx, sz];
+}
+function setPreview(on) {
+  if (on === S.preview) return;
+  S.preview = on;
+  if (on) {
+    saved.pos.copy(camera.position); saved.target.copy(controls.target); saved.fov = camera.fov;
+    const [x, z] = spawnPoint(); previewTarget.set(x, world.heightAt(x, z) + 0.8, z);
+    controls.enabled = false; cursor.visible = false; if (ghost) ghost.visible = false;
+  } else {
+    camera.position.copy(saved.pos); controls.target.copy(saved.target); camera.fov = saved.fov; camera.updateProjectionMatrix(); controls.enabled = true; controls.update();
+  }
+  updateGhost(); updateHints();
+}
+function takeViewFromEditor() {
+  const off = new THREE.Vector3().subVectors(S.preview ? saved.pos : camera.position, S.preview ? saved.target : controls.target), d = off.length();
+  map.camera = { yaw: Math.round(((Math.atan2(off.x, off.z) * 180 / Math.PI) + 360) % 360), pitch: Math.round(Math.max(8, Math.min(88, Math.asin(off.y / d) * 180 / Math.PI))), dist: Math.round(Math.max(4, Math.min(80, d))), fov: Math.round(S.preview ? saved.fov : camera.fov) };
+  save();
+}
+
+/* ------------------------------------------------------------------ */
+/* Testlauf                                                            */
+/* ------------------------------------------------------------------ */
+const angler = makeAngler(); angler.visible = false; scene.add(angler);
+const P = { x: 0, z: 0, y: 0, rot: 0, walk: 0 };
+const camT = new THREE.Vector3(), camP = new THREE.Vector3();
+function startTest() {
+  if (S.testing) return;
+  if (S.preview) setPreview(false);
+  S.testing = true; document.body.classList.add('testing'); $('test').classList.remove('hidden');
+  saved.pos.copy(camera.position); saved.target.copy(controls.target); saved.fov = camera.fov;
+  controls.enabled = false; cursor.visible = false; selBox.visible = false; if (ghost) ghost.visible = false;
+  const [x, z] = spawnPoint(); P.x = x; P.z = z; P.rot = Math.PI; P.y = world.heightAt(x, z);
+  const tent = map.objects.find(o => o.t === 'tent'); if (tent) P.rot = tent.r || 0;
+  angler.visible = true;
+  camT.set(P.x, P.y + 0.8, P.z); gameCamPos(camT, map.camera, camP); camera.position.copy(camP);
+  $('testInfo').textContent = `${map.name} · ${LIGHTS[map.light].name}`;
+}
+function stopTest() {
+  S.testing = false; document.body.classList.remove('testing'); $('test').classList.add('hidden'); $('prompt').classList.add('hidden');
+  angler.visible = false; camera.position.copy(saved.pos); controls.target.copy(saved.target); camera.fov = saved.fov; camera.updateProjectionMatrix();
+  controls.enabled = true; controls.update(); select(S.selected); updateGhost();
+}
+$('btnTest').onclick = startTest; $('btnExit').onclick = stopTest;
+
+function canStand(x, z) {
+  const r = 0.24;
+  return world.walkable(x, z) && world.walkable(x + r, z) && world.walkable(x - r, z) && world.walkable(x, z + r) && world.walkable(x, z - r);
+}
+let lastPrompt = '';
+function updateTest(dt) {
+  let ix = 0, iz = 0;
+  if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1;
+  if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
+  const yaw = map.camera.yaw * Math.PI / 180, moving = ix || iz;
+  if (moving) {
+    const l = Math.hypot(ix, iz); ix /= l; iz /= l;
+    const wx = ix * Math.cos(yaw) + iz * Math.sin(yaw), wz = -ix * Math.sin(yaw) + iz * Math.cos(yaw);
+    const sp = (keys.shift ? 4.6 : 2.4) * dt;
+    const nx = P.x + wx * sp, nz = P.z + wz * sp;
+    if (canStand(nx, P.z)) P.x = nx; if (canStand(P.x, nz)) P.z = nz;
+    const target = Math.atan2(wx, wz); let d = target - P.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); P.rot += d * Math.min(1, dt * 12);
+    P.walk += dt * (keys.shift ? 13 : 9);
+  } else P.walk *= 0.85;
+  const gy = world.onDock(P.x, P.z) ? DOCK_Y + 0.04 : world.heightAt(P.x, P.z);
+  P.y += (gy - P.y) * Math.min(1, dt * 14);
+  angler.position.set(P.x, P.y, P.z); angler.rotation.y = P.rot;
+  const sw = moving ? Math.sin(P.walk) * 0.6 : 0, u = angler.userData;
+  u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * 0.6; u.armR.rotation.x = sw * 0.3;
+  angler.children[2].position.y = 0.8 + (moving ? Math.abs(Math.cos(P.walk)) * 0.035 : 0);
+  // Kamera folgt
+  camT.lerp(new THREE.Vector3(P.x, P.y + 0.8, P.z), Math.min(1, dt * 6));
+  gameCamPos(camT, map.camera, camP); camera.position.lerp(camP, Math.min(1, dt * 6)); camera.lookAt(camT);
+  if (camera.fov !== map.camera.fov) { camera.fov = map.camera.fov; camera.updateProjectionMatrix(); }
+  // Hinweise
+  let msg = '';
+  const tent = map.objects.find(o => o.t === 'tent');
+  if (tent && Math.hypot(tent.x - P.x, tent.z - P.z) < 2.8) msg = 'Zelt (Home Point)<small>Inventar, Kühlbox und Upgrades öffnen sich hier ab v0.2</small>';
+  else {
+    const fx = Math.sin(P.rot), fz = Math.cos(P.rot);
+    for (const d of [0.9, 1.5, 2.2]) if (world.isWaterPoint(P.x + fx * d, P.z + fz * d)) { msg = 'Angelplatz<small>Hier kannst du ab v0.2 auswerfen</small>'; break; }
+  }
+  if (msg !== lastPrompt) { lastPrompt = msg; const el = $('prompt'); el.innerHTML = msg; el.classList.toggle('hidden', !msg); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Schleife                                                            */
+/* ------------------------------------------------------------------ */
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); pix.setSize(w, h);
+}
+addEventListener('resize', resize);
+
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (dirty && now - lastRebuild > 60) rebuildWorld(false);
+  if (S.testing) updateTest(dt);
+  else if (S.preview) {
+    const c = map.camera; gameCamPos(previewTarget, c, camera.position); camera.lookAt(previewTarget);
+    if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+  } else {
+    // WASD-Kamerafahrt
+    let mx = 0, mz = 0;
+    if (keys.w) mz -= 1; if (keys.s) mz += 1; if (keys.a) mx -= 1; if (keys.d) mx += 1;
+    if (mx || mz) {
+      const off = new THREE.Vector3().subVectors(camera.position, controls.target), yaw = Math.atan2(off.x, off.z), sp = off.length() * 0.9 * dt;
+      const vx = (mx * Math.cos(yaw) + mz * Math.sin(yaw)) * sp, vz = (-mx * Math.sin(yaw) + mz * Math.cos(yaw)) * sp;
+      camera.position.x += vx; camera.position.z += vz; controls.target.x += vx; controls.target.z += vz;
+    }
+    controls.update();
+    // Cursor & Geist
+    const b = S.brush[S.tool];
+    const showRing = hit && ((S.tool in TOOL_OBJS && isPaint(b)) || (S.tool === 'select' && b === 'erase'));
+    cursor.visible = !!showRing;
+    if (showRing) { const R = brushRadius(); cursor.scale.set(R, R, R); cursor.position.set(hit.x, Math.max(world.heightAt(hit.x, hit.z), WATER_Y) + 0.06, hit.z); }
+    if (ghost) {
+      ghost.visible = !!hit;
+      if (hit) {
+        const o = { t: b, x: hit.x, z: hit.z, r: S.ghostRot, s: S.ghostScale }; world.placeProp(ghost, o);
+        const ok = objValid(b, hit.x, hit.z); ghostMat.color.set(ok ? '#ffffff' : '#ff5d5d');
+      }
+    }
+  }
+  world.update(dt, S.testing ? camT : S.preview ? previewTarget : controls.target, camera);
+  pix.render(scene, camera);
+}
+
+/* ------------------------------------------------------------------ */
+/* Start                                                               */
+/* ------------------------------------------------------------------ */
+$('ver').textContent = VERSION;
+if (matchMedia('(pointer:coarse)').matches && innerWidth < 600) $('mobile').classList.add('show');
+let startMap = null;
+try { const s = localStorage.getItem(STORE); if (s) startMap = decodeMap(s); } catch (e) { }
+loadMap(startMap || createStarterMap());
+resize(); renderPanel(); updUndo();
+if (!startMap) setTimeout(() => toast('Willkommen! Die Vorlage „Waldteich“ ist geladen.'), 400);
+requestAnimationFrame(loop);
+window.__editor = { S, world, get map() { return map; }, camera, controls, startTest, stopTest, setPreview, renderPanel, pix };
