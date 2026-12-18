@@ -32,8 +32,30 @@ export function createMap(w = 48, h = 48) {
     ground: new Uint8Array(w * h).fill(G.LAWN), water: new Uint8Array(w * h), deco: new Uint8Array(w * h),
     objects: [], light: 'noon',
     camera: { yaw: 35, pitch: 46, dist: 17, fov: 35 },
-    look: { pixel: 3, outline: true, posterize: true }
+    look: { ...DEFAULT_LOOK }
   };
+}
+
+/* Look: ein Hauptregler (Pixel-Grad 0–10) setzt alle Einzelwerte */
+export const LOOK_STEPS = {
+  pixel:   [1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 7],
+  colors:  [0, 48, 40, 34, 28, 24, 20, 16, 13, 10, 8],   // 0 = volle Farben
+  bands:   [16, 10, 7, 5, 4, 4, 3, 3, 3, 2, 2],           // Lichtstufen, 16 = weich
+  outline: [0, 0.2, 0.35, 0.45, 0.55, 0.6, 0.7, 0.75, 0.8, 0.9, 1]
+};
+export const LOOK_NAMES = ['Scharf', 'Sehr detailliert', 'Detailliert', 'Fein', 'Ausgewogen', 'Ausgewogen', 'Retro', 'Retro', 'Grob', 'Sehr pixelig', '8-Bit'];
+export function lookFromGrade(t, deco = 1) {
+  t = Math.max(0, Math.min(10, Math.round(t)));
+  return { grade: t, pixel: LOOK_STEPS.pixel[t], colors: LOOK_STEPS.colors[t], bands: LOOK_STEPS.bands[t], outline: LOOK_STEPS.outline[t], deco };
+}
+export const DEFAULT_LOOK = lookFromGrade(4);
+export function normalizeLook(l) {
+  if (!l) return { ...DEFAULT_LOOK };
+  if (typeof l.colors !== 'number') { // altes Format v0.1
+    const g = Math.max(0, Math.min(10, Math.round(((l.pixel || 3) - 1) * 1.6)));
+    const o = lookFromGrade(g); if (l.outline === false) o.outline = 0; if (l.posterize === false) o.colors = 0; o.pixel = l.pixel || o.pixel; o.grade = null; return o;
+  }
+  return { ...DEFAULT_LOOK, ...l };
 }
 
 function rle(arr) {
@@ -60,7 +82,7 @@ export function decodeMap(json) {
   const m = createMap(d.w, d.h);
   Object.assign(m, { name: d.name, level: d.level || 1, waterType: d.waterType || 'pond', seed: d.seed, light: d.light || 'noon' });
   m.camera = { ...m.camera, ...(d.camera || {}) };
-  m.look = { ...m.look, ...(d.look || {}) };
+  m.look = normalizeLook(d.look);
   m.ground = unrle(d.ground, d.w * d.h); m.water = unrle(d.water, d.w * d.h); m.deco = unrle(d.deco, d.w * d.h);
   m.objects = (d.objects || []).map(o => ({ ...o }));
   return m;
@@ -321,8 +343,15 @@ function propGeometry(t, o) {
 /* ------------------------------------------------------------------ */
 /* Materialien & Shader                                                */
 /* ------------------------------------------------------------------ */
-function toonGradient() {
-  const t = new THREE.DataTexture(new Uint8Array([70, 140, 205, 255]), 4, 1, THREE.RedFormat);
+function fillGradient(data, n) {
+  for (let i = 0; i < 16; i++) {
+    const x = (i + 0.5) / 16, st = n >= 16 ? x : Math.min(1, Math.floor(x * n) / (n - 1));
+    data[i] = Math.round((0.27 + 0.73 * st) * 255);
+  }
+}
+export function toonGradient(n = 4) {
+  const d = new Uint8Array(16); fillGradient(d, n);
+  const t = new THREE.DataTexture(d, 16, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
 }
 
@@ -366,24 +395,24 @@ function makeWaterMaterial() {
 /* Pixel-Pass: Szene in niedriger Auflösung + Konturen über Tiefe */
 export class PixelPass {
   constructor(renderer) {
-    this.r = renderer; this.px = 3; this.outline = true; this.posterize = true;
+    this.r = renderer; this.px = 3; this.outline = 0.55; this.levels = 28;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType, depthBuffer: true });
     this.rt.depthTexture = new THREE.DepthTexture(4, 4); this.rt.depthTexture.type = THREE.UnsignedIntType;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, res: { value: new THREE.Vector2() }, near: { value: 0.1 }, far: { value: 300 }, uOut: { value: 1 }, uPost: { value: 1 } },
+      uniforms: { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, res: { value: new THREE.Vector2() }, near: { value: 0.1 }, far: { value: 300 }, uOut: { value: 0.55 }, uLevels: { value: 28 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }',
       fragmentShader: `
-        uniform sampler2D tC, tD; uniform vec2 res; uniform float near, far, uOut, uPost; varying vec2 vUv;
+        uniform sampler2D tC, tD; uniform vec2 res; uniform float near, far, uOut, uLevels; varying vec2 vUv;
         float lin(vec2 uv){ float z = texture2D(tD, uv).r*2.0-1.0; return (2.0*near*far)/(far+near - z*(far-near)); }
         void main(){
           vec4 c = texture2D(tC, vUv);
-          if (uOut > 0.5) {
+          if (uOut > 0.01) {
             vec2 px = 1.0/res; float d = lin(vUv);
             float m = max(max(lin(vUv+vec2(px.x,0.0)), lin(vUv-vec2(px.x,0.0))), max(lin(vUv+vec2(0.0,px.y)), lin(vUv-vec2(0.0,px.y))));
             float e = (m - d) / d;
-            if (e > 0.09 && d < far*0.6) c.rgb *= 0.52;
+            if (e > 0.09 && d < far*0.6) c.rgb *= 1.0 - 0.55*uOut;
           }
-          if (uPost > 0.5) { vec3 g = pow(max(c.rgb, 0.0), vec3(1.0/2.2)); g = floor(g*28.0+0.5)/28.0; c.rgb = pow(g, vec3(2.2)); }
+          if (uLevels > 0.5) { vec3 g = pow(max(c.rgb, 0.0), vec3(1.0/2.2)); g = floor(g*uLevels+0.5)/uLevels; c.rgb = pow(g, vec3(2.2)); }
           gl_FragColor = vec4(c.rgb, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -398,7 +427,7 @@ export class PixelPass {
     this.rt.setSize(rw, rh); this.mat.uniforms.res.value.set(rw, rh);
   }
   render(scene, camera) {
-    const u = this.mat.uniforms; u.near.value = camera.near; u.far.value = camera.far; u.uOut.value = this.outline ? 1 : 0; u.uPost.value = this.posterize ? 1 : 0;
+    const u = this.mat.uniforms; u.near.value = camera.near; u.far.value = camera.far; u.uOut.value = this.outline; u.uLevels.value = this.levels;
     this.r.setRenderTarget(this.rt); this.r.render(scene, camera);
     this.r.setRenderTarget(null); this.r.render(this.scene, this.cam);
   }
@@ -410,7 +439,7 @@ export class PixelPass {
 export class World {
   constructor(scene) {
     this.scene = scene; this.time = 0; this.uTime = { value: 0 }; this.uWind = { value: 1 };
-    this.grad = toonGradient();
+    this.grad = toonGradient(); this.decoDensity = 1;
     this.matTerrain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad });
     this.matProp = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad });
     this.matSway = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad, side: THREE.DoubleSide });
@@ -446,6 +475,10 @@ export class World {
 
     this._initRain(); this._initFlies();
   }
+
+  /* ---------- Look ---------- */
+  setBands(n) { fillGradient(this.grad.image.data, n); this.grad.needsUpdate = true; }
+  setDecoDensity(d) { if (d === this.decoDensity) return false; this.decoDensity = d; if (this.map) this.rebuildDeco(); return true; }
 
   /* ---------- Map laden & bauen ---------- */
   setMap(m) { this.map = m; this.rebuildAll(); }
@@ -559,10 +592,11 @@ export class World {
       }
       if (dc & DECO.REEDS) for (let i = 0; i < 3; i++) { const x = cx + 0.1 + r(50 + i) * 0.8, z = cz + 0.1 + r(60 + i) * 0.8; add('reeds', x, z, hy(x, z), r(70 + i) * 6.28, 0.9 + r(80 + i) * 0.6); }
       const jx = () => cx + 0.5 + (r(91) - 0.5) * 0.7, jz = () => cz + 0.5 + (r(92) - 0.5) * 0.7;
-      const tufts = (n, k0) => { for (let i = 0; i < n; i++) { const x = cx + r(k0 + i) , z = cz + r(k0 + 10 + i); add('tuft', x, z, hy(x, z), r(k0 + 20 + i) * 6.28, 0.8 + r(k0 + 30 + i) * 0.8); } };
+      const D = this.decoDensity, dn = (n, k) => { const v = n * D, f = Math.floor(v); return f + (r(k) < v - f ? 1 : 0); };
+      const tufts = (n, k0) => { n = dn(n, k0 + 99); for (let i = 0; i < n; i++) { const x = cx + r(k0 + i) , z = cz + r(k0 + 10 + i); add('tuft', x, z, hy(x, z), r(k0 + 20 + i) * 6.28, 0.8 + r(k0 + 30 + i) * 0.8); } };
       switch (g) {
-        case G.LAWN: if (r(1) < 0.35) tufts(1, 100); if (r(2) < 0.05) { const x = cx + r(3), z = cz + r(4); add('flower', x, z, hy(x, z), 0, 1, FL[(r(5) * 5) | 0]); } break;
-        case G.MEADOW: tufts(4, 100); { const n = r(2) < 0.35 ? 1 + (r(6) < 0.4 ? 1 : 0) : 0; for (let i = 0; i < n; i++) { const x = cx + r(3 + i), z = cz + r(8 + i); add('flower', x, z, hy(x, z), 0, 0.9 + r(9) * 0.4, FL[(r(5 + i) * 5) | 0]); } } break;
+        case G.LAWN: if (r(1) < 0.35) tufts(1, 100); if (r(2) < 0.05 * D) { const x = cx + r(3), z = cz + r(4); add('flower', x, z, hy(x, z), 0, 1, FL[(r(5) * 5) | 0]); } break;
+        case G.MEADOW: tufts(4, 100); { const n = r(2) < 0.35 * D ? 1 + (r(6) < 0.4 * D ? 1 : 0) : 0; for (let i = 0; i < n; i++) { const x = cx + r(3 + i), z = cz + r(8 + i); add('flower', x, z, hy(x, z), 0, 0.9 + r(9) * 0.4, FL[(r(5 + i) * 5) | 0]); } } break;
         case G.PATH: if (r(1) < 0.08) { const x = cx + r(2), z = cz + r(3); add('pebble', x, z, hy(x, z), r(4) * 6, 0.8 + r(5)); } break;
         case G.SAND: if (r(1) < 0.05) { const x = cx + r(2), z = cz + r(3); add('pebble', x, z, hy(x, z), r(4) * 6, 0.6 + r(5) * 0.6); } break;
         case G.THICKET: {
@@ -728,8 +762,8 @@ export class World {
 }
 
 /* Platzhalter-Figur für den Testlauf */
-export function makeAngler() {
-  const g = new THREE.Group(), grad = toonGradient();
+export function makeAngler(grad = toonGradient()) {
+  const g = new THREE.Group();
   const mk = (geo, color, p) => { const m = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ color, gradientMap: grad })); m.position.set(...p); m.castShadow = true; return m; };
   const legL = mk(new THREE.BoxGeometry(0.16, 0.5, 0.18), '#2f3e5c', [0.1, 0.25, 0]), legR = mk(new THREE.BoxGeometry(0.16, 0.5, 0.18), '#2f3e5c', [-0.1, 0.25, 0]);
   legL.geometry.translate(0, -0.25, 0); legR.geometry = legL.geometry; legL.position.y = legR.position.y = 0.52;

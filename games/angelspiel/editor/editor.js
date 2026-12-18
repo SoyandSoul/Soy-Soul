@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
 import { World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, DOCK_Y, WATER_Y,
-  createMap, createStarterMap, encodeMap, decodeMap, vnoise, hash, makeAngler } from '../shared/world.js';
+  createMap, createStarterMap, encodeMap, decodeMap, vnoise, hash, makeAngler,
+  lookFromGrade, normalizeLook, DEFAULT_LOOK, LOOK_NAMES } from '../shared/world.js';
 
-const VERSION = 'v0.1';
-const STORE = 'angelspiel.editor.map';
+const VERSION = 'v0.2';
+const STORE = 'angelspiel.editor.map', LOOK_STORE = 'angelspiel.look';
 const $ = id => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -24,7 +25,8 @@ controls.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.
 controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpacePanning = false;
 controls.maxPolarAngle = 1.52; controls.minDistance = 3; controls.maxDistance = 120;
 
-let map;
+let map, look = { ...DEFAULT_LOOK };
+try { const l = localStorage.getItem(LOOK_STORE); if (l) look = normalizeLook(JSON.parse(l)); } catch (e) { }
 const S = { tool: 'ground', brush: { ground: 'meadow', water: 'water', camp: 'tent', select: 'pick' }, size: 3, soft: true,
   ghostRot: 0, ghostScale: 1, dockLen: 4, preview: false, testing: false, selected: null };
 
@@ -130,10 +132,22 @@ function renderPanel() {
       <div class="row"><label for="cdist">Abstand</label><input type="range" id="cdist" min="4" max="80" value="${c.dist}"><output id="cdistO">${c.dist} m</output></div>
       <div class="row"><label for="cfov">Sichtfeld</label><input type="range" id="cfov" min="10" max="70" value="${c.fov}"><output id="cfovO">${c.fov}°</output></div>
       <div class="btns" style="margin-top:6px"><button class="btn ${S.preview ? 'on' : ''}" data-act="preview">${S.preview ? 'Vorschau beenden' : 'Vorschau'}</button><button class="btn" data-act="takeView">Aus Editor-Ansicht übernehmen</button></div>
-      <h3>Pixel-Look</h3>
-      <div class="row"><label for="cpix">Pixelgröße</label><input type="range" id="cpix" min="1" max="6" value="${lk.pixel}"><output id="cpixO">${lk.pixel}</output></div>
-      <div class="chk"><span>Konturen</span><label class="sw"><input type="checkbox" id="cout" ${lk.outline ? 'checked' : ''}><span></span></label></div>
-      <div class="chk"><span>Reduzierte Farben</span><label class="sw"><input type="checkbox" id="cpost" ${lk.posterize ? 'checked' : ''}><span></span></label></div>`;
+      <p class="note">Wie pixelig das Spiel aussieht, stellst du unter <b>Look</b> ein.</p>`;
+  } else if (t === 'look') {
+    const L = look, g = L.grade;
+    const fine = (id, label, min, max, step, val, out) => `<div class="row"><label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><output id="${id}O">${out}</output></div>`;
+    h = `<h2>Look</h2><p class="lead">Wie pixelig oder detailliert das Spiel aussieht. Gilt für das ganze Spiel, nicht nur für diese Map.</p>
+      <div class="grade"><div class="gtop"><span>Pixel-Grad</span><b id="gradeO">${g == null ? 'Eigene Einstellung' : LOOK_NAMES[g]}</b></div>
+      <input type="range" id="lgrade" min="0" max="10" step="1" value="${g == null ? 4 : g}" aria-label="Pixel-Grad">
+      <div class="gends"><span>Detailliert</span><span>Sehr pixelig</span></div></div>
+      <div class="chips">${[[0, 'Scharf'], [2, 'Detailliert'], [4, 'Ausgewogen'], [7, 'Retro'], [10, '8-Bit']].map(([v, n]) => `<button data-grade="${v}" aria-pressed="${g === v}">${n}</button>`).join('')}</div>
+      <h3>Feinjustierung</h3>
+      ${fine('lpix', 'Pixelgröße', 1, 8, 1, L.pixel, L.pixel)}
+      ${fine('lcol', 'Farbstufen', 0, 64, 2, L.colors, L.colors ? L.colors : 'alle')}
+      ${fine('lband', 'Lichtstufen', 2, 16, 1, L.bands, L.bands >= 16 ? 'weich' : L.bands)}
+      ${fine('lout', 'Konturen', 0, 100, 5, Math.round(L.outline * 100), Math.round(L.outline * 100) + ' %')}
+      ${fine('ldeco', 'Gras & Blumen', 30, 150, 10, Math.round(L.deco * 100), Math.round(L.deco * 100) + ' %')}
+      <p class="note"><b>Tipp:</b> Für den echten Eindruck die Vorschau unter Kamera oder den Testlauf nutzen. Der Look wird mit jeder exportierten Map mitgespeichert, so kommt er ins Spiel. Weniger Gras und Blumen hilft auf schwachen Handys.</p>`;
   }
   panel.innerHTML = h;
   document.querySelectorAll('#rail button').forEach(x => x.setAttribute('aria-pressed', x.dataset.tool === t));
@@ -145,6 +159,8 @@ panel.addEventListener('click', e => {
   if (tb) { S.brush[S.tool] = tb.dataset.b; S.ghostRot = 0; S.ghostScale = 1; if (OBJECTS[tb.dataset.b]?.natural) randomizeGhost(); renderPanel(); return; }
   const lb = e.target.closest('[data-light]');
   if (lb) { pushUndo(); world.applyLight(lb.dataset.light); world._fliesPlaced = false; changed(); renderPanel(); return; }
+  const gb = e.target.closest('[data-grade]');
+  if (gb) { setLook(lookFromGrade(+gb.dataset.grade, look.deco)); renderPanel(); return; }
   const cb = e.target.closest('[data-cam]');
   if (cb) { map.camera = { ...CAM_PRESETS[+cb.dataset.cam][1] }; changed(); renderPanel(); if (!S.preview) setPreview(true); return; }
   const ab = e.target.closest('[data-act]');
@@ -163,18 +179,19 @@ panel.addEventListener('input', e => {
   if (id === 'wtype') { map.waterType = e.target.value; changed(); }
   const cam = { cyaw: 'yaw', cpitch: 'pitch', cdist: 'dist', cfov: 'fov' }[id];
   if (cam) { map.camera[cam] = v; $(id + 'O').textContent = v + (cam === 'dist' ? ' m' : '°'); changedSoft(); }
-  if (id === 'cpix') { map.look.pixel = v; $('cpixO').textContent = v; applyLook(); changedSoft(); }
-  if (id === 'cout') { map.look.outline = e.target.checked; applyLook(); changedSoft(); }
-  if (id === 'cpost') { map.look.posterize = e.target.checked; applyLook(); changedSoft(); }
+  if (id === 'lgrade') { setLook(lookFromGrade(v, look.deco)); syncLookPanel(); }
+  const fk = { lpix: 'pixel', lcol: 'colors', lband: 'bands', lout: 'outline', ldeco: 'deco' }[id];
+  if (fk) { const nl = { ...look, grade: null }; nl[fk] = fk === 'outline' || fk === 'deco' ? v / 100 : v; setLook(nl); syncLookPanel(); }
 });
 $('rail').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); });
-function setTool(t) { if (S.preview && t !== 'camera') setPreview(false); S.tool = t; if (t !== 'select') select(null); renderPanel(); }
+function setTool(t) { if (S.preview && t !== 'camera' && t !== 'look') setPreview(false); S.tool = t; if (t !== 'select') select(null); renderPanel(); }
 
 function updateHints() {
   const b = S.brush[S.tool]; let h = '';
   if (S.preview) h = '<b>Vorschau der Spielkamera</b> · Regler im Panel ändern · <kbd>Esc</kbd> beenden';
   else if (S.tool === 'light') h = '<b>Licht wählen</b> · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
   else if (S.tool === 'camera') h = '<b>Spielkamera einstellen</b> · Vorschau zeigt den Blick im Spiel';
+  else if (S.tool === 'look') h = '<b>Look einstellen</b> · Regler ziehen, bis es dir gefällt · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
   else if (S.tool === 'select') h = b === 'erase' ? '<b>Radierer</b> · Linke Maus löscht Objekte · <kbd>[</kbd> <kbd>]</kbd> Größe' : '<b>Klicken</b> auswählen · ziehen verschieben · <kbd>Q</kbd>/<kbd>E</kbd> drehen · <kbd>Entf</kbd> löschen';
   else if (isPaint(b)) h = `<b>${PAINT[b].name}</b> · Linke Maus malen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen`;
   else if (isObj(b)) h = `<b>${OBJECTS[b].name}</b> · Klicken platzieren · <kbd>Q</kbd>/<kbd>E</kbd> drehen` + (b === 'dock' ? ' · <kbd>+</kbd>/<kbd>−</kbd> Länge' : ' · <kbd>+</kbd>/<kbd>−</kbd> Größe');
@@ -198,10 +215,28 @@ function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localSto
 function changed() { save(); }
 function changedSoft() { save(); }
 
-function applyLook() { pix.px = map.look.pixel; pix.outline = map.look.outline; pix.posterize = map.look.posterize; resize(); }
+function applyLook() {
+  pix.px = look.pixel; pix.outline = look.outline; pix.levels = look.colors; world.setBands(look.bands);
+  if (map) world.setDecoDensity(look.deco); else world.decoDensity = look.deco;
+  resize();
+}
+let lookSaveT;
+function setLook(l) {
+  look = l; applyLook();
+  clearTimeout(lookSaveT); lookSaveT = setTimeout(() => { try { localStorage.setItem(LOOK_STORE, JSON.stringify(look)); } catch (e) { } }, 300);
+}
+function syncLookPanel() {
+  const set = (id, val, out) => { const el = $(id); if (el) { el.value = val; $(id + 'O').textContent = out; } };
+  set('lpix', look.pixel, look.pixel); set('lcol', look.colors, look.colors ? look.colors : 'alle');
+  set('lband', look.bands, look.bands >= 16 ? 'weich' : look.bands); set('lout', Math.round(look.outline * 100), Math.round(look.outline * 100) + ' %');
+  set('ldeco', Math.round(look.deco * 100), Math.round(look.deco * 100) + ' %');
+  if ($('gradeO')) $('gradeO').textContent = look.grade == null ? 'Eigene Einstellung' : LOOK_NAMES[look.grade];
+  if ($('lgrade') && look.grade != null) $('lgrade').value = look.grade;
+  document.querySelectorAll('[data-grade]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.grade === look.grade));
+}
 
 function loadMap(m, frame = true) {
-  map = m; select(null); world.setMap(map); world._fliesPlaced = false; applyLook();
+  map = m; select(null); world.decoDensity = look.deco; world.setMap(map); world._fliesPlaced = false; applyLook();
   $('mapName').value = map.name; $('mapLevel').value = map.level;
   if (frame) frameCamera();
 }
@@ -217,6 +252,7 @@ $('mapLevel').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}
 $('mapLevel').addEventListener('change', e => { map.level = +e.target.value; save(); });
 
 $('btnSave').onclick = () => {
+  map.look = { ...look };
   const blob = new Blob([encodeMap(map)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = (map.name || 'map').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json';
@@ -415,7 +451,7 @@ addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('redo').click(); return; }
   if (e.ctrlKey || e.metaKey) return;
   if (k === 'escape') { if (S.preview) { setPreview(false); renderPanel(); } else { select(null); renderPanel(); } document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); }
-  if ('123456'.includes(k) && k.length === 1) setTool(['ground', 'water', 'camp', 'select', 'light', 'camera'][+k - 1]);
+  if ('1234567'.includes(k) && k.length === 1) setTool(['ground', 'water', 'camp', 'select', 'light', 'camera', 'look'][+k - 1]);
   if (k === 't') startTest();
   if (k === '[' || k === ']') { S.size = Math.max(1, Math.min(12, S.size + (k === ']' ? 1 : -1))); const r = $('bsize'); if (r) { r.value = S.size; $('bsizeO').textContent = S.size; } }
   const b = S.brush[S.tool];
@@ -473,7 +509,7 @@ function takeViewFromEditor() {
 /* ------------------------------------------------------------------ */
 /* Testlauf                                                            */
 /* ------------------------------------------------------------------ */
-const angler = makeAngler(); angler.visible = false; scene.add(angler);
+const angler = makeAngler(world.grad); angler.visible = false; scene.add(angler);
 const P = { x: 0, z: 0, y: 0, rot: 0, walk: 0 };
 const camT = new THREE.Vector3(), camP = new THREE.Vector3();
 function startTest() {

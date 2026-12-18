@@ -82,6 +82,15 @@ select.sel{flex:1;height:34px;border-radius:10px;border:1px solid var(--line);ba
 .lights button i{display:block;height:54px}
 .lights button span{display:block;padding:6px 9px}
 .lights button[aria-pressed=true]{border-color:var(--acc)}
+.grade{background:var(--bg2);border-radius:12px;padding:12px 12px 8px;margin:4px 0 10px}
+.gtop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.gtop span{font-weight:700}.gtop b{color:var(--acc2);font-size:13px}
+.grade input{width:100%;height:28px}
+.gends{display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{height:30px;padding:0 11px;border-radius:99px;background:var(--bg2);font-size:12px;font-weight:600;border:1.5px solid transparent}
+.chips button:hover{background:var(--bg3)}
+.chips button[aria-pressed=true]{border-color:var(--acc);color:var(--acc2)}
 .cams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .cams button{height:36px;border-radius:10px;background:var(--bg2);font-weight:600;font-size:12.5px}
 .cams button:hover{background:var(--bg3)}
@@ -152,6 +161,7 @@ body.testing .ed{display:none!important}
   <hr>
   <button data-tool="light" title="Licht (5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Licht</button>
   <button data-tool="camera" title="Kamera (6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/></svg>Kamera</button>
+  <button data-tool="look" title="Look (7)"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="10" y="3" width="5" height="5" rx="1" opacity=".6"/><rect x="17" y="3" width="4" height="5" rx="1" opacity=".3"/><rect x="3" y="10" width="5" height="5" rx="1" opacity=".6"/><rect x="10" y="10" width="5" height="5" rx="1"/><rect x="3" y="17" width="5" height="4" rx="1" opacity=".3"/><rect x="15" y="15" width="6" height="6" rx="3" opacity=".85"/></svg>Look</button>
 </nav>
 
 <aside class="panel glass ed" id="panel"></aside>
@@ -189,7 +199,7 @@ body.testing .ed{display:none!important}
     <span><kbd>+</kbd> <kbd>−</kbd></span><span>Steg länger / kürzer, Objekt größer / kleiner</span>
     <span><kbd>Entf</kbd></span><span>Ausgewähltes Objekt löschen</span>
     <span><kbd>Strg</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></span><span>Rückgängig / Wiederholen</span>
-    <span><kbd>1</kbd>–<kbd>6</kbd></span><span>Werkzeug wechseln</span>
+    <span><kbd>1</kbd>–<kbd>7</kbd></span><span>Werkzeug wechseln</span>
     <span><kbd>T</kbd></span><span>Testlauf starten</span>
   </div>
   <p style="margin:14px 0 0">Deine Map wird automatisch in diesem Browser gespeichert. Mit <b>Exportieren</b> bekommst du eine Datei, die später ins Spiel kommt.</p>
