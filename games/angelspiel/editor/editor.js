@@ -5,7 +5,7 @@ import { World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, DOCK_Y
   createMap, createStarterMap, encodeMap, decodeMap, vnoise, hash, makeAngler,
   lookFromGrade, normalizeLook, DEFAULT_LOOK, LOOK_NAMES } from '../shared/world.js';
 
-const VERSION = 'v0.2';
+const VERSION = 'v0.3';
 const STORE = 'angelspiel.editor.map', LOOK_STORE = 'angelspiel.look';
 const $ = id => document.getElementById(id);
 
@@ -296,7 +296,7 @@ function pick(e) {
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hs = ray.intersectObject(world.terrain, false);
+  const hs = ray.intersectObject(world.terrainPick, false);
   let p = hs.length ? hs[0].point.clone() : null;
   if (!p || p.y < WATER_Y) { if (ray.ray.intersectPlane(plane, tmp)) p = tmp.clone(); }
   return p;
@@ -359,11 +359,13 @@ function eraseObjectsAt(p) {
   if (map.objects.length !== n) { world.rebuildProps(); }
 }
 
+let rebuildCost = 20;
 function rebuildWorld(final) {
+  const t0 = performance.now();
   world.rebuildTerrain(); world.rebuildDeco();
   for (const g of world.propGroup.children) world.placeProp(g, g.userData.prop);
   if (final) world._fliesPlaced = false;
-  lastRebuild = performance.now(); dirty = false;
+  lastRebuild = performance.now(); rebuildCost = lastRebuild - t0; dirty = false;
 }
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -511,7 +513,7 @@ function takeViewFromEditor() {
 /* ------------------------------------------------------------------ */
 const angler = makeAngler(world.grad); angler.visible = false; scene.add(angler);
 const P = { x: 0, z: 0, y: 0, rot: 0, walk: 0 };
-const camT = new THREE.Vector3(), camP = new THREE.Vector3();
+const camT = new THREE.Vector3(), camP = new THREE.Vector3(), _foc = new THREE.Vector3();
 function startTest() {
   if (S.testing) return;
   if (S.preview) setPreview(false);
@@ -563,10 +565,10 @@ function updateTest(dt) {
   // Hinweise
   let msg = '';
   const tent = map.objects.find(o => o.t === 'tent');
-  if (tent && Math.hypot(tent.x - P.x, tent.z - P.z) < 2.8) msg = 'Zelt (Home Point)<small>Inventar, Kühlbox und Upgrades öffnen sich hier ab v0.2</small>';
+  if (tent && Math.hypot(tent.x - P.x, tent.z - P.z) < 2.8) msg = 'Zelt (Home Point)<small>Inventar, Kühlbox und Upgrades öffnen sich hier im nächsten Schritt</small>';
   else {
     const fx = Math.sin(P.rot), fz = Math.cos(P.rot);
-    for (const d of [0.9, 1.5, 2.2]) if (world.isWaterPoint(P.x + fx * d, P.z + fz * d)) { msg = 'Angelplatz<small>Hier kannst du ab v0.2 auswerfen</small>'; break; }
+    for (const d of [0.9, 1.5, 2.2]) if (world.isWaterPoint(P.x + fx * d, P.z + fz * d)) { msg = 'Angelplatz<small>Hier kannst du im nächsten Schritt auswerfen</small>'; break; }
   }
   if (msg !== lastPrompt) { lastPrompt = msg; const el = $('prompt'); el.innerHTML = msg; el.classList.toggle('hidden', !msg); }
 }
@@ -584,7 +586,7 @@ let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (dirty && now - lastRebuild > 60) rebuildWorld(false);
+  if (dirty && now - lastRebuild > Math.max(60, rebuildCost * 2)) rebuildWorld(false);
   if (S.testing) updateTest(dt);
   else if (S.preview) {
     const c = map.camera; gameCamPos(previewTarget, c, camera.position); camera.lookAt(previewTarget);
@@ -612,6 +614,9 @@ function loop(now) {
       }
     }
   }
+  if (S.testing) world.setFocus(true, _foc.set(P.x, P.y + 0.95, P.z), camera.position);
+  else if (S.preview) world.setFocus(true, previewTarget, camera.position);
+  else world.setFocus(false);
   world.update(dt, S.testing ? camT : S.preview ? previewTarget : controls.target, camera);
   pix.render(scene, camera);
 }

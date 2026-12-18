@@ -443,7 +443,10 @@ export class World {
     this.matTerrain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad });
     this.matProp = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad });
     this.matSway = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad, side: THREE.DoubleSide });
+    this.uOcc = { value: 0 }; this.uFocus = { value: new THREE.Vector3() }; this.uCam = { value: new THREE.Vector3() };
+    this.matProp.onBeforeCompile = sh => this._occlusion(sh);
     this.matSway.onBeforeCompile = sh => {
+      this._occlusion(sh);
       sh.uniforms.uTime = this.uTime; sh.uniforms.uWind = this.uWind;
       sh.vertexShader = 'uniform float uTime; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
@@ -476,6 +479,28 @@ export class World {
     this._initRain(); this._initFlies();
   }
 
+  /* ---------- Verdeckung: Objekte zwischen Kamera und Spieler werden gerastert ausgeblendet ---------- */
+  _occlusion(sh) {
+    sh.uniforms.uOcc = this.uOcc; sh.uniforms.uFocus = this.uFocus; sh.uniforms.uCam = this.uCam;
+    sh.vertexShader = 'varying vec3 vOccW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      #ifdef USE_INSTANCING
+        vOccW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+      #else
+        vOccW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      #endif`);
+    sh.fragmentShader = 'uniform float uOcc; uniform vec3 uFocus; uniform vec3 uCam; varying vec3 vOccW;\n' +
+      `float occBayer(vec2 p){ int x = int(mod(p.x, 4.0)), y = int(mod(p.y, 4.0)); int i = x + y * 4;
+        float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + 0.5) / 16.0; }\n` +
+      sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if (uOcc > 0.5 && vOccW.y > uFocus.y - 0.25) {
+          vec3 sg = uCam - uFocus; float t = clamp(dot(vOccW - uFocus, sg) / dot(sg, sg), 0.0, 1.0);
+          float d = length(vOccW - (uFocus + sg * t)), R = mix(1.3, 3.0, t);
+          float k = (1.0 - smoothstep(R * 0.5, R, d)) * smoothstep(0.03, 0.12, t);
+          if (k > occBayer(gl_FragCoord.xy)) discard;
+        }`);
+  }
+  setFocus(on, focus, cam) { this.uOcc.value = on ? 1 : 0; if (on) { this.uFocus.value.copy(focus); this.uCam.value.copy(cam); } }
+
   /* ---------- Look ---------- */
   setBands(n) { fillGradient(this.grad.image.data, n); this.grad.needsUpdate = true; }
   setDecoDensity(d) { if (d === this.decoDensity) return false; this.decoDensity = d; if (this.map) this.rebuildDeco(); return true; }
@@ -505,51 +530,68 @@ export class World {
   }
 
   rebuildTerrain() {
-    const m = this.map, M = MARGIN, W = m.w + 2 * M, H = m.h + 2 * M;
+    const m = this.map, M = MARGIN, W = m.w + 2 * M, H = m.h + 2 * M, sd = m.seed;
     this.dist = waterDistance(m);
-    // Eckhöhen
+    // Eckhöhen im 1-m-Raster
     const cw = W + 1, ch = new Float32Array(cw * (H + 1)), cells = new Float32Array(W * H);
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) cells[z * W + x] = this.cellHeight(x - M, z - M);
     const cell = (x, z) => cells[Math.min(H - 1, Math.max(0, z)) * W + Math.min(W - 1, Math.max(0, x))];
-    for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) {
-      let a = cell(x - 1, z - 1) + cell(x, z - 1) + cell(x - 1, z) + cell(x, z);
-      ch[z * cw + x] = a / 4;
-    }
+    for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) ch[z * cw + x] = (cell(x - 1, z - 1) + cell(x, z - 1) + cell(x - 1, z) + cell(x, z)) / 4;
     this.corner = ch; this.cornerW = cw;
-    // Geometrie: 2 Dreiecke pro Zelle, flach schattiert
-    const pos = new Float32Array(W * H * 18), col = new Float32Array(W * H * 18);
-    const c = new THREE.Color(), mud = new THREE.Color('#6d6a45'), deep = new THREE.Color('#29453b'), shore = new THREE.Color('#7f7650');
-    const base = GROUND.map(g => new THREE.Color(g.color));
-    let p = 0;
+
+    // grobes, unsichtbares Netz zum Anklicken im Editor
+    const pp = new Float32Array(W * H * 18); let q = 0;
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
-      const mx = x - M, mz = z - M, g = this.groundAt(mx, mz), wet = this.waterAt(mx, mz);
+      const a = ch[z * cw + x], b = ch[z * cw + x + 1], c = ch[(z + 1) * cw + x], d = ch[(z + 1) * cw + x + 1], X = x - M, Z = z - M;
+      pp.set([X, a, Z, X, c, Z + 1, X + 1, d, Z + 1, X, a, Z, X + 1, d, Z + 1, X + 1, b, Z], q); q += 18;
+    }
+
+    // feines, sichtbares Netz: Unterzellen mit weichen Übergängen
+    const SUB = m.w * m.h > 4096 ? 2 : 3, st = 1 / SUB, GW = W * SUB, GH = H * SUB, vw = GW + 1;
+    const vh = new Float32Array(vw * (GH + 1));
+    for (let gz = 0; gz <= GH; gz++) for (let gx = 0; gx <= GW; gx++) vh[gz * vw + gx] = this.heightAt(gx * st - M, gz * st - M);
+    const pos = new Float32Array(GW * GH * 18), col = new Float32Array(GW * GH * 18);
+    const c = new THREE.Color(), mud = new THREE.Color('#6d6a45'), deep = new THREE.Color('#29453b'), shore = new THREE.Color('#857a52');
+    const base = GROUND.map(g => new THREE.Color(g.color)), acc = new Float32Array(GROUND.length);
+    let p = 0;
+    for (let gz = 0; gz < GH; gz++) for (let gx = 0; gx < GW; gx++) {
+      const x0 = gx * st - M, z0 = gz * st - M, wx = x0 + st / 2, wz = z0 + st / 2;
+      // Untergrund per gewichteter Abstimmung der Nachbarzellen + leichtes Verwirbeln
+      const ux = wx + (vnoise(wx * 0.9, wz * 0.9, sd + 21) - 0.5) * 0.7, uz = wz + (vnoise(wx * 0.9 + 50, wz * 0.9, sd + 22) - 0.5) * 0.7;
+      const cx = Math.floor(ux), cz = Math.floor(uz); acc.fill(0);
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const w = 1.15 - Math.hypot(cx + dx + 0.5 - ux, cz + dz + 0.5 - uz);
+        if (w > 0) acc[this.groundAt(cx + dx, cz + dz)] += w;
+      }
+      let g = 0; for (let i = 1; i < acc.length; i++) if (acc[i] > acc[g]) g = i;
+      const h00 = vh[gz * vw + gx], h10 = vh[gz * vw + gx + 1], h01 = vh[(gz + 1) * vw + gx], h11 = vh[(gz + 1) * vw + gx + 1];
+      const hm = (h00 + h10 + h01 + h11) / 4;
       c.copy(base[g]);
-      if (wet) {
-        const d = this.dist[mz * m.w + mx];
-        c.lerp(g === G.SAND ? base[G.SAND] : mud, 0.75).lerp(deep, Math.min(1, (d - 1) / 4));
-      } else if (g <= G.MEADOW && this.nearWaterCell(mx, mz)) c.lerp(shore, 0.18 + hash(mx, mz, 5, m.seed) * 0.3);
-      const h00 = ch[z * cw + x], h10 = ch[z * cw + x + 1], h01 = ch[(z + 1) * cw + x], h11 = ch[(z + 1) * cw + x + 1];
-      const flip = (x + z) & 1;
-      const tri = (ax, az, ah, bx, bz, bh, cx2, cz2, chh, k) => {
-        const v = 1 + (hash(x, z, k, m.seed) - 0.5) * 0.09;
-        pos.set([ax - M, ah, az - M, bx - M, bh, bz - M, cx2 - M, chh, cz2 - M], p);
-        for (let i = 0; i < 3; i++) { col[p + i * 3] = c.r * v; col[p + i * 3 + 1] = c.g * v; col[p + i * 3 + 2] = c.b * v; }
-        p += 9;
-      };
-      if (flip) { tri(x, z, h00, x, z + 1, h01, x + 1, z, h10, 1); tri(x + 1, z, h10, x, z + 1, h01, x + 1, z + 1, h11, 2); }
-      else { tri(x, z, h00, x, z + 1, h01, x + 1, z + 1, h11, 1); tri(x, z, h00, x + 1, z + 1, h11, x + 1, z, h10, 2); }
+      if (hm < -0.03) c.lerp(g === G.SAND ? base[G.SAND] : mud, 0.75).lerp(deep, Math.min(1, Math.max(0, (-hm - 0.25) / 2.2)));
+      else if (hm < 0.13 && g <= G.MEADOW) c.lerp(shore, 0.5 * (1 - hm / 0.13));
+      const v = 1 + (hash(gx, gz, 7, sd) - 0.5) * 0.06 + (vnoise(wx * 0.35, wz * 0.35, sd + 30) - 0.5) * 0.08;
+      const X0 = x0, X1 = x0 + st, Z0 = z0, Z1 = z0 + st;
+      const tris = ((gx + gz) & 1)
+        ? [X0, h00, Z0, X0, h01, Z1, X1, h10, Z0, X1, h10, Z0, X0, h01, Z1, X1, h11, Z1]
+        : [X0, h00, Z0, X0, h01, Z1, X1, h11, Z1, X0, h00, Z0, X1, h11, Z1, X1, h10, Z0];
+      pos.set(tris, p);
+      for (let i = 0; i < 6; i++) { col[p + i * 3] = c.r * v; col[p + i * 3 + 1] = c.g * v; col[p + i * 3 + 2] = c.b * v; }
+      p += 18;
     }
     if (!this.terrain) {
       this.terrain = new THREE.Mesh(new THREE.BufferGeometry(), this.matTerrain);
       this.terrain.receiveShadow = true; this.group.add(this.terrain);
+      this.terrainPick = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+      this.terrainPick.visible = false; this.group.add(this.terrainPick);
       const skirtMat = new THREE.MeshToonMaterial({ color: '#2b4a2c', gradientMap: this.grad });
       this.skirt = new THREE.Group(); this.group.add(this.skirt);
-      for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), skirtMat); s.rotation.x = -Math.PI / 2; this.skirt.add(s); }
+      for (let i = 0; i < 4; i++) { const sk = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), skirtMat); sk.rotation.x = -Math.PI / 2; this.skirt.add(sk); }
     }
     const geo = this.terrain.geometry;
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox();
+    const pg = this.terrainPick.geometry; pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.computeBoundingSphere(); pg.computeBoundingBox();
     // Wasser & Außenflächen
     this.water.scale.set(W, H, 1); this.water.position.set(m.w / 2, WATER_Y, m.h / 2);
     const big = 400, sk = this.skirt.children, y = 0.3;
@@ -557,7 +599,6 @@ export class World {
     sk[1].scale.set(big, big, 1); sk[1].position.set(m.w / 2, y, m.h + M + big / 2);
     sk[2].scale.set(big, H, 1); sk[2].position.set(-M - big / 2, y, m.h / 2);
     sk[3].scale.set(big, H, 1); sk[3].position.set(m.w + M + big / 2, y, m.h / 2);
-    // Schattenkamera
     const sc = this.sun.shadow.camera, r = Math.max(W, H) * 0.75;
     sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = 200; sc.updateProjectionMatrix();
   }
@@ -664,9 +705,10 @@ export class World {
     if (!this.corner) return 0;
     const M = MARGIN, cw = this.cornerW, gx = x + M, gz = z + M;
     const ix = Math.max(0, Math.min(cw - 2, Math.floor(gx))), iz = Math.max(0, Math.min(this.corner.length / cw - 2, Math.floor(gz)));
-    const fx = gx - ix, fz = gz - iz, c = this.corner;
+    const fx = Math.min(1, Math.max(0, gx - ix)), fz = Math.min(1, Math.max(0, gz - iz)), c = this.corner;
     const a = c[iz * cw + ix], b = c[iz * cw + ix + 1], d = c[(iz + 1) * cw + ix], e = c[(iz + 1) * cw + ix + 1];
-    return (a * (1 - fx) + b * fx) * (1 - fz) + (d * (1 - fx) + e * fx) * fz;
+    const h = (a * (1 - fx) + b * fx) * (1 - fz) + (d * (1 - fx) + e * fx) * fz;
+    return h > 0.05 ? h + (vnoise(x * 1.7, z * 1.7, this.map.seed + 40) - 0.5) * 0.06 * Math.min(1, (h - 0.05) * 10) : h;
   }
   onDock(x, z) {
     for (const o of this.map.objects) if (o.t === 'dock') {
