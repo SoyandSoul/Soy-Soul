@@ -65,7 +65,7 @@ export class Player {
   constructor(world, scene, grad) {
     this.world = world; this.mesh = makeAngler(grad); this.mesh.visible = false; scene.add(this.mesh);
     this.x = 0; this.z = 0; this.y = 0; this.rot = 0; this.walk = 0; this.speed = 0; this.t = 0;
-    this.input = { x: 0, z: 0, run: false };
+    this.input = { x: 0, z: 0, run: false }; this.lock = false; this.pose = null; this.camFocus = null; this.context = '';
     this.camT = new THREE.Vector3(); this.camP = new THREE.Vector3(); this.focus = new THREE.Vector3();
   }
   spawn() {
@@ -87,7 +87,7 @@ export class Player {
   }
   update(dt, camera, cam) {
     this.t += dt;
-    let ix = this.input.x, iz = this.input.z; const l = Math.hypot(ix, iz), moving = l > 0.08;
+    let ix = this.lock ? 0 : this.input.x, iz = this.lock ? 0 : this.input.z; const l = Math.hypot(ix, iz), moving = l > 0.08;
     const yaw = cam.yaw * Math.PI / 180;
     const target = moving ? (this.input.run ? 4.6 : 2.4) * Math.min(1, l) : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * (moving ? 7 : 10));
@@ -103,10 +103,18 @@ export class Player {
     this.animate(dt);
     // Kamera
     const k = this.snapCam ? 1 : Math.min(1, dt * 6); this.snapCam = false;
-    this.focus.set(this.x, this.y + 0.8, this.z); this.camT.lerp(this.focus, k);
-    gameCamPos(this.camT, cam, this.camP); camera.position.lerp(this.camP, k); camera.lookAt(this.camT);
+    this.focus.set(this.x, this.y + 0.8, this.z);
+    let need = 0;
+    if (this.camFocus) { // beim Angeln Spieler und Pose gemeinsam im Bild halten
+      const sep = Math.hypot(this.camFocus.x - this.x, this.camFocus.z - this.z);
+      need = sep * 1.35 / (2 * Math.tan(cam.fov * Math.PI / 360) * Math.min(1, camera.aspect));
+      this.focus.lerp(this.camFocus, 0.5); this.focus.y = this.y + 0.5;
+    }
+    this.extraDist = (this.extraDist || 0) + (Math.max(0, need - cam.dist) - (this.extraDist || 0)) * Math.min(1, dt * 2);
+    this.camT.lerp(this.focus, this.camFocus ? Math.min(1, dt * 2.5) : k);
+    gameCamPos(this.camT, this.extraDist > 0.05 ? { ...cam, dist: cam.dist + this.extraDist } : cam, this.camP); camera.position.lerp(this.camP, k); camera.lookAt(this.camT);
     if (camera.fov !== cam.fov) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
-    return this.prompt();
+    return this.prompt(this.texts);
   }
   animate(dt) {
     const u = this.mesh.userData, s = Math.min(1, this.speed / 4.6), sw = Math.sin(this.walk), amp = this.speed > 0.05 ? 0.35 + s * 0.45 : 0;
@@ -119,12 +127,21 @@ export class Player {
     u.torso.rotation.x = s * 0.18; u.head.rotation.x = -s * 0.12;
     u.head.rotation.y = amp ? 0 : Math.sin(this.t * 0.6) * 0.25;
     u.torso.scale.y = amp ? 1 : 1 + Math.sin(this.t * 2) * 0.012;
+    if (this.pose) { // Angel-Haltung: Arm nach vorn, Rute schräg nach oben
+      const p = this.pose;
+      u.armR.rotation.x = p.arm; u.armR.userData.elbow.rotation.x = p.elbow ?? -0.35; u.rod.rotation.x = p.rod;
+      u.rod.rotation.z = p.rodZ || 0; u.armL.rotation.x = p.armL ?? -0.9; u.armL.userData.elbow.rotation.x = -0.9; u.armL.rotation.z = -0.35;
+      u.torso.rotation.x = p.lean || 0.05; u.head.rotation.y = 0;
+    } else { u.rod.rotation.x = 1.15; u.rod.rotation.z = 0; u.armL.rotation.z = 0; }
   }
-  prompt() {
+  rodTip(out) { const pole = this.mesh.userData.rod.children[0]; this.mesh.updateMatrixWorld(true); return pole.localToWorld(out.set(0, 0.95, 0)); }
+  prompt(texts = {}) {
     const m = this.world.map, tent = m.objects.find(o => o.t === 'tent');
-    if (tent && Math.hypot(tent.x - this.x, tent.z - this.z) < 2.8) return 'Zelt (Home Point)<small>Inventar, Kühlbox und Upgrades öffnen sich hier im nächsten Schritt</small>';
+    this.context = '';
+    if (this.lock) return '';
+    if (tent && Math.hypot(tent.x - this.x, tent.z - this.z) < 2.8) { this.context = 'tent'; return texts.tent ?? 'Zelt (Home Point)<small>Kühlbox, Fischbuch und Ausrüstung gibt es im Spiel</small>'; }
     const fx = Math.sin(this.rot), fz = Math.cos(this.rot);
-    for (const d of [0.9, 1.5, 2.2]) if (this.world.isWaterPoint(this.x + fx * d, this.z + fz * d)) return 'Angelplatz<small>Hier kannst du im nächsten Schritt auswerfen</small>';
+    for (const d of [0.9, 1.5, 2.2]) if (this.world.isWaterPoint(this.x + fx * d, this.z + fz * d)) { this.context = 'fish'; return texts.fish ?? 'Angelplatz<small>Auswerfen kannst du im Spiel</small>'; }
     return '';
   }
 }

@@ -6,6 +6,10 @@ Angelspiel im Pixel-Polygon-Stil: Low-Poly-3D, in niedriger Auflösung gerendert
 - `index.html` + `play.js` – spielbare Vorschau (Laufen, Kamera, Licht), mit Touch-Joystick
 - `editor/` – Map-Editor, für Maus und Tastatur
 - `shared/player.js` – Spielfigur, Spielkamera und Kamera-Panel
+- `shared/fishdata.js` – Fischarten (Länge-Gewicht-Formel), Köder, Ruten, Level, Drill-Logik, Pixel-Sprites
+- `shared/fishing.js` – Angel-Ablauf in 3D: Auswerfen, Pose, Schnur, Biss, Drill, Fang
+
+Spielstand: `localStorage` unter `angelspiel.save` (nur im Browser).
 - `shared/world.js` – Welt-Engine, die Editor und Spiel gemeinsam nutzen (Gelände, Wasser, Deko, Objekte, Licht, Pixel-Pass)
 - `lib/` – three.js r170 und OrbitControls (MIT, siehe `LICENSE-three.txt`)
 - `maps/` – exportierte Maps für das Spiel (kommt mit v0.2)
