@@ -14,21 +14,30 @@ const touch = matchMedia('(pointer:coarse)').matches; if (touch) document.body.c
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
-const pix = new PixelPass(renderer), world = new World(scene);
+const pix = new PixelPass(renderer, !touch), world = new World(scene);
 
 let map, look = { ...DEFAULT_LOOK };
 try { const s = localStorage.getItem(MAP_STORE); map = s ? decodeMap(s) : null; } catch (e) { map = null; }
 if (!map) map = createStarterMap();
 try { const l = localStorage.getItem(LOOK_STORE); if (l) look = normalizeLook(JSON.parse(l)); else if (map.look) look = normalizeLook(map.look); } catch (e) { }
-world.tile = look.tile || 3; world.decoDensity = look.deco;
-world.setMap(map); world.setBands(look.bands);
+/* Grafikstufen: Flüssig / Ausgewogen / Schön */
+const QUALITY = {
+  low:  { name: 'Flüssig',    shadowEvery: 2, shadow: 1024, shadowR: 13, deco: 0.5, tileCap: 2, far: 90,  hdr: false, note: 'Weniger Gras, einfachere Flächen, kurze Sichtweite.' },
+  mid:  { name: 'Ausgewogen', shadow: 1024, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, note: 'Guter Kompromiss fürs Handy.' },
+  high: { name: 'Schön',      shadow: 2048, shadowR: 30, deco: 1,   tileCap: 9, far: 300, hdr: true,  note: 'Volle Details, für PC und schnelle Handys.' }
+};
+let qualKey = touch ? 'mid' : 'high';
+try { const q = JSON.parse(localStorage.getItem('angelspiel.settings') || '{}').quality; if (QUALITY[q]) qualKey = q; } catch (e) { }
+function qualitySetup(Q) { world.tileCap = Q.tileCap; world.decoDensity = look.deco * Q.deco; world.setShadowSize(Q.shadow); camera.far = Q.far; camera.updateProjectionMatrix(); }
+world.tile = look.tile || 3; qualitySetup(QUALITY[qualKey]);
+world.setMap(map); world.setShadowFocus(new THREE.Vector3(), QUALITY[qualKey].shadowR); world.setBands(look.bands);
 pix.px = look.pixel; pix.outline = look.outline; pix.levels = look.colors;
 $('ttl').textContent = map.name;
 
 /* ---------------- Klang & Einstellungen ---------------- */
-let settings = { ...DEFAULT_SOUND };
+let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false };
 try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
 const audio = new GameAudio(settings); audio.light = map.light;
 const unlockAudio = () => audio.unlock();
@@ -40,8 +49,20 @@ function syncSettings() {
   for (const [chk, key] of [['sMusic', 'music'], ['sAmb', 'amb'], ['sSfx', 'sfx'], ['sVib', 'vibrate']]) $(chk).checked = settings[key];
   for (const [rng, key, chk] of [['vMusic', 'musicVol', 'music'], ['vAmb', 'ambVol', 'amb'], ['vSfx', 'sfxVol', 'sfx']]) { $(rng).value = Math.round(settings[key] * 100); $(rng + 'O').textContent = Math.round(settings[key] * 100) + ' %'; $(rng).closest('.cr').classList.toggle('off', !settings[chk]); }
 }
-syncSettings();
+function syncQual() {
+  document.querySelectorAll('#qual [data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === qualKey));
+  $('qualNote').textContent = QUALITY[qualKey].note; $('sFps').checked = !!settings.fps; $('fps').classList.toggle('hidden', !settings.fps);
+}
+function applyQuality(k) {
+  qualKey = k; settings.quality = k; storeSettings(); const Q = QUALITY[k];
+  pix.setHDR(Q.hdr); world.setShadowSize(Q.shadow); world.setShadowFocus(new THREE.Vector3(), Q.shadowR); camera.far = Q.far; camera.updateProjectionMatrix();
+  const tileChanged = world.tileCap !== Q.tileCap; world.tileCap = Q.tileCap; if (tileChanged) world.rebuildTerrain();
+  world.setDecoDensity(look.deco * Q.deco); syncQual();
+}
+$('qual').onclick = e => { const b = e.target.closest('[data-q]'); if (b) applyQuality(b.dataset.q); };
+syncSettings(); syncQual();
 $('pSet').addEventListener('input', e => {
+  if (e.target.id === 'sFps') { settings.fps = e.target.checked; storeSettings(); syncQual(); return; }
   const id = e.target.id, m = { sMusic: 'music', sAmb: 'amb', sSfx: 'sfx', sVib: 'vibrate' }[id], v = { vMusic: 'musicVol', vAmb: 'ambVol', vSfx: 'sfxVol' }[id];
   if (m) settings[m] = e.target.checked; else if (v) settings[v] = +e.target.value / 100; else return;
   storeSettings(); syncSettings(); if (m === 'vibrate' && settings.vibrate) vib(60);
@@ -261,12 +282,13 @@ function steerSide() { const f = fishing.fight; return f && f.pull ? -f.pull * s
 /* ---------------- Schleife ---------------- */
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); pix.setSize(w, h); }
 addEventListener('resize', resize); resize();
-let last = performance.now(), lastPrompt = '', lastCtx = null;
+let last = performance.now(), lastPrompt = '', lastCtx = null, fpsN = 0, fpsT = 0, frameNo = 0;
 const foc = new THREE.Vector3();
 updateControls();
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; renderer.info.reset();
+  const se = QUALITY[qualKey].shadowEvery || 1; renderer.shadowMap.autoUpdate = se === 1; if (se > 1 && (frameNo++ % se === 0)) renderer.shadowMap.needsUpdate = true;
   let ix = joy.x, iz = joy.z;
   if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1; if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
   if (fishing.state === 'off' && (keys.q || keys.e)) { const c = map.camera; c.yaw = ((c.yaw + (keys.q ? 1 : -1) * 70 * dt) % 360 + 360) % 360; syncCam(); saveCam(); }
@@ -288,6 +310,7 @@ function loop(now) {
   world.setFocus(true, foc.set(player.x, player.y + 0.95, player.z), camera.position);
   world.update(dt, player.camT, camera);
   pix.render(scene, camera);
+  if (settings.fps) { fpsN++; fpsT += dt; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' Draws · ' + Math.round(renderer.info.render.triangles / 1000) + 'k Dreiecke'; fpsN = 0; fpsT = 0; } }
 }
 requestAnimationFrame(loop);
-window.__play = { world, player, map, camera, fishing, save, landFish, audio };
+window.__play = { world, player, map, camera, fishing, save, landFish, audio, renderer, applyQuality };

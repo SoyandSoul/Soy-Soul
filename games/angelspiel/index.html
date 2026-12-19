@@ -16,7 +16,9 @@
 html,body{height:100%;margin:0;overflow:hidden;background:#0d0f13;color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 a{color:inherit;text-decoration:none}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.fps{position:fixed;z-index:9;left:10px;bottom:calc(env(safe-area-inset-bottom) + 172px);font:600 12px/1 ui-monospace,monospace;background:rgba(0,0,0,.55);color:#9f9;padding:5px 7px;border-radius:6px;pointer-events:none}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 2px}.seg button{height:36px;border-radius:10px;background:var(--bg2);font-size:12.5px;font-weight:600}.seg button.on{background:var(--acc)}
 .glass{background:var(--bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line)}
 .hidden{display:none!important}
 .top{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;display:flex;gap:8px;align-items:center}
@@ -129,6 +131,10 @@ body:not(.touch) .stick,body:not(.touch) .run{display:none}
   <div class="srow"><span>Effekte<small>Schritte, Wurf, Rolle, Platschen</small></span><label class="sw"><input type="checkbox" id="sSfx"><span></span></label></div>
   <div class="cr"><label for="vSfx">Lautstärke</label><input type="range" id="vSfx" min="0" max="100"><output id="vSfxO"></output></div>
   <div class="srow"><span>Vibration<small>Beim Biss und Anschlag</small></span><label class="sw"><input type="checkbox" id="sVib"><span></span></label></div>
+  <h3 style="margin-top:14px">Grafik</h3>
+  <div class="seg" id="qual"><button data-q="low">Flüssig</button><button data-q="mid">Ausgewogen</button><button data-q="high">Schön</button></div>
+  <p class="n" id="qualNote" style="margin:4px 0 0"></p>
+  <div class="srow"><span>FPS anzeigen<small>Bilder pro Sekunde, zum Prüfen</small></span><label class="sw"><input type="checkbox" id="sFps"><span></span></label></div>
   <h3 style="margin-top:14px">Tageszeit &amp; Wetter</h3><div class="lights" id="lights"></div>
   <a class="edlink" href="editor/">Map-Editor öffnen (für den PC)</a>
 </div>
@@ -138,6 +144,7 @@ body:not(.touch) .stick,body:not(.touch) .run{display:none}
 <div class="meter glass hidden" id="meter"></div>
 <button class="big hidden" id="big"></button>
 <div class="toast glass hidden" id="toast"></div>
+<div class="fps hidden" id="fps"></div>
 <div class="biteFx hidden" id="biteFx">Anschlagen!</div>
 <div class="modal hidden" id="mCard"><div class="card glass" id="card"></div></div>
 <div class="modal hidden" id="mTent"><div class="sheet glass"><div class="sh-head"><h2>Zelt</h2><button class="ib glass" id="closeTent" aria-label="Schließen">✕</button></div><div class="xp" id="xpBox"></div><div class="tabs" id="tabs"><button data-tab="cool" class="on">Kühlbox</button><button data-tab="book">Fischbuch</button><button data-tab="gear">Ausrüstung</button></div><div class="sh-body" id="tentBody"></div></div></div>
