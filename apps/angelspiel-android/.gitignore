@@ -1,0 +1,5 @@
+# Werden beim Build erzeugt, nicht einchecken
+/node_modules/
+/www/
+/android/
+/dist/
