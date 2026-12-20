@@ -460,13 +460,21 @@ export function toonGradient(n = 4) {
   t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
 }
 
+/* Wasser: ruhige, weiche Wellen statt Pixel-Glitzer.
+   uWData (aus rebuildTerrain): R = Uferabstand (0 Ufer … 1 tief), G = Wassermaske, B = Wassertiefe (Ufer-Linie genau bei 0).
+   uStyle: 0 Ruhig, 1 Glitzer, 2 Klassisch · uFlow: Strömung (m/s, Welt-xz) · uSunDir: Richtung zur Sonne */
+export const WATER_STYLES = ['Ruhig', 'Glitzer', 'Klassisch'];
 function makeWaterMaterial() {
+  const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.needsUpdate = true;
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+    uTime: { value: 0 }, uColor: { value: new THREE.Color('#3d8db0') }, uLight: { value: new THREE.Color(1, 1, 1) },
+    uSky: { value: new THREE.Color('#9fd0f0') }, uSpark: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uAlpha: { value: 0.66 },
+    uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.5).normalize() }, uFlow: { value: new THREE.Vector2() }, uFlowOff: { value: new THREE.Vector2() },
+    uStyle: { value: 0 }, uWSize: { value: new THREE.Vector2(1, 1) }
+  }]);
+  uniforms.uWData = { value: blank };
   return new THREE.ShaderMaterial({
-    transparent: true, fog: true,
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uTime: { value: 0 }, uColor: { value: new THREE.Color('#3d8db0') }, uLight: { value: new THREE.Color(1, 1, 1) },
-      uSky: { value: new THREE.Color('#9fd0f0') }, uSpark: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uAlpha: { value: 0.66 }
-    }]),
+    transparent: true, fog: true, uniforms,
     vertexShader: `
       varying vec3 vW;
       #include <fog_pars_vertex>
@@ -474,24 +482,128 @@ function makeWaterMaterial() {
       #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform vec3 uColor, uLight, uSky, uSpark; uniform float uTime, uRain, uAlpha; varying vec3 vW;
+      uniform vec3 uColor, uLight, uSky, uSpark, uSunDir; uniform float uTime, uRain, uAlpha, uStyle;
+      uniform vec2 uFlow, uFlowOff, uWSize; uniform sampler2D uWData; varying vec3 vW;
       #include <fog_pars_fragment>
-      float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+      float vn(vec2 x){ vec2 i = floor(x), f = fract(x), u = f*f*(3.0-2.0*f);
+        return mix(mix(h12(i), h12(i+vec2(1.0,0.0)), u.x), mix(h12(i+vec2(0.0,1.0)), h12(i+vec2(1.0,1.0)), u.x), u.y); }
+      // Wertrauschen mit Ableitung (quintisch, damit die Normalen keine Kanten haben): x = Wert, yz = Gradient
+      vec3 vnd(vec2 x){ vec2 i = floor(x), f = fract(x);
+        vec2 u = f*f*f*(f*(f*6.0-15.0)+10.0), du = 30.0*f*f*(f*(f-2.0)+1.0);
+        float a = h12(i), b = h12(i+vec2(1.0,0.0)), c = h12(i+vec2(0.0,1.0)), d = h12(i+vec2(1.0,1.0)), k = a-b-c+d;
+        return vec3(a + (b-a)*u.x + (c-a)*u.y + k*u.x*u.y, du*(vec2(b-a, c-a) + k*u.yx)); }
+      // drei langsame Wellenlagen: x = Höhe (0..1), yz = Gradient in Weltmetern; big = nur die großen Lagen
+      vec3 waves(vec2 p, float t, out vec3 big){
+        // große Lagen leicht gestreckt (Wind) -> lesen sich als weiche Wellenbänder statt Flecken
+        const mat2 R0 = mat2(0.88, 0.47, -0.47, 0.88), R1 = mat2(0.97, 0.26, -0.26, 0.97), R2 = mat2(0.28, -0.96, 0.96, 0.28);
+        const vec2 S0 = vec2(0.14, 0.27), S1 = vec2(0.3, 0.78);
+        vec3 n = vnd((R0*p)*S0 + t*vec2(0.008, 0.024)); vec3 acc = vec3(n.x, (n.yz*S0)*R0) * 0.52;
+        n = vnd((R1*p)*S1 + t*vec2(-0.012, 0.05) + 7.3); acc += vec3(n.x, (n.yz*S1)*R1) * 0.32;
+        big = acc / 0.84;
+        n = vnd(R2*p*1.25 + t*vec2(0.06, 0.045)); acc += vec3(n.x, (n.yz*R2)*1.25) * 0.16;
+        return acc;
+      }
       void main(){
-        vec2 p = floor(vW.xz*5.0)/5.0;
-        vec3 col = mix(uColor, uSky, 0.18) * uLight;
-        float w = sin(p.x*1.6 + uTime*1.1 + sin(p.y*0.8 + uTime*0.5)*1.6) * sin(p.y*2.1 - uTime*0.8 + p.x*0.3);
-        float band = step(0.9, w) * step(0.35, h1(floor(p*0.5) + floor(uTime*1.5)));
-        col += band * uSpark * 0.45;
-        float a = uAlpha + band*0.15;
-        if (uRain > 0.0) {
-          vec2 cell = floor(vW.xz/1.4); float ph = h1(cell);
-          vec2 c0 = cell*1.4 + vec2(0.2 + 1.0*h1(cell+3.1), 0.2 + 1.0*h1(cell+7.7));
-          float t = fract(uTime*0.8 + ph); float d = length(p - floor(c0*5.0)/5.0);
-          float ring = step(abs(d - t*0.65), 0.07) * (1.0 - t);
-          col += uRain * ring * uSpark * 0.5; a += ring*0.1;
+        float t = uTime;
+        vec4 wd = texture2D(uWData, (vW.xz + 0.5) / uWSize);
+        float shore = wd.r, mask = wd.g, depth = wd.b * 4.0 - 0.5;
+        float sG = 1.0 - step(0.5, abs(uStyle - 1.0)), sK = step(1.5, uStyle);
+        float fl = length(uFlow), flowK = clamp(fl * 1.5, 0.0, 1.0);
+        vec2 p = vW.xz - uFlowOff;   // Muster treibt mit der Strömung
+        vec3 big, wv = waves(p, t, big);
+        vec3 N = normalize(vec3(-wv.y * 0.5, 1.0, -wv.z * 0.5)), N1 = normalize(vec3(-big.y * 0.5, 1.0, -big.z * 0.5));
+        vec3 V = normalize(cameraPosition - vW), L = normalize(uSunDir);
+
+        // Farbe nach Tiefe: flach heller/türkis, tief dunkler blau
+        float deepK = smoothstep(0.08, 0.8, shore), shalK = 1.0 - smoothstep(0.0, 0.8, depth);
+        float lum = dot(uColor, vec3(0.3, 0.59, 0.11));
+        vec3 shal = mix(uColor, vec3(lum) * vec3(0.5, 1.5, 1.05), 0.6) * 1.22;
+        vec3 col = mix(mix(uColor, shal, 0.4), uColor * vec3(0.55, 0.7, 0.88), deepK);
+        col = mix(col, shal * 1.1, shalK * 0.75);
+        col = mix(col, uSky, 0.1 * sK) * uLight;
+
+        // sanfte, großflächige Farbbewegung + weiche helle Wellenbänder
+        float hgt = wv.x;
+        col *= 0.9 + 0.2 * smoothstep(0.2, 0.8, big.x);
+        col *= 0.96 + 0.08 * clamp(dot(N, L), 0.0, 1.0);
+        float crest = smoothstep(0.56, 0.64, hgt) * (1.0 - smoothstep(0.66, 0.8, hgt)) * (1.0 - sK);
+        col += (uSpark * 0.6 + uSky * uLight * 0.4) * crest * (0.045 + 0.02 * sG);
+
+        // Himmelsspiegelung bei flachem Blickwinkel (Fresnel)
+        float ndv = clamp(dot(N, V), 0.0, 1.0);
+        float fr = clamp(0.02 + 0.95 * pow(1.0 - ndv, 3.0), 0.0, 0.8);
+        col = mix(col, uSky * (0.8 + 0.2 * uLight), fr);
+
+        // Sonnenglanz: weiche, zum Betrachter gestreckte Bahn, darin sanfte Querstriche (quer zur Sonnenrichtung, fest in der Welt)
+        vec3 Rl = reflect(-V, N1);
+        vec2 lz = L.xz / max(length(L.xz), 1e-3), rz = Rl.xz / max(length(Rl.xz), 1e-3), vp = vec2(-lz.y, lz.x);
+        float dAz = (lz.x * rz.y - lz.y * rz.x) + (1.0 - step(0.0, dot(lz, rz))) * 3.0, dEl = Rl.y - L.y;
+        float env = exp(-dAz * dAz / 0.016 - dEl * dEl / 0.12) * step(0.0, L.y);
+        float dash = smoothstep(0.52, 0.78, vn(vec2(dot(p, vp) * 0.55, dot(p, lz) * 4.2) + vec2(t * 0.1, t * 0.3)));
+        float sd = max(dot(reflect(-V, N), L), 0.0);
+        float gl = env * (0.045 + 0.26 * dash + 0.3 * smoothstep(0.97, 0.995, sd));
+        col += uSpark * gl;
+
+        // Glitzer: feine, einzelne Funken, die weich auf- und abblenden
+        float spark = 0.0;
+        if (sG > 0.5) {
+          vec2 sp = p * 2.6 + vec2(t * 0.05, 0.0), ci = floor(sp), cf = fract(sp);
+          float r = h12(ci + 17.0);
+          vec2 c = vec2(h12(ci + 3.1), h12(ci + 9.7)) * 0.6 + 0.2;
+          float d = length(cf - c), aa = max(fwidth(sp.x), 0.02);
+          float tw = pow(max(sin(t * 1.7 + r * 40.0), 0.0), 8.0);
+          spark = (1.0 - smoothstep(0.05, 0.05 + aa * 1.2, d)) * tw * step(0.5, r);
+          spark *= 0.45 + 0.55 * smoothstep(0.0, 0.6, env + crest);
+          col += uSpark * spark * 0.42;
         }
-        gl_FragColor = vec4(col, a);
+        // Klassisch: die alten Wellenbänder, aber weich statt Pixelblöcke
+        float band = 0.0;
+        if (sK > 0.5) {
+          vec2 q = p; float tk = t * 0.75;
+          float w = sin(q.x*1.6 + tk*1.1 + sin(q.y*0.8 + tk*0.5)*1.6) * sin(q.y*2.1 - tk*0.8 + q.x*0.3);
+          band = smoothstep(0.78, 0.94, w + (vn(q * 1.7 - t * 0.2) - 0.5) * 0.22) * smoothstep(0.3, 0.7, vn(q * 0.8 + vec2(t * 0.25, -t * 0.18)));
+          col += uSpark * band * 0.22;
+        }
+
+        // Strömung: feine Schlieren entlang der Fließrichtung
+        float streak = 0.0;
+        if (fl > 0.001) {
+          vec2 fd = uFlow / fl, fp = vec2(dot(p, fd), dot(p, vec2(-fd.y, fd.x)));
+          float s = vn(vec2(fp.x * 0.32, fp.y * 2.6)) * 0.65 + vn(vec2(fp.x * 0.7 + 13.0, fp.y * 5.0)) * 0.35;
+          streak = smoothstep(0.6, 0.8, s) * flowK * (1.0 - shalK * 0.5);
+          col = mix(col, col * 1.1 + uSky * 0.04 + uSpark * uLight * 0.025, streak);
+        }
+
+        // Regen: dünne, weiche Ringe
+        float rings = 0.0;
+        if (uRain > 0.0) {
+          for (int k = 0; k < 2; k++) {
+            vec2 g = p / 1.3 + float(k) * vec2(0.43, 0.71), cell = floor(g);
+            float ph = h12(cell + float(k) * 7.3), tt = fract(t * 0.75 + ph);
+            vec2 c0 = vec2(0.3) + 0.4 * vec2(h12(cell + 3.1), h12(cell + 7.7));
+            float d = length(fract(g) - c0) * 1.3, rr = 0.03 + tt * 0.42, wdt = max(0.03, fwidth(d) * 0.9);
+            rings += (1.0 - smoothstep(0.0, wdt, abs(d - rr))) * (1.0 - tt) * (1.0 - tt);
+          }
+          col += uRain * rings * (uSpark * 0.16 + uSky * 0.18);
+        }
+
+        // Uferschaum: schmales, weiches, sanft pulsierendes Band an der Uferlinie + leise auslaufende Welle
+        float fn = vn(p * 1.1 + vec2(t * 0.08, -t * 0.05));
+        float pulse = 0.5 + 0.5 * sin(t * 0.8 + fn * 5.0);
+        float fw = 0.04 + 0.04 * pulse;
+        float foam = (1.0 - smoothstep(fw * 0.25, fw, depth)) * (0.65 + 0.35 * fn);
+        float lp = fract(t * 0.1 + fn * 0.3), d2 = 0.04 + lp * 0.2;
+        float lap = (1.0 - smoothstep(0.0, 0.03, abs(depth - d2))) * (1.0 - lp) * smoothstep(0.0, 0.15, lp) * 0.35;
+        foam = max(foam, lap) * smoothstep(0.0, 0.2, mask);
+        vec3 foamCol = mix(vec3(0.9, 0.95, 1.0), uSky, 0.15) * uLight;
+        col = mix(col, foamCol, foam * 0.62);
+
+        // Transparenz: flach durchsichtiger, tief satter
+        float a = mix(uAlpha * 0.62, min(uAlpha + 0.14, 0.9), smoothstep(0.0, 1.3, depth));
+        a = mix(a, 0.95, fr * 0.5 + foam * 0.55);
+        a += gl * 0.5 + spark * 0.3 + band * 0.12 + rings * uRain * 0.1 + streak * 0.05;
+        gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
         #include <fog_fragment>
       }`
   });
@@ -589,6 +701,13 @@ export class World {
 
     this.water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), makeWaterMaterial());
     this.water.rotation.x = -Math.PI / 2; this.water.renderOrder = 2; scene.add(this.water);
+    // pro Bild: Strömungs-Versatz aufsummieren (weich bei Änderungen) und Sonnenrichtung aus applyLight übernehmen
+    const wu = this.water.material.uniforms; let wT = 0;
+    this.water.onBeforeRender = () => {
+      const t = wu.uTime.value, dt = Math.min(0.1, Math.max(0, t - wT)); wT = t;
+      if (dt) wu.uFlowOff.value.addScaledVector(wu.uFlow.value, dt);
+      if (this.sunDir && this.sunDir !== this._waterSun) { this._waterSun = this.sunDir; wu.uSunDir.value.copy(this.sunDir).normalize(); }
+    };
 
     this._initRain(); this._initFlies(); this._initBees(); this._initSeasonFx(); this.season = 'summer'; this.frozen = false;
   }
@@ -729,7 +848,41 @@ export class World {
     sk[3].scale.set(big, H, 1); sk[3].position.set(m.w + M + big / 2, y, m.h / 2);
     const sc = this.sun.shadow.camera, r = Math.max(W, H) * 0.75;
     sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = 200; sc.updateProjectionMatrix();
+    this._updateWaterData();
   }
+
+  /* ---------- Wasser: Datentextur, Strömung, Stil ---------- */
+  // Textur über das Eckenraster der Map (Texel = Weltpunkt x,z): R = Uferabstand (world.dist, 1 = Uferzelle, satt bei ~6),
+  // G = Wassermaske, B = Wassertiefe aus dem Gelände (gleiche Interpolation wie heightAt -> Schaum sitzt genau an der Uferlinie)
+  _updateWaterData() {
+    const m = this.map, M = MARGIN, cw = this.cornerW, tw = m.w + 1, th = m.h + 1, dist = this.dist, u = this.water.material.uniforms;
+    let tex = this._waterTex;
+    if (!tex || tex.image.width !== tw || tex.image.height !== th) {
+      if (tex) tex.dispose();
+      tex = this._waterTex = new THREE.DataTexture(new Uint8Array(tw * th * 4), tw, th);
+      tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.generateMipmaps = false;
+      u.uWData.value = tex; u.uWSize.value.set(tw, th);
+    }
+    const a = tex.image.data;
+    for (let z = 0; z < th; z++) for (let x = 0; x < tw; x++) {
+      let sd = 0, wn = 0;
+      for (let k = 0; k < 4; k++) {
+        const cx = x - 1 + (k & 1), cz = z - 1 + (k >> 1);
+        if (cx < 0 || cz < 0 || cx >= m.w || cz >= m.h) continue;
+        const i = cz * m.w + cx; if (m.water[i]) { wn++; sd += dist[i]; }
+      }
+      const h = this.corner[(z + M) * cw + x + M], o = (z * tw + x) * 4;
+      a[o] = Math.round(Math.min(1, sd / 4 / 6) * 255);
+      a[o + 1] = Math.round(wn / 4 * 255);
+      a[o + 2] = Math.round(Math.min(1, Math.max(0, (0.5 - h) / 4)) * 255);
+      a[o + 3] = 255;
+    }
+    tex.needsUpdate = true;
+  }
+  // Strömung in m/s (Welt-x/z), z. B. für Flüsse; 0,0 = stehendes Wasser
+  setWaterFlow(x = 0, z = 0) { this.water.material.uniforms.uFlow.value.set(x, z); }
+  // 0 Ruhig (Standard), 1 Glitzer, 2 Klassisch – nur ein Uniform, kein Neu-Kompilieren
+  setWaterStyle(n = 0) { const s = Math.max(0, Math.min(WATER_STYLES.length - 1, Math.round(+n) || 0)); this.waterStyle = s; this.water.material.uniforms.uStyle.value = s; return s; }
 
   _ensureInst(key, n, mat = this.matSway, shadow = false, model = key) {
     let im = this.inst[key];
