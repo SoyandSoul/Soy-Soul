@@ -339,7 +339,7 @@ export function renderCooler(root, opts, state) {
     save.cooler.forEach((f, i) => {
       const tro = isTrophy(f), p = fishPrice(f);
       h += `<div class="eco-fish${tro ? ' trophy' : ''}"><canvas data-eco-sprite="${esc(f.id)}" width="160" height="80"></canvas>
-        <div class="eco-fi"><b>${esc(fishName(f.id))}${tro ? ' <em class="eco-tro">Trophäe</em>' : ''}</b><span>${fL(f.len)} · ${fW(f.weight)}</span>${f.water ? `<span>${esc(f.water)}</span>` : ''}</div>
+        <div class="eco-fi"><b>${esc(fishName(f.id))}${tro ? ' <em class="eco-tro">Trophäe</em>' : ''}</b><span>${fL(f.len)} · ${fW(f.weight)}</span>${f.water ? `<span>${esc((opts.waterName || (x => x))(f.water))}</span>` : ''}</div>
         <div class="eco-price">${COIN}${fmtN(p)}</div>
         <div class="eco-acts"><button class="eco-btn pri" data-eco="sell" data-i="${i}"><span class="eco-l">Verkaufen</span></button><button class="eco-btn ghost" data-eco="free" data-i="${i}"><span class="eco-l">Freilassen</span></button></div></div>`;
     });

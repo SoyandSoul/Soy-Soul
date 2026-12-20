@@ -134,7 +134,7 @@ export class GameAudio {
 
   /* ---------------- Musik ---------------- */
   _startMusic() {
-    this.beat = 60 / 64; this.step = 0; this.nextNote = this.ctx.currentTime + 1.5; this.mel = 2;
+    this.beat = 60 / 64; this.mStep = 0; this.nextNote = this.ctx.currentTime + 1.5; this.mel = 2;
     // Fmaj9 – Em7 – Dm9 – Cmaj9 (sanft absteigend), dazu C-Dur-Pentatonik
     this.chords = [[41, [53, 57, 60, 64, 67]], [40, [52, 55, 59, 62, 67]], [38, [53, 57, 60, 62, 64]], [36, [52, 55, 59, 62, 64]]];
     this.penta = [60, 62, 64, 67, 69, 72, 74, 76, 79];
@@ -142,7 +142,7 @@ export class GameAudio {
   _musicUpdate() {
     const c = this.ctx, ahead = c.currentTime + 0.35;
     while (this.nextNote < ahead) {
-      const t = this.nextNote, s = this.step, bar = Math.floor(s / 8), chordIdx = Math.floor(bar / 2) % 4, [root, notes] = this.chords[chordIdx];
+      const t = this.nextNote, s = this.mStep, bar = Math.floor(s / 8), chordIdx = Math.floor(bar / 2) % 4, [root, notes] = this.chords[chordIdx];
       if (s % 16 === 0) { for (const n of notes) this._pad(t, mtof(n), this.beat * 8.2); this._bass(t, mtof(root), this.beat * 3.6); }
       if (s % 16 === 8) this._bass(t, mtof(root + 7), this.beat * 3.4);
       // Melodie: zufälliger, aber ruhiger Spaziergang auf der Pentatonik
@@ -152,7 +152,7 @@ export class GameAudio {
         this._pluck(t, mtof(this.penta[this.mel]), rnd(0.05, 0.09));
         if (Math.random() < 0.15) this._pluck(t + this.beat / 4, mtof(this.penta[Math.max(0, this.mel - 2)]), 0.04);
       }
-      this.nextNote += this.beat / 2; this.step++;
+      this.nextNote += this.beat / 2; this.mStep++;
     }
   }
   _pad(t, f, dur) {

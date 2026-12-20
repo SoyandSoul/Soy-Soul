@@ -1025,7 +1025,7 @@ export class World {
   }
   onDock(x, z) {
     for (const o of this.map.objects) if (o.t === 'dock') {
-      const dx = x - o.x, dz = z - o.z, c = Math.cos(-(o.r || 0)), s = Math.sin(-(o.r || 0));
+      const dx = x - o.x, dz = z - o.z, c = Math.cos(o.r || 0), s = Math.sin(o.r || 0);
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
       if (Math.abs(lx) <= 0.62 && lz >= -0.3 && lz <= (o.len || 4)) return true;
     }

@@ -153,7 +153,7 @@ export class Player {
     const g = w.groundAt(Math.floor(this.x), Math.floor(this.z));
     return g === 7 ? 'gravel' : g === 3 ? 'sand' : g === 2 ? 'dirt' : 'grass';
   }
-  canFloat(x, z) { const w = this.world, r = 0.55; return w.isWaterPoint(x, z) && w.isWaterPoint(x + r, z) && w.isWaterPoint(x - r, z) && w.isWaterPoint(x, z + r) && w.isWaterPoint(x, z - r); }
+  canFloat(x, z) { const w = this.world, r = 0.5; if (!w.isWaterPoint(x, z)) return false; let n = 0; for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (w.isWaterPoint(x + a, z + b)) n++; return n >= 3; }
   findBoat() {
     const w = this.world; if (w.frozen) return null;
     for (const g of w.propGroup.children) { const o = g.userData.prop; if (o && o.t === 'boat' && Math.hypot(o.x - this.x, o.z - this.z) < 2.4) return { o, g }; }

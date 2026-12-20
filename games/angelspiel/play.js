@@ -7,7 +7,6 @@ import { FISH_BY_ID, BAITS, RODS, levelFromXp, xpForCatch, drawFish } from './sh
 import { GameAudio, DEFAULT_SOUND } from './shared/audio.js';
 import { DayClock, applyEnvironment } from './shared/daynight.js';
 import { initEconomy, coolerFull, addToCooler, useBait, baitCount, renderCooler, renderShop, fishPrice } from './shared/economy.js';
-import { renderEncyclopedia } from './shared/encyclopedia.js';
 
 const $ = id => document.getElementById(id);
 const MAP_STORE = 'angelspiel.editor.map', LOOK_STORE = 'angelspiel.look', SAVE_STORE = 'angelspiel.save', SET_STORE = 'angelspiel.settings';
@@ -56,7 +55,7 @@ setFlow();
 /* ---------------- Klang & Einstellungen ---------------- */
 let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, camIdx: 0, cam: null, seasonMode: 'auto' };
 try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
-const cam = { ...(settings.cam || cam || CAM_PRESETS[0][1]) };
+const cam = { ...(settings.cam || map.camera || CAM_PRESETS[0][1]) };
 if (world.setWaterStyle) world.setWaterStyle(settings.water || 0);
 const audio = new GameAudio(settings); audio.light = map.light;
 const unlockAudio = () => audio.unlock();
@@ -232,9 +231,9 @@ function renderTent() {
   const sb = $('sleepBtn'); sb.disabled = !clock.canSleep(); sb.title = clock.canSleep() ? 'Bis zur Morgendämmerung schlafen' : 'Schlafen geht ab 17 Uhr';
   const body = $('tentBody'); body.innerHTML = ''; body.scrollTop = 0;
   const changed = () => { store(); updLevel(); updateBaitChip(); renderTent(); };
-  if (tab === 'cool') renderCooler(body, { save, onChange: changed, drawFish, fmtW, fmtL });
+  if (tab === 'cool') renderCooler(body, { save, onChange: changed, drawFish, fmtW, fmtL, waterName: id => (MAPS.find(m => m.id === id) || {}).name || id });
   else if (tab === 'shop') renderShop(body, { save, onChange: changed, onEquip: equip, equipped: { rod: fishing.rod.id, bait: fishing.bait.id } });
-  else if (tab === 'book') renderEncyclopedia(body, { save });
+  else if (tab === 'book') import('./shared/encyclopedia.js').then(m => m.renderEncyclopedia(body, { save })).catch(() => { body.innerHTML = '<p class="sum">Die Enzyklopädie konnte nicht geladen werden.</p>'; });
   else if (tab === 'board') renderBoard(body);
   else renderTravel(body);
 }
@@ -365,7 +364,7 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 let last = performance.now(), lastPrompt = '', lastCtx = null, fpsN = 0, fpsT = 0, frameNo = 0, lastClock = '', lastLight = '', nightHint = -1, saveTimer = 0;
 const modalOpen2 = () => [...document.querySelectorAll('.modal')].some(m => !m.classList.contains('hidden'));
 function updClock() {
-  const t = clock.timeString(); if (t === lastClock) return; lastClock = t; $('clockT').textContent = t;
+  const t = clock.timeString(10); if (t === lastClock) return; lastClock = t; $('clockT').textContent = t;
   $('clockW').className = clock.phase === 'night' ? 'moon' : clock.weather;
 }
 applyEnvironment(world, clock); audio.setLight(clock.lightKey); updClock();
