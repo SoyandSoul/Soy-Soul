@@ -951,16 +951,16 @@ export class World {
     if (this.ice) { this.ice.geometry.dispose(); this.scene.remove(this.ice); this.ice = null; }
     this.water.visible = !freeze;
     if (!freeze) return;
-    const pos = [], col = [], c = new THREE.Color();
-    for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) {
-      if (!m.water[z * m.w + x]) continue;
-      const d = this.dist[z * m.w + x] || 1, v = hash(x, z, 31, m.seed), snow = vnoise(x * 0.35, z * 0.35, m.seed + 50);
-      c.set('#bcd9e6').lerp(_cIceDeep, Math.min(1, (d - 1) / 5) * 0.5).lerp(_cSnow, snow > 0.6 ? 0.75 : d <= 1 ? 0.5 : 0);
-      const k = 0.96 + v * 0.08, y = 0.04;
-      pos.push(x, y, z, x, y, z + 1, x + 1, y, z + 1, x, y, z, x + 1, y, z + 1, x + 1, y, z);
-      for (let i = 0; i < 6; i++) col.push(c.r * k, c.g * k, c.b * k);
+    // Eisfläche als glattes Gitter (deckt auch die flachen Uferränder ab), Farben weich verlaufend
+    const W = m.w, H = m.h, pos = [], col = [], idx = [], c = new THREE.Color(), y = 0.035;
+    const dAt = (x, z) => { let best = 0; for (let dz = -1; dz <= 0; dz++) for (let dx = -1; dx <= 0; dx++) { const cx = x + dx, cz = z + dz; if (cx >= 0 && cz >= 0 && cx < W && cz < H && m.water[cz * W + cx]) best = Math.max(best, this.dist[cz * W + cx] || 1); } return best; };
+    for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) {
+      const d = dAt(x, z), snow = vnoise(x * 0.3, z * 0.3, m.seed + 50), v = 0.97 + hash(x, z, 31, m.seed) * 0.06;
+      c.set('#c4dfea').lerp(_cIceDeep, Math.min(1, Math.max(0, d - 1) / 5) * 0.55).lerp(_cSnow, Math.max(snow > 0.55 ? (snow - 0.55) * 2.2 : 0, d <= 1 ? 0.55 : 0));
+      pos.push(x, y, z); col.push(c.r * v, c.g * v, c.b * v);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const a = z * (W + 1) + x, b = a + 1, d = a + W + 1, e = d + 1; idx.push(a, d, b, b, d, e); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
     g.computeVertexNormals(); g.computeBoundingSphere();
     this.ice = new THREE.Mesh(g, this.matIce || (this.matIce = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad })));
     this.ice.receiveShadow = true; this.scene.add(this.ice);
