@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pixel-Fisch-Werkstatt · Angelspiel</title>
+<meta name="theme-color" content="#14161c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff6a3d'/%3E%3Cpath d='M20 34c6-9 18-9 24 0-6 9-18 9-24 0z' fill='%23fff'/%3E%3Cpath d='M44 34l8-6v12z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Bricolage";src:url("../../../assets/fonts/bricolage-latin.woff2") format("woff2");font-weight:200 800;font-display:swap}
+:root{--bg:#14161c;--bg2:rgba(255,255,255,.07);--bg3:rgba(255,255,255,.12);--ink:#f3f2ee;--mute:#a3a5b0;--line:rgba(255,255,255,.1);--acc:#ff6a3d;--display:"Bricolage",-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#0d0f13;color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;background:var(--bg2);padding:9px 13px;font-weight:600}
+button:hover{background:var(--bg3)}button.p{background:var(--acc);color:#fff}button.on{background:var(--acc);color:#fff}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+header h1{font-family:var(--display);font-size:20px;margin:0;flex:1}
+header a{color:var(--mute);text-decoration:none}
+main{display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px;max-width:1300px;margin:0 auto}
+@media (max-width:860px){main{grid-template-columns:1fr}}
+.card{background:#181b22;border:1px solid var(--line);border-radius:16px;padding:14px}
+.card h2{font-family:var(--display);font-size:16px;margin:0 0 8px}
+.card p.n{color:var(--mute);font-size:12.5px;margin:4px 0 10px}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0}.row label{width:120px;color:var(--mute);font-size:12.5px}.row output{width:44px;text-align:right;font-size:12.5px}
+input[type=range]{flex:1;accent-color:var(--acc)}
+input[type=text],select{width:100%;background:#22262e;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.over{border-color:var(--acc);color:var(--ink)}
+.stage{display:grid;gap:14px}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:860px){.views{grid-template-columns:1fr}}
+canvas{max-width:100%;display:block}
+.src{background:repeating-conic-gradient(#2a2d35 0 25%,#22252c 0 50%) 0 0/16px 16px;border-radius:12px;cursor:crosshair}
+.pix{image-rendering:pixelated;background:repeating-conic-gradient(#2a2d35 0 25%,#22252c 0 50%) 0 0/16px 16px;border-radius:12px;cursor:crosshair;width:100%}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.pal{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}.pal i{width:22px;height:22px;border-radius:5px;cursor:pointer;border:2px solid transparent}.pal i.on{border-color:#fff}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.list div{background:var(--bg2);border-radius:12px;padding:8px;font-size:12px}.list canvas{width:100%;image-rendering:pixelated}
+.list b{display:block}.list button{padding:4px 8px;font-size:11.5px;margin-top:4px}
+.hint{font-size:12.5px;color:var(--mute);background:var(--bg2);border-radius:10px;padding:9px 11px;margin-top:10px}
+.hint b{color:var(--ink)}
+.cmp{display:flex;gap:14px;align-items:center;margin-top:8px}.cmp div{flex:1;text-align:center;font-size:12px;color:var(--mute)}.cmp canvas{width:100%;image-rendering:pixelated;background:#22252c;border-radius:10px}
+</style>
+</head>
+<body>
+<header><a href="../">← Zum Spiel</a><h1>Pixel-Fisch-Werkstatt</h1><span style="color:var(--mute);font-size:12.5px">Echte Fischbilder werden zu Pixel-Sprites</span></header>
+<main>
+  <section class="card">
+    <h2>1 · Bild laden</h2>
+    <div class="drop" id="drop">Bild hierher ziehen oder <b>antippen</b><br><small>Seitenansicht, möglichst heller oder weißer Hintergrund</small></div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <p class="n" style="margin-top:10px">Oder Bild-Adresse (z. B. von Wikimedia Commons):</p>
+    <div style="display:flex;gap:6px"><input type="text" id="url" placeholder="https://upload.wikimedia.org/…"><button id="loadUrl">Laden</button></div>
+    <div class="hint"><b>Tipp:</b> Gemeinfreie historische Fischtafeln auf Wikimedia Commons (z. B. von Marcus Elieser Bloch, 1780er) eignen sich am besten: Seitenansicht auf hellem Grund. Bitte nur Bilder nutzen, die du verwenden darfst, und die Quelle notieren.</div>
+
+    <h2 style="margin-top:16px">2 · Hintergrund & Ausschnitt</h2>
+    <div class="row"><label for="tol">Hintergrund-Toleranz</label><input type="range" id="tol" min="0" max="120" value="38"><output id="tolO">38</output></div>
+    <div class="row"><label for="feather">Kanten säubern</label><input type="range" id="feather" min="0" max="3" value="1"><output id="featherO">1</output></div>
+    <div class="tools"><button id="flip">↔ Spiegeln</button><button id="auto" class="on">Auto-Hintergrund</button><button id="erase">Radierer</button><button id="restore">Wiederherstellen</button></div>
+    <p class="n">Mit Radierer/Wiederherstellen im linken Bild malen, um Reste zu entfernen oder Teile zurückzuholen. Kopf sollte nach rechts zeigen.</p>
+
+    <h2 style="margin-top:16px">3 · Pixel-Look</h2>
+    <div class="row"><label for="w">Breite in Pixeln</label><input type="range" id="w" min="24" max="80" value="44"><output id="wO">44</output></div>
+    <div class="row"><label for="cols">Farben</label><input type="range" id="cols" min="4" max="24" value="12"><output id="colsO">12</output></div>
+    <div class="row"><label for="sat">Sättigung</label><input type="range" id="sat" min="60" max="160" value="115"><output id="satO">115 %</output></div>
+    <div class="row"><label for="con">Kontrast</label><input type="range" id="con" min="70" max="150" value="110"><output id="conO">110 %</output></div>
+    <div class="row"><label>Kontur</label><button id="outline" class="on">An</button></div>
+
+    <h2 style="margin-top:16px">4 · Fisch zuordnen</h2>
+    <select id="species"></select>
+    <div class="tools"><button class="p" id="save">Im Spiel verwenden</button><button id="reset">Original-Sprite</button></div>
+    <p class="n">Gespeichert wird in diesem Browser. Im Spiel auf diesem Gerät erscheint der Fisch sofort mit dem neuen Bild.</p>
+  </section>
+
+  <section class="stage">
+    <div class="views">
+      <div class="card"><h2>Original</h2><canvas id="srcC" class="src" width="10" height="10"></canvas></div>
+      <div class="card"><h2>Pixel-Sprite</h2><canvas id="pixC" class="pix" width="10" height="10"></canvas>
+        <div class="tools"><button id="pen">Stift</button><button id="rub">Pixel löschen</button><button id="pick">Farbe aufnehmen</button><button id="undo">Rückgängig</button></div>
+        <div class="pal" id="pal"></div>
+        <div class="cmp"><div><canvas id="cmpA"></canvas>Bisher im Spiel</div><div><canvas id="cmpB"></canvas>Neu</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Deine Sprites</h2>
+      <p class="n">Mit „Alle exportieren“ bekommst du eine Datei. Schick sie mir, dann baue ich die Sprites fest ins Spiel ein (auch für die App).</p>
+      <div class="tools"><button id="exportAll">Alle exportieren</button><button id="importBtn">Datei importieren</button><input type="file" id="importF" accept=".json" hidden></div>
+      <div class="list" id="list"></div>
+    </div>
+  </section>
+</main>
+<script type="module" src="pixelfisch.js"></script>
+</body>
+</html>
