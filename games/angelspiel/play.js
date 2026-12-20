@@ -110,7 +110,10 @@ player.onStep = s => audio.step(s);
 player.texts = {
   tent: touch ? 'Zelt (Home Point)<small>Kühlbox, Laden, Schlafen, Reisen</small>' : 'Zelt (Home Point)<small><kbd>F</kbd> öffnen: Kühlbox, Laden, Schlafen, Reisen</small>',
   fish: touch ? 'Angelplatz' : 'Angelplatz<small><kbd>F</kbd> Angel auspacken</small>',
-  ice: touch ? 'Auf dem Eis<small>Hier kannst du ein Eisloch bohren</small>' : 'Auf dem Eis<small><kbd>F</kbd> Eisloch bohren</small>'
+  ice: touch ? 'Auf dem Eis<small>Hier kannst du ein Eisloch bohren</small>' : 'Auf dem Eis<small><kbd>F</kbd> Eisloch bohren</small>',
+  boat: touch ? 'Ruderboot' : 'Ruderboot<small><kbd>F</kbd> einsteigen</small>',
+  land: touch ? 'Im Boot<small>Hier kannst du aussteigen</small>' : 'Im Boot<small><kbd>F</kbd> aussteigen · weiter draußen angeln</small>',
+  boatFish: touch ? 'Im Boot' : 'Im Boot<small><kbd>F</kbd> Angel auspacken</small>'
 };
 const fishing = new Fishing(world, scene, player, onFishEvent);
 fishing.rod = RODS.find(r => r.id === save.rod) || RODS[0];
@@ -193,6 +196,8 @@ function interact() {
   if (fishing.state !== 'off') { if (fishing.state === 'ready' || fishing.state === 'wait') fishing.stop(); updateControls(); return; }
   if (player.context === 'fish' || player.context === 'ice') { fishing.start(); updateControls(); if (!save.fish.length && !save.tip) { save.tip = 1; store(); toast('Halte den Knopf gedrückt und lass los, wenn der Balken die richtige Weite zeigt.', 4200); } }
   else if (player.context === 'tent') openTent('cool');
+  else if (player.context === 'boat') { if (player.enterBoat()) { audio.splash(0.5); toast('Mit dem Joystick ruderst du. Angeln kannst du überall auf dem Wasser.', 3200); } }
+  else if (player.context === 'land') { if (player.exitBoat()) audio.step('wood'); }
 }
 $('act').onclick = interact;
 $('exitFish').onclick = () => { fishing.stop(); updateControls(); };
@@ -383,7 +388,7 @@ function loop(now) {
   player.input.x = ix; player.input.z = iz; player.input.run = runOn || !!keys.shift;
   const msg = player.update(dt, camera, cam);
   if (msg !== lastPrompt) { lastPrompt = msg; $('prompt').innerHTML = msg; $('prompt').classList.toggle('hidden', !msg); }
-  if (player.context !== lastCtx) { lastCtx = player.context; $('act').textContent = player.context === 'tent' ? 'Zelt öffnen' : player.context === 'ice' ? 'Eisloch bohren' : 'Angeln'; updateControls(); }
+  if (player.context !== lastCtx) { lastCtx = player.context; $('act').textContent = { tent: 'Zelt öffnen', ice: 'Eisloch bohren', boat: 'Einsteigen', land: 'Aussteigen' }[player.context] || 'Angeln'; updateControls(); }
   // Tageszeit: läuft weiter, außer im Menü und beim Schlafen
   if (!sleeping && !modalOpen2()) clock.update(dt);
   applyEnvironment(world, clock); updClock();

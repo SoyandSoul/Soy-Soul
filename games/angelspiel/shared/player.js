@@ -69,6 +69,7 @@ export class Player {
     this.camT = new THREE.Vector3(); this.camP = new THREE.Vector3(); this.focus = new THREE.Vector3();
   }
   spawn() {
+    this.boat = null;
     const w = this.world, m = w.map, tent = m.objects.find(o => o.t === 'tent');
     let sx = m.w / 2, sz = m.h / 2;
     if (tent) { sx = tent.x + Math.sin(tent.r || 0) * 2.3; sz = tent.z + Math.cos(tent.r || 0) * 2.3; }
