@@ -1,6 +1,6 @@
 // Angelspiel – Spielfigur und Spielkamera (gemeinsam für Editor-Testlauf und Spielseite)
 import * as THREE from 'three';
-import { DOCK_Y, toonGradient } from './world.js';
+import { DOCK_Y, WATER_Y, toonGradient } from './world.js';
 
 export const CAM_PRESETS = [
   ['3/4 schräg', { yaw: 30, pitch: 44, dist: 15, fov: 35 }],
@@ -89,16 +89,24 @@ export class Player {
     this.t += dt;
     let ix = this.lock ? 0 : this.input.x, iz = this.lock ? 0 : this.input.z; const l = Math.hypot(ix, iz), moving = l > 0.08;
     const yaw = cam.yaw * Math.PI / 180;
-    const target = moving ? (this.input.run ? 4.6 : 2.4) * Math.min(1, l) : 0;
+    const target = moving ? (this.boat ? 1.9 : this.input.run ? 4.6 : 2.4) * Math.min(1, l) : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * (moving ? 7 : 10));
     if (moving) { ix /= l; iz /= l; this.dir = [ix * Math.cos(yaw) + iz * Math.sin(yaw), -ix * Math.sin(yaw) + iz * Math.cos(yaw)]; }
     if (this.speed > 0.02 && this.dir) {
       const [wx, wz] = this.dir, sp = this.speed * dt, nx = this.x + wx * sp, nz = this.z + wz * sp;
-      if (this.canStand(nx, this.z)) this.x = nx; if (this.canStand(this.x, nz)) this.z = nz;
-      if (moving) { let d = Math.atan2(wx, wz) - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); this.rot += d * Math.min(1, dt * 11); }
+      const ok = this.boat ? (x, z) => this.canFloat(x, z) : (x, z) => this.canStand(x, z);
+      if (ok(nx, this.z)) this.x = nx; if (ok(this.x, nz)) this.z = nz;
+      if (moving) { let d = Math.atan2(wx, wz) - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); this.rot += d * Math.min(1, dt * (this.boat ? 3 : 11)); }
       this.walk += dt * (2.2 + this.speed * 2.6);
     }
-    const w = this.world, gy = w.onDock(this.x, this.z) ? DOCK_Y + 0.04 : w.heightAt(this.x, this.z);
+    const w = this.world;
+    let gy = w.onDock(this.x, this.z) ? DOCK_Y + 0.04 : w.frozen && w.waterAt(Math.floor(this.x), Math.floor(this.z)) ? Math.max(0.04, w.heightAt(this.x, this.z)) : w.heightAt(this.x, this.z);
+    if (this.boat) { // Boot schaukelt mit, Figur sitzt darin
+      const b = this.boat, bob = Math.sin(this.t * 1.6) * 0.025;
+      b.o.x = this.x; b.o.z = this.z; b.o.r = this.rot;
+      b.g.position.set(this.x, WATER_Y - 0.08 + bob, this.z); b.g.rotation.set(Math.sin(this.t * 1.3) * 0.03, this.rot, Math.sin(this.t * 1.1) * 0.04);
+      gy = WATER_Y - 0.22 + bob;
+    }
     this.y += (gy - this.y) * Math.min(1, dt * 14);
     this.animate(dt);
     // Kamera
@@ -125,6 +133,10 @@ export class Player {
     u.armL.rotation.x = -sw * amp * 0.8; u.armR.rotation.x = sw * amp * 0.3 - 0.15;
     u.armL.userData.elbow.rotation.x = -0.3 - s * 0.5; u.armR.userData.elbow.rotation.x = -0.6;
     u.body.position.y = 0.62 + (amp ? Math.abs(Math.cos(this.walk)) * 0.04 * (0.6 + s) : Math.sin(this.t * 2) * 0.006);
+    if (this.boat) { // sitzen und rudern
+      u.body.position.y = 0.42; u.legL.rotation.x = u.legR.rotation.x = -1.35; u.legL.userData.knee.rotation.x = u.legR.userData.knee.rotation.x = 1.3;
+      if (!this.pose) { const row = this.speed > 0.05 ? Math.sin(this.t * 4) : 0; u.armL.rotation.x = u.armR.rotation.x = -0.9 + row * 0.5; u.torso.rotation.x = row * 0.15; }
+    }
     u.torso.rotation.x = s * 0.18; u.head.rotation.x = -s * 0.12;
     u.head.rotation.y = amp ? 0 : Math.sin(this.t * 0.6) * 0.25;
     u.torso.scale.y = amp ? 1 : 1 + Math.sin(this.t * 2) * 0.012;
@@ -140,11 +152,28 @@ export class Player {
     const g = w.groundAt(Math.floor(this.x), Math.floor(this.z));
     return g === 7 ? 'gravel' : g === 3 ? 'sand' : g === 2 ? 'dirt' : 'grass';
   }
+  canFloat(x, z) { const w = this.world, r = 0.55; return w.isWaterPoint(x, z) && w.isWaterPoint(x + r, z) && w.isWaterPoint(x - r, z) && w.isWaterPoint(x, z + r) && w.isWaterPoint(x, z - r); }
+  findBoat() {
+    const w = this.world; if (w.frozen) return null;
+    for (const g of w.propGroup.children) { const o = g.userData.prop; if (o && o.t === 'boat' && Math.hypot(o.x - this.x, o.z - this.z) < 2.4) return { o, g }; }
+    return null;
+  }
+  shoreSpot() { // freie Stelle an Land neben dem Boot
+    for (const d of [1.2, 1.6, 2.0]) for (let i = 0; i < 16; i++) { const a = this.rot + i / 16 * Math.PI * 2, x = this.x + Math.sin(a) * d, z = this.z + Math.cos(a) * d; if (this.canStand(x, z)) return [x, z]; }
+    return null;
+  }
+  enterBoat() { const b = this.findBoat(); if (!b) return false; this.boat = b; this.x = b.o.x; this.z = b.o.z; this.rot = b.o.r || 0; this.speed = 0; return true; }
+  exitBoat() { const s = this.boat && this.shoreSpot(); if (!s) return false; this.boat = null; [this.x, this.z] = s; this.speed = 0; return true; }
   rodTip(out) { const pole = this.mesh.userData.rod.children[0]; this.mesh.updateMatrixWorld(true); return pole.localToWorld(out.set(0, 0.95, 0)); }
   prompt(texts = {}) {
     const m = this.world.map, tent = m.objects.find(o => o.t === 'tent');
     this.context = '';
     if (this.lock) return '';
+    if (this.boat) {
+      if (this.shoreSpot()) { this.context = 'land'; return texts.land ?? 'Im Boot<small>Hier kannst du aussteigen</small>'; }
+      this.context = 'fish'; return texts.boatFish ?? 'Im Boot<small>Von hier aus kannst du überall angeln</small>';
+    }
+    if (this.findBoat()) { this.context = 'boat'; return texts.boat ?? 'Ruderboot<small>Einsteigen und auf den See rudern</small>'; }
     if (tent && Math.hypot(tent.x - this.x, tent.z - this.z) < 2.8) { this.context = 'tent'; return texts.tent ?? 'Zelt (Home Point)<small>Kühlbox, Fischbuch und Ausrüstung gibt es im Spiel</small>'; }
     const fx = Math.sin(this.rot), fz = Math.cos(this.rot);
     if (this.world.frozen && this.world.isIcePoint && this.world.isIcePoint(this.x + fx * 0.9, this.z + fz * 0.9)) { this.context = 'ice'; return texts.ice ?? 'Auf dem Eis<small>Hier kannst du ein Eisloch bohren</small>'; }
