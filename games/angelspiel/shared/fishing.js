@@ -10,6 +10,7 @@ export class Fishing {
     this.world = world; this.scene = scene; this.player = player; this.emit = emit || (() => {});
     this.state = 'off'; this.rod = RODS[0]; this.bait = BAITS[0];
     this.input = { hold: false, steer: 0 };
+    this.getEnv = () => ({}); this.canCast = () => true; this.flow = { x: 0, z: 0 };
     // Pose / Schwimmer
     const bob = new THREE.Group(), M = c => new THREE.MeshBasicMaterial({ color: c });
     const top = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.13, 6), M('#ff4a2e')); top.position.y = 0.09;
@@ -54,7 +55,7 @@ export class Fishing {
   }
   release() {
     this.input.hold = false;
-    if (this.state === 'ready' && this.charging) { this.charging = false; this.cast(); }
+    if (this.state === 'ready' && this.charging) { this.charging = false; if (this.canCast()) this.cast(); }
   }
   continueAfterCatch() { if (this.state === 'landed') { this.bob.visible = this.line.visible = false; this.setState('ready'); } }
 
@@ -79,7 +80,8 @@ export class Fishing {
     const depth = cx >= 0 && cz >= 0 && cx < m.w && cz < m.h ? Math.max(1, w.dist[cz * m.w + cx] || 1) : 1;
     let nearReeds = false;
     for (let dz = -2; dz <= 2 && !nearReeds; dz++) for (let dx = -2; dx <= 2; dx++) if (w.decoAt(cx + dx, cz + dz) & DECO.REEDS) { nearReeds = true; break; }
-    return { bait: this.bait.id, waterType: m.waterType || 'pond', depth: Math.min(6, Math.round(depth)), nearReeds, light: m.light };
+    const env = this.getEnv() || {};
+    return { bait: this.bait.id, waterType: m.waterType || 'pond', depth: Math.min(6, Math.round(depth)), nearReeds, light: env.light || m.light, phase: env.phase, season: env.season, weather: env.weather, iced: !!env.iced, current: (m.waterType === 'river') };
   }
   splash(pos, size = 1) {
     const r = this.rings.find(x => x.t >= 1) || this.rings[0];
@@ -112,7 +114,11 @@ export class Fishing {
         }
       } else p.rodTip(this.bobPos);
     }
-    if (S === 'wait') {
+    if (S === 'wait' && (this.flow.x || this.flow.z)) { // Strömung: die Pose treibt ab
+      this.to.x += this.flow.x * dt * 0.55; this.to.z += this.flow.z * dt * 0.55;
+      if (!this.world.isWaterPoint(this.to.x, this.to.z) || Math.hypot(this.to.x - p.x, this.to.z - p.z) > this.rod.range + 4) { this.bobPos.copy(this.to); this.retrieve('Die Pose ist abgetrieben. Wirf neu aus.'); }
+    }
+    if (this.state === 'wait') {
       this.bobPos.copy(this.to); this.bobPos.y = WATER_Y + Math.sin(this.t * 2.2) * 0.015;
       for (let i = this.nibbles.length - 1; i >= 0; i--) if (this.t > this.nibbles[i]) { const d = this.t - this.nibbles[i]; if (d < 0.35) this.bobPos.y -= Math.sin(d / 0.35 * Math.PI) * 0.07; else { this.splash(this.bobPos, 0.35); this.emit('nibble'); this.nibbles.splice(i, 1); } }
       if (this.t > this.biteT) {

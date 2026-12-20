@@ -1,10 +1,13 @@
 // Angelspiel – Spielseite: Laufen, Angeln, Kühlbox, Fischbuch, Ausrüstung
 import * as THREE from 'three';
-import { World, PixelPass, LIGHTS, createStarterMap, decodeMap, encodeMap, normalizeLook, DEFAULT_LOOK } from './shared/world.js';
-import { Player, cameraPanelHTML, bindCameraPanel } from './shared/player.js';
+import { World, PixelPass, createStarterMap, decodeMap, normalizeLook, DEFAULT_LOOK } from './shared/world.js';
+import { Player, CAM_PRESETS, cameraPanelHTML, bindCameraPanel } from './shared/player.js';
 import { Fishing } from './shared/fishing.js';
-import { FISH, FISH_BY_ID, BAITS, RODS, levelFromXp, unlocksAt, xpForCatch, drawFish } from './shared/fishdata.js';
+import { FISH_BY_ID, BAITS, RODS, levelFromXp, xpForCatch, drawFish } from './shared/fishdata.js';
 import { GameAudio, DEFAULT_SOUND } from './shared/audio.js';
+import { DayClock, applyEnvironment } from './shared/daynight.js';
+import { initEconomy, coolerFull, addToCooler, useBait, baitCount, renderCooler, renderShop, fishPrice } from './shared/economy.js';
+import { renderEncyclopedia } from './shared/encyclopedia.js';
 
 const $ = id => document.getElementById(id);
 const MAP_STORE = 'angelspiel.editor.map', LOOK_STORE = 'angelspiel.look', SAVE_STORE = 'angelspiel.save', SET_STORE = 'angelspiel.settings';
@@ -18,9 +21,21 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMa
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
 const pix = new PixelPass(renderer, !touch), world = new World(scene);
 
-let map, look = { ...DEFAULT_LOOK };
-try { const s = localStorage.getItem(MAP_STORE); map = s ? decodeMap(s) : null; } catch (e) { map = null; }
-if (!map) map = createStarterMap();
+/* ---------------- Gewässer (Maps) ---------------- */
+let MAPS = [{ id: 'waldteich', name: 'Waldteich', file: 'waldteich.json', level: 1, waterType: 'pond', desc: 'Ein ruhiger Teich mitten im Wald.' }];
+try { const r = await fetch('maps/index.json', { cache: 'no-cache' }); if (r.ok) MAPS = await r.json(); } catch (e) { }
+try { if (localStorage.getItem(MAP_STORE)) MAPS.push({ id: 'custom', name: 'Eigene Map', level: 1, custom: true, desc: 'Deine Map aus dem Map-Editor.' }); } catch (e) { }
+async function loadMapData(id) {
+  const e = MAPS.find(m => m.id === id) || MAPS[0];
+  try {
+    if (e.custom) { const m = decodeMap(localStorage.getItem(MAP_STORE)); m.id = 'custom'; return m; }
+    const r = await fetch('maps/' + e.file, { cache: 'no-cache' }); if (!r.ok) throw 0;
+    const m = decodeMap(await r.json()); m.id = m.id || e.id; return m;
+  } catch (err) { const m = createStarterMap(); m.id = 'waldteich'; return m; }
+}
+let savedMapId = 'waldteich';
+try { savedMapId = JSON.parse(localStorage.getItem(SAVE_STORE) || '{}').mapId || 'waldteich'; } catch (e) { }
+let map = await loadMapData(savedMapId), look = { ...DEFAULT_LOOK };
 try { const l = localStorage.getItem(LOOK_STORE); if (l) look = normalizeLook(JSON.parse(l)); else if (map.look) look = normalizeLook(map.look); } catch (e) { }
 /* Grafikstufen: Flüssig / Ausgewogen / Schön */
 const QUALITY = {
@@ -35,10 +50,14 @@ world.tile = look.tile || 3; qualitySetup(QUALITY[qualKey]);
 world.setMap(map); world.setShadowFocus(new THREE.Vector3(), QUALITY[qualKey].shadowR); world.setBands(look.bands);
 pix.px = look.pixel; pix.outline = look.outline; pix.levels = look.colors;
 $('ttl').textContent = map.name;
+const setFlow = () => { const f = map.flow || { x: 0, z: 0 }; if (world.setWaterFlow) world.setWaterFlow(f.x || 0, f.z || 0); };
+setFlow();
 
 /* ---------------- Klang & Einstellungen ---------------- */
-let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false };
+let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, camIdx: 0, cam: null };
 try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
+const cam = { ...(settings.cam || cam || CAM_PRESETS[0][1]) };
+if (world.setWaterStyle) world.setWaterStyle(settings.water || 0);
 const audio = new GameAudio(settings); audio.light = map.light;
 const unlockAudio = () => audio.unlock();
 addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
@@ -51,6 +70,7 @@ function syncSettings() {
 }
 function syncQual() {
   document.querySelectorAll('#qual [data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === qualKey));
+  document.querySelectorAll('#wstyle [data-w]').forEach(b => b.classList.toggle('on', +b.dataset.w === (settings.water || 0)));
   $('qualNote').textContent = QUALITY[qualKey].note; $('sFps').checked = !!settings.fps; $('fps').classList.toggle('hidden', !settings.fps);
 }
 function applyQuality(k) {
@@ -60,6 +80,7 @@ function applyQuality(k) {
   world.setDecoDensity(look.deco * Q.deco); syncQual();
 }
 $('qual').onclick = e => { const b = e.target.closest('[data-q]'); if (b) applyQuality(b.dataset.q); };
+$('wstyle').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; settings.water = +b.dataset.w; if (world.setWaterStyle) world.setWaterStyle(settings.water); storeSettings(); syncQual(); };
 syncSettings(); syncQual();
 $('pSet').addEventListener('input', e => {
   if (e.target.id === 'sFps') { settings.fps = e.target.checked; storeSettings(); syncQual(); return; }
@@ -69,23 +90,32 @@ $('pSet').addEventListener('input', e => {
 });
 
 /* ---------------- Spielstand ---------------- */
-let save = { v: 1, xp: 0, rod: 'bamboo', bait: 'bread', fish: [], records: {}, counts: {} };
+let save = { v: 2, xp: 0, rod: 'bamboo', bait: 'bread', fish: [], records: {}, counts: {}, board: {}, mapId: map.id };
 try { const s = localStorage.getItem(SAVE_STORE); if (s) save = { ...save, ...JSON.parse(s) }; } catch (e) { }
-const store = () => { try { localStorage.setItem(SAVE_STORE, JSON.stringify(save)); } catch (e) { } };
+initEconomy(save); save.board = save.board || {};
+const clock = new DayClock(save.clock || {});
+const store = () => { save.clock = clock.serialize(); try { localStorage.setItem(SAVE_STORE, JSON.stringify(save)); } catch (e) { } };
 const lvl = () => levelFromXp(save.xp);
-function updLevel() { const L = lvl(); $('lvlT').textContent = 'Lv ' + L.level; $('lvlB').style.width = (L.next ? L.into / L.next * 100 : 100) + '%'; }
+function updLevel() { const L = lvl(); $('lvlT').textContent = 'Lv ' + L.level; $('lvlB').style.width = (L.next ? L.into / L.next * 100 : 100) + '%'; $('money').textContent = (save.money || 0).toLocaleString('de-DE'); }
 updLevel();
 
 /* ---------------- Figur & Angeln ---------------- */
 const player = new Player(world, scene, world.grad); player.spawn();
 player.onStep = s => audio.step(s);
 player.texts = {
-  tent: touch ? 'Zelt (Home Point)<small>Kühlbox, Fischbuch und Ausrüstung</small>' : 'Zelt (Home Point)<small><kbd>F</kbd> öffnen: Kühlbox, Fischbuch, Ausrüstung</small>',
+  tent: touch ? 'Zelt (Home Point)<small>Kühlbox, Laden, Schlafen, Reisen</small>' : 'Zelt (Home Point)<small><kbd>F</kbd> öffnen: Kühlbox, Laden, Schlafen, Reisen</small>',
   fish: touch ? 'Angelplatz' : 'Angelplatz<small><kbd>F</kbd> Angel auspacken</small>'
 };
 const fishing = new Fishing(world, scene, player, onFishEvent);
 fishing.rod = RODS.find(r => r.id === save.rod) || RODS[0];
 fishing.bait = BAITS.find(b => b.id === save.bait) || BAITS[0];
+if (!(save.rodsOwned || ['bamboo']).includes(fishing.rod.id)) fishing.rod = RODS[0];
+fishing.flow = map.flow || { x: 0, z: 0 };
+fishing.getEnv = () => ({ phase: clock.phase, season: clock.season, weather: clock.weather, light: clock.lightKey });
+fishing.canCast = () => {
+  if (baitCount(save, fishing.bait.id) > 0) return true;
+  toast('Keine ' + fishing.bait.name + ' mehr. Nachschub gibt es im Zelt im Laden.'); return false;
+};
 
 let toastT;
 function toast(msg, ms = 2600) { const t = $('toast'); t.innerHTML = msg; t.classList.remove('hidden'); t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.classList.add('hidden'), 300); }, ms); }
@@ -94,7 +124,7 @@ const fmtL = l => l.toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' cm
 
 function onFishEvent(ev, data) {
   if (ev === 'msg') toast(data);
-  if (ev === 'bite') { $('biteFx').classList.remove('hidden'); vib(120); audio.bite(); }
+  if (ev === 'bite') { $('biteFx').classList.remove('hidden'); vib(120); audio.bite(); if (fishing.bait.id !== 'bread') { useBait(save, fishing.bait.id); store(); updateBaitChip(); } }
   if (ev === 'state' && data !== 'bite') $('biteFx').classList.add('hidden');
   if (ev === 'fightStart') { vib([60, 40, 60]); audio.splash(1.1); }
   if (ev === 'cast') audio.cast(data);
@@ -111,25 +141,30 @@ function landFish(c) {
   const xp = xpForCatch(c, first, record), before = lvl().level;
   save.xp += xp; save.counts[c.id] = (save.counts[c.id] || 0) + 1;
   if (first || record) save.records[c.id] = { len: c.len, weight: c.weight };
-  save.fish.unshift({ id: c.id, len: c.len, weight: c.weight, t: Date.now(), map: map.name });
-  if (save.fish.length > 400) save.fish.length = 400;
+  const entry = { id: c.id, len: c.len, weight: c.weight, t: Date.now(), water: map.id, map: map.name };
+  save.fish.unshift(entry); if (save.fish.length > 200) save.fish.length = 200;
+  // Rangliste je Gewässer
+  const b = save.board[map.id] = save.board[map.id] || [];
+  b.push(entry); b.sort((x, y) => y.weight - x.weight); const rank = b.indexOf(entry) + 1; if (b.length > 15) b.length = 15;
+  const full = coolerFull(save), price = fishPrice(entry);
+  if (!full) addToCooler(save, entry);
   store(); updLevel();
-  const after = lvl().level, ups = [];
+  const after = lvl().level, newWaters = MAPS.filter(m => !m.custom && m.level > before && m.level <= after);
   audio.catchJingle(after > before);
-  for (let l = before + 1; l <= after; l++) ups.push(...unlocksAt(l));
-  const badges = [first && 'Neu im Fischbuch', record && 'Neuer Rekord', after > before && 'Level ' + after + '!'].filter(Boolean);
+  const badges = [first && 'Neu im Fischbuch', record && 'Neuer Rekord', rank && rank <= 3 && `Platz ${rank} am ${map.name}`, after > before && 'Level ' + after + '!'].filter(Boolean);
   $('card').innerHTML = `<canvas id="cFish"></canvas><h2>${f.name}</h2><div class="lat">${f.latin}</div>
-    <div class="stats"><div><b>${fmtL(c.len)}</b><span>Länge</span></div><div><b>${fmtW(c.weight)}</b><span>Gewicht</span></div><div><b>+${xp}</b><span>XP</span></div></div>
-    ${badges.length ? `<div class="badges">${badges.map(b => `<span>${b}</span>`).join('')}</div>` : ''}
-    ${ups.length ? `<p class="info"><b style="color:var(--ink)">Freigeschaltet:</b> ${ups.join(', ')}. Wechseln kannst du im Zelt unter Ausrüstung oder über den Köder-Knopf.</p>` : ''}
-    <p class="info">${f.info}</p><button class="pbtn" id="cOk">In die Kühlbox</button>`;
+    <div class="stats"><div><b>${fmtL(c.len)}</b><span>Länge</span></div><div><b>${fmtW(c.weight)}</b><span>Gewicht</span></div><div><b>${price}</b><span>Münzen wert</span></div><div><b>+${xp}</b><span>XP</span></div></div>
+    ${badges.length ? `<div class="badges">${badges.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
+    ${newWaters.length ? `<p class="info"><b style="color:var(--ink)">Neues Gewässer:</b> ${newWaters.map(m => m.name).join(', ')}. Reisen kannst du im Zelt.</p>` : ''}
+    ${full ? '<p class="info"><b style="color:#ff8a6a">Die Kühlbox ist voll.</b> Verkauf im Zelt Fische, um Platz zu schaffen. Diesen Fisch lässt du wieder frei.</p>' : ''}
+    <p class="info">${f.info || (f.enc && f.enc.text) || ''}</p><button class="pbtn" id="cOk">${full ? 'Freilassen' : 'In die Kühlbox'}</button>`;
   drawFish($('cFish'), c.id, 8);
   $('mCard').classList.remove('hidden');
   $('cOk').onclick = () => { $('mCard').classList.add('hidden'); fishing.continueAfterCatch(); };
 }
 
 /* ---------------- Bedienelemente ---------------- */
-function updateBaitChip() { const c = $('baitChip'); c.querySelector('i').style.background = fishing.bait.color; c.querySelector('span').textContent = 'Köder: ' + fishing.bait.name; $('rodChip').textContent = fishing.rod.name; }
+function updateBaitChip() { const c = $('baitChip'), n = baitCount(save, fishing.bait.id); c.querySelector('i').style.background = fishing.bait.color; c.querySelector('span').textContent = fishing.bait.name + (isFinite(n) ? ` (${n})` : ''); $('rodChip').textContent = fishing.rod.name; }
 updateBaitChip();
 function updateControls() {
   const st = fishing.state, on = st !== 'off';
@@ -162,59 +197,92 @@ big.addEventListener('pointercancel', () => fishing.release());
 /* Köderwahl */
 function openBait() {
   if (fishing.state !== 'ready') return;
-  const L = lvl().level;
-  $('baitList').innerHTML = BAITS.map(b => `<button data-bait="${b.id}" class="${b.id === fishing.bait.id ? 'on' : ''}" ${b.lvl > L ? 'disabled' : ''}><i style="background:${b.color}"></i><span><b>${b.name}</b><small>${b.lvl > L ? 'Ab Level ' + b.lvl : b.desc}</small></span></button>`).join('');
+  $('baitList').innerHTML = BAITS.map(b => { const n = baitCount(save, b.id), has = n > 0;
+    return `<button data-bait="${b.id}" class="${b.id === fishing.bait.id ? 'on' : ''}" ${has ? '' : 'disabled'}><i style="background:${b.color}"></i><span><b>${b.name}${isFinite(n) ? ` · ${n}×` : ''}</b><small>${has ? b.desc : 'Im Zelt im Laden kaufen'}</small></span></button>`; }).join('');
   $('mBait').classList.remove('hidden');
 }
 $('baitChip').onclick = openBait;
 $('baitList').onclick = e => { const b = e.target.closest('[data-bait]'); if (!b || b.disabled) return; fishing.bait = BAITS.find(x => x.id === b.dataset.bait); save.bait = fishing.bait.id; store(); updateBaitChip(); $('mBait').classList.add('hidden'); };
 
 /* ---------------- Zelt-Menü ---------------- */
-let tab = 'cool';
-function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; }
+let tab = 'cool', boardMap = null;
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; };
 function openTent(t) { tab = t || tab; renderTent(); $('mTent').classList.remove('hidden'); }
+function equip(kind, id) {
+  if (kind === 'rod') { fishing.rod = RODS.find(r => r.id === id) || fishing.rod; save.rod = fishing.rod.id; }
+  else { fishing.bait = BAITS.find(b => b.id === id) || fishing.bait; save.bait = fishing.bait.id; }
+  store(); updateBaitChip(); renderTent();
+}
 function renderTent() {
   const L = lvl();
-  $('xpBox').innerHTML = `<b style="color:var(--ink)">Level ${L.level}</b> · ${L.next ? `${L.into} / ${L.next} XP bis Level ${L.level + 1}` : 'Höchstes Level erreicht'}<div class="bar"><i style="width:${L.next ? L.into / L.next * 100 : 100}%"></i></div>`;
+  $('xpBox').innerHTML = `<b style="color:var(--ink)">Level ${L.level}</b> · ${L.next ? `${L.into} / ${L.next} XP bis Level ${L.level + 1}` : 'Höchstes Level'} · <span class="coins">${(save.money || 0).toLocaleString('de-DE')} Münzen</span><div class="bar"><i style="width:${L.next ? L.into / L.next * 100 : 100}%"></i></div>`;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  const body = $('tentBody'); let h = '';
-  if (tab === 'cool') {
-    const tot = save.fish.reduce((s, f) => s + f.weight, 0);
-    h = save.fish.length ? `<p class="sum">${save.fish.length} Fische · zusammen ${fmtW(tot)}</p><div class="grid2">${save.fish.slice(0, 80).map(f => `<div class="fc"><canvas data-fish="${f.id}"></canvas><b>${FISH_BY_ID[f.id].name}</b><span>${fmtL(f.len)} · ${fmtW(f.weight)}<br>${ago(f.t)}</span></div>`).join('')}</div>`
-      : '<p class="sum">Die Kühlbox ist noch leer. Geh ans Ufer und wirf die Angel aus!</p>';
-  } else if (tab === 'book') {
-    const n = FISH.filter(f => save.counts[f.id]).length;
-    h = `<p class="sum">${n} von ${FISH.length} Arten entdeckt</p><div class="grid2">${FISH.map(f => { const c = save.counts[f.id], r = save.records[f.id];
-      return `<div class="fc ${c ? '' : 'unk'}"><canvas data-fish="${f.id}"></canvas><b>${c ? f.name : '???'}</b><span>${c ? `${c}× gefangen<br>Rekord: ${fmtL(r.len)}, ${fmtW(r.weight)}<br>Beißt auf: ${Object.keys(f.bait).map(k => BAITS.find(b => b.id === k).name).join(', ')}` : 'Noch nicht gefangen'}</span></div>`; }).join('')}</div>`;
-  } else {
-    h = `<div class="eq"><h4>Ruten</h4>${RODS.map(r => `<button data-rod="${r.id}" class="${r.id === fishing.rod.id ? 'on' : ''}" ${r.lvl > L.level ? 'disabled' : ''}><span><b>${r.name}</b><small>${r.lvl > L.level ? 'Ab Level ' + r.lvl : `${r.desc} Wurfweite ${r.range} m.`}</small></span></button>`).join('')}
-      <h4>Köder</h4>${BAITS.map(b => `<button data-bait2="${b.id}" class="${b.id === fishing.bait.id ? 'on' : ''}" ${b.lvl > L.level ? 'disabled' : ''}><i style="background:${b.color}"></i><span><b>${b.name}</b><small>${b.lvl > L.level ? 'Ab Level ' + b.lvl : b.desc}</small></span></button>`).join('')}
-      <p class="sum" style="margin-top:12px">Das nächste Gewässer, der große Teich, kommt in einer späteren Version.</p></div>`;
-  }
-  body.innerHTML = h;
-  body.querySelectorAll('canvas[data-fish]').forEach(c => drawFish(c, c.dataset.fish, 4));
+  const sb = $('sleepBtn'); sb.disabled = !clock.canSleep(); sb.title = clock.canSleep() ? 'Bis zur Morgendämmerung schlafen' : 'Schlafen geht ab 17 Uhr';
+  const body = $('tentBody'); body.innerHTML = ''; body.scrollTop = 0;
+  const changed = () => { store(); updLevel(); updateBaitChip(); renderTent(); };
+  if (tab === 'cool') renderCooler(body, { save, onChange: changed, drawFish, fmtW, fmtL });
+  else if (tab === 'shop') renderShop(body, { save, onChange: changed, onEquip: equip, equipped: { rod: fishing.rod.id, bait: fishing.bait.id } });
+  else if (tab === 'book') renderEncyclopedia(body, { save });
+  else if (tab === 'board') renderBoard(body);
+  else renderTravel(body);
 }
+function renderBoard(body) {
+  const ids = MAPS.map(m => m.id); boardMap = boardMap && ids.includes(boardMap) ? boardMap : map.id;
+  const list = (save.board[boardMap] || []);
+  body.innerHTML = `<div class="board-chips">${MAPS.map(m => `<button data-bm="${m.id}" class="${m.id === boardMap ? 'on' : ''}">${m.name}</button>`).join('')}</div>
+    ${list.length ? list.map((f, i) => `<div class="rank"><b class="n">${i + 1}</b><canvas data-fish="${f.id}"></canvas><div><b>${FISH_BY_ID[f.id]?.name || f.id}</b><br><span>${fmtL(f.len)} · ${ago(f.t)}</span></div><div class="w">${fmtW(f.weight)}</div></div>`).join('')
+      : '<p class="sum">Hier hast du noch nichts gefangen. Die 15 schwersten Fische jedes Gewässers landen in dieser Liste.</p>'}`;
+  body.querySelectorAll('canvas[data-fish]').forEach(c => drawFish(c, c.dataset.fish, 3));
+  body.querySelectorAll('[data-bm]').forEach(b => b.onclick = () => { boardMap = b.dataset.bm; renderTent(); });
+}
+function renderTravel(body) {
+  const L = lvl().level, icon = { pond: ['#3d8db0', 'T'], lake: ['#2f6fa8', 'S'], river: ['#3aa0a0', 'F'], puddle: ['#4a8a6a', 'T'] };
+  body.innerHTML = '<p class="sum">Mit höherem Level schaltest du neue Gewässer frei. Deine Fische und dein Geld nimmst du mit.</p>' + MAPS.map(m => {
+    const locked = m.level > L, here = m.id === map.id, ic = icon[m.waterType] || ['#6a6a6a', '★'];
+    return `<button class="trip ${here ? 'on' : ''}" data-trip="${m.id}" ${locked || here ? 'disabled' : ''}><i style="background:${ic[0]}">${ic[1]}</i><span><b>${m.name}</b><small>${here ? 'Du bist hier. ' : locked ? `Ab Level ${m.level}. ` : ''}${m.desc || ''}</small></span></button>`;
+  }).join('');
+  body.querySelectorAll('[data-trip]').forEach(b => b.onclick = () => { $('mTent').classList.add('hidden'); travelTo(b.dataset.trip); });
+}
+async function travelTo(id) {
+  fishing.stop(); updateControls();
+  await fade(true, 'Unterwegs …', MAPS.find(m => m.id === id)?.name || '');
+  map = await loadMapData(id); save.mapId = map.id;
+  world.setMap(map); world._fliesPlaced = false; world._beesPlaced = false; setFlow(); fishing.flow = map.flow || { x: 0, z: 0 };
+  player.spawn(); applyEnvironment(world, clock); $('ttl').textContent = map.name; store();
+  await fade(false); toast('Willkommen am ' + map.name);
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function fade(on, title = '', sub = '') {
+  const el = $('sleep');
+  if (on) { $('sleepT').textContent = title; $('sleepS').textContent = sub; el.classList.remove('hidden'); await wait(20); el.classList.add('on'); await wait(850); }
+  else { el.classList.remove('on'); await wait(850); el.classList.add('hidden'); }
+}
+const WEATHER_DE = { sun: 'sonnig', cloud: 'bewölkt', rain: 'Regen' };
+async function goSleep() {
+  if (!clock.canSleep()) return;
+  $('mTent').classList.add('hidden'); fishing.stop(); updateControls(); sleeping = true;
+  await fade(true, 'Gute Nacht …', '');
+  clock.sleep(); applyEnvironment(world, clock); audio.setLight(clock.lightKey); player.spawn(); store();
+  $('sleepT').textContent = 'Guten Morgen!'; $('sleepS').textContent = `Tag ${clock.day} · ${clock.timeString()} · ${WEATHER_DE[clock.weather] || ''}`;
+  await wait(1300); sleeping = false; await fade(false);
+}
+let sleeping = false;
+$('sleepBtn').onclick = goSleep;
 $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderTent(); } };
-$('tentBody').onclick = e => {
-  const r = e.target.closest('[data-rod]'), b = e.target.closest('[data-bait2]');
-  if (r && !r.disabled) { fishing.rod = RODS.find(x => x.id === r.dataset.rod); save.rod = fishing.rod.id; }
-  else if (b && !b.disabled) { fishing.bait = BAITS.find(x => x.id === b.dataset.bait2); save.bait = fishing.bait.id; }
-  else return;
-  store(); updateBaitChip(); renderTent();
-};
 $('closeTent').onclick = () => $('mTent').classList.add('hidden');
 $('lvl').onclick = () => openTent('cool');
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'mCard') m.classList.add('hidden'); }));
 
-/* ---------------- Kamera & Licht ---------------- */
-let saveT;
-function saveCam() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(MAP_STORE, encodeMap(map)); } catch (e) { } }, 400); }
-$('camPanel').innerHTML = cameraPanelHTML(map.camera);
-const syncCam = bindCameraPanel($('camPanel'), () => map.camera, saveCam);
-$('lights').innerHTML = Object.entries(LIGHTS).map(([k, L]) => `<button data-l="${k}" class="${map.light === k ? 'on' : ''}">${L.name}</button>`).join('');
-$('lights').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; world.applyLight(b.dataset.l); audio.setLight(b.dataset.l); world._fliesPlaced = false; document.querySelectorAll('[data-l]').forEach(x => x.classList.toggle('on', x === b)); };
-const toggle = (btn, pan, other) => { $(btn).onclick = () => { const open = $(pan).classList.toggle('hidden') === false; $(btn).classList.toggle('on', open); $(other.p).classList.add('hidden'); $(other.b).classList.remove('on'); }; };
-toggle('bCam', 'pCam', { p: 'pSet', b: 'bSet' }); toggle('bSet', 'pSet', { p: 'pCam', b: 'bCam' });
+/* ---------------- Kamera ---------------- */
+let camSaveT;
+function saveCam() { clearTimeout(camSaveT); camSaveT = setTimeout(() => { settings.cam = { ...cam }; storeSettings(); }, 400); }
+$('camPanel').innerHTML = cameraPanelHTML(cam);
+const syncCam = bindCameraPanel($('camPanel'), () => cam, saveCam);
+$('bCam').onclick = () => {
+  settings.camIdx = ((settings.camIdx || 0) + 1) % CAM_PRESETS.length;
+  const [name, c] = CAM_PRESETS[settings.camIdx]; Object.assign(cam, c); syncCam(); saveCam(); toast('Kamera: ' + name, 1200);
+};
+$('bSet').onclick = () => { const open = $('pSet').classList.toggle('hidden') === false; $('bSet').classList.toggle('on', open); };
 
 /* ---------------- Tastatur ---------------- */
 const keys = {};
@@ -231,7 +299,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') fishing.release(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; fishing.release(); });
-canvas.addEventListener('wheel', e => { e.preventDefault(); const c = map.camera; c.dist = Math.max(4, Math.min(140, c.dist * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); syncCam(); saveCam(); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); const c = cam; c.dist = Math.max(4, Math.min(140, c.dist * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); syncCam(); saveCam(); }, { passive: false });
 
 /* ---------------- Touch-Joystick ---------------- */
 const stick = $('stick'), knob = stick.querySelector('i'), joy = { id: null, x: 0, z: 0 };
@@ -249,8 +317,8 @@ const tp = new Map();
 canvas.addEventListener('pointerdown', e => { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
 canvas.addEventListener('pointermove', e => {
   const p = tp.get(e.pointerId); if (!p) return;
-  if (tp.size === 1 && !touch && e.buttons) { const c = map.camera; c.yaw = ((c.yaw - (e.clientX - p.x) * 0.4) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - p.y) * 0.3)); syncCam(); }
-  if (tp.size === 2) { const c = map.camera; c.yaw = ((c.yaw - (e.clientX - p.x) * 0.2) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - p.y) * 0.15)); syncCam(); }
+  if (tp.size === 1 && !touch && e.buttons) { const c = cam; c.yaw = ((c.yaw - (e.clientX - p.x) * 0.4) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - p.y) * 0.3)); syncCam(); }
+  if (tp.size === 2) { const c = cam; c.yaw = ((c.yaw - (e.clientX - p.x) * 0.2) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - p.y) * 0.15)); syncCam(); }
   p.x = e.clientX; p.y = e.clientY;
 });
 const tEnd = e => { if (tp.delete(e.pointerId)) saveCam(); };
@@ -281,8 +349,14 @@ function steerSide() { const f = fishing.fight; return f && f.pull ? -f.pull * s
 
 /* ---------------- Schleife ---------------- */
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); pix.setSize(w, h); }
-addEventListener('resize', resize); resize();
-let last = performance.now(), lastPrompt = '', lastCtx = null, fpsN = 0, fpsT = 0, frameNo = 0;
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); resize();
+let last = performance.now(), lastPrompt = '', lastCtx = null, fpsN = 0, fpsT = 0, frameNo = 0, lastClock = '', lastLight = '', nightHint = -1, saveTimer = 0;
+const modalOpen2 = () => [...document.querySelectorAll('.modal')].some(m => !m.classList.contains('hidden'));
+function updClock() {
+  const t = clock.timeString(); if (t === lastClock) return; lastClock = t; $('clockT').textContent = t;
+  $('clockW').className = clock.phase === 'night' ? 'moon' : clock.weather;
+}
+applyEnvironment(world, clock); audio.setLight(clock.lightKey); updClock();
 const foc = new THREE.Vector3();
 updateControls();
 function loop(now) {
@@ -291,18 +365,24 @@ function loop(now) {
   const se = QUALITY[qualKey].shadowEvery || 1; renderer.shadowMap.autoUpdate = se === 1; if (se > 1 && (frameNo++ % se === 0)) renderer.shadowMap.needsUpdate = true;
   let ix = joy.x, iz = joy.z;
   if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1; if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
-  if (fishing.state === 'off' && (keys.q || keys.e)) { const c = map.camera; c.yaw = ((c.yaw + (keys.q ? 1 : -1) * 70 * dt) % 360 + 360) % 360; syncCam(); saveCam(); }
+  if (fishing.state === 'off' && (keys.q || keys.e)) { const c = cam; c.yaw = ((c.yaw + (keys.q ? 1 : -1) * 70 * dt) % 360 + 360) % 360; syncCam(); saveCam(); }
   if (fishing.state !== 'off') {
     // Bildschirm-rechts als Weltvektor; positives "steer" dreht die Schnur nach links von der Wurfrichtung
-    const yaw = map.camera.yaw * Math.PI / 180, d = fishing.dir, rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const yaw = cam.yaw * Math.PI / 180, d = fishing.dir, rx = Math.cos(yaw), rz = -Math.sin(yaw);
     const leftOfCast = { x: d.z, z: -d.x }; // f.angle > 0 dreht dorthin
     screenSign = Math.sign(rx * leftOfCast.x + rz * leftOfCast.z) || 1;
     fishing.input.steer = Math.max(-1, Math.min(1, ix * screenSign));
   }
   player.input.x = ix; player.input.z = iz; player.input.run = runOn || !!keys.shift;
-  const msg = player.update(dt, camera, map.camera);
+  const msg = player.update(dt, camera, cam);
   if (msg !== lastPrompt) { lastPrompt = msg; $('prompt').innerHTML = msg; $('prompt').classList.toggle('hidden', !msg); }
   if (player.context !== lastCtx) { lastCtx = player.context; $('act').textContent = player.context === 'tent' ? 'Zelt öffnen' : 'Angeln'; updateControls(); }
+  // Tageszeit: läuft weiter, außer im Menü und beim Schlafen
+  if (!sleeping && !modalOpen2()) clock.update(dt);
+  applyEnvironment(world, clock); updClock();
+  if (clock.lightKey !== lastLight) { lastLight = clock.lightKey; audio.setLight(lastLight); }
+  if (clock.phase === 'night' && nightHint !== clock.day && clock.time > 21) { nightHint = clock.day; toast('Es wird Nacht. Im Zelt kannst du bis zum Morgen schlafen – oder du versuchst dein Glück bei Aal und Wels.', 4200); }
+  if ((saveTimer += dt) > 6) { saveTimer = 0; store(); }
   const hud = fishing.update(dt); renderMeter(hud);
   const fighting = fishing.state === 'fight';
   audio.reel(dt, (fighting && fishing.input.hold) || fishing.state === 'retrieve', fighting && fishing.fight.pull ? fishing.fight.tension : 0);
@@ -313,4 +393,4 @@ function loop(now) {
   if (settings.fps) { fpsN++; fpsT += dt; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' Draws · ' + Math.round(renderer.info.render.triangles / 1000) + 'k Dreiecke'; fpsN = 0; fpsT = 0; } }
 }
 requestAnimationFrame(loop);
-window.__play = { world, player, map, camera, fishing, save, landFish, audio, renderer, applyQuality };
+window.__play = { world, player, get map() { return map; }, camera, fishing, save, landFish, audio, renderer, applyQuality, clock, travelTo, openTent, goSleep, cam };

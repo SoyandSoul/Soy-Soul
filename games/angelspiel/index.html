@@ -28,7 +28,7 @@ a{color:inherit;text-decoration:none}
 .ttl{font-family:var(--display);font-weight:700;font-size:16px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:520px){.ttl{display:none}}
 .sp{flex:1}
-.panel{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 62px);right:10px;width:min(300px,calc(100vw - 20px));border-radius:18px;padding:14px;max-height:calc(100% - 200px);overflow:auto}
+.panel{position:fixed;z-index:7;top:calc(env(safe-area-inset-top) + 62px);right:10px;width:min(300px,calc(100vw - 20px));border-radius:18px;padding:14px;max-height:calc(100% - 200px);overflow:auto}
 .panel h3{margin:0 0 8px;font-family:var(--display);font-size:16px}
 .panel .n{font-size:12px;color:var(--mute);margin:8px 0 0}
 .cp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
@@ -58,6 +58,33 @@ kbd{font:600 11px/1 -apple-system,"Segoe UI",sans-serif;background:rgba(255,255,
 body.touch .keys{display:none}
 .lvl{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border-radius:14px;cursor:pointer}
 .lvl b{font-family:var(--display);font-size:14px;white-space:nowrap}
+.coins{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.coins::before{content:"";width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe58a,#e0a21b 70%);box-shadow:0 0 0 1px #8a5a00 inset}
+.clock{height:44px;padding:0 12px;border-radius:14px;display:flex;align-items:center;gap:7px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.clock i{width:16px;height:16px;display:inline-block;background-size:contain;background-repeat:no-repeat}
+.clock i.sun{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23ffd166'/%3E%3Cg stroke='%23ffd166' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/%3E%3C/g%3E%3C/svg%3E")}
+.clock i.cloud{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11.3 2A3.5 3.5 0 0 1 18 18z' fill='%23cfd6de'/%3E%3C/svg%3E")}
+.clock i.rain{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 14a4 4 0 0 1 0-8 6 6 0 0 1 11.3 2A3.5 3.5 0 0 1 18 14z' fill='%23aab4bf'/%3E%3Cg stroke='%2368b0ff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 17l-1 3M12 17l-1 3M16 17l-1 3'/%3E%3C/g%3E%3C/svg%3E")}
+.clock i.moon{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z' fill='%23e6ecff'/%3E%3C/svg%3E")}
+.sleepb{font-size:13px}
+.sleepb:disabled{opacity:.4}
+.sleep{position:fixed;inset:0;z-index:30;background:#05070c;display:grid;place-items:center;text-align:center;transition:opacity .8s;opacity:0}
+.sleep.on{opacity:1}
+.sleep b{display:block;font-family:var(--display);font-size:26px}.sleep span{color:var(--mute)}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs button{flex:1 0 auto;padding:0 12px}
+.board-chips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}.board-chips button{height:32px;padding:0 12px;border-radius:99px;background:var(--bg2);font-size:12.5px;font-weight:600}.board-chips button.on{background:var(--acc)}
+.rank{display:grid;grid-template-columns:28px 64px 1fr auto;gap:10px;align-items:center;background:var(--bg2);border-radius:12px;padding:8px 10px;margin-bottom:6px;font-size:13px}
+.rank b.n{font-family:var(--display);font-size:16px;color:#ffd166;text-align:center}.rank canvas{width:64px;image-rendering:pixelated}.rank span{color:var(--mute);font-size:12px}.rank .w{font-weight:700;text-align:right}
+.trip{display:flex;gap:12px;align-items:center;background:var(--bg2);border-radius:14px;padding:12px;margin-bottom:8px;border:2px solid transparent;text-align:left;width:100%}
+.trip.on{border-color:var(--acc)}.trip:disabled{opacity:.5}.trip b{display:block;font-size:15px}.trip small{color:var(--mute)}.trip i{width:44px;height:44px;border-radius:12px;flex:none;display:grid;place-items:center;font-style:normal;font-weight:800}
+body.in-app a.ib[href^="../../"],body.in-app a.ib[href="#"],body.in-app .edlink{display:none}
+@media (orientation:landscape) and (max-height:520px){
+  .top{top:6px}.ib,.lvl,.clock{height:38px}.stick{width:112px;height:112px;bottom:14px;left:calc(env(safe-area-inset-left) + 18px)}.stick i{width:48px;height:48px;margin:-24px 0 0 -24px}
+  .run{width:70px;height:70px;bottom:16px}.big{width:96px;height:96px;bottom:16px}.act{bottom:96px}
+  .meter{bottom:14px;width:min(320px,calc(100vw - 300px))}.prompt{bottom:auto;top:58px}
+  .panel{top:52px;max-height:calc(100% - 64px)}.fhud{top:52px}.toast{top:100px}
+  .sheet{height:calc(100% - 12px)}
+}
 .lvl .xb{width:64px;height:6px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden}.lvl .xb i{display:block;height:100%;background:#ffd166;width:0}
 .act{position:fixed;z-index:4;right:calc(env(safe-area-inset-right) + 22px);bottom:calc(env(safe-area-inset-bottom) + 146px);height:56px;padding:0 22px;border-radius:28px;font-weight:700;font-size:15px;background:var(--acc);color:#fff;box-shadow:0 8px 24px -6px rgba(255,106,61,.6)}
 body:not(.touch) .act{bottom:64px}
@@ -87,8 +114,8 @@ body:not(.touch) .meter{bottom:70px}
 .card{width:min(380px,100%);border-radius:22px;padding:20px;text-align:center}
 .card canvas{width:100%;image-rendering:pixelated;background:radial-gradient(ellipse at center,rgba(90,160,200,.25),transparent 70%);border-radius:14px}
 .card h2{font-family:var(--display);font-size:26px;margin:6px 0 0}.card .lat{color:var(--mute);font-style:italic;font-size:12.5px}
-.stats{display:flex;justify-content:center;gap:10px;margin:14px 0}
-.stats div{background:var(--bg2);border-radius:12px;padding:8px 14px}.stats b{display:block;font-family:var(--display);font-size:20px}.stats span{font-size:11.5px;color:var(--mute)}
+.stats{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px 0}
+.stats div{background:var(--bg2);border-radius:12px;padding:8px 12px;min-width:72px}.stats b{display:block;font-family:var(--display);font-size:20px}.stats span{font-size:11.5px;color:var(--mute)}
 .badges{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:10px}.badges span{background:#ffd166;color:#3a2a00;font-weight:700;font-size:12px;border-radius:99px;padding:4px 10px}
 .card .info{font-size:13px;color:var(--mute);margin:0 0 14px}
 .pbtn{height:48px;border-radius:14px;background:var(--acc);color:#fff;font-weight:700;width:100%;font-size:15px}
@@ -115,14 +142,14 @@ body:not(.touch) .stick,body:not(.touch) .run{display:none}
 <canvas id="c"></canvas>
 <div class="top">
   <a class="ib glass" href="../../#games" aria-label="Zurück zu Soy &amp; Soul"><svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(20 20)"><ellipse rx="9.5" ry="6" transform="rotate(-45) translate(0 -8.5)" fill="#ff6a3d"/><ellipse rx="9.5" ry="6" transform="rotate(45) translate(0 -8.5)" fill="#2f7bff"/><ellipse rx="9.5" ry="6" transform="rotate(135) translate(0 -8.5)" fill="#22b06b"/><ellipse rx="9.5" ry="6" transform="rotate(225) translate(0 -8.5)" fill="#8b5cf6"/></g></svg></a>
-  <button class="lvl glass" id="lvl" aria-label="Level und Zelt"><b id="lvlT">Lv 1</b><span class="xb"><i id="lvlB"></i></span></button>
+  <button class="lvl glass" id="lvl" aria-label="Level, Geld und Zelt"><b id="lvlT">Lv 1</b><span class="xb"><i id="lvlB"></i></span><span class="coins" id="money">0</span></button>
+  <div class="clock glass" id="clock"><span id="clockT">05:00</span><i id="clockW"></i></div>
   <div class="ttl" id="ttl">Angelspiel</div>
   <div class="sp"></div>
 
-  <button class="ib glass" id="bCam" aria-label="Kamera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/></svg><span>Kamera</span></button>
+  <button class="ib glass" id="bCam" aria-label="Kamera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/></svg><span id="camName">Kamera</span></button>
   <button class="ib glass" id="bSet" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Einstellungen</span></button>
 </div>
-<div class="panel glass hidden" id="pCam"><h3>Kamera ausprobieren</h3><div id="camPanel"></div><p class="n">Die Einstellung wird auf diesem Gerät gespeichert. Sag mir einfach die vier Werte, dann mache ich sie zum Standard im Spiel.</p></div>
 <div class="panel glass hidden" id="pSet"><h3>Einstellungen</h3>
   <div class="srow"><span>Musik</span><label class="sw"><input type="checkbox" id="sMusic"><span></span></label></div>
   <div class="cr"><label for="vMusic">Lautstärke</label><input type="range" id="vMusic" min="0" max="100"><output id="vMusicO"></output></div>
@@ -135,7 +162,11 @@ body:not(.touch) .stick,body:not(.touch) .run{display:none}
   <div class="seg" id="qual"><button data-q="low">Flüssig</button><button data-q="mid">Ausgewogen</button><button data-q="high">Schön</button></div>
   <p class="n" id="qualNote" style="margin:4px 0 0"></p>
   <div class="srow"><span>FPS anzeigen<small>Bilder pro Sekunde, zum Prüfen</small></span><label class="sw"><input type="checkbox" id="sFps"><span></span></label></div>
-  <h3 style="margin-top:14px">Tageszeit &amp; Wetter</h3><div class="lights" id="lights"></div>
+  <h3 style="margin-top:14px">Wasser</h3>
+  <div class="seg" id="wstyle"><button data-w="0">Ruhig</button><button data-w="1">Glitzer</button><button data-w="2">Klassisch</button></div>
+  <h3 style="margin-top:14px">Kamera</h3>
+  <p class="n" style="margin:0 0 6px">Der Kamera-Knopf oben wechselt die Perspektive. Hier kannst du sie fein einstellen.</p>
+  <div id="camPanel"></div>
   <a class="edlink" href="editor/">Map-Editor öffnen (für den PC)</a>
 </div>
 <div class="prompt glass hidden" id="prompt"></div>
@@ -147,8 +178,9 @@ body:not(.touch) .stick,body:not(.touch) .run{display:none}
 <div class="fps hidden" id="fps"></div>
 <div class="biteFx hidden" id="biteFx">Anschlagen!</div>
 <div class="modal hidden" id="mCard"><div class="card glass" id="card"></div></div>
-<div class="modal hidden" id="mTent"><div class="sheet glass"><div class="sh-head"><h2>Zelt</h2><button class="ib glass" id="closeTent" aria-label="Schließen">✕</button></div><div class="xp" id="xpBox"></div><div class="tabs" id="tabs"><button data-tab="cool" class="on">Kühlbox</button><button data-tab="book">Fischbuch</button><button data-tab="gear">Ausrüstung</button></div><div class="sh-body" id="tentBody"></div></div></div>
+<div class="modal hidden" id="mTent"><div class="sheet glass"><div class="sh-head"><h2>Zelt</h2><button class="ib glass sleepb" id="sleepBtn">Schlafen</button><button class="ib glass" id="closeTent" aria-label="Schließen">✕</button></div><div class="xp" id="xpBox"></div><div class="tabs" id="tabs"><button data-tab="cool" class="on">Kühlbox</button><button data-tab="shop">Laden</button><button data-tab="book">Fischbuch</button><button data-tab="board">Rekorde</button><button data-tab="travel">Reisen</button></div><div class="sh-body" id="tentBody"></div></div></div>
 <div class="modal hidden" id="mBait"><div class="picker glass"><h3>Köder wählen</h3><div class="eq" id="baitList"></div></div></div>
+<div class="sleep hidden" id="sleep"><div><b id="sleepT">Gute Nacht …</b><span id="sleepS"></span></div></div>
 <div class="stick" id="stick"><i></i></div>
 <button class="run glass" id="run">Rennen</button>
 <div class="keys glass" id="keys"></div>
