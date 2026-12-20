@@ -3,14 +3,15 @@ import * as THREE from 'three';
 import { DOCK_Y, WATER_Y, toonGradient } from './world.js';
 
 export const CAM_PRESETS = [
-  ['3/4 schräg', { yaw: 30, pitch: 44, dist: 15, fov: 35 }],
-  ['Top-down', { yaw: 0, pitch: 84, dist: 21, fov: 35 }],
-  ['Third Person', { yaw: 20, pitch: 20, dist: 7, fov: 50 }],
-  ['Seitlich', { yaw: 0, pitch: 14, dist: 19, fov: 28 }],
-  ['Diorama', { yaw: 45, pitch: 36, dist: 62, fov: 12 }],
-  ['Weit', { yaw: 30, pitch: 52, dist: 30, fov: 35 }],
-  ['Nah dran', { yaw: 25, pitch: 32, dist: 9, fov: 40 }],
-  ['Iso', { yaw: 45, pitch: 30, dist: 120, fov: 8 }]
+  ['Verfolger', { yaw: 0, pitch: 17, dist: 6.5, fov: 55, follow: true }],
+  ['3/4 schräg', { yaw: 30, pitch: 44, dist: 15, fov: 35, follow: false }],
+  ['Top-down', { yaw: 0, pitch: 84, dist: 21, fov: 35, follow: false }],
+  ['Third Person', { yaw: 20, pitch: 20, dist: 7, fov: 50, follow: false }],
+  ['Seitlich', { yaw: 0, pitch: 14, dist: 19, fov: 28, follow: false }],
+  ['Diorama', { yaw: 45, pitch: 36, dist: 62, fov: 12, follow: false }],
+  ['Weit', { yaw: 30, pitch: 52, dist: 30, fov: 35, follow: false }],
+  ['Nah dran', { yaw: 25, pitch: 32, dist: 9, fov: 40, follow: false }],
+  ['Iso', { yaw: 45, pitch: 30, dist: 120, fov: 8, follow: false }]
 ];
 
 export function gameCamPos(target, c, out) {
@@ -111,8 +112,15 @@ export class Player {
     this.y += (gy - this.y) * Math.min(1, dt * 14);
     this.animate(dt);
     // Kamera
+    if (this.snapCam && cam.follow) cam.yaw = ((this.rot * 180 / Math.PI) % 360 + 360) % 360; // Start: Blick aufs Gesicht, Zelt im Hintergrund
     const k = this.snapCam ? 1 : Math.min(1, dt * 6); this.snapCam = false;
-    this.focus.set(this.x, this.y + 0.8, this.z);
+    // Verfolger-Kamera: dreht sich beim Laufen langsam hinter den Spieler (nicht beim Angeln, kurz nach eigenem Drehen pausiert)
+    this.manualCam = Math.max(0, (this.manualCam || 0) - dt);
+    if (cam.follow && !this.camFocus && !this.lock && this.manualCam <= 0 && this.speed > 0.3) {
+      const want = this.rot * 180 / Math.PI + 180; let d = ((want - cam.yaw) % 360 + 540) % 360 - 180;
+      if (Math.abs(d) < 140) cam.yaw = ((cam.yaw + d * Math.min(1, dt * (this.boat ? 1.6 : 2.4) * Math.min(1, this.speed / 2.4))) % 360 + 360) % 360;
+    }
+    this.focus.set(this.x, this.y + (cam.follow ? 1.25 : 0.8), this.z);
     let need = 0;
     if (this.camFocus) { // beim Angeln Spieler und Pose gemeinsam im Bild halten
       const sep = Math.hypot(this.camFocus.x - this.x, this.camFocus.z - this.z);
@@ -121,7 +129,9 @@ export class Player {
     }
     this.extraDist = (this.extraDist || 0) + (Math.max(0, need - cam.dist) - (this.extraDist || 0)) * Math.min(1, dt * 2);
     this.camT.lerp(this.focus, this.camFocus ? Math.min(1, dt * 2.5) : k);
-    gameCamPos(this.camT, this.extraDist > 0.05 ? { ...cam, dist: cam.dist + this.extraDist } : cam, this.camP); camera.position.lerp(this.camP, k); camera.lookAt(this.camT);
+    gameCamPos(this.camT, this.extraDist > 0.05 ? { ...cam, dist: cam.dist + this.extraDist } : cam, this.camP); camera.position.lerp(this.camP, k);
+    if (cam.follow) { const W = this.world, gh = Math.max(W.heightAt(camera.position.x, camera.position.z) || 0, WATER_Y); if (camera.position.y < gh + 0.7) camera.position.y = gh + 0.7; }
+    camera.lookAt(this.camT);
     if (camera.fov !== cam.fov) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
     return this.prompt(this.texts);
   }
@@ -187,11 +197,13 @@ export class Player {
 export function cameraPanelHTML(cam) {
   const r = (id, l, min, max, v, u) => `<div class="cr"><label for="${id}">${l}</label><input type="range" id="${id}" min="${min}" max="${max}" value="${v}"><output id="${id}O">${v}${u}</output></div>`;
   return `<div class="cp-chips">${CAM_PRESETS.map((p, i) => `<button data-cp="${i}">${p[0]}</button>`).join('')}</div>
-    ${r('cpYaw', 'Drehung', 0, 359, cam.yaw, '°')}${r('cpPitch', 'Neigung', 8, 88, cam.pitch, '°')}${r('cpDist', 'Abstand', 4, 140, cam.dist, ' m')}${r('cpFov', 'Sichtfeld', 6, 70, cam.fov, '°')}`;
+    ${r('cpYaw', 'Drehung', 0, 359, cam.yaw, '°')}${r('cpPitch', 'Neigung', 8, 88, cam.pitch, '°')}${r('cpDist', 'Abstand', 4, 140, cam.dist, ' m')}${r('cpFov', 'Sichtfeld', 6, 70, cam.fov, '°')}
+    <div class="srow"><span>Mitdrehen<small>Kamera fliegt hinter dem Spieler her</small></span><label class="sw"><input type="checkbox" id="cpFollow"${cam.follow ? ' checked' : ''}><span></span></label></div>`;
 }
 export function bindCameraPanel(root, getCam, onChange) {
   const units = { cpYaw: '°', cpPitch: '°', cpDist: ' m', cpFov: '°' }, keys = { cpYaw: 'yaw', cpPitch: 'pitch', cpDist: 'dist', cpFov: 'fov' };
-  const sync = () => { const c = getCam(); for (const id in keys) { const el = root.querySelector('#' + id); if (el) { el.value = Math.round(c[keys[id]]); root.querySelector('#' + id + 'O').textContent = Math.round(c[keys[id]]) + units[id]; } } };
+  const sync = () => { const c = getCam(); for (const id in keys) { const el = root.querySelector('#' + id); if (el) { el.value = Math.round(c[keys[id]]); root.querySelector('#' + id + 'O').textContent = Math.round(c[keys[id]]) + units[id]; } } const fo = root.querySelector('#cpFollow'); if (fo) fo.checked = !!c.follow; };
+  root.addEventListener('change', e => { if (e.target.id !== 'cpFollow') return; getCam().follow = e.target.checked; onChange(); });
   root.addEventListener('input', e => { const k = keys[e.target.id]; if (!k) return; getCam()[k] = +e.target.value; root.querySelector('#' + e.target.id + 'O').textContent = e.target.value + units[e.target.id]; onChange(); });
   root.addEventListener('click', e => { const b = e.target.closest('[data-cp]'); if (!b) return; Object.assign(getCam(), CAM_PRESETS[+b.dataset.cp][1]); sync(); onChange(); });
   return sync;

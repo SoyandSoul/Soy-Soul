@@ -55,7 +55,8 @@ setFlow();
 /* ---------------- Klang & Einstellungen ---------------- */
 let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, camIdx: 0, cam: null, seasonMode: 'auto' };
 try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
-const cam = { ...(settings.cam || map.camera || CAM_PRESETS[0][1]) };
+if (settings.camV !== 2) { settings.cam = null; settings.camIdx = 0; settings.camV = 2; } // neue Verfolger-Kamera als Standard
+const cam = { ...(settings.cam || CAM_PRESETS[0][1]) };
 if (world.setWaterStyle) world.setWaterStyle(settings.water || 0);
 const audio = new GameAudio(settings); audio.light = map.light;
 const unlockAudio = () => audio.unlock();
@@ -328,8 +329,8 @@ const tp = new Map();
 canvas.addEventListener('pointerdown', e => { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
 canvas.addEventListener('pointermove', e => {
   const p = tp.get(e.pointerId); if (!p) return;
-  if (tp.size === 1 && !touch && e.buttons) { const c = cam; c.yaw = ((c.yaw - (e.clientX - p.x) * 0.4) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - p.y) * 0.3)); syncCam(); }
-  if (tp.size === 2) { const c = cam; c.yaw = ((c.yaw - (e.clientX - p.x) * 0.2) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - p.y) * 0.15)); syncCam(); }
+  if (tp.size === 1 && !touch && e.buttons) { player.manualCam = 1.5; const c = cam; c.yaw = ((c.yaw - (e.clientX - p.x) * 0.4) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - p.y) * 0.3)); syncCam(); }
+  if (tp.size === 2) { player.manualCam = 1.5; const c = cam; c.yaw = ((c.yaw - (e.clientX - p.x) * 0.2) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - p.y) * 0.15)); syncCam(); }
   p.x = e.clientX; p.y = e.clientY;
 });
 const tEnd = e => { if (tp.delete(e.pointerId)) saveCam(); };
@@ -376,7 +377,7 @@ function loop(now) {
   const se = QUALITY[qualKey].shadowEvery || 1; renderer.shadowMap.autoUpdate = se === 1; if (se > 1 && (frameNo++ % se === 0)) renderer.shadowMap.needsUpdate = true;
   let ix = joy.x, iz = joy.z;
   if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1; if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
-  if (fishing.state === 'off' && (keys.q || keys.e)) { const c = cam; c.yaw = ((c.yaw + (keys.q ? 1 : -1) * 70 * dt) % 360 + 360) % 360; syncCam(); saveCam(); }
+  if (fishing.state === 'off' && (keys.q || keys.e)) { player.manualCam = 1.2; const c = cam; c.yaw = ((c.yaw + (keys.q ? 1 : -1) * 70 * dt) % 360 + 360) % 360; syncCam(); saveCam(); }
   if (fishing.state !== 'off') {
     // Bildschirm-rechts als Weltvektor; positives "steer" dreht die Schnur nach links von der Wurfrichtung
     const yaw = cam.yaw * Math.PI / 180, d = fishing.dir, rx = Math.cos(yaw), rz = -Math.sin(yaw);
