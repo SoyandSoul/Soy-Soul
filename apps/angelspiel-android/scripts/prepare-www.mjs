@@ -13,7 +13,7 @@ const FONTS = join(REPO, 'assets/fonts');
 const WWW = join(APP, 'www');
 
 // Ordner im Spiel, die nicht in die App gehören (Map-Editor ist fürs PC, tools/ sind Hilfsskripte)
-const SKIP_DIRS = new Set(['editor', 'tools']);
+const SKIP_DIRS = new Set(['editor', 'tools', 'pixelfisch']);
 const SKIP_FILES = new Set(['README.md', '.DS_Store']);
 // Schrift, die index.html über ../../assets/fonts/ lädt, plus Lizenz
 const FONT_FILES = ['bricolage-latin.woff2', 'LICENSE-bricolage-grotesque.txt'];
@@ -62,7 +62,7 @@ const nFont = replaceAll('../../assets/fonts/', 'assets/fonts/', true);
 // Link zurück zur Website: in der App gibt es keine Website drumherum
 const nHome = replaceAll('href="../../#games"', 'href="#"', false);
 // Map-Editor ist nicht in der App enthalten
-const nEdit = replaceAll('href="editor/"', 'href="#"', false);
+const nEdit = replaceAll('href="editor/"', 'href="#"', false) + replaceAll('href="pixelfisch/"', 'href="#"', false);
 
 // Klasse "in-app" an <body>, damit das Spiel App-spezifisches Verhalten/CSS haben kann
 const bodyRe = /<body(\s[^>]*)?>/i;
