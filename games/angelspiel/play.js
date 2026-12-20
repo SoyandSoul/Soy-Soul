@@ -54,7 +54,7 @@ const setFlow = () => { const f = map.flow || { x: 0, z: 0 }; if (world.setWater
 setFlow();
 
 /* ---------------- Klang & Einstellungen ---------------- */
-let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, camIdx: 0, cam: null };
+let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, camIdx: 0, cam: null, seasonMode: 'auto' };
 try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
 const cam = { ...(settings.cam || cam || CAM_PRESETS[0][1]) };
 if (world.setWaterStyle) world.setWaterStyle(settings.water || 0);
@@ -71,6 +71,7 @@ function syncSettings() {
 function syncQual() {
   document.querySelectorAll('#qual [data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === qualKey));
   document.querySelectorAll('#wstyle [data-w]').forEach(b => b.classList.toggle('on', +b.dataset.w === (settings.water || 0)));
+  document.querySelectorAll('#season [data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === (settings.seasonMode || 'auto')));
   $('qualNote').textContent = QUALITY[qualKey].note; $('sFps').checked = !!settings.fps; $('fps').classList.toggle('hidden', !settings.fps);
 }
 function applyQuality(k) {
@@ -80,6 +81,7 @@ function applyQuality(k) {
   world.setDecoDensity(look.deco * Q.deco); syncQual();
 }
 $('qual').onclick = e => { const b = e.target.closest('[data-q]'); if (b) applyQuality(b.dataset.q); };
+$('season').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; settings.seasonMode = b.dataset.s; storeSettings(); syncQual(); };
 $('wstyle').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; settings.water = +b.dataset.w; if (world.setWaterStyle) world.setWaterStyle(settings.water); storeSettings(); syncQual(); };
 syncSettings(); syncQual();
 $('pSet').addEventListener('input', e => {
@@ -94,6 +96,9 @@ let save = { v: 2, xp: 0, rod: 'bamboo', bait: 'bread', fish: [], records: {}, c
 try { const s = localStorage.getItem(SAVE_STORE); if (s) save = { ...save, ...JSON.parse(s) }; } catch (e) { }
 initEconomy(save); save.board = save.board || {};
 const clock = new DayClock(save.clock || {});
+const SEASON_DE = { spring: 'Frühling', summer: 'Sommer', autumn: 'Herbst', winter: 'Winter' };
+const currentSeason = () => settings.seasonMode && settings.seasonMode !== 'auto' ? settings.seasonMode : (clock.season || 'summer');
+world.setSeason(currentSeason());
 const store = () => { save.clock = clock.serialize(); try { localStorage.setItem(SAVE_STORE, JSON.stringify(save)); } catch (e) { } };
 const lvl = () => levelFromXp(save.xp);
 function updLevel() { const L = lvl(); $('lvlT').textContent = 'Lv ' + L.level; $('lvlB').style.width = (L.next ? L.into / L.next * 100 : 100) + '%'; $('money').textContent = (save.money || 0).toLocaleString('de-DE'); }
@@ -104,14 +109,15 @@ const player = new Player(world, scene, world.grad); player.spawn();
 player.onStep = s => audio.step(s);
 player.texts = {
   tent: touch ? 'Zelt (Home Point)<small>Kühlbox, Laden, Schlafen, Reisen</small>' : 'Zelt (Home Point)<small><kbd>F</kbd> öffnen: Kühlbox, Laden, Schlafen, Reisen</small>',
-  fish: touch ? 'Angelplatz' : 'Angelplatz<small><kbd>F</kbd> Angel auspacken</small>'
+  fish: touch ? 'Angelplatz' : 'Angelplatz<small><kbd>F</kbd> Angel auspacken</small>',
+  ice: touch ? 'Auf dem Eis<small>Hier kannst du ein Eisloch bohren</small>' : 'Auf dem Eis<small><kbd>F</kbd> Eisloch bohren</small>'
 };
 const fishing = new Fishing(world, scene, player, onFishEvent);
 fishing.rod = RODS.find(r => r.id === save.rod) || RODS[0];
 fishing.bait = BAITS.find(b => b.id === save.bait) || BAITS[0];
 if (!(save.rodsOwned || ['bamboo']).includes(fishing.rod.id)) fishing.rod = RODS[0];
 fishing.flow = map.flow || { x: 0, z: 0 };
-fishing.getEnv = () => ({ phase: clock.phase, season: clock.season, weather: clock.weather, light: clock.lightKey });
+fishing.getEnv = () => ({ phase: clock.phase, season: currentSeason(), weather: clock.weather, light: clock.lightKey });
 fishing.canCast = () => {
   if (baitCount(save, fishing.bait.id) > 0) return true;
   toast('Keine ' + fishing.bait.name + ' mehr. Nachschub gibt es im Zelt im Laden.'); return false;
@@ -129,6 +135,7 @@ function onFishEvent(ev, data) {
   if (ev === 'fightStart') { vib([60, 40, 60]); audio.splash(1.1); }
   if (ev === 'cast') audio.cast(data);
   if (ev === 'land') audio.splash(0.6);
+  if (ev === 'drill') { audio.step('gravel'); setTimeout(() => audio.step('gravel'), 120); setTimeout(() => audio.splash(0.3), 300); }
   if (ev === 'nibble') audio.nibble();
   if (ev === 'splash') audio.splash(data);
   if (ev === 'lost') { if (data === 'snap') audio.snap(); else audio.lost(); }
@@ -184,7 +191,7 @@ function updateControls() {
 }
 function interact() {
   if (fishing.state !== 'off') { if (fishing.state === 'ready' || fishing.state === 'wait') fishing.stop(); updateControls(); return; }
-  if (player.context === 'fish') { fishing.start(); updateControls(); if (!save.fish.length && !save.tip) { save.tip = 1; store(); toast('Halte den Knopf gedrückt und lass los, wenn der Balken die richtige Weite zeigt.', 4200); } }
+  if (player.context === 'fish' || player.context === 'ice') { fishing.start(); updateControls(); if (!save.fish.length && !save.tip) { save.tip = 1; store(); toast('Halte den Knopf gedrückt und lass los, wenn der Balken die richtige Weite zeigt.', 4200); } }
   else if (player.context === 'tent') openTent('cool');
 }
 $('act').onclick = interact;
@@ -215,7 +222,7 @@ function equip(kind, id) {
 }
 function renderTent() {
   const L = lvl();
-  $('xpBox').innerHTML = `<b style="color:var(--ink)">Level ${L.level}</b> · ${L.next ? `${L.into} / ${L.next} XP bis Level ${L.level + 1}` : 'Höchstes Level'} · <span class="coins">${(save.money || 0).toLocaleString('de-DE')} Münzen</span><div class="bar"><i style="width:${L.next ? L.into / L.next * 100 : 100}%"></i></div>`;
+  $('xpBox').innerHTML = `<b style="color:var(--ink)">Tag ${clock.day} · ${SEASON_DE[currentSeason()]}</b> · <b style="color:var(--ink)">Level ${L.level}</b> · ${L.next ? `${L.into} / ${L.next} XP bis Level ${L.level + 1}` : 'Höchstes Level'} · <span class="coins">${(save.money || 0).toLocaleString('de-DE')} Münzen</span><div class="bar"><i style="width:${L.next ? L.into / L.next * 100 : 100}%"></i></div>`;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   const sb = $('sleepBtn'); sb.disabled = !clock.canSleep(); sb.title = clock.canSleep() ? 'Bis zur Morgendämmerung schlafen' : 'Schlafen geht ab 17 Uhr';
   const body = $('tentBody'); body.innerHTML = ''; body.scrollTop = 0;
@@ -376,10 +383,16 @@ function loop(now) {
   player.input.x = ix; player.input.z = iz; player.input.run = runOn || !!keys.shift;
   const msg = player.update(dt, camera, cam);
   if (msg !== lastPrompt) { lastPrompt = msg; $('prompt').innerHTML = msg; $('prompt').classList.toggle('hidden', !msg); }
-  if (player.context !== lastCtx) { lastCtx = player.context; $('act').textContent = player.context === 'tent' ? 'Zelt öffnen' : 'Angeln'; updateControls(); }
+  if (player.context !== lastCtx) { lastCtx = player.context; $('act').textContent = player.context === 'tent' ? 'Zelt öffnen' : player.context === 'ice' ? 'Eisloch bohren' : 'Angeln'; updateControls(); }
   // Tageszeit: läuft weiter, außer im Menü und beim Schlafen
   if (!sleeping && !modalOpen2()) clock.update(dt);
   applyEnvironment(world, clock); updClock();
+  if (currentSeason() !== world.season) {
+    world.setSeason(currentSeason()); setFlow();
+    if (!player.canStand(player.x, player.z)) player.spawn();
+    if (world.season === 'winter') toast(world.frozen ? 'Winter! Das Wasser ist zugefroren – geh aufs Eis und bohr ein Loch.' : 'Winter! Am Fluss friert es nicht zu.', 4200);
+    else toast(SEASON_DE[world.season] + ' beginnt.', 2400);
+  }
   if (clock.lightKey !== lastLight) { lastLight = clock.lightKey; audio.setLight(lastLight); }
   if (clock.phase === 'night' && nightHint !== clock.day && clock.time > 21) { nightHint = clock.day; toast('Es wird Nacht. Im Zelt kannst du bis zum Morgen schlafen – oder du versuchst dein Glück bei Aal und Wels.', 4200); }
   if ((saveTimer += dt) > 6) { saveTimer = 0; store(); }

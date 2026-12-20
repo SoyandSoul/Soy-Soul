@@ -18,7 +18,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 a{color:inherit;text-decoration:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .fps{position:fixed;z-index:9;left:10px;bottom:calc(env(safe-area-inset-bottom) + 172px);font:600 12px/1 ui-monospace,monospace;background:rgba(0,0,0,.55);color:#9f9;padding:5px 7px;border-radius:6px;pointer-events:none}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 2px}.seg button{height:36px;border-radius:10px;background:var(--bg2);font-size:12.5px;font-weight:600}.seg button.on{background:var(--acc)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 2px}.seg5{grid-template-columns:repeat(5,1fr)}.seg5 button{font-size:11px;padding:0 2px}.seg button{height:36px;border-radius:10px;background:var(--bg2);font-size:12.5px;font-weight:600}.seg button.on{background:var(--acc)}
 .glass{background:var(--bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line)}
 .hidden{display:none!important}
 .top{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;display:flex;gap:8px;align-items:center}
@@ -162,6 +162,9 @@ body:not(.touch) .stick,body:not(.touch) .run{display:none}
   <div class="seg" id="qual"><button data-q="low">Flüssig</button><button data-q="mid">Ausgewogen</button><button data-q="high">Schön</button></div>
   <p class="n" id="qualNote" style="margin:4px 0 0"></p>
   <div class="srow"><span>FPS anzeigen<small>Bilder pro Sekunde, zum Prüfen</small></span><label class="sw"><input type="checkbox" id="sFps"><span></span></label></div>
+  <h3 style="margin-top:14px">Jahreszeit</h3>
+  <div class="seg seg5" id="season"><button data-s="auto">Auto</button><button data-s="spring">Frühling</button><button data-s="summer">Sommer</button><button data-s="autumn">Herbst</button><button data-s="winter">Winter</button></div>
+  <p class="n" style="margin:4px 0 0">Auto: alle drei Spieltage wechselt die Jahreszeit.</p>
   <h3 style="margin-top:14px">Wasser</h3>
   <div class="seg" id="wstyle"><button data-w="0">Ruhig</button><button data-w="1">Glitzer</button><button data-w="2">Klassisch</button></div>
   <h3 style="margin-top:14px">Kamera</h3>

@@ -31,6 +31,9 @@ export class Fishing {
     // Fischschatten
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 12), new THREE.MeshBasicMaterial({ color: '#0b1a22', transparent: true, opacity: 0.45, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.visible = false; scene.add(this.shadow);
+    // Eisloch
+    const hole = new THREE.Group(), hm = new THREE.Mesh(new THREE.CircleGeometry(0.28, 10), new THREE.MeshBasicMaterial({ color: '#0d2430' })), rim = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.4, 10), new THREE.MeshBasicMaterial({ color: '#f4f8fb' }));
+    hm.rotation.x = rim.rotation.x = -Math.PI / 2; hm.position.y = 0.055; rim.position.y = 0.05; hole.add(hm, rim); hole.visible = false; scene.add(hole); this.hole = hole; this.ice = false;
     this.tip = V(); this.bobPos = V(); this.from = V(); this.to = V(); this.dir = V(); this.tmp = V(); this.tmp2 = V();
   }
 
@@ -38,18 +41,21 @@ export class Fishing {
   start() {
     const p = this.player; if (this.state !== 'off') return;
     p.lock = true; this.dir.set(Math.sin(p.rot), 0, Math.cos(p.rot));
+    this.ice = p.context === 'ice';
+    if (this.ice) { this.hole.position.set(p.x + this.dir.x * 0.95, 0, p.z + this.dir.z * 0.95); this.hole.visible = true; this.emit('drill'); }
     this.setState('ready'); this.power = 0; this.charging = false;
   }
   stop() {
     if (this.state === 'off') return;
     this.player.lock = false; this.player.pose = null; this.player.camFocus = null;
-    this.bob.visible = this.line.visible = this.shadow.visible = false; this.setState('off');
+    this.bob.visible = this.line.visible = this.shadow.visible = false; this.hole.visible = false; this.ice = false; this.setState('off');
   }
   setState(s) { this.state = s; this.t = 0; this.emit('state', s); }
   // Hauptknopf gedrückt / losgelassen (Leertaste, Touch-Knopf)
   press() {
     this.input.hold = true;
-    if (this.state === 'ready') { this.charging = true; this.power = 0; this.powerDir = 1; }
+    if (this.state === 'ready' && this.ice) { if (this.canCast()) this.dropIce(); }
+    else if (this.state === 'ready') { this.charging = true; this.power = 0; this.powerDir = 1; }
     else if (this.state === 'wait') this.retrieve('');
     else if (this.state === 'bite') this.strike();
   }
@@ -69,6 +75,12 @@ export class Fishing {
     this.to.y = this.onWater ? WATER_Y : w.heightAt(this.to.x, this.to.z) + 0.05;
     this.setState('casting'); this.flight = 0.35 + this.castDist * 0.045; this.emit('cast', this.power);
   }
+  dropIce() { // Eisangeln: Pose senkrecht ins Loch lassen
+    this.to.set(this.hole.position.x, WATER_Y, this.hole.position.z); this.castDist = 6; this.onWater = true;
+    this.bob.visible = this.line.visible = true; this.bobPos.copy(this.to); this.splash(this.to, 0.3); this.emit('land');
+    this.ctx = this.context(); this.biteT = biteDelay(this.ctx) * 1.2; this.nibbles = [this.biteT - 1.2 - Math.random()].filter(x => x > 1);
+    this.setState('wait');
+  }
   retrieve(msg) { if (msg) this.emit('msg', msg); this.from.copy(this.bobPos); this.setState('retrieve'); this.shadow.visible = false; }
   strike() {
     this.fight = newFight(this.fish, this.castDist);
@@ -81,7 +93,7 @@ export class Fishing {
     let nearReeds = false;
     for (let dz = -2; dz <= 2 && !nearReeds; dz++) for (let dx = -2; dx <= 2; dx++) if (w.decoAt(cx + dx, cz + dz) & DECO.REEDS) { nearReeds = true; break; }
     const env = this.getEnv() || {};
-    return { bait: this.bait.id, waterType: m.waterType || 'pond', depth: Math.min(6, Math.round(depth)), nearReeds, light: env.light || m.light, phase: env.phase, season: env.season, weather: env.weather, iced: !!env.iced, current: (m.waterType === 'river') };
+    return { bait: this.bait.id, waterType: m.waterType || 'pond', depth: Math.min(6, Math.round(depth)), nearReeds, light: env.light || m.light, phase: env.phase, season: env.season, weather: env.weather, current: (m.waterType === 'river'), iced: !!env.iced || this.ice };
   }
   splash(pos, size = 1) {
     const r = this.rings.find(x => x.t >= 1) || this.rings[0];
@@ -114,12 +126,12 @@ export class Fishing {
         }
       } else p.rodTip(this.bobPos);
     }
-    if (S === 'wait' && (this.flow.x || this.flow.z)) { // Strömung: die Pose treibt ab
+    if (S === 'wait' && !this.ice && (this.flow.x || this.flow.z)) { // Strömung: die Pose treibt ab
       this.to.x += this.flow.x * dt * 0.55; this.to.z += this.flow.z * dt * 0.55;
       if (!this.world.isWaterPoint(this.to.x, this.to.z) || Math.hypot(this.to.x - p.x, this.to.z - p.z) > this.rod.range + 4) { this.bobPos.copy(this.to); this.retrieve('Die Pose ist abgetrieben. Wirf neu aus.'); }
     }
     if (this.state === 'wait') {
-      this.bobPos.copy(this.to); this.bobPos.y = WATER_Y + Math.sin(this.t * 2.2) * 0.015;
+      this.bobPos.copy(this.to); this.bobPos.y = (this.ice ? 0.06 : WATER_Y) + Math.sin(this.t * 2.2) * 0.015;
       for (let i = this.nibbles.length - 1; i >= 0; i--) if (this.t > this.nibbles[i]) { const d = this.t - this.nibbles[i]; if (d < 0.35) this.bobPos.y -= Math.sin(d / 0.35 * Math.PI) * 0.07; else { this.splash(this.bobPos, 0.35); this.emit('nibble'); this.nibbles.splice(i, 1); } }
       if (this.t > this.biteT) {
         this.fish = pickFish(this.ctx);
@@ -137,11 +149,12 @@ export class Fishing {
       const f = this.fight, res = fightStep(f, { reel: this.input.hold ? 1 : 0, steer: this.input.steer }, this.rod, dt);
       const ca = Math.cos(f.angle), sa = Math.sin(f.angle);
       this.tmp.set(this.dir.x * ca + this.dir.z * sa, 0, -this.dir.x * sa + this.dir.z * ca);
-      this.bobPos.set(p.x + this.tmp.x * f.dist, WATER_Y - 0.06, p.z + this.tmp.z * f.dist);
-      if (!this.world.isWaterPoint(this.bobPos.x, this.bobPos.z) && f.dist > 2) { f.angle *= 0.9; }
+      if (this.ice) { f.angle = 0; this.bobPos.set(this.hole.position.x, 0.02 + Math.sin(this.t * 12) * 0.02, this.hole.position.z); }
+      else this.bobPos.set(p.x + this.tmp.x * f.dist, WATER_Y - 0.06, p.z + this.tmp.z * f.dist);
+      if (!this.ice && !this.world.isWaterPoint(this.bobPos.x, this.bobPos.z) && f.dist > 2) { f.angle *= 0.9; }
       if (f.pull && Math.random() < dt * 3) { this.splash(this.bobPos, 0.5 + this.fish.size * 0.6); this.emit('splash', 0.4 + this.fish.size * 0.4); }
       const len = FISH_BY_ID[this.fish.id].len, lm = (len[0] + (len[1] - len[0]) * this.fish.size) / 100;
-      this.shadow.visible = true; this.shadow.position.set(this.bobPos.x + this.tmp.x * lm * 0.5, WATER_Y - 0.08, this.bobPos.z + this.tmp.z * lm * 0.5);
+      this.shadow.visible = !this.ice; this.shadow.position.set(this.bobPos.x + this.tmp.x * lm * 0.5, WATER_Y - 0.08, this.bobPos.z + this.tmp.z * lm * 0.5);
       this.shadow.scale.set(lm * 0.35, lm * 1.1, 1); this.shadow.rotation.z = Math.atan2(this.tmp.x, this.tmp.z) + f.pull * 0.6 + Math.sin(this.t * 9) * 0.15;
       rodAng = 0.95 - f.tension * 0.55; rodZ = -f.pull * 0.3 * Math.min(1, f.tension + 0.3); arm = -0.95 + f.tension * 0.25;
       hud.tension = f.tension; hud.stamina = f.stamina; hud.dist = f.dist; hud.pull = f.pull; hud.danger = f.snapT > 0.05;
@@ -159,6 +172,7 @@ export class Fishing {
     }
     if (S === 'landed') { p.rodTip(this.tip); this.bobPos.copy(this.tip); this.bobPos.y -= 0.6; rodAng = 0.2; arm = -1.2; }
     // Figur
+    if (this.ice && S !== 'landed') { rodAng = 1.25 + (S === 'fight' ? this.fight.tension * 0.2 : 0); rodZ = 0; }
     p.pose = { arm, elbow: -0.35, rod: rodAng - arm + 0.35, rodZ, lean: S === 'fight' ? -0.08 : 0.05 };
     p.camFocus = (S === 'wait' || S === 'bite' || S === 'fight') ? this.bobPos : null;
     // Schwimmer & Schnur

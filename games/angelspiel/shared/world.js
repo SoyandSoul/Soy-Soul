@@ -227,6 +227,8 @@ const Ico = r => new THREE.IcosahedronGeometry(r, 0);
 const Dode = r => new THREE.DodecahedronGeometry(r, 0);
 const Oct = r => new THREE.OctahedronGeometry(r, 0);
 
+const _cSpring = new THREE.Color('#86c860'), _cAutGrass = new THREE.Color('#a8964a'), _cAutFloor = new THREE.Color('#7a5530'), _cSnow = new THREE.Color('#eaf0f4'), _cIceDeep = new THREE.Color('#7fb0c8'), _tmpC = new THREE.Color();
+const AUT_LEAVES = ['#e07a2a', '#c0432c', '#e2b43a', '#9a6a32', '#d9962e'], PETALS = ['#f6c6d8', '#ffffff', '#f3a6c4'];
 /* Deko-Modelle (instanziert) */
 function buildDecoModels() {
   const M = {};
@@ -246,6 +248,48 @@ function buildDecoModels() {
     part(Ico(0.55), '#3d7633', [0, 0.32, 0], [0.2, 0, 0.3], [1, 0.72, 1]),
     part(Ico(0.4), '#4a8a3a', [0.35, 0.3, 0.15], [0.5, 0.2, 0], [1, 0.8, 1]),
     part(Ico(0.36), '#356a2e', [-0.3, 0.26, -0.2], [0.1, 0.9, 0], [1, 0.8, 1])
+  ]);
+  // Jahreszeiten-Varianten
+  M.oakA = merge([ // Laub hell, wird pro Baum eingefärbt (Herbst)
+    part(new THREE.CylinderGeometry(0.13, 0.2, 1.3, 5, 1, true), '#8a6a52', [0, 0.65, 0]),
+    part(Ico(0.95), '#ffffff', [0, 1.95, 0], [0.3, 0.2, 0]),
+    part(Ico(0.66), '#f2f2f2', [0.5, 1.6, 0.25], [0.1, 1, 0]),
+    part(Ico(0.6), '#e2e2e2', [-0.45, 2.35, -0.15], [0.6, 0.4, 0.2])
+  ]);
+  M.oakAut = merge([
+    part(new THREE.CylinderGeometry(0.13, 0.2, 1.3, 5, 1, true), '#5c3d26', [0, 0.65, 0]),
+    part(Ico(0.95), '#d9822b', [0, 1.95, 0], [0.3, 0.2, 0]),
+    part(Ico(0.66), '#c4502c', [0.5, 1.6, 0.25], [0.1, 1, 0]),
+    part(Ico(0.6), '#e0b13a', [-0.45, 2.35, -0.15], [0.6, 0.4, 0.2])
+  ]);
+  M.oakBare = merge([
+    part(new THREE.CylinderGeometry(0.11, 0.2, 2.2, 5, 1, true), '#5c4430', [0, 1.1, 0]),
+    part(new THREE.CylinderGeometry(0.03, 0.07, 1.1, 4, 1, true), '#5c4430', [0.35, 1.9, 0], [0, 0, -0.8]),
+    part(new THREE.CylinderGeometry(0.03, 0.07, 1.0, 4, 1, true), '#5c4430', [-0.32, 2.0, 0.1], [0.2, 0, 0.75]),
+    part(new THREE.CylinderGeometry(0.03, 0.06, 0.9, 4, 1, true), '#5c4430', [0.05, 2.1, 0.32], [0.8, 0, 0]),
+    part(new THREE.CylinderGeometry(0.02, 0.05, 0.8, 4, 1, true), '#5c4430', [-0.05, 1.7, -0.3], [-0.85, 0, 0]),
+    part(Ico(0.16), '#eef3f6', [0.55, 2.25, 0], [0, 0, 0], [1.6, 0.5, 1]), part(Ico(0.14), '#eef3f6', [-0.5, 2.35, 0.1], [0, 0, 0], [1.6, 0.5, 1])
+  ]);
+  M.bushA = merge([
+    part(Ico(0.55), '#ffffff', [0, 0.32, 0], [0.2, 0, 0.3], [1, 0.72, 1]),
+    part(Ico(0.4), '#f0f0f0', [0.35, 0.3, 0.15], [0.5, 0.2, 0], [1, 0.8, 1]),
+    part(Ico(0.36), '#e4e4e4', [-0.3, 0.26, -0.2], [0.1, 0.9, 0], [1, 0.8, 1])
+  ]);
+  M.bushAut = merge([
+    part(Ico(0.55), '#b8562c', [0, 0.32, 0], [0.2, 0, 0.3], [1, 0.72, 1]),
+    part(Ico(0.4), '#d98a2e', [0.35, 0.3, 0.15], [0.5, 0.2, 0], [1, 0.8, 1]),
+    part(Ico(0.36), '#9a5a2a', [-0.3, 0.26, -0.2], [0.1, 0.9, 0], [1, 0.8, 1])
+  ]);
+  M.bushSnow = merge([
+    part(Ico(0.55), '#e8eef2', [0, 0.3, 0], [0.2, 0, 0.3], [1, 0.62, 1]),
+    part(Ico(0.4), '#dfe6ea', [0.35, 0.26, 0.15], [0.5, 0.2, 0], [1, 0.7, 1]),
+    part(Ico(0.36), '#f3f6f8', [-0.3, 0.22, -0.2], [0.1, 0.9, 0], [1, 0.7, 1])
+  ]);
+  M.pineSnow = merge([
+    part(new THREE.CylinderGeometry(0.11, 0.16, 0.9, 5, 1, true), '#5a3a24', [0, 0.45, 0]),
+    part(Cone(0.95, 1.4, 7), '#2d5c39', [0, 1.35, 0]), part(Cone(0.62, 0.55, 7), '#eef3f6', [0, 1.8, 0]),
+    part(Cone(0.74, 1.2, 7), '#336840', [0, 2.0, 0], [0, 0.4, 0]), part(Cone(0.48, 0.5, 7), '#eef3f6', [0, 2.38, 0], [0, 0.4, 0]),
+    part(Cone(0.48, 1.0, 7), '#3b7646', [0, 2.6, 0], [0, 0.2, 0]), part(Cone(0.3, 0.42, 7), '#f6f8fa', [0, 2.92, 0], [0, 0.2, 0])
   ]);
   M.tuft = merge([
     part(Cone(0.05, 0.38, 3), '#6aa548', [0, 0.17, 0], [0.25, 0, 0.1]),
@@ -546,7 +590,7 @@ export class World {
     this.water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), makeWaterMaterial());
     this.water.rotation.x = -Math.PI / 2; this.water.renderOrder = 2; scene.add(this.water);
 
-    this._initRain(); this._initFlies(); this._initBees();
+    this._initRain(); this._initFlies(); this._initBees(); this._initSeasonFx(); this.season = 'summer'; this.frozen = false;
   }
 
   /* ---------- Verdeckung: Objekte zwischen Kamera und Spieler werden gerastert ausgeblendet ---------- */
@@ -584,7 +628,7 @@ export class World {
 
   /* ---------- Map laden & bauen ---------- */
   setMap(m) { this.map = m; this.rebuildAll(); }
-  rebuildAll() { this.rebuildTerrain(); this.rebuildDeco(); this.rebuildProps(); this.applyLight(this.map.light); }
+  rebuildAll() { this.rebuildTerrain(); this.rebuildDeco(); this.rebuildProps(); this._buildIce(); this.applyLight(this.map.light); }
 
   groundAt(x, z) {
     const m = this.map;
@@ -646,7 +690,7 @@ export class World {
         let g = 0; for (let i = 1; i < acc.length; i++) if (acc[i] > acc[g]) g = i;
         const h00 = vh[gz * vw + gx], h10 = vh[gz * vw + gx + 1], h01 = vh[(gz + 1) * vw + gx], h11 = vh[(gz + 1) * vw + gx + 1];
         const hm = (h00 + h10 + h01 + h11) / 4;
-        c.copy(base[g]);
+        c.copy(base[g]); if (hm >= -0.03) this._seasonTint(c, g, hm);
         if (hm < -0.03) c.lerp(g === G.SAND ? base[G.SAND] : mud, 0.75).lerp(deep, Math.min(1, Math.max(0, (-hm - 0.25) / 2.2)));
         else if (hm < 0.13 && GRASSY.has(g)) c.lerp(shore, 0.5 * (1 - hm / 0.13));
         const v = 1 + (hash(gx, gz, 7, sd) - 0.5) * (SUB === 1 ? 0.09 : 0.06) + (vnoise(wx * 0.35, wz * 0.35, sd + 30) - 0.5) * 0.08;
@@ -701,7 +745,25 @@ export class World {
 
   rebuildDeco() {
     const m = this.map, M = MARGIN, s = m.seed, lists = { pine: [], oak: [], bush: [], tuft: [], flower: [], reeds: [], lily: [], lotus: [], pebble: [], gravel: [], stem: [], bloom: [] };
-    const add = (k, x, z, y, rot, sc, col) => lists[k].push([x, y, z, rot, sc, col]);
+    const SE = this.season || 'summer', AUT = ['#e07a2a', '#c0432c', '#e2b43a', '#9a6a32', '#d9962e', '#a8a03a'];
+    const add = (k, x, z, y, rot, sc, col) => {
+      if (SE === 'winter') {
+        if (k === 'flower' || k === 'bloom' || k === 'stem' || k === 'lily' || k === 'lotus') return;
+        if (k === 'oak') k = 'oakBare'; else if (k === 'bush') { k = 'bushSnow'; col = null; } else if (k === 'pine') k = 'pineSnow';
+        else if (k === 'tuft') { if (hash(Math.floor(x * 7), Math.floor(z * 7), 3, s) < 0.75) return; col = [1.1, 0.9, 0.62]; }
+        else if (k === 'reeds') col = [1.2, 0.95, 0.65];
+      } else if (SE === 'autumn') {
+        if ((k === 'flower' || k === 'bloom' || k === 'stem') && hash(Math.floor(x * 7), Math.floor(z * 7), 4, s) < 0.7) return;
+        if (k === 'oak') { k = 'oakA'; col = AUT[(hash(Math.floor(x * 3), Math.floor(z * 3), 5, s) * AUT.length) | 0]; }
+        else if (k === 'bush') { k = 'bushA'; col = AUT[(hash(Math.floor(x * 3), Math.floor(z * 3), 6, s) * AUT.length) | 0]; }
+        else if (k === 'tuft') col = [1.35, 1.08, 0.55]; else if (k === 'reeds') col = [1.25, 1.0, 0.55]; else if (k === 'lily') col = [1.25, 1.1, 0.6];
+      } else if (SE === 'spring') {
+        if (k === 'tuft') col = [0.95, 1.12, 0.9];
+        if (k === 'oak' || k === 'bush') col = null;
+      }
+      (lists[k] = lists[k] || []).push([x, y, z, rot, sc, col]);
+    };
+    if (SE === 'spring') this._springExtra = true;
     const FL = ['#e86fb0', '#b680e6', '#f4f1ea', '#f5d04a', '#ff8f62'];
     const BEE = ['#e8402e', '#e8402e', '#4f7de0', '#f4f1ea', '#f4f1ea', '#f5c542', '#b680e6', '#ff8f62', '#e86fb0'];
     for (let cz = -M; cz < m.h + M; cz++) for (let cx = -M; cx < m.w + M; cx++) {
@@ -721,8 +783,8 @@ export class World {
       const D = this.decoDensity, dn = (n, k) => { const v = n * D, f = Math.floor(v); return f + (r(k) < v - f ? 1 : 0); };
       const tufts = (n, k0) => { n = dn(n, k0 + 99); for (let i = 0; i < n; i++) { const x = cx + r(k0 + i) , z = cz + r(k0 + 10 + i); add('tuft', x, z, hy(x, z), r(k0 + 20 + i) * 6.28, 0.8 + r(k0 + 30 + i) * 0.8); } };
       switch (g) {
-        case G.LAWN: if (r(1) < 0.35) tufts(1, 100); if (r(2) < 0.05 * D) { const x = cx + r(3), z = cz + r(4); add('flower', x, z, hy(x, z), 0, 1, FL[(r(5) * 5) | 0]); } break;
-        case G.MEADOW: tufts(4, 100); { const n = r(2) < 0.35 * D ? 1 + (r(6) < 0.4 * D ? 1 : 0) : 0; for (let i = 0; i < n; i++) { const x = cx + r(3 + i), z = cz + r(8 + i); add('flower', x, z, hy(x, z), 0, 0.9 + r(9) * 0.4, FL[(r(5 + i) * 5) | 0]); } } break;
+        case G.LAWN: if (r(1) < 0.35) tufts(1, 100); if (r(2) < (SE === 'spring' ? 0.14 : 0.05) * D) { const x = cx + r(3), z = cz + r(4); add('flower', x, z, hy(x, z), 0, 1, FL[(r(5) * 5) | 0]); } break;
+        case G.MEADOW: tufts(4, 100); { const n = r(2) < (SE === 'spring' ? 0.6 : 0.35) * D ? 1 + (r(6) < 0.4 * D ? 1 : 0) : 0; for (let i = 0; i < n; i++) { const x = cx + r(3 + i), z = cz + r(8 + i); add('flower', x, z, hy(x, z), 0, 0.9 + r(9) * 0.4, FL[(r(5 + i) * 5) | 0]); } } break;
         case G.PATH: if (r(1) < 0.08) { const x = cx + r(2), z = cz + r(3); add('pebble', x, z, hy(x, z), r(4) * 6, 0.8 + r(5)); } break;
         case G.GRAVEL: { const n = dn(5, 200); for (let i = 0; i < n; i++) { const x = cx + r(210 + i), z = cz + r(220 + i), v = 0.42 + r(230 + i) * 0.38; add('gravel', x, z, hy(x, z), r(240 + i) * 6.28, 0.5 + r(250 + i) * 0.6, [v, v * 0.97, v * 0.9]); } if (r(1) < 0.1) { const x = cx + r(2), z = cz + r(3); add('pebble', x, z, hy(x, z), r(4) * 6, 0.7 + r(5) * 0.6); } break; }
         case G.BEES: { tufts(3, 100); const n = dn(7, 300); for (let i = 0; i < n; i++) { const x = cx + r(310 + i), z = cz + r(320 + i), y = hy(x, z), sc = 0.85 + r(330 + i) * 0.65, rot = r(340 + i) * 6.28; add('stem', x, z, y, rot, sc); add('bloom', x, z, y, rot, sc, BEE[(r(350 + i) * BEE.length) | 0]); } break; }
@@ -744,7 +806,7 @@ export class World {
     }
     const col = new THREE.Color(), tint = new THREE.Color(), CH = 16, used = new Set();
     for (const k of Object.keys(lists)) {
-      const shadow = k === 'pine' || k === 'oak' || k === 'bush' || k === 'reeds';
+      const shadow = /^(pine|oak|bush)/.test(k) || k === 'reeds';
       const byChunk = new Map();
       for (const it of lists[k]) { const ck = Math.floor((it[0] + M) / CH) + ',' + Math.floor((it[2] + M) / CH); if (!byChunk.has(ck)) byChunk.set(ck, []); byChunk.get(ck).push(it); }
       for (const [ck, L] of byChunk) {
@@ -753,7 +815,7 @@ export class World {
       for (let i = 0; i < L.length; i++) {
         const [x, y, z, rot, sc, cc] = L[i];
         _q.setFromAxisAngle(_v.set(0, 1, 0), rot); _m.compose(_v.set(x, y, z), _q, _s.set(sc, sc, sc)); im.setMatrixAt(i, _m);
-        if (Array.isArray(cc)) col.setRGB(cc[0], cc[1], cc[2]); else if (cc) col.set(cc); else { const v = 0.9 + hash(i, L.length, 9, s) * 0.2; col.setRGB(v, v, v); if (k === 'oak' || k === 'bush') col.multiply(tint.setHSL(0.25 + hash(i, 3, 4, s) * 0.06, 0.5, 0.5).lerp(new THREE.Color(1, 1, 1), 0.8)); }
+        if (Array.isArray(cc)) col.setRGB(cc[0], cc[1], cc[2]); else if (cc) col.set(cc); else { const v = 0.9 + hash(i, L.length, 9, s) * 0.2; col.setRGB(v, v, v); if (k === 'oak' || k === 'bush' || (k === 'oakA' && false)) col.multiply(tint.setHSL(0.25 + hash(i, 3, 4, s) * 0.06, 0.5, 0.5).lerp(new THREE.Color(1, 1, 1), 0.8)); }
         im.setColorAt(i, col);
       }
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -766,7 +828,8 @@ export class World {
   makeProp(o, ghostMat = null) {
     const g = new THREE.Group();
     const geo = propGeometry(o.t, o);
-    const mesh = new THREE.Mesh(geo || this.decoModels[o.t], ghostMat || this.matProp);
+    const SE = this.season, sk = o.t === 'oak' ? ({ autumn: 'oakAut', winter: 'oakBare' }[SE] || 'oak') : o.t === 'bush' ? ({ autumn: 'bushAut', winter: 'bushSnow' }[SE] || 'bush') : o.t === 'pine' && SE === 'winter' ? 'pineSnow' : o.t;
+    const mesh = new THREE.Mesh(geo || this.decoModels[sk], ghostMat || this.matProp);
     mesh.castShadow = !ghostMat; mesh.receiveShadow = !ghostMat; g.add(mesh);
     if (ghostMat) { if (o.t === 'campfire') { const f = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 5), ghostMat); f.position.y = 0.38; g.add(f); } this.placeProp(g, o); return g; }
     if (o.t === 'campfire') {
@@ -816,12 +879,13 @@ export class World {
     if (this.onDock(x, z)) return true;
     const cx = Math.floor(x), cz = Math.floor(z), m = this.map;
     if (cx < 0 || cz < 0 || cx >= m.w || cz >= m.h) return false;
-    if (m.water[cz * m.w + cx]) return false;
+    if (m.water[cz * m.w + cx] && !this.frozen) return false;
     if (!GROUND[m.ground[cz * m.w + cx]].walk) return false;
     for (const o of m.objects) { const r = OBJECTS[o.t].radius * (o.s || 1); if (r && (x - o.x) ** 2 + (z - o.z) ** 2 < r * r) return false; }
     return true;
   }
-  isWaterPoint(x, z) { return this.waterAt(Math.floor(x), Math.floor(z)) && !this.onDock(x, z); }
+  isWaterPoint(x, z) { return !this.frozen && this.waterAt(Math.floor(x), Math.floor(z)) && !this.onDock(x, z); }
+  isIcePoint(x, z) { return this.frozen && this.waterAt(Math.floor(x), Math.floor(z)) && !this.onDock(x, z); }
 
   /* ---------- Licht ---------- */
   applyLight(key) {
@@ -867,6 +931,68 @@ export class World {
     this.bees = new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, fog: false }));
     this.bees.frustumCulled = false; this.bees.visible = false; this.scene.add(this.bees);
   }
+  /* ---------- Jahreszeiten ---------- */
+  setSeason(se) {
+    if (se === this.season) return false;
+    this.season = se; this._springExtra = false;
+    if (this.map) { this.rebuildTerrain(); this.rebuildDeco(); this.rebuildProps(); this._buildIce(); }
+    return true;
+  }
+  _seasonTint(c, g, hm) {
+    const SE = this.season;
+    if (SE === 'summer' || !SE) return;
+    if (SE === 'spring') { if (GRASSY.has(g)) c.lerp(_cSpring, 0.18); return; }
+    if (SE === 'autumn') { if (GRASSY.has(g)) c.lerp(_cAutGrass, 0.38); else if (BLOCKING.has(g)) c.lerp(_cAutFloor, 0.45); return; }
+    if (SE === 'winter') { const k = g === G.PATH ? 0.55 : g === G.GRAVEL ? 0.5 : g === G.SAND ? 0.65 : 0.86; c.lerp(_cSnow, k); }
+  }
+  _buildIce() {
+    const m = this.map, freeze = this.season === 'winter' && m.waterType !== 'river';
+    this.frozen = freeze;
+    if (this.ice) { this.ice.geometry.dispose(); this.scene.remove(this.ice); this.ice = null; }
+    this.water.visible = !freeze;
+    if (!freeze) return;
+    const pos = [], col = [], c = new THREE.Color();
+    for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) {
+      if (!m.water[z * m.w + x]) continue;
+      const d = this.dist[z * m.w + x] || 1, v = hash(x, z, 31, m.seed), snow = vnoise(x * 0.35, z * 0.35, m.seed + 50);
+      c.set('#bcd9e6').lerp(_cIceDeep, Math.min(1, (d - 1) / 5) * 0.5).lerp(_cSnow, snow > 0.6 ? 0.75 : d <= 1 ? 0.5 : 0);
+      const k = 0.96 + v * 0.08, y = 0.04;
+      pos.push(x, y, z, x, y, z + 1, x + 1, y, z + 1, x, y, z, x + 1, y, z + 1, x + 1, y, z);
+      for (let i = 0; i < 6; i++) col.push(c.r * k, c.g * k, c.b * k);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals(); g.computeBoundingSphere();
+    this.ice = new THREE.Mesh(g, this.matIce || (this.matIce = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad })));
+    this.ice.receiveShadow = true; this.scene.add(this.ice);
+  }
+  _initSeasonFx() {
+    const N = 700, pos = new Float32Array(N * 3), col = new Float32Array(N * 3); this.fxN = N; this.fxData = [];
+    for (let i = 0; i < N; i++) this.fxData.push({ x: Math.random() * 36 - 18, y: Math.random() * 9, z: Math.random() * 36 - 18, ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 0.8 });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.fx = new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, fog: true }));
+    this.fx.frustumCulled = false; this.fx.visible = false; this.scene.add(this.fx); this._fxMode = '';
+  }
+  _updateSeasonFx(dt, target) {
+    const SE = this.season, mode = SE === 'autumn' ? 'leaves' : SE === 'winter' ? 'snow' : SE === 'spring' ? 'petals' : '';
+    if (!mode) { this.fx.visible = false; return; }
+    const g = this.fx.geometry, p = g.attributes.position.array, c = g.attributes.color.array;
+    const n = mode === 'snow' ? this.fxN : mode === 'leaves' ? 160 : 60;
+    if (mode !== this._fxMode) {
+      this._fxMode = mode; this.fx.material.size = mode === 'snow' ? 2 : 3;
+      const pal = mode === 'leaves' ? AUT_LEAVES : mode === 'petals' ? PETALS : null;
+      for (let i = 0; i < this.fxN; i++) { const col = pal ? _tmpC.set(pal[i % pal.length]) : _tmpC.setRGB(0.95, 0.97, 1); c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
+      g.attributes.color.needsUpdate = true; g.setDrawRange(0, n);
+    }
+    this.fx.visible = true;
+    const wind = this.uWind ? this.uWind.value : 1, fall = mode === 'snow' ? 1.1 : mode === 'leaves' ? 0.8 : 0.35, t = this.time;
+    for (let i = 0; i < n; i++) {
+      const d = this.fxData[i];
+      d.y -= dt * fall * d.sp; d.x += dt * (0.35 * wind + Math.sin(t * 1.3 + d.ph) * (mode === 'snow' ? 0.25 : 0.9)); d.z += dt * Math.cos(t * 0.9 + d.ph) * 0.3;
+      if (d.y < 0 || Math.abs(d.x) > 18 || Math.abs(d.z) > 18) { d.y = 5 + Math.random() * 5; d.x = Math.random() * 36 - 18; d.z = Math.random() * 36 - 18; }
+      p[i * 3] = target.x + d.x; p[i * 3 + 1] = Math.max(0, this.heightAt(target.x + d.x, target.z + d.z)) + d.y; p[i * 3 + 2] = target.z + d.z;
+    }
+    g.attributes.position.needsUpdate = true;
+  }
   placeBees() {
     const m = this.map, spots = [];
     for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) if (!m.water[z * m.w + x] && m.ground[z * m.w + x] === G.BEES) spots.push([x, z]);
@@ -905,7 +1031,8 @@ export class World {
       }
       p.needsUpdate = true;
     }
-    if (this.beeLight) {
+    this._updateSeasonFx(dt, camTarget);
+    if (this.beeLight && this.season !== 'winter') {
       if (!this._beesPlaced) this.placeBees();
       this.bees.visible = this.beeSpots > 0;
       if (this.bees.visible) {
