@@ -1,6 +1,6 @@
 // Angelspiel – Spielseite: Laufen, Angeln, Kühlbox, Fischbuch, Ausrüstung
 import * as THREE from 'three';
-import { World, PixelPass, createStarterMap, decodeMap, normalizeLook, DEFAULT_LOOK } from './shared/world.js';
+import { World, PixelPass, createStarterMap, decodeMap, normalizeLook, DEFAULT_LOOK, lookFromGrade } from './shared/world.js';
 import { Player, CAM_PRESETS, cameraPanelHTML, bindCameraPanel } from './shared/player.js';
 import { Fishing } from './shared/fishing.js';
 import { FISH_BY_ID, BAITS, RODS, levelFromXp, xpForCatch, drawFish } from './shared/fishdata.js';
@@ -48,12 +48,14 @@ function qualitySetup(Q) { world.tileCap = Q.tileCap; world.decoDensity = look.d
 world.tile = look.tile || 3; qualitySetup(QUALITY[qualKey]);
 world.setMap(map); world.setShadowFocus(new THREE.Vector3(), QUALITY[qualKey].shadowR); world.setBands(look.bands);
 pix.px = look.pixel; pix.outline = look.outline; pix.levels = look.colors;
+// Pixel-Look aus den Einstellungen (Standard „Fein“: mehr Details, Pixel-Stil bleibt)
+function applyLookGrade(g) { const L = lookFromGrade(g); pix.px = L.pixel; pix.outline = L.outline; pix.levels = L.colors; world.setBands(L.bands); if (pix.setSize) pix.setSize(innerWidth, innerHeight); }
 $('ttl').textContent = map.name;
 const setFlow = () => { const f = map.flow || { x: 0, z: 0 }; if (world.setWaterFlow) world.setWaterFlow(f.x || 0, f.z || 0); };
 setFlow();
 
 /* ---------------- Klang & Einstellungen ---------------- */
-let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, camIdx: 0, cam: null, seasonMode: 'auto' };
+let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, camIdx: 0, cam: null, seasonMode: 'auto', lookGrade: 3 };
 try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
 if (settings.camV !== 2) { settings.cam = null; settings.camIdx = 0; settings.camV = 2; } // neue Verfolger-Kamera als Standard
 const cam = { ...(settings.cam || CAM_PRESETS[0][1]) };
@@ -71,6 +73,7 @@ function syncSettings() {
 function syncQual() {
   document.querySelectorAll('#qual [data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === qualKey));
   document.querySelectorAll('#wstyle [data-w]').forEach(b => b.classList.toggle('on', +b.dataset.w === (settings.water || 0)));
+  document.querySelectorAll('#lookSeg [data-g]').forEach(b => b.classList.toggle('on', +b.dataset.g === settings.lookGrade));
   document.querySelectorAll('#season [data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === (settings.seasonMode || 'auto')));
   $('qualNote').textContent = QUALITY[qualKey].note; $('sFps').checked = !!settings.fps; $('fps').classList.toggle('hidden', !settings.fps);
 }
@@ -81,9 +84,10 @@ function applyQuality(k) {
   world.setDecoDensity(look.deco * Q.deco); syncQual();
 }
 $('qual').onclick = e => { const b = e.target.closest('[data-q]'); if (b) applyQuality(b.dataset.q); };
+$('lookSeg').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; settings.lookGrade = +b.dataset.g; storeSettings(); applyLookGrade(settings.lookGrade); syncQual(); };
 $('season').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; settings.seasonMode = b.dataset.s; storeSettings(); syncQual(); };
 $('wstyle').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; settings.water = +b.dataset.w; if (world.setWaterStyle) world.setWaterStyle(settings.water); storeSettings(); syncQual(); };
-syncSettings(); syncQual();
+syncSettings(); syncQual(); applyLookGrade(settings.lookGrade ?? 3);
 $('pSet').addEventListener('input', e => {
   if (e.target.id === 'sFps') { settings.fps = e.target.checked; storeSettings(); syncQual(); return; }
   const id = e.target.id, m = { sMusic: 'music', sAmb: 'amb', sSfx: 'sfx', sVib: 'vibrate' }[id], v = { vMusic: 'musicVol', vAmb: 'ambVol', vSfx: 'sfxVol' }[id];
@@ -112,7 +116,7 @@ player.texts = {
   fish: touch ? 'Angelplatz' : 'Angelplatz<small><kbd>F</kbd> Angel auspacken</small>',
   ice: touch ? 'Auf dem Eis<small>Hier kannst du ein Eisloch bohren</small>' : 'Auf dem Eis<small><kbd>F</kbd> Eisloch bohren</small>',
   boat: touch ? 'Ruderboot' : 'Ruderboot<small><kbd>F</kbd> einsteigen</small>',
-  land: touch ? 'Im Boot<small>Hier kannst du aussteigen</small>' : 'Im Boot<small><kbd>F</kbd> aussteigen · weiter draußen angeln</small>',
+  land: touch ? 'Im Boot<small>Angeln oder am Ufer aussteigen</small>' : 'Im Boot<small><kbd>F</kbd> angeln · <kbd>R</kbd> aussteigen</small>',
   boatFish: touch ? 'Im Boot' : 'Im Boot<small><kbd>F</kbd> Angel auspacken</small>'
 };
 const fishing = new Fishing(world, scene, player, onFishEvent);
@@ -190,6 +194,7 @@ function updateControls() {
     : st === 'wait' ? 'Warten, bis die Pose abtaucht · <kbd>Leertaste</kbd> einholen · <kbd>F</kbd> Angel einpacken'
     : '<kbd>Leertaste</kbd> halten und loslassen: auswerfen · <kbd>B</kbd> Köder · <kbd>F</kbd> Angel einpacken';
   $('act').classList.toggle('hidden', on || !player.context);
+  $('act2').classList.toggle('hidden', on || !player.canExit);
   $('stick').style.opacity = on && st !== 'fight' ? 0.35 : '';
 }
 function interact() {
@@ -197,8 +202,9 @@ function interact() {
   if (player.context === 'fish' || player.context === 'ice') { fishing.start(); updateControls(); if (!save.fish.length && !save.tip) { save.tip = 1; store(); toast('Halte den Knopf gedrückt und lass los, wenn der Balken die richtige Weite zeigt.', 4200); } }
   else if (player.context === 'tent') openTent('cool');
   else if (player.context === 'boat') { if (player.enterBoat()) { audio.splash(0.5); toast('Mit dem Joystick ruderst du. Angeln kannst du überall auf dem Wasser.', 3200); } }
-  else if (player.context === 'land') { if (player.exitBoat()) audio.step('wood'); }
 }
+function leaveBoat() { if (fishing.state === 'off' && player.boat && player.exitBoat()) { audio.step('wood'); updateControls(); } }
+$('act2').onclick = leaveBoat;
 $('act').onclick = interact;
 $('exitFish').onclick = () => { fishing.stop(); updateControls(); };
 const big = $('big');
@@ -306,6 +312,7 @@ addEventListener('keydown', e => {
   if (modalOpen()) { if ((k === ' ' || k === 'enter') && !$('mCard').classList.contains('hidden')) { e.preventDefault(); $('cOk').click(); } return; }
   if (k === ' ') { e.preventDefault(); if (!keys[' ']) fishing.press(); }
   if (k === 'f' && !e.repeat) interact();
+  if (k === 'r' && !e.repeat) leaveBoat();
   if (k === 'b' && !e.repeat) openBait();
   keys[k] = true;
 });
@@ -324,7 +331,8 @@ stick.addEventListener('pointerdown', e => { joy.id = e.pointerId; try { stick.s
 stick.addEventListener('pointermove', e => { if (e.pointerId === joy.id) stickMove(e); });
 const stickEnd = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.z = 0; knob.style.transform = ''; };
 stick.addEventListener('pointerup', stickEnd); stick.addEventListener('pointercancel', stickEnd);
-let runOn = false; $('run').onclick = () => { runOn = !runOn; $('run').classList.toggle('on', runOn); };
+// Rennen: auf pointerdown, damit es auch geht, während ein Finger den Joystick hält (click feuert dann oft nicht)
+let runOn = false; $('run').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); runOn = !runOn; $('run').classList.toggle('on', runOn); vib(15); });
 const tp = new Map();
 canvas.addEventListener('pointerdown', e => { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
 canvas.addEventListener('pointermove', e => {
@@ -385,10 +393,10 @@ function loop(now) {
     screenSign = Math.sign(rx * leftOfCast.x + rz * leftOfCast.z) || 1;
     fishing.input.steer = Math.max(-1, Math.min(1, ix * screenSign));
   }
-  player.input.x = ix; player.input.z = iz; player.input.run = runOn || !!keys.shift;
+  player.input.x = ix; player.input.z = iz; player.input.run = runOn || !!keys.shift || Math.hypot(joy.x, joy.z) > 0.97;
   const msg = player.update(dt, camera, cam);
   if (msg !== lastPrompt) { lastPrompt = msg; $('prompt').innerHTML = msg; $('prompt').classList.toggle('hidden', !msg); }
-  if (player.context !== lastCtx) { lastCtx = player.context; $('act').textContent = { tent: 'Zelt öffnen', ice: 'Eisloch bohren', boat: 'Einsteigen', land: 'Aussteigen' }[player.context] || 'Angeln'; updateControls(); }
+  if (player.context + player.canExit !== lastCtx) { lastCtx = player.context + player.canExit; $('act').textContent = { tent: 'Zelt öffnen', ice: 'Eisloch bohren', boat: 'Einsteigen', land: 'Aussteigen' }[player.context] || 'Angeln'; updateControls(); }
   // Tageszeit: läuft weiter, außer im Menü und beim Schlafen
   if (!sleeping && !modalOpen2()) clock.update(dt);
   applyEnvironment(world, clock); updClock();

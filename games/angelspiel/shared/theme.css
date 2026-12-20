@@ -1,0 +1,103 @@
+/* Angelspiel – Camp-Look: Holz, Zeltstoff, Pixel-Schrift, dicke "drückbare" Knöpfe */
+@font-face{font-family:"Pixelify";src:url("../assets/fonts/pixelify-sans-latin-500-normal.woff2") format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Pixelify";src:url("../assets/fonts/pixelify-sans-latin-700-normal.woff2") format("woff2");font-weight:700 900;font-display:swap}
+:root{
+  --wood-d:#1c120a; --wood:#3a2717; --wood-m:#4a321d; --wood-l:#6b4a2b;
+  --bg:rgba(48,32,19,.94); --bg2:rgba(255,232,196,.08); --bg3:rgba(255,232,196,.14);
+  --ink:#f7ecd6; --mute:#cbb391; --line:rgba(255,226,180,.16);
+  --acc:#e8743b; --acc-d:#a8481c; --moss:#6b9b3f; --moss-d:#3e6324; --gold:#ffcf5a; --sky:#5aa6d6;
+  --display:"Pixelify","Bricolage",-apple-system,"Segoe UI",sans-serif;
+  --edge:0 0 0 2px var(--wood-d); --lift:0 4px 0 var(--wood-d);
+  --grain:repeating-linear-gradient(92deg,rgba(255,255,255,.018) 0 2px,transparent 2px 9px),repeating-linear-gradient(0deg,rgba(0,0,0,.05) 0 1px,transparent 1px 23px);
+}
+/* Flächen: Holzbretter mit dunkler Kante und harter Schattenkante */
+.glass{background:var(--grain),var(--bg);border:2px solid var(--wood-d);box-shadow:inset 0 2px 0 rgba(255,225,180,.1),0 3px 0 rgba(28,18,10,.65);backdrop-filter:none;-webkit-backdrop-filter:none}
+.ib,.lvl,.clock{border-radius:12px}
+.ib.glass:active,.lvl:active{transform:translateY(2px);box-shadow:inset 0 2px 0 rgba(255,225,180,.1),0 1px 0 rgba(28,18,10,.65)}
+.lvl b,.clock,.coins,.ttl{font-family:var(--display);letter-spacing:.02em}
+.clock{font-size:15px}
+.lvl .xb{height:7px;border-radius:2px;background:rgba(0,0,0,.35);box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}.lvl .xb i{background:linear-gradient(var(--gold),#e8a521);border-radius:2px}
+kbd{font-family:var(--display);background:var(--wood-l);box-shadow:0 2px 0 var(--wood-d);border-radius:4px;color:var(--ink)}
+.keys{font-size:12px}
+
+/* Hinweise & Toasts: kleine Holzschilder */
+.prompt,.toast{font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.01em}
+.prompt small,.toast small{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-weight:500}
+
+/* Große Aktionsknöpfe: dick, mit Unterkante, beim Drücken sinkt der Knopf ein */
+.act,.big,.pbtn,.run{font-family:var(--display);letter-spacing:.02em;border:3px solid var(--wood-d)!important;transition:transform .06s,box-shadow .06s}
+.act{height:58px;border-radius:16px;font-size:17px;background:linear-gradient(#f08a4e,var(--acc));box-shadow:inset 0 -5px 0 var(--acc-d),inset 0 2px 0 rgba(255,255,255,.3),0 4px 0 var(--wood-d)}
+.act:active,.pbtn:active{transform:translateY(3px);box-shadow:inset 0 -2px 0 var(--acc-d),0 1px 0 var(--wood-d)}
+.act2{background:var(--grain),linear-gradient(var(--wood-l),var(--wood-m));box-shadow:inset 0 -5px 0 rgba(0,0,0,.3),inset 0 2px 0 rgba(255,255,255,.15),0 4px 0 var(--wood-d)}
+.act2:active{box-shadow:inset 0 -2px 0 rgba(0,0,0,.3),0 1px 0 var(--wood-d)}
+.big{background:radial-gradient(circle at 50% 35%,#f59a5a,var(--acc) 70%);box-shadow:inset 0 -6px 0 var(--acc-d),inset 0 3px 0 rgba(255,255,255,.3),0 5px 0 var(--wood-d);font-size:15px}
+.big:active{transform:translateY(3px);box-shadow:inset 0 -3px 0 var(--acc-d),0 2px 0 var(--wood-d)}
+.big.alert{background:radial-gradient(circle at 50% 35%,#ffe48a,var(--gold) 70%);box-shadow:inset 0 -6px 0 #c48a1c,0 5px 0 var(--wood-d)}
+.pbtn{border-radius:14px;background:linear-gradient(#f08a4e,var(--acc));box-shadow:inset 0 -5px 0 var(--acc-d),inset 0 2px 0 rgba(255,255,255,.3),0 4px 0 var(--wood-d);font-size:17px;height:54px}
+.run{border-radius:50%;background:var(--grain),radial-gradient(circle at 50% 35%,var(--wood-l),var(--wood));box-shadow:inset 0 -5px 0 rgba(0,0,0,.35),0 4px 0 var(--wood-d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px}
+.run svg{width:26px;height:26px}
+.run.on{background:radial-gradient(circle at 50% 35%,#8fc75a,var(--moss));box-shadow:inset 0 -5px 0 var(--moss-d),0 4px 0 var(--wood-d);transform:translateY(2px)}
+/* Joystick: Holzring mit Messingknopf */
+.stick{background:radial-gradient(circle,rgba(28,18,10,.15) 0 55%,rgba(28,18,10,.45) 56% 100%);border:3px solid rgba(28,18,10,.7);box-shadow:inset 0 0 0 3px rgba(255,225,180,.18)}
+.stick i{background:radial-gradient(circle at 40% 35%,#fff3d6,#e9c98f 55%,#b8894a);border:3px solid var(--wood-d);box-shadow:0 4px 0 var(--wood-d)}
+
+/* Angel-HUD */
+.chip{font-family:var(--display);font-size:14px;border-radius:12px}
+.chip.pack{background:linear-gradient(var(--wood-l),var(--wood-m));gap:6px}
+.chip.pack:active{transform:translateY(2px)}
+
+/* Menüs: Zelt, Einstellungen, Fang-Karte */
+.panel,.sheet,.card,.picker{background:var(--grain),linear-gradient(#4a321d,#3a2717 60%,#33220f);border:3px solid var(--wood-d);box-shadow:inset 0 2px 0 rgba(255,225,180,.12),0 6px 0 rgba(28,18,10,.8),0 20px 40px -10px rgba(0,0,0,.6);border-radius:16px}
+.panel h3,.picker h3,.card h2,.sh-head h2{font-family:var(--display);letter-spacing:.02em}
+.modal{background:rgba(12,8,4,.55)}
+/* Zelt: gestreiftes Vordach oben */
+.sheet{position:relative;padding-top:20px}
+.sheet::before{content:"";position:absolute;left:0;right:0;top:0;height:22px;background:repeating-linear-gradient(90deg,#e0662e 0 22px,#f3e3c0 22px 44px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.sheet::after{content:"";position:absolute;left:0;right:0;top:20px;height:10px;background:radial-gradient(circle at 11px 0,#e0662e 10px,transparent 11px) 0 0/44px 10px repeat-x,radial-gradient(circle at 33px 0,#f3e3c0 10px,transparent 11px) 0 0/44px 10px repeat-x;pointer-events:none}
+.sh-head{padding-top:18px}
+.sh-head h2{font-size:26px;display:flex;align-items:center;gap:10px}
+.sh-head h2::before{content:"";width:28px;height:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 12' shape-rendering='crispEdges'%3E%3Cpath d='M7 0h1v1h1v2h1v2h1v2h1v2h1v2h1v1H0v-1h1V9h1V7h1V5h1V3h1V1h1z' fill='%23e0662e'/%3E%3Cpath d='M7 5h1v2h1v4H6V7h1z' fill='%233a2617'/%3E%3C/svg%3E") center/contain no-repeat;image-rendering:pixelated}
+.sh-head .ib{background:linear-gradient(var(--wood-l),var(--wood-m));border:2px solid var(--wood-d);box-shadow:inset 0 -3px 0 rgba(0,0,0,.3),0 3px 0 var(--wood-d)}
+.sleepb{font-family:var(--display);font-size:14px;gap:6px}
+.sleepb::before{content:"";width:16px;height:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z' fill='%23ffe3a0'/%3E%3C/svg%3E") center/contain no-repeat}
+.xp{color:var(--mute)}.xp .bar{height:9px;border-radius:3px;background:rgba(0,0,0,.35);box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}.xp .bar i{background:linear-gradient(var(--gold),#e8a521);border-radius:3px}
+/* Reiter: Holzschilder mit Pixel-Icons */
+.tabs{gap:6px;padding-bottom:12px}
+.tabs button{height:44px;border-radius:10px;font-family:var(--display);font-size:14px;font-weight:600;background:linear-gradient(var(--wood-l),var(--wood-m));border:2px solid var(--wood-d);box-shadow:inset 0 -4px 0 rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.14);display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--ink)}
+.tabs button.on{background:linear-gradient(#f08a4e,var(--acc));box-shadow:inset 0 -4px 0 var(--acc-d),inset 0 1px 0 rgba(255,255,255,.3);transform:translateY(-1px)}
+.tabs button::before{content:"";width:18px;height:18px;flex:none;background:center/contain no-repeat;image-rendering:pixelated}
+.tabs [data-tab=cool]::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h3v1H3zM1 2h7v2H1z' fill='%23f3f2ee'/%3E%3Cpath d='M1 4h7v4H1z' fill='%233b7cc2'/%3E%3Cpath d='M3 1h1v1H3zM5 1h1v1H5z' fill='%23f3f2ee'/%3E%3C/svg%3E")}
+.tabs [data-tab=shop]::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M2 1h5v1h1v5H7v1H2V7H1V2h1z' fill='%23ffcf5a'/%3E%3Cpath d='M2 2h1v4H2zM3 1h3v1H3z' fill='%23fff1b8'/%3E%3Cpath d='M4 3h1v3H4z' fill='%23a8741c'/%3E%3C/svg%3E")}
+.tabs [data-tab=book]::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M1 1h3v1h1V1h3v7H5v-1H4v1H1z' fill='%23f3e3c0'/%3E%3Cpath d='M4 2h1v5H4z' fill='%23a8743c'/%3E%3Cpath d='M2 3h1v1H2zM6 3h1v1H6zM2 5h1v1H2zM6 5h1v1H6z' fill='%238a6a4a'/%3E%3C/svg%3E")}
+.tabs [data-tab=board]::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M1 1h7v2H7v1H6v1H5v1H4V5H3V4H2V3H1z' fill='%23ffcf5a'/%3E%3Cpath d='M4 6h1v1h1v1H3V7h1z' fill='%23c48a1c'/%3E%3C/svg%3E")}
+.tabs [data-tab=travel]::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M1 1h7v7H1z' fill='%236b9b3f'/%3E%3Cpath d='M1 5h2v1h2v1h3v1H1zM5 1h3v3H7V3H6V2H5z' fill='%235aa6d6'/%3E%3Cpath d='M4 3h1v1H4z' fill='%23e0662e'/%3E%3C/svg%3E")}
+@media (max-width:560px){.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;overflow:visible}.tabs button{height:54px;flex-direction:column;gap:3px;font-size:11.5px;padding:0 2px;min-width:0}.tabs button::before{width:20px;height:20px}}
+/* Karten in Listen */
+.fc,.rank,.trip,.eq button,.stats div,.sheet .eco-item,.sheet .eco-fish,.sheet .eco-wallet,.sheet .eco-empty,.sheet .enc-card{background:rgba(255,232,196,.07)!important;border:2px solid rgba(28,18,10,.55)!important;box-shadow:inset 0 1px 0 rgba(255,232,196,.08);border-radius:12px!important}
+.trip.on,.eq button.on,.sheet .eco-item.on{border-color:var(--acc)!important;box-shadow:inset 0 0 0 1px var(--acc)}
+.sheet .eco-fish.trophy{border-color:var(--gold)!important}
+.sheet .eco-head{background:var(--grain),#3d2918!important;border-bottom:2px solid rgba(28,18,10,.6)!important}
+.sheet .eco-wallet b,.sheet .eco-price,.stats b,.rank b.n,.sheet .enc-hero h3,.sheet .eco-empty b,.trip b{font-family:var(--display)}
+.sheet .eco-btn{border-radius:11px;border:2px solid var(--wood-d);box-shadow:inset 0 -4px 0 rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.14);background:linear-gradient(var(--wood-l),var(--wood-m));font-family:var(--display);font-size:14.5px}
+.sheet .eco-btn.pri{background:linear-gradient(#f08a4e,var(--acc));box-shadow:inset 0 -4px 0 var(--acc-d),inset 0 1px 0 rgba(255,255,255,.3)}
+.sheet .eco-btn.gold{background:linear-gradient(#ffe08a,var(--gold));box-shadow:inset 0 -4px 0 #c48a1c}
+.sheet .eco-btn.on{background:rgba(107,155,63,.25);box-shadow:inset 0 0 0 2px var(--moss);border-color:var(--moss-d)}
+.sheet .eco-btn:disabled:not(.on){background:rgba(0,0,0,.2);box-shadow:none;border-color:rgba(28,18,10,.5)}
+.sheet .eco-btn:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.25)}
+.sheet .eco-h,.eq h4{font-family:var(--display);font-size:13px;letter-spacing:.06em;color:var(--gold)}
+.sheet .eco-bar,.bar{background:rgba(0,0,0,.35)}
+.seg button,.cp-chips button,.board-chips button,.sheet .enc-filter button,.sheet .enc-back{border:2px solid var(--wood-d);background:linear-gradient(var(--wood-l),var(--wood-m));box-shadow:inset 0 -3px 0 rgba(0,0,0,.25);border-radius:9px;font-family:var(--display);font-size:13.5px}
+.seg button.on,.board-chips button.on,.sheet .enc-filter button.on{background:linear-gradient(#f08a4e,var(--acc));box-shadow:inset 0 -3px 0 var(--acc-d)}
+.sw span{background:rgba(0,0,0,.4);box-shadow:inset 0 0 0 2px var(--wood-d)}.sw input:checked+span{background:var(--moss)}
+.sw span::after{background:#f7ecd6;box-shadow:0 2px 0 var(--wood-d)}
+.edlink{border:2px solid var(--wood-d);background:linear-gradient(var(--wood-l),var(--wood-m));font-family:var(--display)}
+.sheet .enc-top input{border:2px solid var(--wood-d);background:rgba(0,0,0,.25)}
+.sheet .enc-bar span{background:linear-gradient(90deg,var(--moss),#9cd060)}
+.sheet .enc-chip.got{background:var(--moss)}
+.card{text-align:center}
+.card h2{font-size:30px}
+.badges span{font-family:var(--display);border:2px solid var(--wood-d)}
+.biteFx{font-family:var(--display)}
+.meter{border-radius:14px}
+.meter .lab{font-family:var(--display);font-size:14px}
+.sleep b{font-family:var(--display)}

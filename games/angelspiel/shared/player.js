@@ -96,7 +96,7 @@ export class Player {
     if (moving) { ix /= l; iz /= l; this.dir = [ix * Math.cos(yaw) + iz * Math.sin(yaw), -ix * Math.sin(yaw) + iz * Math.cos(yaw)]; }
     if (this.speed > 0.02 && this.dir) {
       const [wx, wz] = this.dir, sp = this.speed * dt, nx = this.x + wx * sp, nz = this.z + wz * sp;
-      const ok = this.boat ? (x, z) => this.canFloat(x, z) : (x, z) => this.canStand(x, z);
+      const ok = this.boat ? (x, z) => this.boatMove(x, z) : (x, z) => this.canStand(x, z);
       if (ok(nx, this.z)) this.x = nx; if (ok(this.x, nz)) this.z = nz;
       if (moving) { let d = Math.atan2(wx, wz) - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); this.rot += d * Math.min(1, dt * (this.boat ? 3 : 11)); }
       this.walk += dt * (2.2 + this.speed * 2.6);
@@ -163,7 +163,10 @@ export class Player {
     const g = w.groundAt(Math.floor(this.x), Math.floor(this.z));
     return g === 7 ? 'gravel' : g === 3 ? 'sand' : g === 2 ? 'dirt' : 'grass';
   }
-  canFloat(x, z) { const w = this.world, r = 0.5; if (!w.isWaterPoint(x, z)) return false; let n = 0; for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (w.isWaterPoint(x + a, z + b)) n++; return n >= 3; }
+  floatScore(x, z) { const w = this.world, r = 0.5; if (!w.isWaterPoint(x, z) || w.onDock(x, z)) return -1; let n = 0; for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (w.isWaterPoint(x + a, z + b)) n++; return n; }
+  canFloat(x, z) { return this.floatScore(x, z) >= 3; }
+  // Boot darf sich bewegen, wenn es dort mindestens so frei schwimmt wie jetzt (so kommt es auch vom Steg/Ufer los)
+  boatMove(x, z) { const s = this.floatScore(x, z); return s >= 3 || (s >= 0 && s >= this.floatScore(this.x, this.z)); }
   findBoat() {
     const w = this.world; if (w.frozen) return null;
     for (const g of w.propGroup.children) { const o = g.userData.prop; if (o && o.t === 'boat' && Math.hypot(o.x - this.x, o.z - this.z) < 2.4) return { o, g }; }
@@ -173,16 +176,24 @@ export class Player {
     for (const d of [1.2, 1.6, 2.0]) for (let i = 0; i < 16; i++) { const a = this.rot + i / 16 * Math.PI * 2, x = this.x + Math.sin(a) * d, z = this.z + Math.cos(a) * d; if (this.canStand(x, z)) return [x, z]; }
     return null;
   }
-  enterBoat() { const b = this.findBoat(); if (!b) return false; this.boat = b; this.x = b.o.x; this.z = b.o.z; this.rot = b.o.r || 0; this.speed = 0; return true; }
+  enterBoat() {
+    const b = this.findBoat(); if (!b) return false; this.boat = b; this.x = b.o.x; this.z = b.o.z; this.rot = b.o.r || 0; this.speed = 0;
+    if (!this.canFloat(this.x, this.z)) { // liegt zu dicht am Ufer: zur nächsten freien Wasserstelle schieben
+      let best = null;
+      for (let r = 0.4; r <= 3 && !best; r += 0.3) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = this.x + Math.sin(a) * r, z = this.z + Math.cos(a) * r; if (this.canFloat(x, z)) { best = [x, z, a]; break; } }
+      if (best) { this.x = best[0]; this.z = best[1]; this.rot = best[2]; }
+    }
+    return true;
+  }
   exitBoat() { const s = this.boat && this.shoreSpot(); if (!s) return false; this.boat = null; [this.x, this.z] = s; this.speed = 0; return true; }
   rodTip(out) { const pole = this.mesh.userData.rod.children[0]; this.mesh.updateMatrixWorld(true); return pole.localToWorld(out.set(0, 0.95, 0)); }
   prompt(texts = {}) {
     const m = this.world.map, tent = m.objects.find(o => o.t === 'tent');
-    this.context = '';
+    this.context = ''; this.canExit = false;
     if (this.lock) return '';
     if (this.boat) {
-      if (this.shoreSpot()) { this.context = 'land'; return texts.land ?? 'Im Boot<small>Hier kannst du aussteigen</small>'; }
-      this.context = 'fish'; return texts.boatFish ?? 'Im Boot<small>Von hier aus kannst du überall angeln</small>';
+      this.canExit = !!this.shoreSpot(); this.context = 'fish';
+      return this.canExit ? (texts.land ?? 'Im Boot<small>Angeln oder hier aussteigen</small>') : (texts.boatFish ?? 'Im Boot<small>Von hier aus kannst du überall angeln</small>');
     }
     if (this.findBoat()) { this.context = 'boat'; return texts.boat ?? 'Ruderboot<small>Einsteigen und auf den See rudern</small>'; }
     if (tent && Math.hypot(tent.x - this.x, tent.z - this.z) < 2.8) { this.context = 'tent'; return texts.tent ?? 'Zelt (Home Point)<small>Kühlbox, Fischbuch und Ausrüstung gibt es im Spiel</small>'; }

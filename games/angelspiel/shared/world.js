@@ -318,6 +318,25 @@ function buildDecoModels() {
   M.gravel = merge([part(Oct(0.1), '#ffffff', [0, 0.02, 0], [0.3, 0.2, 0], [1, 0.5, 0.85]), part(Oct(0.08), '#e8e8e8', [0.16, 0.02, 0.1], [0.8, 1, 0], [1, 0.5, 1]), part(Oct(0.07), '#f4f4f4', [-0.12, 0.02, 0.14], [0.1, 0.4, 0.6], [1, 0.6, 1])]);
   M.stem = merge([part(Cyl(0.014, 0.014, 0.52, 3), '#5f9a42', [0, 0.26, 0]), part(Cone(0.04, 0.16, 3), '#6aa548', [0.05, 0.12, 0], [0, 0, -0.7])]);
   M.bloom = merge([part(Cyl(0.16, 0.07, 0.06, 6), '#ffffff', [0, 0.53, 0]), part(Cyl(0.055, 0.055, 0.07, 5), '#ffe9a0', [0, 0.57, 0])]);
+  // Details (werden automatisch verstreut)
+  M.mush = merge([
+    part(Cyl(0.025, 0.03, 0.1, 5), '#efe6d2', [0, 0.05, 0]), part(Cone(0.075, 0.06, 6), '#c9412e', [0, 0.12, 0]), part(Cyl(0.075, 0.075, 0.012, 6), '#f3e9d8', [0, 0.09, 0]),
+    part(Cyl(0.018, 0.022, 0.07, 5), '#efe6d2', [0.09, 0.035, 0.05]), part(Cone(0.05, 0.045, 6), '#b8392a', [0.09, 0.085, 0.05]),
+    part(Cyl(0.018, 0.022, 0.06, 5), '#e8dcc4', [-0.07, 0.03, 0.08]), part(Cone(0.045, 0.04, 6), '#a2703f', [-0.07, 0.075, 0.08])
+  ]);
+  M.twig = merge([part(Cyl(0.025, 0.035, 0.9, 4), '#6b4a2e', [0, 0.03, 0], [0, 0, Math.PI / 2]), part(Cyl(0.015, 0.02, 0.35, 4), '#6b4a2e', [0.15, 0.04, 0.12], [Math.PI / 2, 0, 0.9]), part(Cyl(0.012, 0.016, 0.25, 4), '#5d3f26', [-0.25, 0.04, -0.08], [Math.PI / 2, 0, -0.7])]);
+  { const ps = [], LC = ['#9a6a32', '#7d5a2c', '#b07a36', '#6e7a34', '#8a5a2a'];
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.12 + (i % 4) * 0.11; ps.push(part(new THREE.CircleGeometry(0.075, 5), LC[i % LC.length], [Math.cos(a) * r, 0.012 + i * 0.001, Math.sin(a) * r], [-Math.PI / 2, 0, a], [1, 0.6, 1])); }
+    M.leaves = merge(ps); }
+  { const ps = [];
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; ps.push(part(Cone(0.08, 0.62, 3), i % 2 ? '#4f8a3a' : '#5e9a44', [Math.sin(a) * 0.16, 0.2, Math.cos(a) * 0.16], [Math.cos(a) * 0.9, a, 0], [1, 1, 0.35])); }
+    M.fernD = merge(ps); }
+  M.clover = merge([part(Ico(0.07), '#4f9a3e', [0, 0.03, 0], [0, 0, 0], [1, 0.35, 1]), part(Ico(0.06), '#5aa648', [0.09, 0.025, 0.04], [0, 0, 0], [1, 0.35, 1]), part(Ico(0.06), '#4a9038', [-0.04, 0.025, 0.09], [0, 0, 0], [1, 0.35, 1]),
+    part(Oct(0.025), '#ffffff', [0.02, 0.07, 0.02]), part(Cyl(0.006, 0.006, 0.06, 3), '#6aa548', [0.02, 0.04, 0.02])]);
+  M.daisy = merge([part(Cyl(0.008, 0.008, 0.14, 3), '#6aa548', [0, 0.07, 0]), part(Cyl(0.045, 0.045, 0.012, 6), '#ffffff', [0, 0.145, 0]), part(Cyl(0.018, 0.018, 0.02, 5), '#f5d04a', [0, 0.152, 0]),
+    part(Cyl(0.008, 0.008, 0.11, 3), '#6aa548', [0.08, 0.055, 0.05]), part(Cyl(0.035, 0.035, 0.012, 6), '#ffffff', [0.08, 0.11, 0.05]), part(Cyl(0.014, 0.014, 0.02, 5), '#f5d04a', [0.08, 0.117, 0.05])]);
+  M.shoreRock = merge([part(Dode(0.22), '#7d7f78', [0, 0.04, 0], [0.4, 0.2, 0.1], [1.2, 0.55, 0.9]), part(Dode(0.13), '#8e9088', [0.24, 0.02, 0.1], [0.2, 1, 0], [1, 0.6, 1]), part(Dode(0.08), '#6e706a', [-0.2, 0.01, 0.14], [1, 0.3, 0], [1, 0.6, 1])]);
+  M.drift = merge([part(Cyl(0.08, 0.1, 1.2, 6), '#a89a86', [0, 0.06, 0], [0, 0, Math.PI / 2]), part(Cyl(0.03, 0.045, 0.4, 4), '#9c8e7a', [0.3, 0.08, 0.15], [Math.PI / 2, 0, 0.7])]);
   return M;
 }
 
@@ -347,7 +366,15 @@ export const OBJECTS = {
   lantern:  { name: 'Laterne',       group: 'camp', radius: 0.2 },
   cooler:   { name: 'Kühlbox',       group: 'camp', radius: 0.38 },
   rodstand: { name: 'Rutenhalter',   group: 'camp', radius: 0.2 },
-  woodpile: { name: 'Holzstapel',    group: 'camp', radius: 0.6 }
+  woodpile: { name: 'Holzstapel',    group: 'camp', radius: 0.6 },
+  bucket:   { name: 'Eimer',         group: 'camp', radius: 0.2 },
+  tackle:   { name: 'Angelkoffer',   group: 'camp', radius: 0.3 },
+  crate:    { name: 'Holzkiste',     group: 'camp', radius: 0.4 },
+  net:      { name: 'Kescher',       group: 'camp', radius: 0.2 },
+  bench:    { name: 'Holzbank',      group: 'camp', radius: 0.7 },
+  barrel:   { name: 'Fass',          group: 'camp', radius: 0.35 },
+  sign:     { name: 'Wegweiser',     group: 'camp', radius: 0.2 },
+  pot:      { name: 'Kochtopf',      group: 'camp', radius: 0.25 }
 };
 
 const _propGeoCache = {};
@@ -444,6 +471,22 @@ function propGeometry(t, o) {
       for (let r = 0; r < 3; r++) for (let i = 0; i < 3 - r; i++) ps.push(part(Cyl(0.13, 0.13, 1.0, 6), k++ % 2 ? '#6a472c' : '#7a5232', [(i - (2 - r) / 2) * 0.27, 0.13 + r * 0.23, 0], [Math.PI / 2, 0, 0]));
       g = merge(ps); break;
     }
+    case 'bucket': g = merge([part(Cyl(0.17, 0.13, 0.3, 8), '#5f86a8', [0, 0.15, 0]), part(Cyl(0.15, 0.15, 0.01, 8), '#3d5a73', [0, 0.29, 0]), part(new THREE.TorusGeometry(0.17, 0.008, 3, 10, Math.PI), '#3a3a3a', [0, 0.3, 0])]); break;
+    case 'tackle': g = merge([part(Box(0.5, 0.2, 0.28), '#3f7a4a', [0, 0.1, 0]), part(Box(0.52, 0.05, 0.3), '#2f5f38', [0, 0.22, 0]), part(Box(0.04, 0.02, 0.06), '#c9c9c0', [0, 0.18, 0.15]),
+      part(Box(0.22, 0.04, 0.04), '#2b2b2b', [0, 0.27, 0]), part(Box(0.03, 0.05, 0.03), '#2b2b2b', [0.1, 0.25, 0]), part(Box(0.03, 0.05, 0.03), '#2b2b2b', [-0.1, 0.25, 0])]); break;
+    case 'crate': { const ps = [part(Box(0.62, 0.46, 0.5), '#9a7448', [0, 0.23, 0])];
+      for (const y of [0.08, 0.23, 0.38]) { ps.push(part(Box(0.64, 0.07, 0.02), '#b48a58', [0, y, 0.255]), part(Box(0.64, 0.07, 0.02), '#b48a58', [0, y, -0.255])); }
+      ps.push(part(Box(0.05, 0.46, 0.52), '#7a5634', [0.3, 0.23, 0]), part(Box(0.05, 0.46, 0.52), '#7a5634', [-0.3, 0.23, 0]));
+      g = merge(ps); break; }
+    case 'net': g = merge([part(Cyl(0.018, 0.018, 1.7, 4), '#8a6a3a', [0, 0.8, -0.15], [-0.18, 0, 0]), part(new THREE.TorusGeometry(0.22, 0.015, 3, 10), '#4a4a4a', [0, 1.72, 0.02], [0.2, 0, 0]),
+      part(Cone(0.21, 0.4, 8), '#d9d4c4', [0, 1.5, 0.06], [Math.PI + 0.2, 0, 0])]); break;
+    case 'bench': g = merge([part(Cyl(0.16, 0.18, 0.36, 7), '#6a472c', [0.55, 0.18, 0]), part(Cyl(0.16, 0.18, 0.36, 7), '#6a472c', [-0.55, 0.18, 0]),
+      part(Box(1.6, 0.09, 0.36), '#9a7046', [0, 0.41, 0]), part(Box(1.6, 0.02, 0.36), '#b48a58', [0, 0.46, 0])]); break;
+    case 'barrel': g = merge([part(Cyl(0.27, 0.27, 0.72, 10), '#8a5f36', [0, 0.36, 0]), part(Cyl(0.29, 0.29, 0.05, 10), '#3d3a36', [0, 0.14, 0]), part(Cyl(0.29, 0.29, 0.05, 10), '#3d3a36', [0, 0.58, 0]), part(Cyl(0.24, 0.24, 0.02, 10), '#6e4a2a', [0, 0.72, 0])]); break;
+    case 'sign': g = merge([part(Box(0.09, 1.3, 0.09), '#6a4a2a', [0, 0.65, 0]), part(Box(0.7, 0.2, 0.04), '#b48a58', [0.22, 1.08, 0.05], [0, 0, 0.06]), part(Cone(0.1, 0.16, 3), '#b48a58', [0.62, 1.1, 0.05], [0, 0, -Math.PI / 2], [1, 1, 0.3]),
+      part(Box(0.6, 0.18, 0.04), '#a27a4c', [-0.18, 0.82, 0.05], [0, 0, -0.05]), part(Box(0.5, 0.03, 0.01), '#5a3a22', [0.2, 1.08, 0.075]), part(Box(0.4, 0.03, 0.01), '#5a3a22', [-0.2, 0.82, 0.075])]); break;
+    case 'pot': g = merge([part(Cyl(0.035, 0.035, 0.9, 4), '#3a3a3a', [0.35, 0.45, 0], [0, 0, 0.35]), part(Cyl(0.035, 0.035, 0.9, 4), '#3a3a3a', [-0.35, 0.45, 0], [0, 0, -0.35]),
+      part(Cyl(0.02, 0.02, 0.6, 4), '#3a3a3a', [0, 0.86, 0], [0, 0, Math.PI / 2]), part(Cyl(0.16, 0.13, 0.2, 8), '#4a4f55', [0, 0.6, 0]), part(Cyl(0.005, 0.005, 0.2, 3), '#3a3a3a', [0, 0.76, 0])]); break;
   }
   _propGeoCache[key] = g; return g;
 }
@@ -692,7 +735,7 @@ export class World {
     this.inst = {};
     this.group = new THREE.Group(); scene.add(this.group);
     this.propGroup = new THREE.Group(); scene.add(this.propGroup);
-    this.flames = []; this.fireLights = [];
+    this.flames = []; this.fireLights = []; this.smokeSrc = [];
 
     // Licht
     this.hemi = new THREE.HemisphereLight('#ffffff', '#445533', 1); scene.add(this.hemi);
@@ -712,7 +755,7 @@ export class World {
       if (this.sunDir && this.sunDir !== this._waterSun) { this._waterSun = this.sunDir; wu.uSunDir.value.copy(this.sunDir).normalize(); }
     };
 
-    this._initRain(); this._initFlies(); this._initBees(); this._initSeasonFx(); this.season = 'summer'; this.frozen = false;
+    this._initRain(); this._initFlies(); this._initBees(); this._initSeasonFx(); this._initLife(); this.season = 'summer'; this.frozen = false;
   }
 
   /* ---------- Verdeckung: Objekte zwischen Kamera und Spieler werden gerastert ausgeblendet ---------- */
@@ -750,7 +793,7 @@ export class World {
 
   /* ---------- Map laden & bauen ---------- */
   setMap(m) { this.map = m; this.rebuildAll(); }
-  rebuildAll() { this.rebuildTerrain(); this.rebuildDeco(); this.rebuildProps(); this._buildIce(); this.applyLight(this.map.light); }
+  rebuildAll() { this._beesPlaced = this._fliesPlaced = this._lifePlaced = false; this.rebuildTerrain(); this.rebuildDeco(); this.rebuildProps(); this._buildIce(); this.applyLight(this.map.light); }
 
   groundAt(x, z) {
     const m = this.map;
@@ -904,7 +947,7 @@ export class World {
     const SE = this.season || 'summer', AUT = ['#e07a2a', '#c0432c', '#e2b43a', '#9a6a32', '#d9962e', '#a8a03a'];
     const add = (k, x, z, y, rot, sc, col) => {
       if (SE === 'winter') {
-        if (k === 'flower' || k === 'bloom' || k === 'stem' || k === 'lily' || k === 'lotus') return;
+        if (k === 'flower' || k === 'bloom' || k === 'stem' || k === 'lily' || k === 'lotus' || k === 'mush' || k === 'fernD' || k === 'clover' || k === 'daisy' || k === 'leaves') return;
         if (k === 'oak') k = 'oakBare'; else if (k === 'bush') { k = 'bushSnow'; col = null; } else if (k === 'pine') k = 'pineSnow';
         else if (k === 'tuft') { if (hash(Math.floor(x * 7), Math.floor(z * 7), 3, s) < 0.75) return; col = [1.1, 0.9, 0.62]; }
         else if (k === 'reeds') col = [1.2, 0.95, 0.65];
@@ -913,6 +956,7 @@ export class World {
         if (k === 'oak') { k = 'oakA'; col = AUT[(hash(Math.floor(x * 3), Math.floor(z * 3), 5, s) * AUT.length) | 0]; }
         else if (k === 'bush') { k = 'bushA'; col = AUT[(hash(Math.floor(x * 3), Math.floor(z * 3), 6, s) * AUT.length) | 0]; }
         else if (k === 'tuft') col = [1.35, 1.08, 0.55]; else if (k === 'reeds') col = [1.25, 1.0, 0.55]; else if (k === 'lily') col = [1.25, 1.1, 0.6];
+        else if (k === 'fernD') col = [1.5, 1.05, 0.45]; else if (k === 'clover' || k === 'daisy') { if (hash(Math.floor(x * 7), Math.floor(z * 7), 8, s) < 0.6) return; }
       } else if (SE === 'spring') {
         if (k === 'tuft') col = [0.95, 1.12, 0.9];
         if (k === 'oak' || k === 'bush') col = null;
@@ -938,6 +982,27 @@ export class World {
       const jx = () => cx + 0.5 + (r(91) - 0.5) * 0.7, jz = () => cz + 0.5 + (r(92) - 0.5) * 0.7;
       const D = this.decoDensity, dn = (n, k) => { const v = n * D, f = Math.floor(v); return f + (r(k) < v - f ? 1 : 0); };
       const tufts = (n, k0) => { n = dn(n, k0 + 99); for (let i = 0; i < n; i++) { const x = cx + r(k0 + i) , z = cz + r(k0 + 10 + i); add('tuft', x, z, hy(x, z), r(k0 + 20 + i) * 6.28, 0.8 + r(k0 + 30 + i) * 0.8); } };
+      // Details: Ufersteine, Ufergras, Treibholz, Waldboden
+      if (r(400) < 0.9 && !(dc & DECO.REEDS)) {
+        let shore = false; for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.waterAt(cx + ox, cz + oz)) { shore = true; break; }
+        if (shore) {
+          if (g !== G.PATH && r(401) < 0.32 * D) { const x = cx + r(402), z = cz + r(403); add('shoreRock', x, z, hy(x, z) - 0.03, r(404) * 6.28, 0.6 + r(405) * 0.7); }
+          if (GRASSY.has(g) || g === G.THICKET) tufts(2, 410);
+          if ((g === G.SAND || g === G.GRAVEL) && r(406) < 0.06) { const x = cx + r(407), z = cz + r(408); add('drift', x, z, hy(x, z), r(409) * 6.28, 0.7 + r(411) * 0.5); }
+        }
+      }
+      if (g === G.FOREST || g === G.PINES || g === G.THICKET) {
+        if (g === G.FOREST && r(420) < (SE === 'autumn' ? 0.8 : 0.4) * D) { const x = cx + r(421), z = cz + r(422); add('leaves', x, z, hy(x, z), r(423) * 6.28, 0.8 + r(424) * 0.6); }
+        if (r(425) < (g === G.PINES ? 0.12 : 0.28) * D) { const x = cx + r(426), z = cz + r(427); add('fernD', x, z, hy(x, z), r(428) * 6.28, 0.7 + r(429) * 0.6); }
+        if (r(430) < 0.07 * D) { const x = cx + r(431), z = cz + r(432); add('twig', x, z, hy(x, z), r(433) * 6.28, 0.7 + r(434) * 0.5); }
+        if (r(435) < (SE === 'autumn' ? 0.12 : 0.05) * D) { const x = cx + r(436), z = cz + r(437); add('mush', x, z, hy(x, z), r(438) * 6.28, 0.8 + r(439) * 0.6); }
+      }
+      if (g === G.LAWN || g === G.MEADOW) {
+        if (r(440) < 0.12 * D) { const x = cx + r(441), z = cz + r(442); add('clover', x, z, hy(x, z), r(443) * 6.28, 0.8 + r(444) * 0.6); }
+        if (r(445) < (SE === 'spring' ? 0.2 : 0.08) * D) { const x = cx + r(446), z = cz + r(447); add('daisy', x, z, hy(x, z), r(448) * 6.28, 0.8 + r(449) * 0.5); }
+      }
+      if (g === G.PATH && r(450) < 0.12) { const x = cx + r(451), z = cz + r(452); add('pebble', x, z, hy(x, z), r(453) * 6, 0.4 + r(454) * 0.5); }
+      if (g === G.PATH && SE === 'autumn' && r(455) < 0.3) { const x = cx + r(456), z = cz + r(457); add('leaves', x, z, hy(x, z), r(458) * 6.28, 0.7 + r(459) * 0.5); }
       switch (g) {
         case G.LAWN: if (r(1) < 0.35) tufts(1, 100); if (r(2) < (SE === 'spring' ? 0.14 : 0.05) * D) { const x = cx + r(3), z = cz + r(4); add('flower', x, z, hy(x, z), 0, 1, FL[(r(5) * 5) | 0]); } break;
         case G.MEADOW: tufts(4, 100); { const n = r(2) < (SE === 'spring' ? 0.6 : 0.35) * D ? 1 + (r(6) < 0.4 * D ? 1 : 0) : 0; for (let i = 0; i < n; i++) { const x = cx + r(3 + i), z = cz + r(8 + i); add('flower', x, z, hy(x, z), 0, 0.9 + r(9) * 0.4, FL[(r(5 + i) * 5) | 0]); } } break;
@@ -962,12 +1027,12 @@ export class World {
     }
     const col = new THREE.Color(), tint = new THREE.Color(), CH = 16, used = new Set();
     for (const k of Object.keys(lists)) {
-      const shadow = /^(pine|oak|bush)/.test(k) || k === 'reeds';
+      const shadow = /^(pine|oak|bush)/.test(k) || k === 'reeds' || k === 'shoreRock' || k === 'drift';
       const byChunk = new Map();
       for (const it of lists[k]) { const ck = Math.floor((it[0] + M) / CH) + ',' + Math.floor((it[2] + M) / CH); if (!byChunk.has(ck)) byChunk.set(ck, []); byChunk.get(ck).push(it); }
       for (const [ck, L] of byChunk) {
       const key = k + '@' + ck; used.add(key);
-      const im = this._ensureInst(key, L.length, k === 'lily' || k === 'pebble' || k === 'lotus' || k === 'gravel' ? this.matProp : this.matSway, shadow, k);
+      const im = this._ensureInst(key, L.length, ['lily', 'pebble', 'lotus', 'gravel', 'mush', 'twig', 'leaves', 'shoreRock', 'drift', 'clover'].includes(k) ? this.matProp : this.matSway, shadow, k);
       for (let i = 0; i < L.length; i++) {
         const [x, y, z, rot, sc, cc] = L[i];
         _q.setFromAxisAngle(_v.set(0, 1, 0), rot); _m.compose(_v.set(x, y, z), _q, _s.set(sc, sc, sc)); im.setMatrixAt(i, _m);
@@ -991,7 +1056,7 @@ export class World {
     if (o.t === 'campfire') {
       const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 5), this.matFlame); f1.position.y = 0.38;
       const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.4, 5), this.matFlame2); f2.position.y = 0.3;
-      g.add(f1, f2); this.flames.push(f1, f2);
+      g.add(f1, f2); this.flames.push(f1, f2); (this.smokeSrc = this.smokeSrc || []).push(g);
       const L = new THREE.PointLight('#ff9a4a', 6, 11, 1.4); L.position.y = 0.9; g.add(L); this.fireLights.push({ l: L, base: 6 });
     }
     if (o.t === 'lantern') {
@@ -1008,7 +1073,7 @@ export class World {
   }
   rebuildProps() {
     for (const c of [...this.propGroup.children]) this.propGroup.remove(c);
-    this.flames = []; this.fireLights = [];
+    this.flames = []; this.fireLights = []; this.smokeSrc = [];
     for (const o of this.map.objects) this.propGroup.add(this.makeProp(o));
     if (this.light) this._applyFire();
   }
@@ -1086,6 +1151,69 @@ export class World {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     this.bees = new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, fog: false }));
     this.bees.frustumCulled = false; this.bees.visible = false; this.scene.add(this.bees);
+  }
+  /* ---------- Leben: Schmetterlinge, Libellen, springende Fische, Rauch ---------- */
+  _initLife() {
+    const pts = (N, size, blend) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+      const p = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, fog: true, transparent: !!blend, opacity: blend ? 0.55 : 1, depthWrite: !blend }));
+      p.frustumCulled = false; p.visible = false; this.scene.add(p); return p; };
+    const BF = ['#f6f1e4', '#f5c542', '#ff8f3a', '#7ab8ff', '#f19ad0'];
+    this.butterflies = pts(22, 3); this.bfData = [];
+    for (let i = 0; i < 22; i++) { this.bfData.push({ x: 0, z: 0, ph: Math.random() * 100, sp: 0.5 + Math.random() * 0.5 }); const c = _tmpC.set(BF[i % BF.length]); this.butterflies.geometry.attributes.color.array.set([c.r, c.g, c.b], i * 3); }
+    this.dragons = pts(10, 3); this.dfData = [];
+    for (let i = 0; i < 10; i++) { this.dfData.push({ x: 0, z: 0, ph: Math.random() * 100, sp: 0.7 + Math.random() * 0.6 }); const c = _tmpC.set(i % 3 ? '#2fb4d8' : '#3a6fe0'); this.dragons.geometry.attributes.color.array.set([c.r, c.g, c.b], i * 3); }
+    this.smoke = pts(40, 4, true); this.smData = [];
+    for (let i = 0; i < 40; i++) { this.smData.push({ src: 0, t: Math.random() * 4, ox: 0, oz: 0 }); const v = 0.72 + Math.random() * 0.12; this.smoke.geometry.attributes.color.array.set([v, v, v * 1.02], i * 3); }
+    this.rings = []; this.ringT = 2;
+    const rg = new THREE.RingGeometry(0.82, 1, 20); rg.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#eaf6fb', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; m.renderOrder = 2; this.scene.add(m); this.rings.push({ m, t: 9 }); }
+    this._lifePlaced = false;
+  }
+  _placeLife() {
+    const m = this.map, fl = [], sh = [];
+    for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) {
+      const i = z * m.w + x, g = m.ground[i];
+      if (m.water[i]) continue;
+      if (g === G.MEADOW || g === G.BEES || (g === G.LAWN && hash(x, z, 77, m.seed) < 0.15)) fl.push([x, z]);
+      if ((m.deco[i] & DECO.REEDS) || this.waterAt(x + 1, z) || this.waterAt(x - 1, z) || this.waterAt(x, z + 1) || this.waterAt(x, z - 1)) sh.push([x, z]);
+    }
+    for (const b of this.bfData) { const s = fl[(Math.random() * fl.length) | 0] || [m.w / 2, m.h / 2]; b.x = s[0] + Math.random(); b.z = s[1] + Math.random(); }
+    for (const b of this.dfData) { const s = sh[(Math.random() * sh.length) | 0] || [m.w / 2, m.h / 2]; b.x = s[0] + Math.random(); b.z = s[1] + Math.random(); }
+    this._flSpots = fl.length; this._shSpots = sh.length; this._lifePlaced = true;
+  }
+  _updateLife(dt, target) {
+    if (!this.map) return;
+    if (!this._lifePlaced) this._placeLife();
+    const t = this.time, SE = this.season, day = this.beeLight;
+    // Schmetterlinge: tagsüber, nicht im Winter
+    const bfOn = day && SE !== 'winter' && this._flSpots > 0; this.butterflies.visible = bfOn;
+    if (bfOn) { const p = this.butterflies.geometry.attributes.position.array;
+      for (let i = 0; i < this.bfData.length; i++) { const b = this.bfData[i], ph = b.ph + t * b.sp;
+        p[i * 3] = b.x + Math.sin(ph * 0.6) * 1.4 + Math.sin(ph * 3.1) * 0.12; p[i * 3 + 1] = this.heightAt(b.x, b.z) + 0.5 + Math.abs(Math.sin(ph * 4.3)) * 0.18 + Math.sin(ph * 0.8) * 0.2; p[i * 3 + 2] = b.z + Math.cos(ph * 0.45) * 1.4; }
+      this.butterflies.geometry.attributes.position.needsUpdate = true; }
+    // Libellen: am Ufer, Frühling/Sommer
+    const dfOn = day && (SE === 'summer' || SE === 'spring') && this._shSpots > 0; this.dragons.visible = dfOn;
+    if (dfOn) { const p = this.dragons.geometry.attributes.position.array;
+      for (let i = 0; i < this.dfData.length; i++) { const b = this.dfData[i], ph = b.ph + t * b.sp, dart = Math.floor(ph * 0.5), k = ph * 0.5 - dart, e = k < 0.15 ? k / 0.15 : 1;
+        const ax = Math.sin(dart * 2.7) * 1.6, az = Math.cos(dart * 1.9) * 1.6, bx = Math.sin((dart - 1) * 2.7) * 1.6, bz = Math.cos((dart - 1) * 1.9) * 1.6;
+        p[i * 3] = b.x + bx + (ax - bx) * e; p[i * 3 + 1] = Math.max(WATER_Y, this.heightAt(b.x, b.z)) + 0.45 + Math.sin(ph * 6) * 0.04; p[i * 3 + 2] = b.z + bz + (az - bz) * e; }
+      this.dragons.geometry.attributes.position.needsUpdate = true; }
+    // Springende Fische: Ringe auf dem Wasser
+    if (!this.frozen && this.water.visible) {
+      this.ringT -= dt;
+      if (this.ringT <= 0) { this.ringT = 2 + Math.random() * 5; const r = this.rings.find(x => x.t > 1.8);
+        if (r) for (let k = 0; k < 12; k++) { const x = target.x + (Math.random() - 0.5) * 36, z = target.z + (Math.random() - 0.5) * 36;
+          if (this.waterAt(Math.floor(x), Math.floor(z)) && (this.dist ? (this.dist[Math.floor(z) * this.map.w + Math.floor(x)] || 0) >= 2 : true)) { r.t = 0; r.m.position.set(x, WATER_Y + 0.02, z); r.m.visible = true; break; } } }
+    }
+    for (const r of this.rings) { if (r.t > 1.8) { r.m.visible = false; continue; } r.t += dt; const k = r.t / 1.8; r.m.scale.setScalar(0.15 + k * 0.9); r.m.material.opacity = (1 - k) * 0.7; r.m.visible = !this.frozen; }
+    // Rauch über dem Lagerfeuer
+    const src = this.smokeSrc || []; this.smoke.visible = src.length > 0;
+    if (src.length) { const p = this.smoke.geometry.attributes.position.array, wind = this.uWind ? this.uWind.value : 1;
+      for (let i = 0; i < this.smData.length; i++) { const d = this.smData[i]; d.t += dt * 0.55;
+        if (d.t > 4) { d.t = 0; d.src = i % src.length; d.ox = (Math.random() - 0.5) * 0.15; d.oz = (Math.random() - 0.5) * 0.15; }
+        const g = src[d.src] || src[0], y = d.t * 0.75;
+        p[i * 3] = g.position.x + d.ox + y * 0.25 * wind + Math.sin(t * 0.9 + i) * 0.08 * y; p[i * 3 + 1] = g.position.y + 0.7 + y; p[i * 3 + 2] = g.position.z + d.oz + Math.cos(t * 0.7 + i) * 0.08 * y; }
+      this.smoke.geometry.attributes.position.needsUpdate = true; }
   }
   /* ---------- Jahreszeiten ---------- */
   setSeason(se) {
@@ -1188,6 +1316,7 @@ export class World {
       p.needsUpdate = true;
     }
     this._updateSeasonFx(dt, camTarget);
+    this._updateLife(dt, camTarget);
     if (this.beeLight && this.season !== 'winter') {
       if (!this._beesPlaced) this.placeBees();
       this.bees.visible = this.beeSpots > 0;

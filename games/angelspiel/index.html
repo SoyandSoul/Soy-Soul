@@ -18,7 +18,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 a{color:inherit;text-decoration:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .fps{position:fixed;z-index:9;left:10px;bottom:calc(env(safe-area-inset-bottom) + 172px);font:600 12px/1 ui-monospace,monospace;background:rgba(0,0,0,.55);color:#9f9;padding:5px 7px;border-radius:6px;pointer-events:none}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 2px}.seg5{grid-template-columns:repeat(5,1fr)}.seg5 button{font-size:11px;padding:0 2px}.seg button{height:36px;border-radius:10px;background:var(--bg2);font-size:12.5px;font-weight:600}.seg button.on{background:var(--acc)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 2px}.seg5{grid-template-columns:repeat(5,1fr)}.seg4{grid-template-columns:repeat(4,1fr)}.seg5 button{font-size:11px;padding:0 2px}.seg button{height:36px;border-radius:10px;background:var(--bg2);font-size:12.5px;font-weight:600}.seg button.on{background:var(--acc)}
 .glass{background:var(--bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line)}
 .hidden{display:none!important}
 .top{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;display:flex;gap:8px;align-items:center}
@@ -88,6 +88,7 @@ body.in-app a.ib[href="#"],body.in-app .edlink{display:none}
 .lvl .xb{width:64px;height:6px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden}.lvl .xb i{display:block;height:100%;background:#ffd166;width:0}
 .act{position:fixed;z-index:4;right:calc(env(safe-area-inset-right) + 22px);bottom:calc(env(safe-area-inset-bottom) + 146px);height:56px;padding:0 22px;border-radius:28px;font-weight:700;font-size:15px;background:var(--acc);color:#fff;box-shadow:0 8px 24px -6px rgba(255,106,61,.6)}
 body:not(.touch) .act{bottom:64px}
+.act2{bottom:calc(env(safe-area-inset-bottom) + 214px);background:var(--bg);box-shadow:none;border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}body:not(.touch) .act2{bottom:132px}
 .big{position:fixed;z-index:4;right:calc(env(safe-area-inset-right) + 20px);bottom:calc(env(safe-area-inset-bottom) + 30px);width:112px;height:112px;border-radius:50%;font-weight:800;font-size:14px;line-height:1.15;background:var(--acc);color:#fff;border:3px solid rgba(255,255,255,.35);box-shadow:0 10px 30px -6px rgba(0,0,0,.5);touch-action:none}
 .big.alert{background:#ffd23f;color:#3a2a00;animation:pulse .35s infinite alternate}
 @keyframes pulse{to{transform:scale(1.08)}}
@@ -137,6 +138,7 @@ body:not(.touch) .meter{bottom:70px}
 body:not(.touch) .stick,body:not(.touch) .run{display:none}
 @media (max-width:520px){.ib span{display:none}}
 </style>
+<link rel="stylesheet" href="shared/theme.css">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -161,6 +163,9 @@ body:not(.touch) .stick,body:not(.touch) .run{display:none}
   <h3 style="margin-top:14px">Grafik</h3>
   <div class="seg" id="qual"><button data-q="low">Flüssig</button><button data-q="mid">Ausgewogen</button><button data-q="high">Schön</button></div>
   <p class="n" id="qualNote" style="margin:4px 0 0"></p>
+  <h3 style="margin-top:14px">Pixel-Look</h3>
+  <div class="seg seg4" id="lookSeg"><button data-g="1">Scharf</button><button data-g="2">Detailliert</button><button data-g="3">Fein</button><button data-g="5">Retro</button></div>
+  <p class="n" style="margin:4px 0 0">Wie grob die Pixel sind. „Fein“ zeigt mehr Details, „Retro“ läuft am flüssigsten.</p>
   <div class="srow"><span>FPS anzeigen<small>Bilder pro Sekunde, zum Prüfen</small></span><label class="sw"><input type="checkbox" id="sFps"><span></span></label></div>
   <h3 style="margin-top:14px">Jahreszeit</h3>
   <div class="seg seg5" id="season"><button data-s="auto">Auto</button><button data-s="spring">Frühling</button><button data-s="summer">Sommer</button><button data-s="autumn">Herbst</button><button data-s="winter">Winter</button></div>
@@ -175,7 +180,8 @@ body:not(.touch) .stick,body:not(.touch) .run{display:none}
 </div>
 <div class="prompt glass hidden" id="prompt"></div>
 <button class="act hidden" id="act"></button>
-<div class="fhud hidden" id="fhud"><button class="chip glass" id="baitChip"><i></i><span></span></button><span class="chip glass" id="rodChip"></span><button class="chip glass" id="exitFish" aria-label="Angeln beenden">✕</button></div>
+<button class="act act2 hidden" id="act2">Aussteigen</button>
+<div class="fhud hidden" id="fhud"><button class="chip glass" id="baitChip"><i></i><span></span></button><span class="chip glass" id="rodChip"></span><button class="chip glass pack" id="exitFish" aria-label="Angel einpacken"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16l-1.5 11h-13z"/><path d="M9 8V5h6v3"/></svg>Einpacken</button></div>
 <div class="meter glass hidden" id="meter"></div>
 <button class="big hidden" id="big"></button>
 <div class="toast glass hidden" id="toast"></div>
@@ -186,7 +192,7 @@ body:not(.touch) .stick,body:not(.touch) .run{display:none}
 <div class="modal hidden" id="mBait"><div class="picker glass"><h3>Köder wählen</h3><div class="eq" id="baitList"></div></div></div>
 <div class="sleep hidden" id="sleep"><div><b id="sleepT">Gute Nacht …</b><span id="sleepS"></span></div></div>
 <div class="stick" id="stick"><i></i></div>
-<button class="run glass" id="run">Rennen</button>
+<button class="run" id="run"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M6 0h2v2H6zM5 3h3v1h1v1h1v1H8V5H7v2h1v1h1v3H8V9H7V8H5v1H4v1H2V9h1V7h1V5H3v1H2V5h1V4h2z" fill="currentColor"/></svg>Rennen</button>
 <div class="keys glass" id="keys"></div>
 <script type="module" src="play.js"></script>
 </body>

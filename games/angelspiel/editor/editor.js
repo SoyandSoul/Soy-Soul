@@ -52,6 +52,14 @@ const PAINT = {
   cleardeco:{ name: 'Pflanzen weg', tool: 'water', icon: sw('#3d8db0', '<path d="M9 9l16 16M25 9 9 25" stroke="#fff" stroke-width="3" stroke-linecap="round"/>') }
 };
 const OBJ_ICON = {
+  bucket: sw('#2e3440', '<path d="M10 12h14l-2 15H12z" fill="#5f86a8"/><path d="M10 12a7 6 0 0 1 14 0" stroke="#3a3a3a" stroke-width="1.5" fill="none"/>'),
+  tackle: sw('#2e3440', '<rect x="7" y="15" width="20" height="11" rx="1" fill="#3f7a4a"/><rect x="7" y="13" width="20" height="4" fill="#2f5f38"/><path d="M13 13v-3h8v3" stroke="#2b2b2b" stroke-width="1.6" fill="none"/>'),
+  crate: sw('#2e3440', '<rect x="8" y="11" width="18" height="16" fill="#9a7448"/><path d="M8 16h18M8 21h18" stroke="#b48a58" stroke-width="2"/><path d="M9 11v16M25 11v16" stroke="#7a5634" stroke-width="2"/>'),
+  net: sw('#2e3440', '<path d="M10 29L20 12" stroke="#8a6a3a" stroke-width="2"/><circle cx="22" cy="10" r="5.5" fill="#d9d4c4" stroke="#4a4a4a" stroke-width="1.4"/>'),
+  bench: sw('#2e3440', '<rect x="6" y="15" width="22" height="4" fill="#9a7046"/><rect x="8" y="19" width="5" height="8" fill="#6a472c"/><rect x="21" y="19" width="5" height="8" fill="#6a472c"/>'),
+  barrel: sw('#2e3440', '<rect x="10" y="8" width="14" height="20" rx="3" fill="#8a5f36"/><path d="M10 13h14M10 23h14" stroke="#3d3a36" stroke-width="2"/>'),
+  sign: sw('#2e3440', '<rect x="16" y="8" width="2.5" height="21" fill="#6a4a2a"/><path d="M10 9h15l3 3-3 3H10z" fill="#b48a58"/><path d="M8 17h13v4H8z" fill="#a27a4c"/>'),
+  pot: sw('#2e3440', '<path d="M8 28l9-20 9 20" stroke="#3a3a3a" stroke-width="1.6" fill="none"/><path d="M11 17h12l-1 7H12z" fill="#4a4f55"/>'),
   oak: sw('#2e3440', '<rect x="15" y="19" width="4" height="10" fill="#5c3d26"/><circle cx="17" cy="14" r="9" fill="#5a973e"/>'),
   pine: sw('#2e3440', '<rect x="15.5" y="24" width="3" height="6" fill="#5c3d26"/><path d="M17 4l8 13H9z" fill="#3b7646"/><path d="M17 10l9 15H8z" fill="#2d5c39"/>'),
   bush: sw('#2e3440', '<circle cx="12" cy="21" r="7" fill="#4a8a3a"/><circle cx="22" cy="19" r="8" fill="#3d7633"/>'),
@@ -76,7 +84,7 @@ const OBJ_ICON = {
   woodpile: sw('#2e3440', '<circle cx="11" cy="24" r="4.5" fill="#c49a68"/><circle cx="21" cy="24" r="4.5" fill="#c49a68"/><circle cx="16" cy="16" r="4.5" fill="#c49a68"/>')
 };
 const PLANTS = ['raspberry', 'blueberry', 'lavender', 'fern', 'mushrooms', 'sunflower'];
-const TOOL_OBJS = { ground: ['oak', 'pine', 'bush', 'rock', 'stump', 'log', ...PLANTS], water: ['dock', 'boat', 'waterrock'], camp: ['tent', 'chair', 'campfire', 'lantern', 'cooler', 'rodstand', 'woodpile'] };
+const TOOL_OBJS = { ground: ['oak', 'pine', 'bush', 'rock', 'stump', 'log', ...PLANTS], water: ['dock', 'boat', 'waterrock'], camp: ['tent', 'chair', 'campfire', 'lantern', 'cooler', 'rodstand', 'woodpile', 'bucket', 'tackle', 'crate', 'net', 'bench', 'barrel', 'sign', 'pot'] };
 const TOOL_PAINT = { ground: ['meadow', 'lawn', 'bees', 'path', 'gravel', 'thicket', 'forest', 'pines'], water: ['water', 'land', 'sand', 'reeds', 'lilies', 'cleardeco'] };
 const isPaint = b => !!PAINT[b];
 const isObj = b => !!OBJECTS[b];
@@ -304,7 +312,21 @@ $('btnSave').onclick = () => {
   a.download = (map.name || 'map').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json';
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Map exportiert');
 };
-$('btnOpen').onclick = () => $('file').click();
+// Öffnen: Spiel-Maps (maps/index.json) oder eine Datei vom PC
+let gameMaps = null;
+$('btnOpen').onclick = async () => {
+  $('modalOpen').classList.remove('hidden');
+  if (!gameMaps) try { gameMaps = await (await fetch('../maps/index.json', { cache: 'no-cache' })).json(); } catch (e) { gameMaps = []; }
+  const WN = { pond: 'Teich', lake: 'See', river: 'Fluss', puddle: 'Tümpel' };
+  $('openOpts').innerHTML = gameMaps.length ? gameMaps.map(m => `<button data-gm="${m.file}"><b>${m.name}</b><span>${WN[m.waterType] || ''}${m.level ? ` · im Spiel ab Level ${m.level}` : ''}${m.desc ? ' · ' + m.desc : ''}</span></button>`).join('')
+    : '<p style="color:var(--mute)">Die Spiel-Maps konnten nicht geladen werden.</p>';
+};
+$('openOpts').onclick = async e => {
+  const b = e.target.closest('[data-gm]'); if (!b) return;
+  try { const m = decodeMap(await (await fetch('../maps/' + b.dataset.gm, { cache: 'no-cache' })).text()); pushUndo(); loadMap(m); save(); renderPanel(); $('modalOpen').classList.add('hidden'); toast('„' + m.name + '“ geladen'); }
+  catch (err) { toast('Map konnte nicht geladen werden'); }
+};
+$('openFile').onclick = () => { $('modalOpen').classList.add('hidden'); $('file').click(); };
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try { const m = decodeMap(await f.text()); pushUndo(); loadMap(m); save(); renderPanel(); toast('„' + m.name + '“ geladen'); }
