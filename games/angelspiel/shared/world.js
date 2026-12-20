@@ -26,12 +26,13 @@ export const DOCK_Y = 0.42;
 
 export const WATER_TYPES = [
   { key: 'puddle', name: 'Tümpel' }, { key: 'pond', name: 'Teich' }, { key: 'lake', name: 'See' },
-  { key: 'river', name: 'Fluss (später)' }, { key: 'sea', name: 'Meer (später)' }
+  { key: 'river', name: 'Fluss' }, { key: 'sea', name: 'Meer (später)' }
 ];
 
 export function createMap(w = 48, h = 48) {
   return {
-    format: 'angelspiel-map', version: 1, name: 'Neue Map', level: 1, waterType: 'pond',
+    format: 'angelspiel-map', version: 1, id: '', name: 'Neue Map', level: 1, waterType: 'pond',
+    flow: { x: 0, z: 0 }, // Strömung in m/s, nur bei waterType 'river'
     w, h, seed: (Math.random() * 1e9) | 0,
     ground: new Uint8Array(w * h).fill(G.LAWN), water: new Uint8Array(w * h), deco: new Uint8Array(w * h),
     objects: [], light: 'noon',
@@ -75,7 +76,8 @@ function unrle(str, len) {
 }
 export function encodeMap(m) {
   return JSON.stringify({
-    format: m.format, version: m.version, name: m.name, level: m.level, waterType: m.waterType,
+    format: m.format, version: m.version, id: m.id || '', name: m.name, level: m.level, waterType: m.waterType,
+    flow: { x: +(+(m.flow?.x) || 0).toFixed(3), z: +(+(m.flow?.z) || 0).toFixed(3) },
     w: m.w, h: m.h, seed: m.seed, light: m.light, camera: m.camera, look: m.look,
     ground: rle(m.ground), water: rle(m.water), deco: rle(m.deco),
     objects: m.objects.map(o => { const c = { ...o }; for (const k of ['x', 'z', 'r', 's']) if (typeof c[k] === 'number') c[k] = +c[k].toFixed(3); return c; })
@@ -85,7 +87,8 @@ export function decodeMap(json) {
   const d = typeof json === 'string' ? JSON.parse(json) : json;
   if (d.format !== 'angelspiel-map') throw new Error('Keine Angelspiel-Map');
   const m = createMap(d.w, d.h);
-  Object.assign(m, { name: d.name, level: d.level || 1, waterType: d.waterType || 'pond', seed: d.seed, light: d.light || 'noon' });
+  Object.assign(m, { id: typeof d.id === 'string' ? d.id : '', name: d.name, level: d.level || 1, waterType: d.waterType || 'pond', seed: d.seed, light: d.light || 'noon' });
+  m.flow = { x: +(d.flow?.x) || 0, z: +(d.flow?.z) || 0 };
   m.camera = { ...m.camera, ...(d.camera || {}) };
   m.look = normalizeLook(d.look);
   m.ground = unrle(d.ground, d.w * d.h); m.water = unrle(d.water, d.w * d.h); m.deco = unrle(d.deco, d.w * d.h);
