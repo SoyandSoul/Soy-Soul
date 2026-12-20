@@ -1,0 +1,26 @@
+[
+  {
+    "id": "waldteich",
+    "name": "Waldteich",
+    "file": "waldteich.json",
+    "level": 1,
+    "waterType": "pond",
+    "desc": "Stiller Teich mitten im Wald. Schilf, Seerosen, ein kleiner Steg und das erste Lagerfeuer."
+  },
+  {
+    "id": "see",
+    "name": "Kleiner See",
+    "file": "see.json",
+    "level": 3,
+    "waterType": "lake",
+    "desc": "Ein See mit tiefer Mitte, breitem Schilfgürtel, Seerosenbucht und einer kleinen Insel. Zwei Stege, Strand und Ruderboot."
+  },
+  {
+    "id": "fluss",
+    "name": "Fluss",
+    "file": "fluss.json",
+    "level": 6,
+    "waterType": "river",
+    "desc": "Ein Fluss schlängelt sich durch Wiesen und Wald. Strömung, Kiesbänke in den Kurven, Steine im Wasser und eine Holzbrücke zum anderen Ufer."
+  }
+]

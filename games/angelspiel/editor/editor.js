@@ -111,8 +111,9 @@ function renderPanel() {
       <h3>Magischer Pinsel</h3><div class="grid">${TOOL_PAINT.water.map(k => tile(k, PAINT[k].name, PAINT[k].icon, b === k)).join('')}</div>${brushRows()}
       <h3>Objekte</h3><div class="grid">${TOOL_OBJS.water.map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>
       <div class="row ${b === 'dock' ? '' : 'hidden'}" id="dockRow"><label for="dlen">Steglänge</label><input type="range" id="dlen" min="2" max="12" step="1" value="${S.dockLen}"><output id="dlenO">${S.dockLen} m</output></div>
-      <h3>Gewässertyp</h3><div class="row"><select class="sel" id="wtype">${WATER_TYPES.map(w => `<option value="${w.key}" ${map.waterType === w.key ? 'selected' : ''} ${w.key === 'river' || w.key === 'sea' ? 'disabled' : ''}>${w.name}</option>`).join('')}</select></div>
-      <p class="note">Der Typ bestimmt später, welche Fische hier beißen. Fluss und Meer kommen in einer späteren Version.</p>`;
+      <h3>Gewässertyp</h3><div class="row"><select class="sel" id="wtype">${WATER_TYPES.map(w => `<option value="${w.key}" ${map.waterType === w.key ? 'selected' : ''} ${w.key === 'sea' ? 'disabled' : ''}>${w.name}</option>`).join('')}</select></div>
+      ${map.waterType === 'river' ? flowRows() : ''}
+      <p class="note">Der Typ bestimmt, welche Fische hier beißen.${map.waterType === 'river' ? ' Beim Fluss legst du zusätzlich fest, wohin und wie schnell das Wasser fließt.' : ''} Das Meer kommt in einer späteren Version.</p>`;
   } else if (t === 'camp') {
     const hasTent = map.objects.some(o => o.t === 'tent');
     h = `<h2>Camp</h2><p class="lead">Das Zelt ist dein Home Point. Dort startet der Spieler und öffnet Inventar, Kühlbox und Upgrades.</p>
@@ -164,6 +165,27 @@ function renderPanel() {
   updateHints(); updateGhost();
 }
 
+/* Strömung (nur Fluss): Richtung 0° = Norden (nach hinten), 90° = Osten, gespeichert als map.flow { x, z } in m/s */
+const COMPASS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+const compass = d => COMPASS[Math.round(d / 45) % 8];
+const fmtSpeed = v => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m/s';
+function flowState() {
+  const f = map.flow || { x: 0, z: 0 }, v = Math.hypot(f.x, f.z);
+  if (v > 1e-4) S.flowDir = Math.round(((Math.atan2(f.x, -f.z) * 180 / Math.PI) + 360) % 360) % 360;
+  return { dir: S.flowDir ?? 90, speed: Math.round(v * 20) / 20 };
+}
+function setFlow(dir, speed) {
+  S.flowDir = dir; const a = dir * Math.PI / 180;
+  map.flow = { x: +(Math.sin(a) * speed).toFixed(3), z: +(-Math.cos(a) * speed).toFixed(3) };
+}
+const flowArrow = d => `<svg viewBox="0 0 24 24" width="16" height="16" style="transform:rotate(${d}deg)" aria-hidden="true"><path d="M12 3l6 8h-4v10h-4V11H6z" fill="currentColor"/></svg>`;
+function flowRows() {
+  const f = flowState();
+  return `<h3 style="display:flex;align-items:center;gap:6px">Strömung <span id="fdirA" style="color:var(--acc2);display:flex" title="Fließrichtung (oben = Norden)">${flowArrow(f.dir)}</span></h3>
+    <div class="row"><label for="fdir">Richtung</label><input type="range" id="fdir" min="0" max="359" step="1" value="${f.dir}"><output id="fdirO" style="width:62px;white-space:nowrap">${f.dir}° ${compass(f.dir)}</output></div>
+    <div class="row"><label for="fspd">Tempo</label><input type="range" id="fspd" min="0" max="1.5" step="0.05" value="${f.speed}"><output id="fspdO" style="width:62px;white-space:nowrap">${fmtSpeed(f.speed)}</output></div>`;
+}
+
 panel.addEventListener('click', e => {
   const sc = e.target.closest('[data-scatter]');
   if (sc) { S.scatter = sc.dataset.scatter === '1'; renderPanel(); return; }
@@ -189,7 +211,15 @@ panel.addEventListener('input', e => {
   if (id === 'soft') S.soft = e.target.checked;
   if (id === 'sdens') { S.scatterDens = v / 100; $('sdensO').textContent = v + ' %'; }
   if (id === 'dlen') { S.dockLen = v; $('dlenO').textContent = v + ' m'; updateGhost(); }
-  if (id === 'wtype') { map.waterType = e.target.value; changed(); }
+  if (id === 'wtype') {
+    map.waterType = e.target.value;
+    if (map.waterType === 'river' && !(Math.hypot(map.flow?.x || 0, map.flow?.z || 0) > 1e-4)) setFlow(flowState().dir, 0.6); // Startwert: 0,6 m/s
+    changed(); renderPanel();
+  }
+  if (id === 'fdir' || id === 'fspd') {
+    const dir = +$('fdir').value, sp = +$('fspd').value; setFlow(dir, sp);
+    $('fdirO').textContent = dir + '° ' + compass(dir); $('fdirA').innerHTML = flowArrow(dir); $('fspdO').textContent = fmtSpeed(sp); changedSoft();
+  }
   const cam = { cyaw: 'yaw', cpitch: 'pitch', cdist: 'dist', cfov: 'fov' }[id];
   if (cam) { map.camera[cam] = v; $(id + 'O').textContent = v + (cam === 'dist' ? ' m' : '°'); changedSoft(); }
   if (id === 'lgrade') { setLook(lookFromGrade(v, look.deco, look.tile)); syncLookPanel(); }
