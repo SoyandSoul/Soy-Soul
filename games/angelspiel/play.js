@@ -43,14 +43,14 @@ try { savedMapId = JSON.parse(localStorage.getItem(SAVE_STORE) || '{}').mapId ||
 let map = await loadMapData(savedMapId);
 /* Grafikstufen: Flüssig / Ausgewogen / Schön */
 const QUALITY = {
-  low:  { name: 'Flüssig',    shadowEvery: 2, shadow: 1024, shadowR: 13, deco: 0.5, tileCap: 2, far: 90,  hdr: false, fish: 9, note: 'Weniger Gras, einfachere Flächen, kurze Sichtweite.' },
-  mid:  { name: 'Ausgewogen', shadow: 1024, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, fish: 14, note: 'Guter Kompromiss fürs Handy.' },
-  high: { name: 'Schön',      shadow: 2048, shadowR: 30, deco: 1,   tileCap: 9, far: 300, hdr: true, fish: 18,  note: 'Volle Details, für PC und schnelle Handys.' }
+  low:  { name: 'Flüssig',    shadowEvery: 2, shadow: 1024, shadowR: 13, deco: 0.5, tileCap: 2, far: 90,  hdr: false, fish: 9, model: 0.6, px: 1.5, lod: 1.4, tiny: 16, note: 'Weniger Gras, einfachere Flächen, kurze Sichtweite.' },
+  mid:  { name: 'Ausgewogen', shadow: 1024, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, fish: 14, model: 0.75, px: 1, lod: 1, shadowEvery: 2, tiny: 26, note: 'Guter Kompromiss fürs Handy.' },
+  high: { name: 'Schön',      shadow: 2048, shadowR: 30, deco: 1,   tileCap: 9, far: 300, hdr: true, fish: 18, model: 1, px: 1, lod: 0, tiny: 60,  note: 'Volle Details, für PC und schnelle Handys.' }
 };
 let qualKey = touch ? 'mid' : 'high', stylePick = 'auto';
 try { const s = JSON.parse(localStorage.getItem('angelspiel.settings') || '{}'); if (QUALITY[s.quality]) qualKey = s.quality; if (STYLE_BY_KEY[s.style]) stylePick = s.style; } catch (e) { }
 const curStyle = () => STYLE_BY_KEY[stylePick] ? STYLE_BY_KEY[stylePick].style : design.style;
-function qualitySetup(Q) { world.tileCap = Q.tileCap; world.decoDensity = curStyle().deco * Q.deco; world.setShadowSize(Q.shadow); camera.far = Q.far; camera.updateProjectionMatrix(); }
+function qualitySetup(Q) { pix.pxScale = Q.px; world.setModelQuality(Q.model); world.lodBias = Q.lod; world.tinyFar = Q.tiny; world.castFar = Q.shadowR * 1.1 + 4; world.tileCap = Q.tileCap; world.decoDensity = curStyle().deco * Q.deco; world.setShadowSize(Q.shadow); camera.far = Q.far; camera.updateProjectionMatrix(); }
 world.tile = curStyle().tile; qualitySetup(QUALITY[qualKey]);
 world.setMap(map); world.setShadowFocus(new THREE.Vector3(), QUALITY[qualKey].shadowR); 
 function useStyle() {
@@ -85,7 +85,7 @@ function syncQual() {
   $('qualNote').textContent = QUALITY[qualKey].note; $('sFps').checked = !!settings.fps; $('fps').classList.toggle('hidden', !settings.fps);
 }
 function applyQuality(k) {
-  qualKey = k; settings.quality = k; storeSettings(); const Q = QUALITY[k];
+  qualKey = k; settings.quality = k; storeSettings(); const Q = QUALITY[k]; pix.pxScale = Q.px; world.lodBias = Q.lod; world.tinyFar = Q.tiny; world.castFar = Q.shadowR * 1.1 + 4; world.setModelQuality(Q.model);
   pix.setHDR(Q.hdr); world.setShadowSize(Q.shadow); world.setShadowFocus(new THREE.Vector3(), Q.shadowR); camera.far = Q.far; camera.updateProjectionMatrix();
   const tileChanged = world.tileCap !== Q.tileCap; world.tileCap = Q.tileCap; if (tileChanged) world.rebuildTerrain();
   fishing.school.count = Q.fish; useStyle(); syncQual();
@@ -437,7 +437,7 @@ const foc = new THREE.Vector3();
 updateControls();
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; renderer.info.reset();
+  autoPixels((now - last) / 1000); const dt = Math.min(0.05, (now - last) / 1000); last = now; renderer.info.reset();
   const se = QUALITY[qualKey].shadowEvery || 1; renderer.shadowMap.autoUpdate = se === 1; if (se > 1 && (frameNo++ % se === 0)) renderer.shadowMap.needsUpdate = true;
   let ix = joy.x, iz = joy.z; if (modalOpen()) ix = iz = 0;
   if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1; if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
@@ -467,6 +467,16 @@ function loop(now) {
   pix.focusD = camera.position.distanceTo(foc); world.update(dt, player.camT, camera);
   pix.render(scene, camera);
   if (settings.fps) { fpsN++; fpsT += dt; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' Draws · ' + Math.round(renderer.info.render.triangles / 1000) + 'k Dreiecke'; fpsN = 0; fpsT = 0; } }
+}
+/* Ruckelt es auf dem Handy länger, werden die Bildpixel stufenweise etwas größer (bei Stufenwechsel wieder zurückgesetzt) */
+let autoStep = 0, autoN = 0, autoT = 0, autoKey = '';
+function autoPixels(raw) {
+  if (!touch || document.hidden || raw > 0.4) { autoN = autoT = 0; return; }
+  if (autoKey !== qualKey) { autoKey = qualKey; autoStep = 0; autoN = 0; autoT = -4; } // Ladezeit nicht mitzählen
+  autoT += raw; if (autoT > 0) autoN++;
+  if (autoT < 5) return;
+  const fps = autoN / autoT; autoN = autoT = 0;
+  if (fps < 34 && autoStep < 2) { autoStep++; pix.pxScale = QUALITY[qualKey].px * [1, 1.28, 1.6][autoStep]; world.lodBias = QUALITY[qualKey].lod + autoStep * 0.35; pix.setSize(pix.w, pix.h); autoT = -1; }
 }
 requestAnimationFrame(loop);
 window.__play = { world, player, get map() { return map; }, camera, fishing, save, audio, renderer, applyQuality, clock, travelTo, openTent, goSleep, cam, pix, design, openChar, showCatch: (c, p) => { catchInfo = landFish(c, p); showCatch(catchInfo); } };

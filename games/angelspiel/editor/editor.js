@@ -8,9 +8,9 @@ import { STYLES, STYLE_BY_KEY, PALETTE_NAMES, normalizeStyle, applyStyle } from 
 import { charPanelHTML, bindCharPanel, normalizeChar } from '../shared/character.js';
 import { loadDesign, saveDesign, designFile, parseDesign, KEYS } from '../shared/config.js';
 
-const VERSION = 'v0.5';
+const VERSION = 'v0.6';
 const STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', CUR = 'angelspiel.editor.current', OWN = 'angelspiel.styles.own';
-const TILE_NAMES = ['', '1 m', '50 cm', '33 cm', '25 cm', '20 cm'];
+const TILE_NAMES = ['', 'grob', 'mittel', 'fein', 'feiner', 'feinst'];
 const $ = id => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -159,12 +159,12 @@ function renderPanel() {
       <div class="btns" style="margin-bottom:10px"><button class="btn ${S.preview === 'walk' ? 'on' : ''}" data-act="${S.preview ? 'pvOff' : 'pvWalk'}">${S.preview ? 'Zur Übersicht' : 'Im Spielblick ansehen'}</button></div>
       <div class="stcs">${STYLES.map(s => card(`data-style="${s.key}"`, s.name, s.like, s.sw, L.key === s.key)).join('')}${ownStyles.map((o, i) => card(`data-own="${i}"`, o.name, 'gespeichert', [o.style.light, o.style.shade], L.key === 'own' + i, `<span class="x" data-delown="${i}" title="Löschen">✕</span>`)).join('')}</div>
       <div class="btns" style="margin-top:8px"><button class="btn" data-act="saveOwn">Als eigenen Stil merken</button></div>
-      <h3>Pixel</h3>${R('pixel', 'Pixelgröße', 1, 8, 1)}${R('colors', 'Farbstufen', 0, 64, 2)}${R('bands', 'Lichtstufen', 2, 16, 1)}${R('outline', 'Konturen', 0, 1, 0.05)}${R('dither', 'Pixelraster', 0, 1, 0.05)}
+      <h3>Pixel</h3>${R('pixel', 'Pixelgröße', 1, 8, 0.25)}${R('colors', 'Farbstufen', 0, 64, 2)}${R('bands', 'Lichtstufen', 2, 16, 1)}${R('outline', 'Konturen', 0, 1, 0.05)}${R('dither', 'Pixelraster', 0, 1, 0.05)}
       <div class="row"><label for="s_palette">Farbpalette</label><select class="sel" id="s_palette" data-sk="palette">${Object.entries(PALETTE_NAMES).map(([k, n]) => `<option value="${k}" ${L.palette === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <h3>Farbe</h3>${R('sat', 'Sättigung', 0, 2, 0.02)}${R('contrast', 'Kontrast', 0.5, 1.6, 0.02)}${R('bright', 'Helligkeit', 0.6, 1.4, 0.02)}${R('warm', 'Wärme', -0.5, 0.5, 0.02)}${R('tint', 'Farbstimmung', 0, 1, 0.02)}
       <div class="row"><label for="s_shade">Schatten</label><input type="color" id="s_shade" data-sk="shade" value="${L.shade}"><label for="s_light" style="width:auto">Lichter</label><input type="color" id="s_light" data-sk="light" value="${L.light}"></div>
       <h3>Atmosphäre</h3>${R('bloom', 'Leuchten', 0, 1, 0.05)}${R('blur', 'Tiefenunschärfe', 0, 1, 0.05)}${R('vignette', 'Dunkle Ränder', 0, 1, 0.05)}${R('fog', 'Nebel', 0, 3, 0.1)}${R('paint', 'Pinselstrich', 0, 1, 0.05)}
-      <h3>Boden & Pflanzen</h3>${R('detail', 'Bodendetails', 0, 1.5, 0.05)}${R('tile', 'Kachelgröße', 1, 5, 1)}${R('deco', 'Gras & Blumen', 0.3, 1.5, 0.1)}
+      <h3>Boden & Pflanzen</h3>${R('detail', 'Bodendetails', 0, 1.5, 0.05)}${R('tile', 'Bodenpixel', 1, 5, 1)}${R('deco', 'Gras & Blumen', 0.3, 1.5, 0.1)}
       <div class="chk"><span>Weiche Texturen<br><small style="color:var(--mute)">gemalt statt gepixelt</small></span><label class="sw"><input type="checkbox" id="s_soft" ${L.soft ? 'checked' : ''}><span></span></label></div>
       <h3>Gestaltung sichern</h3><p class="note" style="margin:0 0 8px">Stil, Figur und Kamera werden automatisch gespeichert und gelten sofort im Browser-Spiel. Für die Android-App exportierst du sie als Datei.</p>
       <div class="btns"><button class="btn" data-act="dExport">Exportieren</button><button class="btn" data-act="dImport">Importieren</button><button class="btn" data-act="dReset">Zurücksetzen</button></div>`;
@@ -273,7 +273,7 @@ function changed() { save(); }
 function changedSoft() { save(); }
 
 /* ---------- Stil, Figur, Kamera ---------- */
-const styleOut = (k, v) => k === 'pixel' || k === 'bands' ? (k === 'bands' && v >= 16 ? 'weich' : v) : k === 'colors' ? (+v ? v : 'alle') : k === 'tile' ? TILE_NAMES[v] : Math.round(v * 100) + ' %';
+const styleOut = (k, v) => k === 'pixel' || k === 'bands' ? (k === 'bands' && v >= 16 ? 'weich' : (+v).toLocaleString('de-DE')) : k === 'colors' ? (+v ? v : 'alle') : k === 'tile' ? TILE_NAMES[v] : Math.round(v * 100) + ' %';
 function useStyle() { applyStyle(style, pix, world); if (map) { world.setTile(style.tile); world.setDecoDensity(style.deco); } else { world.tile = style.tile; world.decoDensity = style.deco; } resize(); }
 let styleT;
 function setStyle(s) { style = design.style = normalizeStyle(s); useStyle(); clearTimeout(styleT); styleT = setTimeout(() => saveDesign('style', style), 250); }
