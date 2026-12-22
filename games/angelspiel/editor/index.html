@@ -131,6 +131,8 @@ body.testing .ed{display:none!important}
 .camwrap{position:absolute;top:64px;right:12px;width:310px;max-height:calc(100% - 130px);overflow:auto;border-radius:16px;padding:12px;pointer-events:auto}
 .cph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.cph b{font-family:var(--display);font-size:15px}
 .cpn{font-size:11.5px;color:var(--mute);margin:6px 0 0}
+.cp-zoom{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 6px}.cp-zoom button{height:34px;border-radius:10px;background:var(--bg2);font-weight:600;font-size:12.5px}.cp-zoom button:hover{background:var(--acc);color:#fff}
+.looks{display:grid;grid-template-columns:1fr 1fr;gap:6px}.looks button{text-align:left;padding:9px 10px;border-radius:11px;background:var(--bg2);border:2px solid transparent;line-height:1.3}.looks button:hover{background:var(--bg3)}.looks button[aria-pressed=true]{border-color:var(--acc);background:rgba(255,106,61,.14)}.looks b{display:block;font-size:13px}.looks small{color:var(--mute);font-size:11px}
 .cp-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
 .cp-chips button{height:28px;padding:0 10px;border-radius:99px;background:var(--bg2);font-size:12px;font-weight:600}
 .cp-chips button:hover{background:var(--acc);color:#fff}
@@ -198,7 +200,7 @@ body.testing .ed{display:none!important}
   <div class="tbar"><div class="tag glass">Testlauf<small id="testInfo"></small></div><button class="bb prim exit" id="btnExit"><span>Testlauf beenden</span> <kbd>Esc</kbd></button></div>
   <div class="prompt glass hidden" id="prompt"></div>
   <div class="camwrap glass"><div class="cph"><b>Kamera live</b><button class="btn" id="camReset">Zurücksetzen</button></div><div id="camPanel"></div><p class="cpn">Wird automatisch als Spielkamera gespeichert.</p></div>
-  <div class="keys glass"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen · <kbd>Shift</kbd> rennen · <kbd>Q</kbd>/<kbd>E</kbd> oder Maus ziehen: umsehen · <kbd>Esc</kbd> zurück</div>
+  <div class="keys glass"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen · <kbd>Shift</kbd> rennen · <kbd>Q</kbd>/<kbd>E</kbd> oder Maus ziehen: umsehen · <kbd>Mausrad</kbd> Zoom · <kbd>Esc</kbd> zurück</div>
 </div>
 
 <div class="modal hidden" id="modalNew"><div class="dlg glass">

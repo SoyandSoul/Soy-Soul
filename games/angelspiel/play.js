@@ -1,8 +1,8 @@
 // Angelspiel – Spielseite: Laufen, Angeln, Kühlbox, Fischbuch, Ausrüstung
 import * as THREE from 'three';
 import { World, PixelPass, createStarterMap, decodeMap } from './shared/world.js';
-import { Player } from './shared/player.js';
-import { STYLES, STYLE_BY_KEY, applyStyle } from './shared/style.js';
+import { Player, normalizeAdj, ADJ_LIMIT } from './shared/player.js';
+import { STYLES, STYLE_BY_KEY, applyStyle, presetStyle, withLook } from './shared/style.js';
 import { loadDesign, saveDesign } from './shared/config.js';
 import { bindCharPanel } from './shared/character.js';
 import { styleOf, STYLES as FIGHT_STYLES } from './shared/fight.js';
@@ -47,11 +47,11 @@ const QUALITY = {
   mid:  { name: 'Ausgewogen', shadow: 1024, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, fish: 14, model: 0.75, px: 1, lod: 1, shadowEvery: 2, tiny: 26, note: 'Guter Kompromiss fürs Handy.' },
   high: { name: 'Schön',      shadow: 2048, shadowR: 30, deco: 1,   tileCap: 9, far: 300, hdr: true, fish: 18, model: 1, px: 1, lod: 0, tiny: 60,  note: 'Volle Details, für PC und schnelle Handys.' }
 };
-let qualKey = touch ? 'mid' : 'high', stylePick = 'auto';
-try { const s = JSON.parse(localStorage.getItem('angelspiel.settings') || '{}'); if (QUALITY[s.quality]) qualKey = s.quality; if (STYLE_BY_KEY[s.style]) stylePick = s.style; } catch (e) { }
-const curStyle = () => STYLE_BY_KEY[stylePick] ? STYLE_BY_KEY[stylePick].style : design.style;
+let qualKey = touch ? 'mid' : 'high', stylePick = 'auto', lookPick = 'auto';
+try { const s = JSON.parse(localStorage.getItem('angelspiel.settings') || '{}'); if (QUALITY[s.quality]) qualKey = s.quality; if (STYLE_BY_KEY[s.style]) stylePick = s.style; if (s.look === 'fein' || s.look === 'klassisch') lookPick = s.look; } catch (e) { }
+const curStyle = () => { const look = lookPick === 'auto' ? design.style.look : lookPick; return STYLE_BY_KEY[stylePick] ? presetStyle(stylePick, look) : withLook(design.style, look); };
 function qualitySetup(Q) { pix.pxScale = Q.px; world.setModelQuality(Q.model); world.lodBias = Q.lod; world.tinyFar = Q.tiny; world.castFar = Q.shadowR * 1.1 + 4; world.tileCap = Q.tileCap; world.decoDensity = curStyle().deco * Q.deco; world.setShadowSize(Q.shadow); camera.far = Q.far; camera.updateProjectionMatrix(); }
-world.tile = curStyle().tile; qualitySetup(QUALITY[qualKey]);
+world.setLook(curStyle().look); world.tile = curStyle().tile; qualitySetup(QUALITY[qualKey]);
 world.setMap(map); world.setShadowFocus(new THREE.Vector3(), QUALITY[qualKey].shadowR); 
 function useStyle() {
   const st = curStyle(); applyStyle(st, pix, world, qualKey === 'low'); pix.setSize(innerWidth, innerHeight);
@@ -63,7 +63,7 @@ const setFlow = () => { const f = map.flow || { x: 0, z: 0 }; if (world.setWater
 setFlow();
 
 /* ---------------- Klang & Einstellungen ---------------- */
-let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, seasonMode: 'auto', style: 'auto' };
+let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, seasonMode: 'auto', style: 'auto', look: 'auto', view: null };
 try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
 const cam = design.cam;
 if (world.setWaterStyle) world.setWaterStyle(settings.water || 0);
@@ -81,18 +81,22 @@ function syncQual() {
   document.querySelectorAll('#qual [data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === qualKey));
   document.querySelectorAll('#wstyle [data-w]').forEach(b => b.classList.toggle('on', +b.dataset.w === (settings.water || 0)));
   document.querySelectorAll('#styleSeg [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === stylePick));
+  document.querySelectorAll('#lookSeg [data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === lookPick));
   document.querySelectorAll('#season [data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === (settings.seasonMode || 'auto')));
   $('qualNote').textContent = QUALITY[qualKey].note; $('sFps').checked = !!settings.fps; $('fps').classList.toggle('hidden', !settings.fps);
 }
+// Nach einem Neuaufbau der Objekte das Boot unter der Figur wiederfinden
+function refreshBoat() { if (player.boat) { const g = world.propGroup.children.find(q => q.userData.prop === player.boat.o); if (g) player.boat.g = g; } }
 function applyQuality(k) {
   qualKey = k; settings.quality = k; storeSettings(); const Q = QUALITY[k]; pix.pxScale = Q.px; world.lodBias = Q.lod; world.tinyFar = Q.tiny; world.castFar = Q.shadowR * 1.1 + 4; world.setModelQuality(Q.model);
   pix.setHDR(Q.hdr); world.setShadowSize(Q.shadow); world.setShadowFocus(new THREE.Vector3(), Q.shadowR); camera.far = Q.far; camera.updateProjectionMatrix();
   const tileChanged = world.tileCap !== Q.tileCap; world.tileCap = Q.tileCap; if (tileChanged) world.rebuildTerrain();
-  fishing.school.count = Q.fish; useStyle(); syncQual();
+  fishing.school.count = Q.fish; useStyle(); refreshBoat(); syncQual();
 }
 $('qual').onclick = e => { const b = e.target.closest('[data-q]'); if (b) applyQuality(b.dataset.q); };
 $('styleSeg').innerHTML = '<button data-st="auto"><i style="background:linear-gradient(135deg,#6aa84a,#e8743b)"></i>Standard</button>' + STYLES.filter(s => s.key !== 'camp').map(s => `<button data-st="${s.key}"><i style="background:linear-gradient(135deg,${s.sw.join(',')})"></i>${s.name}</button>`).join('');
 $('styleSeg').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; stylePick = settings.style = b.dataset.st; storeSettings(); useStyle(); syncQual(); };
+$('lookSeg').onclick = e => { const b = e.target.closest('[data-look]'); if (!b) return; lookPick = settings.look = b.dataset.look; storeSettings(); useStyle(); refreshBoat(); syncQual(); };
 $('season').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; settings.seasonMode = b.dataset.s; storeSettings(); syncQual(); };
 $('wstyle').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; settings.water = +b.dataset.w; if (world.setWaterStyle) world.setWaterStyle(settings.water); storeSettings(); syncQual(); };
 syncSettings(); syncQual();
@@ -373,11 +377,13 @@ addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false;
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; fishing.release(); });
 
 /* ---------------- Steuerung auf der Spielfläche ----------------
-   Linke Hälfte: Joystick, erscheint unter dem Daumen (ganz außen = rennen). Rechte Hälfte: umsehen.
+   Linke Hälfte: Joystick, erscheint unter dem Daumen (ganz außen = rennen). Rechte Hälfte: umsehen (seitlich und hoch/runter).
+   Zwei Finger: zoomen. Mausrad: zoomen.
    Beim Anhieb und im Drill zählt der ganze Bildschirm als Knopf. */
 const stick = $('stick'), knob = stick.querySelector('i'), joy = { id: null, x: 0, z: 0, cx: 0, cy: 0 }, looks = new Map(), presses = new Set();
 const joyR = 52;
 function joyMove(e) {
+  joy.lx = e.clientX; joy.ly = e.clientY;
   let dx = e.clientX - joy.cx, dy = e.clientY - joy.cy; const l = Math.hypot(dx, dy);
   if (l > joyR * 1.35) { const k = (l - joyR * 1.35) / l; joy.cx += dx * k; joy.cy += dy * k; stick.style.left = joy.cx + 'px'; stick.style.top = joy.cy + 'px'; dx = e.clientX - joy.cx; dy = e.clientY - joy.cy; } // Mitte wandert mit
   const n = Math.hypot(dx, dy), c = Math.min(1, joyR / (n || 1)), m = Math.min(1, n / joyR), dead = 0.12, g = m < dead ? 0 : (m - dead) / (1 - dead);
@@ -389,18 +395,39 @@ canvas.addEventListener('pointerdown', e => {
   if (!$('pSet').classList.contains('hidden')) { $('pSet').classList.add('hidden'); $('bSet').classList.remove('on'); }
   const st = fishing.state, mouse = e.pointerType === 'mouse';
   if (st === 'bite' || st === 'fight' || (mouse && e.button === 0 && (st === 'ready' || st === 'wait'))) { presses.add(e.pointerId); fishing.press(); return; }
-  if (!mouse && joy.id === null && e.clientX < innerWidth * 0.5 && (st === 'off' || st === 'ready') && player.mode !== 'free') {
-    joy.id = e.pointerId; joy.cx = e.clientX; joy.cy = e.clientY; stick.style.left = joy.cx + 'px'; stick.style.top = joy.cy + 'px'; stick.classList.add('live'); joyMove(e); return;
+  const now = e.timeStamp, near = (x, y, k = 0.62) => Math.hypot(e.clientX - x, e.clientY - y) < Math.min(innerWidth, innerHeight) * k;
+  if (!mouse) { // Zwei Finger fast gleichzeitig und dicht beieinander sind eine Zoom-Geste, auch wenn einer links aufsetzt
+    if (joy.id !== null && near(joy.lx, joy.ly) && ((now - joy.t0 < 350 && joy.m < 0.45) || (now - joy.t0 < 900 && joy.m < 0.12 && near(joy.lx, joy.ly, 0.4)))) { const id = joy.id, x = joy.lx, y = joy.ly; joyEnd(); looks.set(id, { x, y, t: now }); looks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now }); return; }
+    const o = looks.size === 1 && [...looks.values()][0];
+    if (joy.id === null && e.clientX < innerWidth * 0.5 && (st === 'off' || st === 'ready') && player.mode !== 'free' && !(looks.size > 1) && !(o && now - o.t < 350 && near(o.x, o.y))) {
+      joy.id = e.pointerId; joy.t0 = now; joy.cx = e.clientX; joy.cy = e.clientY; stick.style.left = joy.cx + 'px'; stick.style.top = joy.cy + 'px'; stick.classList.add('live'); joyMove(e); return;
+    }
   }
-  looks.set(e.pointerId, e.clientX);
+  looks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now });
 });
+let viewT;
+function saveView() { clearTimeout(viewT); viewT = setTimeout(() => { settings.view = player.adj; storeSettings(); syncView(); }, 400); }
 canvas.addEventListener('pointermove', e => {
   if (e.pointerId === joy.id) { joyMove(e); return; }
-  if (!looks.has(e.pointerId)) return; const dx = e.clientX - looks.get(e.pointerId); looks.set(e.pointerId, e.clientX);
-  if (player.mode === 'free') player.freeYaw = (player.freeYaw || 0) - dx * 0.6; else if (fishing.state === 'off') player.look -= dx * 0.32;
+  const l = looks.get(e.pointerId); if (!l) return; const dx = e.clientX - l.x, dy = e.clientY - l.y;
+  if (looks.size > 1) { // Zoomen mit zwei Fingern
+    const o = [...looks].find(([id]) => id !== e.pointerId)[1], a = Math.hypot(l.x - o.x, l.y - o.y), b = Math.hypot(e.clientX - o.x, e.clientY - o.y); l.x = e.clientX; l.y = e.clientY;
+    if (a > 12 && b > 12) { player.zoomBy(a / b); saveView(); } return;
+  }
+  l.x = e.clientX; l.y = e.clientY;
+  if (player.mode === 'free') player.freeYaw = (player.freeYaw || 0) - dx * 0.6; else { player.orbit(-dx * 0.32, dy * 0.2); if (dy) saveView(); }
 });
+canvas.addEventListener('wheel', e => { e.preventDefault(); player.zoomBy(Math.exp(Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.0011)); saveView(); }, { passive: false });
 const ptrEnd = e => { if (e.pointerId === joy.id) joyEnd(); looks.delete(e.pointerId); if (presses.delete(e.pointerId)) fishing.release(); };
 canvas.addEventListener('pointerup', ptrEnd); canvas.addEventListener('pointercancel', ptrEnd);
+/* Dasselbe als Regler in den Einstellungen */
+player.adj = normalizeAdj(settings.view);
+function syncView() { const A = player.adj.walk; $('vZoom').value = Math.round(Math.log2(A.zoom) * 100); $('vZoomO').textContent = Math.round(A.zoom * 100) + ' %'; $('vTilt').value = Math.round(A.pitch); $('vTiltO').textContent = (A.pitch > 0.5 ? '+' : '') + Math.round(A.pitch) + '°'; }
+$('vZoom').min = Math.ceil(Math.log2(ADJ_LIMIT.zoom[0]) * 100); $('vZoom').max = Math.floor(Math.log2(ADJ_LIMIT.zoom[1]) * 100);
+$('vZoom').oninput = e => { player.adj.walk.zoom = player.adj.fish.zoom = 2 ** (e.target.value / 100); syncView(); saveView(); };
+$('vTilt').oninput = e => { player.adj.walk.pitch = +e.target.value; syncView(); saveView(); };
+$('vReset').onclick = () => { player.adj = normalizeAdj(null); syncView(); saveView(); };
+syncView();
 addEventListener('blur', joyEnd);
 
 /* ---------------- Anzeige für Wurf und Drill ---------------- */
@@ -471,7 +498,7 @@ function loop(now) {
 /* Ruckelt es auf dem Handy länger, werden die Bildpixel stufenweise etwas größer (bei Stufenwechsel wieder zurückgesetzt) */
 let autoStep = 0, autoN = 0, autoT = 0, autoKey = '';
 function autoPixels(raw) {
-  if (!touch || document.hidden || raw > 0.4) { autoN = autoT = 0; return; }
+  if (!touch || pix.classic || document.hidden || raw > 0.4) { autoN = autoT = 0; return; }
   if (autoKey !== qualKey) { autoKey = qualKey; autoStep = 0; autoN = 0; autoT = -4; } // Ladezeit nicht mitzählen
   autoT += raw; if (autoT > 0) autoN++;
   if (autoT < 5) return;

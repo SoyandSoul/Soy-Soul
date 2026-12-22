@@ -8,15 +8,20 @@ export { makeAngler };
 /* Eine feste Third-Person-Kamera mit einstellbarer Trägheit (Regler im Editor) */
 export const CAM_DEFAULT = { dist: 5.8, pitch: 17, fov: 52, height: 1.3, side: 0.35, lag: 0.45, turn: 0.55, lead: 0.4, fishDist: 6.4, fishPitch: 31, fishAngle: 20 };
 export const CAM_FIELDS = {
-  dist: ['Abstand', 3, 14, 0.1, ' m'], pitch: ['Neigung', 4, 70, 1, '°'], fov: ['Sichtfeld', 25, 80, 1, '°'], height: ['Blickhöhe', 0.3, 2.5, 0.05, ' m'], side: ['Seitlich versetzt', -1.5, 1.5, 0.05, ' m'],
+  dist: ['Beim Laufen', 2, 20, 0.1, ' m'], pitch: ['Neigung', 4, 70, 1, '°'], fov: ['Sichtfeld', 25, 80, 1, '°'], height: ['Blickhöhe', 0.3, 2.5, 0.05, ' m'], side: ['Seitlich versetzt', -1.5, 1.5, 0.05, ' m'],
   lag: ['Trägheit Folgen', 0, 1, 0.05, ''], turn: ['Tempo Mitdrehen', 0, 1, 0.05, ''], lead: ['Vorausschauen', 0, 1.5, 0.05, ' m'],
-  fishDist: ['Abstand', 3, 14, 0.1, ' m'], fishPitch: ['Neigung', 6, 70, 1, '°'], fishAngle: ['Seitlicher Winkel', -80, 80, 1, '°']
+  fishDist: ['Beim Angeln', 2, 20, 0.1, ' m'], fishPitch: ['Neigung', 6, 70, 1, '°'], fishAngle: ['Seitlicher Winkel', -80, 80, 1, '°']
 };
 export const CAM_PRESETS = [
   ['Standard', {}], ['Ruhig', { lag: 0.75, turn: 0.35, lead: 0.7, dist: 6.4 }], ['Direkt', { lag: 0.12, turn: 0.85, lead: 0.1 }],
   ['Nah dran', { dist: 3.9, pitch: 13, height: 1.45, side: 0.6, fishDist: 5, fishPitch: 26 }], ['Weit', { dist: 9, pitch: 26, fov: 48, side: 0, fishDist: 9, fishPitch: 38 }], ['Kino', { dist: 6.6, pitch: 9, fov: 40, height: 1.15, side: 0.9, lag: 0.7, turn: 0.4, fishAngle: 38, fishPitch: 20 }]
 ].map(([n, o]) => [n, { ...CAM_DEFAULT, ...o }]);
 export function normalizeCam(c) { const o = { ...CAM_DEFAULT }; if (c) for (const k in CAM_FIELDS) { const v = +c[k]; if (Number.isFinite(v) && c[k] !== null) o[k] = Math.min(CAM_FIELDS[k][2], Math.max(CAM_FIELDS[k][1], v)); } return o; }
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+/* Eigene Anpassung des Spielers (Wischen und Zoomen): kommt auf die Kamera aus dem Editor obendrauf */
+export const ADJ_LIMIT = { zoom: [0.45, 2.4], pitch: [-60, 60] };
+export function normalizeAdj(a) { const f = o => ({ pitch: clamp(+o?.pitch || 0, ...ADJ_LIMIT.pitch), zoom: clamp(+o?.zoom || 1, ...ADJ_LIMIT.zoom) }); return { walk: f(a?.walk), fish: { ...f(a?.fish), yaw: 0 } }; }
 
 export function gameCamPos(target, c, out) {
   const y = c.yaw * Math.PI / 180, p = c.pitch * Math.PI / 180;
@@ -28,7 +33,7 @@ const wrap = d => ((d % 360) + 540) % 360 - 180;
 export class Player {
   constructor(world, scene, grad, char) {
     this.world = world; this.scene = scene; this.grad = grad; this.char = normalizeChar(char); this.mesh = makeAngler(grad, this.char); this.mesh.visible = false; scene.add(this.mesh);
-    this.view = { yaw: 0, pitch: 17, dist: 6, fov: 52, vYaw: 0 }; this.mode = 'walk'; this.look = 0;
+    this.view = { yaw: 0, pitch: 17, dist: 6, fov: 52, vYaw: 0 }; this.mode = 'walk'; this.look = 0; this.adj = normalizeAdj(null);
     this.x = 0; this.z = 0; this.y = 0; this.rot = 0; this.walk = 0; this.speed = 0; this.t = 0;
     this.input = { x: 0, z: 0, run: false }; this.lock = false; this.pose = null; this.camFocus = null; this.context = '';
     this.camT = new THREE.Vector3(); this.camP = new THREE.Vector3(); this.focus = new THREE.Vector3();
@@ -79,25 +84,37 @@ export class Player {
     this.updateCam(dt, camera, cam, moving ? this.input.x : 0);
     return this.prompt(this.texts);
   }
+  /* Umsehen: dYaw/dPitch in Grad. Seitlich dreht die Kamera nur kurz (sie folgt weiter der Figur), Neigung und Zoom bleiben. */
+  orbit(dYaw, dPitch) {
+    const fish = this.mode === 'fish', A = fish ? this.adj.fish : this.adj.walk, c = this._cam; if (!c || (!fish && this.mode !== 'walk')) return;
+    if (fish) { const y = clamp(A.yaw + dYaw, -110, 110); this.view.yaw += y - A.yaw; A.yaw = y; } else this.look += dYaw;
+    const base = fish ? c.fishPitch : c.pitch, np = clamp(base + A.pitch + dPitch, 3, 78) - base; this.view.pitch += np - A.pitch; A.pitch = np;
+  }
+  zoomBy(f) {
+    const fish = this.mode === 'fish', A = fish ? this.adj.fish : this.adj.walk, c = this._cam; if (!c || (!fish && this.mode !== 'walk')) return;
+    const base = fish ? c.fishDist : c.dist, z = clamp(A.zoom * f, Math.max(ADJ_LIMIT.zoom[0], 2 / base), Math.min(ADJ_LIMIT.zoom[1], 22 / base)); this.view.dist *= z / A.zoom; A.zoom = z;
+  }
   /* Verfolgerkamera. Modi: walk (hinter der Figur), fish (Figur + Pose), show (Fang zeigen), free (Editor: Figur von vorn) */
   updateCam(dt, camera, c, turnIn) {
-    const v = this.view, W = this.world, snap = this.snapCam, portrait = camera.aspect < 1, D = Math.PI / 180; this.snapCam = false;
+    this._cam = c; const v = this.view, W = this.world, A = this.adj, snap = this.snapCam, portrait = camera.aspect < 1, D = Math.PI / 180; this.snapCam = false;
     const ease = tau => snap ? 1 : 1 - Math.exp(-dt / Math.max(0.001, tau));
     if (snap) { v.yaw = this.rot / D + 180; v.vYaw = 0; }
-    let pitch = c.pitch, dist = c.dist, fov = c.fov, side = c.side, tau = 0.03 + c.lag * 0.42;
+    let pitch = clamp(c.pitch + A.walk.pitch, 3, 78), dist = c.dist * A.walk.zoom, fov = c.fov, side = c.side, tau = 0.03 + c.lag * 0.42;
     const f = this.focus.set(this.x, this.y + c.height, this.z);
     if (this.mode === 'show' || this.mode === 'free') {
       const sh = this.mode === 'show'; pitch = sh ? 7 : 9; fov = 42; side = 0; tau = 0.22; dist = portrait ? (sh ? 5.4 : 4.6) : sh ? 5.2 : 4.4; f.y = this.y + (portrait ? (sh ? 0.62 : 0.1) : sh ? 1.32 : 1.05);
       if (this.boat) { dist += 0.6; f.y -= 0.1; } if (!portrait) side = sh ? 1.05 : this.freeSide ?? -0.9;
       if (this.mode === 'free') { const want = this.rot / D + (this.freeYaw || 0); v.yaw += wrap(want - v.yaw) * ease(0.18); } v.vYaw = 0;
     } else if (this.mode === 'fish') {
-      const want = this.rot / D + 180 + c.fishAngle; v.yaw += wrap(want - v.yaw) * ease(0.55); v.vYaw = 0;
-      pitch = c.fishPitch; dist = c.fishDist; side = 0; tau = 0.35;
+      const want = this.rot / D + 180 + c.fishAngle + A.fish.yaw; v.yaw += wrap(want - v.yaw) * ease(0.55); v.vYaw = 0;
+      pitch = clamp(c.fishPitch + A.fish.pitch, 3, 78); dist = c.fishDist; side = 0; tau = 0.35;
       if (this.camFocus) {
         const sep = Math.hypot(this.camFocus.x - this.x, this.camFocus.z - this.z), need = sep * 0.95 / (2 * Math.tan(fov * D / 2) * Math.min(1, camera.aspect * 1.25));
         dist = Math.max(dist, Math.min(16, need + 1.5)); f.lerp(this.camFocus, portrait ? 0.42 : 0.4); f.y = this.y + 0.6;
       }
+      dist *= A.fish.zoom;
     } else {
+      A.fish.yaw = 0;
       // Mitdrehen: nur so stark, wie seitlich gelaufen wird. Geradeaus und rückwärts bleibt der Blick ruhig.
       const k = Math.min(1, this.speed / 2.4), d = wrap(this.rot / D + 180 - v.yaw);
       let rate = this.speed > 0.25 ? -Math.sin(-d * D) * c.turn * 150 * k * (this.boat ? 0.7 : 1) : 0;
@@ -195,13 +212,15 @@ const CF = (k, c) => { const [n, a, b, s, u] = CAM_FIELDS[k]; return `<div class
 const fmtCam = (k, v) => k === 'lag' || k === 'turn' ? Math.round(v * 100) + ' %' : (+v).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + CAM_FIELDS[k][4];
 export function cameraPanelHTML(c) {
   return `<div class="cp-chips">${CAM_PRESETS.map((p, i) => `<button data-cp="${i}">${p[0]}</button>`).join('')}</div>
+    <div class="cp-h">Entfernung</div><div class="cp-zoom"><button data-cz="0.88">＋ Näher dran</button><button data-cz="1.136">－ Weiter weg</button></div>${['dist', 'fishDist'].map(k => CF(k, c)).join('')}
     <div class="cp-h">Verfolgung</div>${['lag', 'turn', 'lead'].map(k => CF(k, c)).join('')}
-    <div class="cp-h">Bildausschnitt</div>${['dist', 'pitch', 'height', 'side', 'fov'].map(k => CF(k, c)).join('')}
-    <div class="cp-h">Beim Angeln</div>${['fishDist', 'fishPitch', 'fishAngle'].map(k => CF(k, c)).join('')}`;
+    <div class="cp-h">Bildausschnitt</div>${['pitch', 'height', 'side', 'fov'].map(k => CF(k, c)).join('')}
+    <div class="cp-h">Beim Angeln</div>${['fishPitch', 'fishAngle'].map(k => CF(k, c)).join('')}`;
 }
 export function bindCameraPanel(root, getCam, onChange) {
   const sync = () => { const c = getCam(); for (const k in CAM_FIELDS) { const el = root.querySelector('#cf_' + k); if (el) { el.value = c[k]; root.querySelector('#cf_' + k + 'O').textContent = fmtCam(k, c[k]); } } };
   root.addEventListener('input', e => { const k = e.target.dataset.cf; if (!k) return; getCam()[k] = +e.target.value; root.querySelector('#cf_' + k + 'O').textContent = fmtCam(k, e.target.value); onChange(k); });
-  root.addEventListener('click', e => { const b = e.target.closest('[data-cp]'); if (!b) return; Object.assign(getCam(), CAM_PRESETS[+b.dataset.cp][1]); sync(); onChange(''); });
+  root.addEventListener('click', e => { const z = e.target.closest('[data-cz]'); if (z) { const c = getCam(); for (const k of ['dist', 'fishDist']) c[k] = Math.round(clamp(c[k] * +z.dataset.cz, CAM_FIELDS[k][1], CAM_FIELDS[k][2]) * 10) / 10; sync(); onChange('dist'); return; }
+    const b = e.target.closest('[data-cp]'); if (!b) return; Object.assign(getCam(), CAM_PRESETS[+b.dataset.cp][1]); sync(); onChange(''); });
   return sync;
 }
