@@ -463,7 +463,7 @@ function loop(now) {
   const fighting = fishing.state === 'fight';
   audio.reel(dt, (fighting && fishing.input.hold) || fishing.state === 'retrieve', fighting && !fishing.fight.inside ? fishing.fight.tension : 0);
   audio.setDuck(fighting ? 1 : 0); audio.update();
-  world.setFocus(true, foc.set(player.x, player.y + 0.95, player.z), camera.position);
+  world.setFocus(true, foc.set(player.x, player.y + 0.95, player.z), camera.position, player.mode === 'show' || player.mode === 'free');
   pix.focusD = camera.position.distanceTo(foc); world.update(dt, player.camT, camera);
   pix.render(scene, camera);
   if (settings.fps) { fpsN++; fpsT += dt; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' Draws · ' + Math.round(renderer.info.render.triangles / 1000) + 'k Dreiecke'; fpsN = 0; fpsT = 0; } }

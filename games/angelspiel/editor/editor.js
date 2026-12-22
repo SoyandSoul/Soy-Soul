@@ -2,12 +2,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
 import { World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, DOCK_Y, WATER_Y,
-  createMap, createStarterMap, encodeMap, decodeMap, vnoise, hash, makeAngler,
-  lookFromGrade, normalizeLook, DEFAULT_LOOK, LOOK_NAMES, TILE_NAMES } from '../shared/world.js';
-import { Player, CAM_PRESETS, gameCamPos, cameraPanelHTML, bindCameraPanel } from '../shared/player.js';
+  createMap, createStarterMap, encodeMap, decodeMap, vnoise } from '../shared/world.js';
+import { Player, cameraPanelHTML, bindCameraPanel, normalizeCam } from '../shared/player.js';
+import { STYLES, STYLE_BY_KEY, PALETTE_NAMES, normalizeStyle, applyStyle } from '../shared/style.js';
+import { charPanelHTML, bindCharPanel, normalizeChar } from '../shared/character.js';
+import { loadDesign, saveDesign, designFile, parseDesign, KEYS } from '../shared/config.js';
 
-const VERSION = 'v0.4';
-const STORE = 'angelspiel.editor.map', LOOK_STORE = 'angelspiel.look';
+const VERSION = 'v0.5';
+const STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', CUR = 'angelspiel.editor.current', OWN = 'angelspiel.styles.own';
+const TILE_NAMES = ['', '1 m', '50 cm', '33 cm', '25 cm', '20 cm'];
 const $ = id => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -26,10 +29,11 @@ controls.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.
 controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpacePanning = false;
 controls.maxPolarAngle = 1.52; controls.minDistance = 3; controls.maxDistance = 120;
 
-let map, look = { ...DEFAULT_LOOK };
-try { const l = localStorage.getItem(LOOK_STORE); if (l) look = normalizeLook(JSON.parse(l)); } catch (e) { }
+const design = await loadDesign('../');
+let map, style = design.style, cam = design.cam, ownStyles = [];
+try { ownStyles = (JSON.parse(localStorage.getItem(OWN)) || []).map(o => ({ name: String(o.name || 'Eigener Stil'), style: normalizeStyle(o.style) })); } catch (e) { }
 const S = { tool: 'ground', brush: { ground: 'meadow', water: 'water', camp: 'tent', select: 'pick' }, size: 3, soft: true,
-  ghostRot: 0, ghostScale: 1, dockLen: 4, scatter: false, scatterDens: 0.5, preview: false, testing: false, selected: null };
+  ghostRot: 0, ghostScale: 1, dockLen: 4, scatter: false, scatterDens: 0.5, preview: '', testing: false, selected: null };
 
 /* ------------------------------------------------------------------ */
 /* Werkzeuge & Pinsel                                                  */
@@ -140,35 +144,32 @@ function renderPanel() {
     h = `<h2>Licht</h2><p class="lead">Die Stimmung der Map. Nachts leuchten Lagerfeuer und Laternen, abends tanzen Glühwürmchen.</p>
       <div class="lights">${Object.entries(LIGHTS).map(([k, L]) => `<button data-light="${k}" aria-pressed="${map.light === k}"><i style="background:${LIGHT_SW[k]}"></i><span>${L.name}</span></button>`).join('')}</div>`;
   } else if (t === 'camera') {
-    const c = map.camera, lk = map.look;
-    h = `<h2>Kamera</h2><p class="lead">Stell ein, wie das Spiel die Map zeigt. Die Kamera folgt dem Spieler mit diesem Winkel.</p>
-      <h3>Voreinstellungen</h3><div class="cams">${CAM_PRESETS.map((p, i) => `<button data-cam="${i}">${p[0]}</button>`).join('')}</div>
-      <h3>Feineinstellung</h3>
-      <div class="row"><label for="cyaw">Drehung</label><input type="range" id="cyaw" min="0" max="359" value="${c.yaw}"><output id="cyawO">${c.yaw}°</output></div>
-      <div class="row"><label for="cpitch">Neigung</label><input type="range" id="cpitch" min="8" max="88" value="${c.pitch}"><output id="cpitchO">${c.pitch}°</output></div>
-      <div class="row"><label for="cdist">Abstand</label><input type="range" id="cdist" min="4" max="80" value="${c.dist}"><output id="cdistO">${c.dist} m</output></div>
-      <div class="row"><label for="cfov">Sichtfeld</label><input type="range" id="cfov" min="10" max="70" value="${c.fov}"><output id="cfovO">${c.fov}°</output></div>
-      <div class="btns" style="margin-top:6px"><button class="btn ${S.preview ? 'on' : ''}" data-act="preview">${S.preview ? 'Vorschau beenden' : 'Vorschau'}</button><button class="btn" data-act="takeView">Aus Editor-Ansicht übernehmen</button></div>
-      <p class="note">Wie pixelig das Spiel aussieht, stellst du unter <b>Look</b> ein.</p>`;
+    h = `<h2>Kamera</h2><p class="lead">Eine feste Third-Person-Kamera, die der Figur folgt. Sie gilt für das ganze Spiel.</p>
+      <div class="btns"><button class="btn ${S.preview === 'walk' ? 'on' : ''}" data-act="pvWalk">Lauf-Vorschau</button><button class="btn ${S.preview === 'fish' ? 'on' : ''}" data-act="pvFish">Angel-Vorschau</button>${S.preview ? '<button class="btn" data-act="pvOff">Aus</button>' : ''}</div>
+      <p class="note">In der Lauf-Vorschau läuft die Figur von selbst Kurven, so siehst du die Trägheit sofort. Selbst steuern kannst du im <b>Testlauf</b>.</p>
+      ${cameraPanelHTML(cam)}
+      <div class="btns" style="margin-top:10px"><button class="btn" data-act="camDefault">Auf Standard zurück</button></div>`;
+  } else if (t === 'char') {
+    h = `<h2>Figur</h2><p class="lead">So sieht dein Angler aus. Auf der Fläche ziehen dreht die Figur.</p><div id="charBox">${charPanelHTML(player.char)}</div>`;
   } else if (t === 'look') {
-    const L = look, g = L.grade;
-    const fine = (id, label, min, max, step, val, out) => `<div class="row"><label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><output id="${id}O">${out}</output></div>`;
-    h = `<h2>Look</h2><p class="lead">Wie pixelig oder detailliert das Spiel aussieht. Gilt für das ganze Spiel, nicht nur für diese Map.</p>
-      <div class="grade"><div class="gtop"><span>Pixel-Grad</span><b id="gradeO">${g == null ? 'Eigene Einstellung' : LOOK_NAMES[g]}</b></div>
-      <input type="range" id="lgrade" min="0" max="10" step="1" value="${g == null ? 4 : g}" aria-label="Pixel-Grad">
-      <div class="gends"><span>Detailliert</span><span>Sehr pixelig</span></div></div>
-      <div class="chips">${[[0, 'Scharf'], [2, 'Detailliert'], [4, 'Ausgewogen'], [7, 'Retro'], [10, '8-Bit']].map(([v, n]) => `<button data-grade="${v}" aria-pressed="${g === v}">${n}</button>`).join('')}</div>
-      <h3>Feinjustierung</h3>
-      ${fine('ltile', 'Kachelgröße', 1, 5, 1, L.tile || 3, TILE_NAMES[L.tile || 3])}
-      <p class="note" style="margin:0 0 8px">Die Kachelgröße bestimmt die Quadrate, aus denen Wiese, Wege und Ufer bestehen. Links grob, rechts fein und detailliert.</p>
-      ${fine('lpix', 'Pixelgröße', 1, 8, 1, L.pixel, L.pixel)}
-      ${fine('lcol', 'Farbstufen', 0, 64, 2, L.colors, L.colors ? L.colors : 'alle')}
-      ${fine('lband', 'Lichtstufen', 2, 16, 1, L.bands, L.bands >= 16 ? 'weich' : L.bands)}
-      ${fine('lout', 'Konturen', 0, 100, 5, Math.round(L.outline * 100), Math.round(L.outline * 100) + ' %')}
-      ${fine('ldeco', 'Gras & Blumen', 30, 150, 10, Math.round(L.deco * 100), Math.round(L.deco * 100) + ' %')}
-      <p class="note"><b>Tipp:</b> Für den echten Eindruck die Vorschau unter Kamera oder den Testlauf nutzen. Der Look wird mit jeder exportierten Map mitgespeichert, so kommt er ins Spiel. Weniger Gras und Blumen hilft auf schwachen Handys.</p>`;
+    const L = style, pc = v => Math.round(v * 100) + ' %';
+    const R = (k, label, min, max, step, out) => `<div class="row"><label for="s_${k}">${label}</label><input type="range" id="s_${k}" data-sk="${k}" min="${min}" max="${max}" step="${step}" value="${L[k]}"><output id="s_${k}O">${out ?? styleOut(k, L[k])}</output></div>`;
+    const card = (key, name, like, sw, on, del = '') => `<button class="stc" ${key} aria-pressed="${on}"><i style="background:linear-gradient(120deg,${sw.join(',')})"></i><b>${name}</b><small>${like}</small>${del}</button>`;
+    h = `<h2>Stil</h2><p class="lead">Die Grafik des ganzen Spiels. Such dir einen Ausgangspunkt und dreh dann an den Reglern.</p>
+      <div class="btns" style="margin-bottom:10px"><button class="btn ${S.preview === 'walk' ? 'on' : ''}" data-act="${S.preview ? 'pvOff' : 'pvWalk'}">${S.preview ? 'Zur Übersicht' : 'Im Spielblick ansehen'}</button></div>
+      <div class="stcs">${STYLES.map(s => card(`data-style="${s.key}"`, s.name, s.like, s.sw, L.key === s.key)).join('')}${ownStyles.map((o, i) => card(`data-own="${i}"`, o.name, 'gespeichert', [o.style.light, o.style.shade], L.key === 'own' + i, `<span class="x" data-delown="${i}" title="Löschen">✕</span>`)).join('')}</div>
+      <div class="btns" style="margin-top:8px"><button class="btn" data-act="saveOwn">Als eigenen Stil merken</button></div>
+      <h3>Pixel</h3>${R('pixel', 'Pixelgröße', 1, 8, 1)}${R('colors', 'Farbstufen', 0, 64, 2)}${R('bands', 'Lichtstufen', 2, 16, 1)}${R('outline', 'Konturen', 0, 1, 0.05)}${R('dither', 'Pixelraster', 0, 1, 0.05)}
+      <div class="row"><label for="s_palette">Farbpalette</label><select class="sel" id="s_palette" data-sk="palette">${Object.entries(PALETTE_NAMES).map(([k, n]) => `<option value="${k}" ${L.palette === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <h3>Farbe</h3>${R('sat', 'Sättigung', 0, 2, 0.02)}${R('contrast', 'Kontrast', 0.5, 1.6, 0.02)}${R('bright', 'Helligkeit', 0.6, 1.4, 0.02)}${R('warm', 'Wärme', -0.5, 0.5, 0.02)}${R('tint', 'Farbstimmung', 0, 1, 0.02)}
+      <div class="row"><label for="s_shade">Schatten</label><input type="color" id="s_shade" data-sk="shade" value="${L.shade}"><label for="s_light" style="width:auto">Lichter</label><input type="color" id="s_light" data-sk="light" value="${L.light}"></div>
+      <h3>Atmosphäre</h3>${R('bloom', 'Leuchten', 0, 1, 0.05)}${R('blur', 'Tiefenunschärfe', 0, 1, 0.05)}${R('vignette', 'Dunkle Ränder', 0, 1, 0.05)}${R('fog', 'Nebel', 0, 3, 0.1)}${R('paint', 'Pinselstrich', 0, 1, 0.05)}
+      <h3>Boden & Pflanzen</h3>${R('detail', 'Bodendetails', 0, 1.5, 0.05)}${R('tile', 'Kachelgröße', 1, 5, 1)}${R('deco', 'Gras & Blumen', 0.3, 1.5, 0.1)}
+      <div class="chk"><span>Weiche Texturen<br><small style="color:var(--mute)">gemalt statt gepixelt</small></span><label class="sw"><input type="checkbox" id="s_soft" ${L.soft ? 'checked' : ''}><span></span></label></div>
+      <h3>Gestaltung sichern</h3><p class="note" style="margin:0 0 8px">Stil, Figur und Kamera werden automatisch gespeichert und gelten sofort im Browser-Spiel. Für die Android-App exportierst du sie als Datei.</p>
+      <div class="btns"><button class="btn" data-act="dExport">Exportieren</button><button class="btn" data-act="dImport">Importieren</button><button class="btn" data-act="dReset">Zurücksetzen</button></div>`;
   }
-  panel.innerHTML = h;
+  panel.innerHTML = h; if (t === 'char') bindCharPanel($('charBox'), () => player.char, c => { player.setChar(c); design.char = player.char; saveDesign('char', player.char); });
   document.querySelectorAll('#rail button').forEach(x => x.setAttribute('aria-pressed', x.dataset.tool === t));
   updateHints(); updateGhost();
 }
@@ -201,15 +202,19 @@ panel.addEventListener('click', e => {
   if (tb) { S.brush[S.tool] = tb.dataset.b; S.ghostRot = 0; S.ghostScale = 1; if (OBJECTS[tb.dataset.b]?.natural) randomizeGhost(); renderPanel(); return; }
   const lb = e.target.closest('[data-light]');
   if (lb) { pushUndo(); world.applyLight(lb.dataset.light); world._fliesPlaced = false; changed(); renderPanel(); return; }
-  const gb = e.target.closest('[data-grade]');
-  if (gb) { setLook(lookFromGrade(+gb.dataset.grade, look.deco, look.tile)); renderPanel(); return; }
-  const cb = e.target.closest('[data-cam]');
-  if (cb) { map.camera = { ...CAM_PRESETS[+cb.dataset.cam][1] }; changed(); renderPanel(); if (!S.preview) setPreview(true); return; }
+  const dl = e.target.closest('[data-delown]'); if (dl) { ownStyles.splice(+dl.dataset.delown, 1); saveOwn(); renderPanel(); return; }
+  const gb = e.target.closest('[data-style]'); if (gb) { setStyle({ ...STYLE_BY_KEY[gb.dataset.style].style }); renderPanel(); return; }
+  const ob = e.target.closest('[data-own]'); if (ob) { setStyle({ ...ownStyles[+ob.dataset.own].style, key: 'own' + ob.dataset.own }); renderPanel(); return; }
   const ab = e.target.closest('[data-act]');
   if (ab) {
     const a = ab.dataset.act;
-    if (a === 'preview') { setPreview(!S.preview); renderPanel(); }
-    else if (a === 'takeView') { takeViewFromEditor(); renderPanel(); toast('Ansicht als Spielkamera übernommen'); }
+    if (a === 'pvWalk' || a === 'pvFish') { const m = a === 'pvWalk' ? 'walk' : 'fish'; setPreview(S.preview === m ? '' : m); renderPanel(); }
+    else if (a === 'pvOff') { setPreview(''); renderPanel(); }
+    else if (a === 'camDefault') { Object.assign(cam, normalizeCam(null)); saveDesign('cam', cam); renderPanel(); }
+    else if (a === 'saveOwn') { ownStyles.push({ name: 'Eigener Stil ' + (ownStyles.length + 1), style: { ...style } }); saveOwn(); setStyle({ ...style, key: 'own' + (ownStyles.length - 1) }); renderPanel(); toast('Stil gemerkt'); }
+    else if (a === 'dExport') { download(designFile({ style, char: player.char, cam }), 'angelspiel-gestaltung.json'); toast('Gestaltung exportiert'); }
+    else if (a === 'dImport') $('fileDesign').click();
+    else if (a === 'dReset') { for (const k in KEYS) localStorage.removeItem(KEYS[k]); useDesign(design.shipped); toast('Stil, Figur und Kamera zurückgesetzt'); }
     else selAction(a);
   }
 });
@@ -228,22 +233,20 @@ panel.addEventListener('input', e => {
     const dir = +$('fdir').value, sp = +$('fspd').value; setFlow(dir, sp);
     $('fdirO').textContent = dir + '° ' + compass(dir); $('fdirA').innerHTML = flowArrow(dir); $('fspdO').textContent = fmtSpeed(sp); changedSoft();
   }
-  const cam = { cyaw: 'yaw', cpitch: 'pitch', cdist: 'dist', cfov: 'fov' }[id];
-  if (cam) { map.camera[cam] = v; $(id + 'O').textContent = v + (cam === 'dist' ? ' m' : '°'); changedSoft(); }
-  if (id === 'lgrade') { setLook(lookFromGrade(v, look.deco, look.tile)); syncLookPanel(); }
-  if (id === 'ltile') { setLook({ ...look, tile: v }); $('ltileO').textContent = TILE_NAMES[v]; }
-  const fk = { lpix: 'pixel', lcol: 'colors', lband: 'bands', lout: 'outline', ldeco: 'deco' }[id];
-  if (fk) { const nl = { ...look, grade: null }; nl[fk] = fk === 'outline' || fk === 'deco' ? v / 100 : v; setLook(nl); syncLookPanel(); }
+  const sk = e.target.dataset.sk;
+  if (sk) { const val = e.target.type === 'range' ? v : e.target.value; setStyle({ ...style, [sk]: val, key: 'eigen' }); const o = $('s_' + sk + 'O'); if (o) o.textContent = styleOut(sk, val); panel.querySelectorAll('.stc').forEach(b => b.setAttribute('aria-pressed', 'false')); }
+  if (id === 's_soft') setStyle({ ...style, soft: e.target.checked, key: 'eigen' });
 });
 $('rail').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); });
-function setTool(t) { if (S.preview && t !== 'camera' && t !== 'look') setPreview(false); S.tool = t; if (t !== 'select') select(null); renderPanel(); }
+function setTool(t) { if (t === 'char') setPreview('char'); else if (S.preview && (S.preview === 'char' || (t !== 'camera' && t !== 'look'))) setPreview(''); S.tool = t; if (t !== 'select') select(null); renderPanel(); }
 
 function updateHints() {
   const b = S.brush[S.tool]; let h = '';
-  if (S.preview) h = '<b>Vorschau der Spielkamera</b> · Regler im Panel ändern · <kbd>Esc</kbd> beenden';
+  if (S.preview === 'char') h = '<b>Figur anpassen</b> · auf der Fläche ziehen dreht die Figur';
+  else if (S.preview) h = '<b>Vorschau im Spielblick</b> · Regler im Panel ändern · <kbd>Esc</kbd> beenden';
   else if (S.tool === 'light') h = '<b>Licht wählen</b> · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
   else if (S.tool === 'camera') h = '<b>Spielkamera einstellen</b> · Vorschau zeigt den Blick im Spiel';
-  else if (S.tool === 'look') h = '<b>Look einstellen</b> · Regler ziehen, bis es dir gefällt · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
+  else if (S.tool === 'look') h = '<b>Stil einstellen</b> · Regler ziehen, bis es dir gefällt · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
   else if (S.tool === 'select') h = b === 'erase' ? '<b>Radierer</b> · Linke Maus löscht Objekte · <kbd>[</kbd> <kbd>]</kbd> Größe' : '<b>Klicken</b> auswählen · ziehen verschieben · <kbd>Q</kbd>/<kbd>E</kbd> drehen · <kbd>Entf</kbd> löschen';
   else if (isPaint(b)) h = `<b>${PAINT[b].name}</b> · Linke Maus malen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen`;
   else if (isObj(b) && S.scatter && OBJECTS[b].natural) h = `<b>${OBJECTS[b].name} verstreuen</b> · Linke Maus ziehen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße`;
@@ -264,33 +267,46 @@ $('undo').onclick = () => { if (!undoStack.length) return; redoStack.push(encode
 $('redo').onclick = () => { if (!redoStack.length) return; undoStack.push(encodeMap(map)); restore(redoStack.pop()); updUndo(); save(); };
 
 let saveT;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, encodeMap(map)); } catch (e) { } }, 400); }
+function saveNow() { clearTimeout(saveT); saveT = null; try { localStorage.setItem(cur === 'custom' ? STORE : DRAFT + cur, encodeMap(map)); } catch (e) { } renderWorlds(); }
+function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 400); }
 function changed() { save(); }
 function changedSoft() { save(); }
 
-function applyLook() {
-  pix.px = look.pixel; pix.outline = look.outline; pix.levels = look.colors; world.setBands(look.bands);
-  if (map) world.setTile(look.tile || 3); else world.tile = look.tile || 3;
-  if (map) world.setDecoDensity(look.deco); else world.decoDensity = look.deco;
-  resize();
+/* ---------- Stil, Figur, Kamera ---------- */
+const styleOut = (k, v) => k === 'pixel' || k === 'bands' ? (k === 'bands' && v >= 16 ? 'weich' : v) : k === 'colors' ? (+v ? v : 'alle') : k === 'tile' ? TILE_NAMES[v] : Math.round(v * 100) + ' %';
+function useStyle() { applyStyle(style, pix, world); if (map) { world.setTile(style.tile); world.setDecoDensity(style.deco); } else { world.tile = style.tile; world.decoDensity = style.deco; } resize(); }
+let styleT;
+function setStyle(s) { style = design.style = normalizeStyle(s); useStyle(); clearTimeout(styleT); styleT = setTimeout(() => saveDesign('style', style), 250); }
+function saveOwn() { try { localStorage.setItem(OWN, JSON.stringify(ownStyles)); } catch (e) { } }
+function useDesign(d) { Object.assign(cam, d.cam); player.setChar(d.char); design.char = player.char; setStyle({ ...d.style }); renderPanel(); }
+function download(txt, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+$('fileDesign').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = parseDesign(await f.text()); useDesign(d); saveDesign('char', player.char); saveDesign('cam', cam); toast('Gestaltung geladen'); } catch (err) { toast('Das ist keine Gestaltungs-Datei'); } };
+
+/* ---------- Welten: mit einem Klick wechseln, jede hat ihren eigenen Entwurf ---------- */
+let WORLDS = [], cur = 'custom';
+const hasDraft = id => { try { return !!localStorage.getItem(DRAFT + id); } catch (e) { return false; } };
+function renderWorlds() {
+  $('worlds').innerHTML = WORLDS.map(w => `<button data-world="${w.id}" aria-pressed="${w.id === cur}" title="${w.id === 'custom' ? 'Deine eigene Map' : hasDraft(w.id) ? 'Von dir bearbeitet' : 'Original aus dem Spiel'}">${w.name}${w.level ? `<small>Lv ${w.level}</small>` : ''}${w.id !== 'custom' && hasDraft(w.id) ? '<u></u>' : ''}</button>`).join('') + (cur !== 'custom' && hasDraft(cur) ? '<button class="orig" data-orig title="Deine Änderungen verwerfen und das Original laden">↺ Original</button>' : '');
 }
-let lookSaveT;
-function setLook(l) {
-  look = l; applyLook();
-  clearTimeout(lookSaveT); lookSaveT = setTimeout(() => { try { localStorage.setItem(LOOK_STORE, JSON.stringify(look)); } catch (e) { } }, 300);
+async function worldData(w, orig = false) {
+  if (w.id === 'custom') { const s = localStorage.getItem(STORE); return s ? decodeMap(s) : createStarterMap(); }
+  const d = !orig && localStorage.getItem(DRAFT + w.id); if (d) return decodeMap(d);
+  const m = decodeMap(await (await fetch('../maps/' + w.file, { cache: 'no-cache' })).text()); m.id = w.id; return m;
 }
-function syncLookPanel() {
-  const set = (id, val, out) => { const el = $(id); if (el) { el.value = val; $(id + 'O').textContent = out; } };
-  set('lpix', look.pixel, look.pixel); set('lcol', look.colors, look.colors ? look.colors : 'alle');
-  set('lband', look.bands, look.bands >= 16 ? 'weich' : look.bands); set('lout', Math.round(look.outline * 100), Math.round(look.outline * 100) + ' %');
-  set('ldeco', Math.round(look.deco * 100), Math.round(look.deco * 100) + ' %');
-  if ($('gradeO')) $('gradeO').textContent = look.grade == null ? 'Eigene Einstellung' : LOOK_NAMES[look.grade];
-  if ($('lgrade') && look.grade != null) $('lgrade').value = look.grade;
-  document.querySelectorAll('[data-grade]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.grade === look.grade));
+async function goWorld(id) {
+  const w = WORLDS.find(x => x.id === id); if (!w || id === cur) return;
+  if (saveT) saveNow();
+  try { const m = await worldData(w), live = S.preview; setPreview(''); cur = id; undoStack.length = redoStack.length = 0; updUndo(); loadMap(m); try { localStorage.setItem(CUR, id); } catch (e) { } renderWorlds(); if (live) setPreview(live); renderPanel(); toast(w.name); }
+  catch (e) { toast('Die Welt konnte nicht geladen werden'); }
 }
+$('worlds').onclick = async e => {
+  if (e.target.closest('[data-orig]')) { const w = WORLDS.find(x => x.id === cur); clearTimeout(saveT); saveT = null; const m = await worldData(w, true); pushUndo(); loadMap(m, false); localStorage.removeItem(DRAFT + cur); renderWorlds(); renderPanel(); toast('Original geladen. Mit Rückgängig holst du deine Fassung zurück.'); return; }
+  const b = e.target.closest('[data-world]'); if (b) goWorld(b.dataset.world);
+};
+const stepWorld = d => { const i = WORLDS.findIndex(w => w.id === cur); goWorld(WORLDS[(i + d + WORLDS.length) % WORLDS.length].id); };
 
 function loadMap(m, frame = true) {
-  map = m; select(null); world.decoDensity = look.deco; world.tile = look.tile || 3; world.setMap(map); world._fliesPlaced = false; applyLook();
+  map = m; select(null); world.decoDensity = style.deco; world.tile = style.tile; world.setMap(map); useStyle();
   $('mapName').value = map.name; $('mapLevel').value = map.level;
   if (frame) frameCamera();
 }
@@ -306,27 +322,10 @@ $('mapLevel').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}
 $('mapLevel').addEventListener('change', e => { map.level = +e.target.value; save(); });
 
 $('btnSave').onclick = () => {
-  map.look = { ...look };
-  const blob = new Blob([encodeMap(map)], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = (map.name || 'map').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json';
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Map exportiert');
+  download(encodeMap(map), (map.name || 'map').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json'); toast('Map exportiert');
 };
-// Öffnen: Spiel-Maps (maps/index.json) oder eine Datei vom PC
-let gameMaps = null;
-$('btnOpen').onclick = async () => {
-  $('modalOpen').classList.remove('hidden');
-  if (!gameMaps) try { gameMaps = await (await fetch('../maps/index.json', { cache: 'no-cache' })).json(); } catch (e) { gameMaps = []; }
-  const WN = { pond: 'Teich', lake: 'See', river: 'Fluss', puddle: 'Tümpel' };
-  $('openOpts').innerHTML = gameMaps.length ? gameMaps.map(m => `<button data-gm="${m.file}"><b>${m.name}</b><span>${WN[m.waterType] || ''}${m.level ? ` · im Spiel ab Level ${m.level}` : ''}${m.desc ? ' · ' + m.desc : ''}</span></button>`).join('')
-    : '<p style="color:var(--mute)">Die Spiel-Maps konnten nicht geladen werden.</p>';
-};
-$('openOpts').onclick = async e => {
-  const b = e.target.closest('[data-gm]'); if (!b) return;
-  try { const m = decodeMap(await (await fetch('../maps/' + b.dataset.gm, { cache: 'no-cache' })).text()); pushUndo(); loadMap(m); save(); renderPanel(); $('modalOpen').classList.add('hidden'); toast('„' + m.name + '“ geladen'); }
-  catch (err) { toast('Map konnte nicht geladen werden'); }
-};
-$('openFile').onclick = () => { $('modalOpen').classList.add('hidden'); $('file').click(); };
+// Öffnen: Datei vom PC in die gerade gewählte Welt laden
+$('btnOpen').onclick = () => $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try { const m = decodeMap(await f.text()); pushUndo(); loadMap(m); save(); renderPanel(); toast('„' + m.name + '“ geladen'); }
@@ -534,8 +533,9 @@ addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); (e.shiftKey ? $('redo') : $('undo')).click(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('redo').click(); return; }
   if (e.ctrlKey || e.metaKey) return;
-  if (k === 'escape') { if (S.preview) { setPreview(false); renderPanel(); } else { select(null); renderPanel(); } document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); }
-  if ('1234567'.includes(k) && k.length === 1) setTool(['ground', 'water', 'camp', 'select', 'light', 'camera', 'look'][+k - 1]);
+  if (k === 'escape') { if (S.preview) { if (S.tool === 'char') setTool('ground'); else { setPreview(''); renderPanel(); } } else { select(null); renderPanel(); } document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); }
+  if ('12345678'.includes(k) && k.length === 1) setTool(['ground', 'water', 'camp', 'select', 'light', 'camera', 'look', 'char'][+k - 1]);
+  if (k === 'pagedown' || k === 'pageup') { e.preventDefault(); stepWorld(k === 'pagedown' ? 1 : -1); }
   if (k === 't') startTest();
   if (k === '[' || k === ']') { S.size = Math.max(1, Math.min(12, S.size + (k === ']' ? 1 : -1))); const r = $('bsize'); if (r) { r.value = S.size; $('bsizeO').textContent = S.size; } }
   const b = S.brush[S.tool];
@@ -558,47 +558,49 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 /* ------------------------------------------------------------------ */
 /* Spielkamera                                                         */
 /* ------------------------------------------------------------------ */
-const saved = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 40 }, _foc = new THREE.Vector3();
-const previewTarget = new THREE.Vector3();
-function spawnPoint() {
-  const tent = map.objects.find(o => o.t === 'tent');
-  let sx = map.w / 2, sz = map.h / 2;
-  if (tent) { sx = tent.x + Math.sin(tent.r || 0) * 2.3; sz = tent.z + Math.cos(tent.r || 0) * 2.3; }
-  if (world.walkable(sx, sz)) return [sx, sz];
-  for (let r = 1; r < Math.max(map.w, map.h); r++) for (let a = 0; a < 16; a++) { const x = sx + Math.cos(a / 16 * 6.283) * r, z = sz + Math.sin(a / 16 * 6.283) * r; if (world.walkable(x, z)) return [x, z]; }
-  return [sx, sz];
+const saved = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 40 }, _foc = new THREE.Vector3(), pvFocus = new THREE.Vector3();
+let pvT = 0, pvStuck = 0, pvTurn = 0;
+function shoreSpot() { // bester Angelplatz: viel Wasser voraus
+  let best = null;
+  for (let z = 1; z < map.h - 1; z++) for (let x = 1; x < map.w - 1; x++) { if (!player.canStand(x + 0.5, z + 0.5)) continue; for (const [a, c] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { let n = 0; for (let d = 1; d < 9; d++) if (world.isWaterPoint(x + 0.5 + a * d, z + 0.5 + c * d)) n++; if (!best || n > best[0]) best = [n, x + 0.5, z + 0.5, Math.atan2(a, c)]; } }
+  return best && best[0] > 1 ? best : null;
 }
-function setPreview(on) {
-  if (on === S.preview) return;
-  S.preview = on;
-  if (on) {
-    saved.pos.copy(camera.position); saved.target.copy(controls.target); saved.fov = camera.fov;
-    const [x, z] = spawnPoint(); previewTarget.set(x, world.heightAt(x, z) + 0.8, z);
-    controls.enabled = false; cursor.visible = false; if (ghost) ghost.visible = false;
+/* Live-Vorschau: 'walk' (Figur läuft von selbst), 'fish' (Angel-Ansicht), 'char' (Figur von vorn) */
+function setPreview(mode) {
+  if (mode === S.preview) return; const was = S.preview; S.preview = mode;
+  if (mode) {
+    if (!was) { saved.pos.copy(camera.position); saved.target.copy(controls.target); saved.fov = camera.fov; }
+    controls.enabled = false; cursor.visible = false; if (ghost) ghost.visible = false; selBox.visible = false;
+    player.spawn(); player.pose = null; player.camFocus = null; player.lock = mode !== 'walk'; player.mode = mode === 'char' ? 'free' : mode === 'fish' ? 'fish' : 'walk'; player.freeSide = -0.55; player.freeYaw = 20; pvT = pvStuck = 0;
+    if (mode === 'fish') { const s = shoreSpot(); if (s) { [, player.x, player.z, player.rot] = s; } let d = 1; while (d < 6 && world.isWaterPoint(player.x + Math.sin(player.rot) * (d + 1), player.z + Math.cos(player.rot) * (d + 1))) d++; pvFocus.set(player.x + Math.sin(player.rot) * d, WATER_Y, player.z + Math.cos(player.rot) * d); player.camFocus = pvFocus; player.pose = { arm: -0.95, elbow: -0.35, rod: 2.25, lean: 0.05 }; }
   } else {
+    player.hide(); player.lock = false; player.mode = 'walk'; player.pose = null; player.camFocus = null;
     camera.position.copy(saved.pos); controls.target.copy(saved.target); camera.fov = saved.fov; camera.updateProjectionMatrix(); controls.enabled = true; controls.update();
   }
   updateGhost(); updateHints();
 }
-function takeViewFromEditor() {
-  const off = new THREE.Vector3().subVectors(S.preview ? saved.pos : camera.position, S.preview ? saved.target : controls.target), d = off.length();
-  map.camera = { yaw: Math.round(((Math.atan2(off.x, off.z) * 180 / Math.PI) + 360) % 360), pitch: Math.round(Math.max(8, Math.min(88, Math.asin(off.y / d) * 180 / Math.PI))), dist: Math.round(Math.max(4, Math.min(80, d))), fov: Math.round(S.preview ? saved.fov : camera.fov) };
-  save();
+function updatePreview(dt) {
+  pvT += dt; const I = player.input; I.x = I.z = 0; I.run = false;
+  if (S.preview === 'walk') { // Kurven laufen, an Hindernissen wenden, ab und zu stehen und rennen
+    const px = player.x, pz = player.z, ph = pvT % 14;
+    if (pvTurn > 0) { pvTurn -= dt; I.x = 1; I.z = 0.15; } else if (ph < 11.5) { I.z = -1; I.x = Math.sin(pvT * 0.8) * 0.75; I.run = ph > 6 && ph < 9; }
+    player.update(dt, camera, cam); const mv = Math.hypot(player.x - px, player.z - pz); if ((I.z || I.x) && mv < player.speed * dt * 0.35) pvStuck += dt; else pvStuck = Math.max(0, pvStuck - dt); if (pvStuck > 0.25) { pvStuck = 0; pvTurn = 0.9 + Math.random() * 0.8; }
+  } else player.update(dt, camera, cam);
 }
 
 /* ------------------------------------------------------------------ */
 /* Testlauf                                                            */
 /* ------------------------------------------------------------------ */
-const player = new Player(world, scene, world.grad);
+const player = new Player(world, scene, world.grad, design.char);
 let camAtStart = null, lastPrompt = '', testDrag = null;
-const syncCamPanel = bindCameraPanel($('camPanel'), () => map.camera, () => save());
+const syncCamPanel = bindCameraPanel($('camPanel'), () => cam, () => saveDesign('cam', cam)); bindCameraPanel(panel, () => cam, () => { saveDesign('cam', cam); if (!S.preview && !S.testing) { setPreview('walk'); renderPanel(); } });
 function startTest() {
   if (S.testing) return;
-  if (S.preview) setPreview(false);
+  if (S.tool === 'char') setTool('ground'); setPreview('');
   S.testing = true; document.body.classList.add('testing'); $('test').classList.remove('hidden');
   saved.pos.copy(camera.position); saved.target.copy(controls.target); saved.fov = camera.fov;
   controls.enabled = false; cursor.visible = false; selBox.visible = false; if (ghost) ghost.visible = false;
-  camAtStart = { ...map.camera }; $('camPanel').innerHTML = cameraPanelHTML(map.camera);
+  camAtStart = { ...cam }; $('camPanel').innerHTML = cameraPanelHTML(cam); player.mode = 'walk'; player.lock = false;
   player.spawn();
   $('testInfo').textContent = `${map.name} · ${LIGHTS[map.light].name}`;
 }
@@ -606,27 +608,22 @@ function stopTest() {
   S.testing = false; document.body.classList.remove('testing'); $('test').classList.add('hidden'); $('prompt').classList.add('hidden'); lastPrompt = '';
   player.hide(); camera.position.copy(saved.pos); controls.target.copy(saved.target); camera.fov = saved.fov; camera.updateProjectionMatrix();
   controls.enabled = true; controls.update(); select(S.selected); updateGhost();
-  if (camAtStart && JSON.stringify(camAtStart) !== JSON.stringify(map.camera)) toast('Neue Spielkamera gespeichert');
+  if (camAtStart && JSON.stringify(camAtStart) !== JSON.stringify(cam)) toast('Neue Spielkamera gespeichert');
   if (S.tool === 'camera') renderPanel();
 }
 $('btnTest').onclick = startTest; $('btnExit').onclick = stopTest;
-$('camReset').onclick = () => { if (camAtStart) { Object.assign(map.camera, camAtStart); syncCamPanel(); save(); } };
-// Kamera im Testlauf: rechte Maus ziehen dreht/neigt, Mausrad zoomt
-canvas.addEventListener('pointerdown', e => { if (S.testing && (e.button === 2 || e.button === 1)) { testDrag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); } });
-canvas.addEventListener('pointermove', e => {
-  if (!S.testing || !testDrag) return;
-  const c = map.camera; c.yaw = ((c.yaw - (e.clientX - testDrag.x) * 0.4) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - testDrag.y) * 0.3));
-  testDrag = { x: e.clientX, y: e.clientY }; syncCamPanel();
-});
-canvas.addEventListener('pointerup', () => { if (testDrag) { testDrag = null; save(); } });
-canvas.addEventListener('wheel', e => { if (!S.testing) return; e.preventDefault(); const c = map.camera; c.dist = Math.max(4, Math.min(140, c.dist * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); syncCamPanel(); save(); }, { passive: false });
+$('camReset').onclick = () => { if (camAtStart) { Object.assign(cam, camAtStart); syncCamPanel(); saveDesign('cam', cam); } };
+// Im Testlauf mit gedrückter Maus umsehen, in der Figuren-Ansicht drehen
+canvas.addEventListener('pointerdown', e => { if (S.testing || S.preview === 'char') { testDrag = e.clientX; canvas.setPointerCapture(e.pointerId); } });
+canvas.addEventListener('pointermove', e => { if (testDrag == null) return; const d = e.clientX - testDrag; testDrag = e.clientX; if (S.testing) player.look -= d * 0.4; else player.freeYaw = (player.freeYaw || 0) - d * 0.6; });
+canvas.addEventListener('pointerup', () => { testDrag = null; });
 function updateTest(dt) {
   let ix = 0, iz = 0;
   if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1;
   if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
-  if (keys.q || keys.e) { const c = map.camera; c.yaw = ((c.yaw + (keys.q ? 1 : -1) * 70 * dt) % 360 + 360) % 360; syncCamPanel(); }
+  if (keys.q || keys.e) player.look += (keys.q ? 1 : -1) * 90 * dt;
   player.input.x = ix; player.input.z = iz; player.input.run = !!keys.shift;
-  const msg = player.update(dt, camera, map.camera);
+  const msg = player.update(dt, camera, cam);
   if (msg !== lastPrompt) { lastPrompt = msg; const el = $('prompt'); el.innerHTML = msg; el.classList.toggle('hidden', !msg); }
 }
 
@@ -646,8 +643,7 @@ function loop(now) {
   if (dirty && now - lastRebuild > Math.max(60, rebuildCost * 2)) rebuildWorld(false);
   if (S.testing) updateTest(dt);
   else if (S.preview) {
-    const c = map.camera; gameCamPos(previewTarget, c, camera.position); camera.lookAt(previewTarget);
-    if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+    updatePreview(dt);
   } else {
     // WASD-Kamerafahrt
     let mx = 0, mz = 0;
@@ -671,10 +667,10 @@ function loop(now) {
       }
     }
   }
-  if (S.testing) world.setFocus(true, _foc.set(player.x, player.y + 0.95, player.z), camera.position);
-  else if (S.preview) world.setFocus(true, previewTarget, camera.position);
-  else world.setFocus(false);
-  world.update(dt, S.testing ? player.camT : S.preview ? previewTarget : controls.target, camera);
+  const live = S.testing || S.preview;
+  if (live) world.setFocus(true, _foc.set(player.x, player.y + 0.95, player.z), camera.position, S.preview === 'char'); else world.setFocus(false);
+  pix.focusD = camera.position.distanceTo(live ? _foc : controls.target);
+  world.update(dt, live ? player.camT : controls.target, camera);
   pix.render(scene, camera);
 }
 
@@ -683,10 +679,14 @@ function loop(now) {
 /* ------------------------------------------------------------------ */
 $('ver').textContent = VERSION;
 if (matchMedia('(pointer:coarse)').matches && innerWidth < 600) $('mobile').classList.add('show');
-let startMap = null;
-try { const s = localStorage.getItem(STORE); if (s) startMap = decodeMap(s); } catch (e) { }
-loadMap(startMap || createStarterMap());
-resize(); renderPanel(); updUndo();
-if (!startMap) setTimeout(() => toast('Willkommen! Die Vorlage „Waldteich“ ist geladen.'), 400);
+try { WORLDS = await (await fetch('../maps/index.json', { cache: 'no-cache' })).json(); } catch (e) { }
+WORLDS.push({ id: 'custom', name: 'Eigene Map' });
+let fresh = false;
+try { cur = localStorage.getItem(CUR) || (localStorage.getItem(STORE) ? 'custom' : WORLDS[0].id); fresh = !localStorage.getItem(CUR) && !localStorage.getItem(STORE); } catch (e) { }
+if (!WORLDS.some(w => w.id === cur)) cur = 'custom';
+let startMap; try { startMap = await worldData(WORLDS.find(w => w.id === cur)); } catch (e) { cur = 'custom'; startMap = createStarterMap(); }
+loadMap(startMap);
+resize(); renderWorlds(); renderPanel(); updUndo();
+if (fresh) setTimeout(() => toast('Willkommen! Oben wechselst du zwischen den Welten.'), 400);
 requestAnimationFrame(loop);
-window.__editor = { S, player, world, get map() { return map; }, camera, controls, startTest, stopTest, setPreview, renderPanel, pix };
+window.__editor = { S, player, world, get map() { return map; }, camera, controls, startTest, stopTest, setPreview, renderPanel, pix, goWorld, setTool, get cam() { return cam; }, get style() { return style; } };

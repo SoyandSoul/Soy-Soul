@@ -757,7 +757,7 @@ export class World {
     this.uGround = { uGT: { value: groundTexture() }, uDet: { value: 0.8 }, uTime: this.uTime, uCaus: { value: 0.8 } }; patchTerrain(this.matTerrain, this.uGround); this.fogMul = 1;
     this.matProp = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad });
     this.matSway = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad, side: THREE.DoubleSide });
-    this.uOcc = { value: 0 }; this.uFocus = { value: new THREE.Vector3() }; this.uCam = { value: new THREE.Vector3() };
+    this.uOcc = { value: 0 }; this.uOccLow = { value: 0.25 }; this.uFocus = { value: new THREE.Vector3() }; this.uCam = { value: new THREE.Vector3() };
     this.matProp.onBeforeCompile = sh => this._occlusion(sh);
     this.matSway.onBeforeCompile = sh => {
       this._occlusion(sh);
@@ -802,25 +802,26 @@ export class World {
 
   /* ---------- Verdeckung: Objekte zwischen Kamera und Spieler werden gerastert ausgeblendet ---------- */
   _occlusion(sh) {
-    sh.uniforms.uOcc = this.uOcc; sh.uniforms.uFocus = this.uFocus; sh.uniforms.uCam = this.uCam;
+    sh.uniforms.uOcc = this.uOcc; sh.uniforms.uOccLow = this.uOccLow; sh.uniforms.uFocus = this.uFocus; sh.uniforms.uCam = this.uCam;
     sh.vertexShader = 'varying vec3 vOccW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       #ifdef USE_INSTANCING
         vOccW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
       #else
         vOccW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       #endif`);
-    sh.fragmentShader = 'uniform float uOcc; uniform vec3 uFocus; uniform vec3 uCam; varying vec3 vOccW;\n' +
+    sh.fragmentShader = 'uniform float uOcc; uniform float uOccLow; uniform vec3 uFocus; uniform vec3 uCam; varying vec3 vOccW;\n' +
       `float occBayer(vec2 p){ int x = int(mod(p.x, 4.0)), y = int(mod(p.y, 4.0)); int i = x + y * 4;
         float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + 0.5) / 16.0; }\n` +
       sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        if (uOcc > 0.5 && vOccW.y > uFocus.y - 0.25) {
+        if (uOcc > 0.5 && vOccW.y > uFocus.y - uOccLow) {
           vec3 sg = uCam - uFocus; float t = clamp(dot(vOccW - uFocus, sg) / dot(sg, sg), 0.0, 1.0);
-          float d = length(vOccW - (uFocus + sg * t)), R = mix(1.3, 3.0, t);
-          float k = (1.0 - smoothstep(R * 0.5, R, d)) * smoothstep(0.03, 0.12, t);
+          float d = length(vOccW - (uFocus + sg * t)), R = mix(1.7, 5.5, t);
+          float k = (1.0 - smoothstep(R * 0.62, R, d)) * smoothstep(0.03, 0.12, t);
           if (k > occBayer(gl_FragCoord.xy)) discard;
         }`);
   }
-  setFocus(on, focus, cam) { this.uOcc.value = on ? 1 : 0; if (on) { this.uFocus.value.copy(focus); this.uCam.value.copy(cam); } }
+  // full: auch niedrige Dinge vor der Figur ausblenden (Fang zeigen, Figur anpassen)
+  setFocus(on, focus, cam, full = false) { this.uOcc.value = on ? 1 : 0; this.uOccLow.value = full ? 3 : 0.25; if (on) { this.uFocus.value.copy(focus); this.uCam.value.copy(cam); } }
 
   /* ---------- Look ---------- */
   setBands(n) { fillGradient(this.grad.image.data, n); this.grad.needsUpdate = true; }
