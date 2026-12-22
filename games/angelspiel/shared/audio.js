@@ -224,6 +224,15 @@ export class GameAudio {
     notes.forEach((n, i) => this._pluck(t + i * (levelUp ? 0.09 : 0.08), mtof(n), 0.1, this.sfxBus, false));
     this.splash(0.7);
   }
+  // Fangmoment: Trommelwirbel, Zählton, Stempel, Fanfare (tier 0 Bronze, 1 Silber, 2 Gold)
+  leap() { if (!this.ok) return; const t = this.ctx.currentTime; this.splash(1.6); for (let i = 0; i < 16; i++) this._burst(t + 0.12 + i * 0.05, { type: 'bandpass', f0: 240, q: 1.5, dur: 0.05, amp: 0.02 + i * 0.006 }); this._tone(t + 0.1, { type: 'triangle', f0: 260, f1: 780, dur: 0.8, amp: 0.035 }); }
+  tick(k = 0) { if (this.ok) this._tone(this.ctx.currentTime, { type: 'square', f0: 700 + k * 700, f1: 680 + k * 700, dur: 0.025, amp: 0.018 }); }
+  stamp() { if (!this.ok) return; const t = this.ctx.currentTime; this._tone(t, { f0: 180, f1: 60, dur: 0.16, amp: 0.2 }); this._burst(t, { f0: 1400, dur: 0.07, amp: 0.16 }); for (const [i, n] of [88, 95, 100].entries()) this._tone(t + 0.05 + i * 0.05, { type: 'triangle', f0: mtof(n), dur: 0.35, amp: 0.03 }); }
+  fanfare(tier = 0) {
+    if (!this.ok) return; const t = this.ctx.currentTime, seq = [[0, 67], [0.12, 67], [0.24, 67], [0.36, 72], [0.62, 71], [0.74, 72], [0.86, 76]]; if (tier > 0) seq.push([1.02, 79]); if (tier > 1) seq.push([1.18, 84]);
+    for (const [d, n] of seq) { this._tone(t + d, { type: 'triangle', f0: mtof(n), dur: 0.26, amp: 0.075 }); this._tone(t + d, { type: 'square', f0: mtof(n - 12), dur: 0.2, amp: 0.014 }); this._pluck(t + d, mtof(n + 12), 0.05, this.sfxBus, false); }
+    const e = t + (tier > 1 ? 1.4 : tier ? 1.22 : 1.04); for (const n of [60, 64, 67, 72]) this._tone(e - 0.18, { type: 'triangle', f0: mtof(n), dur: 0.9, amp: 0.04 });
+  }
   click() { if (this.ok) this._tone(this.ctx.currentTime, { type: 'triangle', f0: 1200, f1: 900, dur: 0.04, amp: 0.04 }); }
   // laufend: Rolle kurbeln (Ratsche) und Bremse, wenn der Fisch Schnur nimmt
   reel(dt, reeling, drag) {

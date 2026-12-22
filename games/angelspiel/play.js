@@ -1,7 +1,11 @@
 // Angelspiel – Spielseite: Laufen, Angeln, Kühlbox, Fischbuch, Ausrüstung
 import * as THREE from 'three';
-import { World, PixelPass, createStarterMap, decodeMap, normalizeLook, DEFAULT_LOOK, lookFromGrade } from './shared/world.js';
-import { Player, CAM_PRESETS, cameraPanelHTML, bindCameraPanel } from './shared/player.js';
+import { World, PixelPass, createStarterMap, decodeMap } from './shared/world.js';
+import { Player } from './shared/player.js';
+import { STYLES, STYLE_BY_KEY, applyStyle } from './shared/style.js';
+import { loadDesign, saveDesign } from './shared/config.js';
+import { bindCharPanel } from './shared/character.js';
+import { styleOf, STYLES as FIGHT_STYLES } from './shared/fight.js';
 import { Fishing } from './shared/fishing.js';
 import { FISH_BY_ID, BAITS, RODS, levelFromXp, xpForCatch, drawFish } from './shared/fishdata.js';
 import { GameAudio, DEFAULT_SOUND } from './shared/audio.js';
@@ -9,8 +13,9 @@ import { DayClock, applyEnvironment } from './shared/daynight.js';
 import { initEconomy, coolerFull, addToCooler, useBait, baitCount, renderCooler, renderShop, fishPrice } from './shared/economy.js';
 
 const $ = id => document.getElementById(id);
-const MAP_STORE = 'angelspiel.editor.map', LOOK_STORE = 'angelspiel.look', SAVE_STORE = 'angelspiel.save', SET_STORE = 'angelspiel.settings';
+const MAP_STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', SAVE_STORE = 'angelspiel.save', SET_STORE = 'angelspiel.settings';
 const touch = matchMedia('(pointer:coarse)').matches; if (touch) document.body.classList.add('touch');
+const design = await loadDesign();
 
 /* ---------------- Welt ---------------- */
 const canvas = $('c');
@@ -28,37 +33,39 @@ async function loadMapData(id) {
   const e = MAPS.find(m => m.id === id) || MAPS[0];
   try {
     if (e.custom) { const m = decodeMap(localStorage.getItem(MAP_STORE)); m.id = 'custom'; return m; }
+    const dr = localStorage.getItem(DRAFT + e.id); if (dr) { const m = decodeMap(dr); m.id = e.id; return m; } // im Editor bearbeitete Fassung (nur in diesem Browser)
     const r = await fetch('maps/' + e.file, { cache: 'no-cache' }); if (!r.ok) throw 0;
     const m = decodeMap(await r.json()); m.id = m.id || e.id; return m;
   } catch (err) { const m = createStarterMap(); m.id = 'waldteich'; return m; }
 }
 let savedMapId = 'waldteich';
 try { savedMapId = JSON.parse(localStorage.getItem(SAVE_STORE) || '{}').mapId || 'waldteich'; } catch (e) { }
-let map = await loadMapData(savedMapId), look = { ...DEFAULT_LOOK };
-try { const l = localStorage.getItem(LOOK_STORE); if (l) look = normalizeLook(JSON.parse(l)); else if (map.look) look = normalizeLook(map.look); } catch (e) { }
+let map = await loadMapData(savedMapId);
 /* Grafikstufen: Flüssig / Ausgewogen / Schön */
 const QUALITY = {
-  low:  { name: 'Flüssig',    shadowEvery: 2, shadow: 1024, shadowR: 13, deco: 0.5, tileCap: 2, far: 90,  hdr: false, note: 'Weniger Gras, einfachere Flächen, kurze Sichtweite.' },
-  mid:  { name: 'Ausgewogen', shadow: 1024, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, note: 'Guter Kompromiss fürs Handy.' },
-  high: { name: 'Schön',      shadow: 2048, shadowR: 30, deco: 1,   tileCap: 9, far: 300, hdr: true,  note: 'Volle Details, für PC und schnelle Handys.' }
+  low:  { name: 'Flüssig',    shadowEvery: 2, shadow: 1024, shadowR: 13, deco: 0.5, tileCap: 2, far: 90,  hdr: false, fish: 9, note: 'Weniger Gras, einfachere Flächen, kurze Sichtweite.' },
+  mid:  { name: 'Ausgewogen', shadow: 1024, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, fish: 14, note: 'Guter Kompromiss fürs Handy.' },
+  high: { name: 'Schön',      shadow: 2048, shadowR: 30, deco: 1,   tileCap: 9, far: 300, hdr: true, fish: 18,  note: 'Volle Details, für PC und schnelle Handys.' }
 };
-let qualKey = touch ? 'mid' : 'high';
-try { const q = JSON.parse(localStorage.getItem('angelspiel.settings') || '{}').quality; if (QUALITY[q]) qualKey = q; } catch (e) { }
-function qualitySetup(Q) { world.tileCap = Q.tileCap; world.decoDensity = look.deco * Q.deco; world.setShadowSize(Q.shadow); camera.far = Q.far; camera.updateProjectionMatrix(); }
-world.tile = look.tile || 3; qualitySetup(QUALITY[qualKey]);
-world.setMap(map); world.setShadowFocus(new THREE.Vector3(), QUALITY[qualKey].shadowR); world.setBands(look.bands);
-pix.px = look.pixel; pix.outline = look.outline; pix.levels = look.colors;
-// Pixel-Look aus den Einstellungen (Standard „Fein“: mehr Details, Pixel-Stil bleibt)
-function applyLookGrade(g) { const L = lookFromGrade(g); pix.px = L.pixel; pix.outline = L.outline; pix.levels = L.colors; world.setBands(L.bands); if (pix.setSize) pix.setSize(innerWidth, innerHeight); }
+let qualKey = touch ? 'mid' : 'high', stylePick = 'auto';
+try { const s = JSON.parse(localStorage.getItem('angelspiel.settings') || '{}'); if (QUALITY[s.quality]) qualKey = s.quality; if (STYLE_BY_KEY[s.style]) stylePick = s.style; } catch (e) { }
+const curStyle = () => STYLE_BY_KEY[stylePick] ? STYLE_BY_KEY[stylePick].style : design.style;
+function qualitySetup(Q) { world.tileCap = Q.tileCap; world.decoDensity = curStyle().deco * Q.deco; world.setShadowSize(Q.shadow); camera.far = Q.far; camera.updateProjectionMatrix(); }
+world.tile = curStyle().tile; qualitySetup(QUALITY[qualKey]);
+world.setMap(map); world.setShadowFocus(new THREE.Vector3(), QUALITY[qualKey].shadowR); 
+function useStyle() {
+  const st = curStyle(); applyStyle(st, pix, world, qualKey === 'low'); pix.setSize(innerWidth, innerHeight);
+  world.setTile(st.tile); world.setDecoDensity(st.deco * QUALITY[qualKey].deco);
+}
+useStyle();
 $('ttl').textContent = map.name;
 const setFlow = () => { const f = map.flow || { x: 0, z: 0 }; if (world.setWaterFlow) world.setWaterFlow(f.x || 0, f.z || 0); };
 setFlow();
 
 /* ---------------- Klang & Einstellungen ---------------- */
-let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, camIdx: 0, cam: null, seasonMode: 'auto', lookGrade: 3 };
+let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, seasonMode: 'auto', style: 'auto' };
 try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
-if (settings.camV !== 2) { settings.cam = null; settings.camIdx = 0; settings.camV = 2; } // neue Verfolger-Kamera als Standard
-const cam = { ...(settings.cam || CAM_PRESETS[0][1]) };
+const cam = design.cam;
 if (world.setWaterStyle) world.setWaterStyle(settings.water || 0);
 const audio = new GameAudio(settings); audio.light = map.light;
 const unlockAudio = () => audio.unlock();
@@ -73,7 +80,7 @@ function syncSettings() {
 function syncQual() {
   document.querySelectorAll('#qual [data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === qualKey));
   document.querySelectorAll('#wstyle [data-w]').forEach(b => b.classList.toggle('on', +b.dataset.w === (settings.water || 0)));
-  document.querySelectorAll('#lookSeg [data-g]').forEach(b => b.classList.toggle('on', +b.dataset.g === settings.lookGrade));
+  document.querySelectorAll('#styleSeg [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === stylePick));
   document.querySelectorAll('#season [data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === (settings.seasonMode || 'auto')));
   $('qualNote').textContent = QUALITY[qualKey].note; $('sFps').checked = !!settings.fps; $('fps').classList.toggle('hidden', !settings.fps);
 }
@@ -81,13 +88,14 @@ function applyQuality(k) {
   qualKey = k; settings.quality = k; storeSettings(); const Q = QUALITY[k];
   pix.setHDR(Q.hdr); world.setShadowSize(Q.shadow); world.setShadowFocus(new THREE.Vector3(), Q.shadowR); camera.far = Q.far; camera.updateProjectionMatrix();
   const tileChanged = world.tileCap !== Q.tileCap; world.tileCap = Q.tileCap; if (tileChanged) world.rebuildTerrain();
-  world.setDecoDensity(look.deco * Q.deco); syncQual();
+  fishing.school.count = Q.fish; useStyle(); syncQual();
 }
 $('qual').onclick = e => { const b = e.target.closest('[data-q]'); if (b) applyQuality(b.dataset.q); };
-$('lookSeg').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; settings.lookGrade = +b.dataset.g; storeSettings(); applyLookGrade(settings.lookGrade); syncQual(); };
+$('styleSeg').innerHTML = '<button data-st="auto"><i style="background:linear-gradient(135deg,#6aa84a,#e8743b)"></i>Standard</button>' + STYLES.filter(s => s.key !== 'camp').map(s => `<button data-st="${s.key}"><i style="background:linear-gradient(135deg,${s.sw.join(',')})"></i>${s.name}</button>`).join('');
+$('styleSeg').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; stylePick = settings.style = b.dataset.st; storeSettings(); useStyle(); syncQual(); };
 $('season').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; settings.seasonMode = b.dataset.s; storeSettings(); syncQual(); };
 $('wstyle').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; settings.water = +b.dataset.w; if (world.setWaterStyle) world.setWaterStyle(settings.water); storeSettings(); syncQual(); };
-syncSettings(); syncQual(); applyLookGrade(settings.lookGrade ?? 3);
+syncSettings(); syncQual();
 $('pSet').addEventListener('input', e => {
   if (e.target.id === 'sFps') { settings.fps = e.target.checked; storeSettings(); syncQual(); return; }
   const id = e.target.id, m = { sMusic: 'music', sAmb: 'amb', sSfx: 'sfx', sVib: 'vibrate' }[id], v = { vMusic: 'musicVol', vAmb: 'ambVol', vSfx: 'sfxVol' }[id];
@@ -96,9 +104,9 @@ $('pSet').addEventListener('input', e => {
 });
 
 /* ---------------- Spielstand ---------------- */
-let save = { v: 2, xp: 0, rod: 'bamboo', bait: 'bread', fish: [], records: {}, counts: {}, board: {}, mapId: map.id };
+let save = { v: 2, xp: 0, rod: 'bamboo', bait: 'bread', fish: [], records: {}, counts: {}, board: {}, medals: {}, mapId: map.id };
 try { const s = localStorage.getItem(SAVE_STORE); if (s) save = { ...save, ...JSON.parse(s) }; } catch (e) { }
-initEconomy(save); save.board = save.board || {};
+initEconomy(save); save.board = save.board || {}; save.medals = save.medals || {};
 const clock = new DayClock(save.clock || {});
 const SEASON_DE = { spring: 'Frühling', summer: 'Sommer', autumn: 'Herbst', winter: 'Winter' };
 const currentSeason = () => settings.seasonMode && settings.seasonMode !== 'auto' ? settings.seasonMode : (clock.season || 'summer');
@@ -109,7 +117,7 @@ function updLevel() { const L = lvl(); $('lvlT').textContent = 'Lv ' + L.level; 
 updLevel();
 
 /* ---------------- Figur & Angeln ---------------- */
-const player = new Player(world, scene, world.grad); player.spawn();
+const player = new Player(world, scene, world.grad, design.char); player.spawn();
 player.onStep = s => audio.step(s);
 player.texts = {
   tent: touch ? 'Zelt (Home Point)<small>Kühlbox, Laden, Schlafen, Reisen</small>' : 'Zelt (Home Point)<small><kbd>F</kbd> öffnen: Kühlbox, Laden, Schlafen, Reisen</small>',
@@ -123,7 +131,7 @@ const fishing = new Fishing(world, scene, player, onFishEvent);
 fishing.rod = RODS.find(r => r.id === save.rod) || RODS[0];
 fishing.bait = BAITS.find(b => b.id === save.bait) || BAITS[0];
 if (!(save.rodsOwned || ['bamboo']).includes(fishing.rod.id)) fishing.rod = RODS[0];
-fishing.flow = map.flow || { x: 0, z: 0 };
+fishing.flow = map.flow || { x: 0, z: 0 }; fishing.school.count = QUALITY[qualKey].fish;
 fishing.getEnv = () => ({ phase: clock.phase, season: currentSeason(), weather: clock.weather, light: clock.lightKey });
 fishing.canCast = () => {
   if (baitCount(save, fishing.bait.id) > 0) return true;
@@ -145,16 +153,28 @@ function onFishEvent(ev, data) {
   if (ev === 'drill') { audio.step('gravel'); setTimeout(() => audio.step('gravel'), 120); setTimeout(() => audio.splash(0.3), 300); }
   if (ev === 'nibble') audio.nibble();
   if (ev === 'splash') audio.splash(data);
-  if (ev === 'lost') { if (data === 'snap') audio.snap(); else audio.lost(); }
-  if (ev === 'caught') landFish(data);
+  if (ev === 'scared') toast('Zu nah dran! Der Fisch ist geflohen.', 1600);
+  if (ev === 'run') { vib(40); $('fight').classList.add('hit'); setTimeout(() => $('fight').classList.remove('hit'), 260); }
+  if (ev === 'lost') { audio.lost(); vib([30, 60, 30]); }
+  if (ev === 'caught') { catchInfo = landFish(data, fishing.fight && fishing.fight.perfect); fishing.show = { full: catchInfo.full, color: TIERS[catchInfo.tier].ray }; vib([80, 40, 80, 40, 160]); if (catchInfo.full) audio.leap(); else audio.splash(1.2); }
+  if (ev === 'present') showCatch(catchInfo);
   if (ev === 'state') updateControls();
 }
 
-function landFish(c) {
-  const f = FISH_BY_ID[c.id], first = !save.counts[c.id], rec = save.records[c.id], record = !first && c.len > rec.len;
-  const xp = xpForCatch(c, first, record), before = lvl().level;
+/* ---------------- Fang: Wertung, Medaille, Auftritt ---------------- */
+const TIERS = [
+  { key: 'bronze', name: 'Bronze', col: ['#7a4524', '#c07a45', '#e8ab74', '#ffd9b0'], ray: '#e8a060' },
+  { key: 'silver', name: 'Silber', col: ['#66707c', '#a9b4c0', '#dbe3ea', '#ffffff'], ray: '#bcd4ea' },
+  { key: 'gold', name: 'Gold', col: ['#9a6410', '#e8a521', '#ffcf5a', '#fff3b8'], ray: '#ffcf5a' }
+];
+const tierOf = size => size >= 0.8 ? 2 : size >= 0.45 ? 1 : 0;
+let catchInfo = null, catchTimers = [];
+function landFish(c, perfect = false) {
+  const first = !save.counts[c.id], rec = save.records[c.id], record = !first && c.len > rec.len, tier = tierOf(c.size ?? 0.3);
+  const xp = Math.round(xpForCatch(c, first, record) * (perfect ? 1.25 : 1)), before = lvl().level;
   save.xp += xp; save.counts[c.id] = (save.counts[c.id] || 0) + 1;
   if (first || record) save.records[c.id] = { len: c.len, weight: c.weight };
+  const newMedal = save.medals[c.id] == null || tier > save.medals[c.id]; if (newMedal) save.medals[c.id] = tier;
   const entry = { id: c.id, len: c.len, weight: c.weight, t: Date.now(), water: map.id, map: map.name };
   save.fish.unshift(entry); if (save.fish.length > 200) save.fish.length = 200;
   // Rangliste je Gewässer
@@ -163,54 +183,93 @@ function landFish(c) {
   const full = coolerFull(save), price = fishPrice(entry);
   if (!full) addToCooler(save, entry);
   store(); updLevel();
-  const after = lvl().level, newWaters = MAPS.filter(m => !m.custom && m.level > before && m.level <= after);
-  audio.catchJingle(after > before);
-  const badges = [first && 'Neu im Fischbuch', record && 'Neuer Rekord', rank && rank <= 3 && `Platz ${rank} am ${map.name}`, after > before && 'Level ' + after + '!'].filter(Boolean);
-  $('card').innerHTML = `<canvas id="cFish"></canvas><h2>${f.name}</h2><div class="lat">${f.latin}</div>
-    <div class="stats"><div><b>${fmtL(c.len)}</b><span>Länge</span></div><div><b>${fmtW(c.weight)}</b><span>Gewicht</span></div><div><b>${price}</b><span>Münzen wert</span></div><div><b>+${xp}</b><span>XP</span></div></div>
-    ${badges.length ? `<div class="badges">${badges.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
-    ${newWaters.length ? `<p class="info"><b style="color:var(--ink)">Neues Gewässer:</b> ${newWaters.map(m => m.name).join(', ')}. Reisen kannst du im Zelt.</p>` : ''}
-    ${full ? '<p class="info"><b style="color:#ff8a6a">Die Kühlbox ist voll.</b> Verkauf im Zelt Fische, um Platz zu schaffen. Diesen Fisch lässt du wieder frei.</p>' : ''}
-    <p class="info">${f.info || (f.enc && f.enc.text) || ''}</p><button class="pbtn" id="cOk">${full ? 'Freilassen' : 'In die Kühlbox'}</button>`;
-  drawFish($('cFish'), c.id, 8);
-  $('mCard').classList.remove('hidden');
-  $('cOk').onclick = () => { $('mCard').classList.add('hidden'); fishing.continueAfterCatch(); };
+  const after = lvl().level;
+  return { c, first, record, tier, newMedal, xp, perfect, rank, coolerFull: full, price, levelUp: after > before ? after : 0, newWaters: MAPS.filter(m => !m.custom && m.level > before && m.level <= after), full: first || record || tier === 2 || after > before };
+}
+/* Medaille als Pixelbild: Band, Prägung, Fisch */
+function drawMedal(cv, tier, id) {
+  const T = TIERS[tier].col, S = 44, H = 56; cv.width = S; cv.height = H; const g = cv.getContext('2d'); g.clearRect(0, 0, S, H);
+  const px = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  for (let y = 0; y < 22; y++) { const o = Math.round(y * 0.42); px(8 + o, y, '#b8402f', 9); px(11 + o, y, '#f3e3c0', 3); px(27 - o, y, '#8f2f24', 9); px(30 - o, y, '#e0cda4', 3); }
+  const cx = 21.5, cy = 36.5;
+  for (let y = 16; y < H; y++) for (let x = 0; x < S; x++) {
+    const dx = x - cx, dy = y - cy, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy), R = 17.6 + (Math.cos(a * 12) > 0 ? 1.3 : 0); if (d > R) continue;
+    const lit = (-dx - dy) / (d + 0.01); let c = d > R - 1.4 ? T[0] : d > 13.8 ? (lit > 0.3 ? T[2] : lit < -0.7 ? T[0] : T[1]) : d > 12.6 ? T[0] : lit > 0.2 && d > 9 ? T[2] : T[1]; px(x, y, c);
+  }
+  const f = document.createElement('canvas'); drawFish(f, id, 1); const s = document.createElement('canvas'); s.width = f.width; s.height = f.height; const q = s.getContext('2d'); q.drawImage(f, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = T[0]; q.fillRect(0, 0, s.width, s.height);
+  g.imageSmoothingEnabled = false; g.drawImage(s, 10, 31, 24, 12); q.fillStyle = T[3]; q.fillRect(0, 0, s.width, s.height); g.drawImage(s, 9, 30, 24, 12);
+  px(12, 27, T[3], 3); px(11, 28, T[3], 2);
+  for (let i = 0; i <= tier; i++) { const x = 21 + (i - tier / 2) * 6 | 0; px(x, 45, T[3], 2, 2); px(x - 1, 46, T[3], 4); }
+}
+function showCatch(I) {
+  const c = I.c, f = FISH_BY_ID[c.id], T = TIERS[I.tier], quick = !I.full;
+  const title = I.first ? 'Neue Art entdeckt!' : I.record ? 'Neuer Rekord!' : I.tier === 2 ? 'Prachtexemplar!' : I.levelUp ? `Level ${I.levelUp}!` : 'Gefangen!';
+  const badges = [I.first && 'Neu im Fischbuch', I.record && 'Persönlicher Rekord', I.perfect && 'Makelloser Drill +25 % XP', I.rank && I.rank <= 3 && `Platz ${I.rank} am ${map.name}`, I.levelUp && `Level ${I.levelUp} erreicht`].filter(Boolean);
+  $('ban').textContent = title; $('ban').className = 'ban' + (quick ? ' small' : ''); 
+  const cd = $('card'); cd.className = 'card glass catch' + (quick ? ' quick' : ''); cd.style.setProperty('--ray', T.ray);
+  cd.innerHTML = `<div class="cmed"><canvas id="cMed"></canvas><b>${T.name}</b></div><div class="cinfo"><h2>${f.name}</h2><div class="lat">${f.latin}</div>
+    <div class="cnum"><div><b id="nLen"></b><span>Länge</span></div><div><b id="nWgt"></b><span>Gewicht</span></div></div></div>
+    <div class="cfoot"><div class="cgain"><span class="coins">+${I.price} Münzen wert</span><span class="cxp">+${I.xp} XP</span></div>
+    ${badges.length ? `<div class="badges">${badges.map((x, i) => `<span style="animation-delay:${(quick ? 0.25 : 1.75) + i * 0.12}s">${x}</span>`).join('')}</div>` : ''}
+    ${I.newWaters.length ? `<p class="info"><b style="color:var(--ink)">Neues Gewässer:</b> ${I.newWaters.map(m => m.name).join(', ')}. Reisen kannst du im Zelt.</p>` : ''}
+    ${I.coolerFull ? '<p class="info"><b style="color:#ff8a6a">Die Kühlbox ist voll.</b> Verkauf im Zelt Fische, um Platz zu schaffen. Diesen Fisch lässt du wieder frei.</p>' : ''}
+    <button class="pbtn" id="cOk">${I.coolerFull ? 'Freilassen' : 'In die Kühlbox'}</button></div>`;
+  drawMedal($('cMed'), I.tier, c.id); $('mCard').classList.remove('hidden'); document.body.classList.add('showing');
+  if (quick) audio.catchJingle(false); else audio.fanfare(I.tier);
+  // Zahlen hochzählen, dann Medaille aufstempeln
+  const t0 = performance.now(), dur = quick ? 250 : 1100, set = k => { if (!$('nLen')) return; $('nLen').textContent = fmtL(Math.round(c.len * k * 10) / 10); $('nWgt').textContent = fmtW(Math.round(c.weight * k)); }; let lastTick = 0;
+  catchTimers.forEach(clearTimeout); catchTimers = [];
+  const count = now => { const k = Math.min(1, Math.max(0, (now - t0 - (quick ? 0 : 350)) / dur)), e = 1 - Math.pow(1 - k, 2.2); set(e); if (!quick && k > 0 && now - lastTick > 55 && k < 1) { lastTick = now; audio.tick(e); } if (k < 1 && !$('mCard').classList.contains('hidden')) requestAnimationFrame(count); }; set(0); requestAnimationFrame(count);
+  catchTimers.push(setTimeout(() => { cd.classList.add('stamped'); if (!quick) { audio.stamp(); vib([30, 30, 120]); } }, quick ? 200 : 1550));
+  const close = () => { catchTimers.forEach(clearTimeout); $('mCard').classList.add('hidden'); document.body.classList.remove('showing'); fishing.continueAfterCatch(); updateControls(); };
+  $('cOk').onclick = close;
 }
 
 /* ---------------- Bedienelemente ---------------- */
-function updateBaitChip() { const c = $('baitChip'), n = baitCount(save, fishing.bait.id); c.querySelector('i').style.background = fishing.bait.color; c.querySelector('span').textContent = fishing.bait.name + (isFinite(n) ? ` (${n})` : ''); $('rodChip').textContent = fishing.rod.name; }
+function updateBaitChip() { const n = baitCount(save, fishing.bait.id); $('bBait').innerHTML = `<i style="background:${fishing.bait.color}"></i><span>${fishing.bait.name}</span><em>${isFinite(n) ? n : '∞'}</em>`; }
 updateBaitChip();
+const IC = p => `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor">${p}</svg>`;
+const ICON = {
+  fish: IC('<path d="M13 1h2v2h-1v2h-1v2h-1v2h-1v1h-1v2H9v1H8v1H7v-1H6v-1h1v-1h1V9h1V7h1V5h1V3h1V2h1z"/><path d="M14 4h1v6h-1zM12 10h3v1h-3zM13 11h1v2h-1zM12 13h2v1h-2z"/><path d="M2 12h2v1H2zM1 13h4v1H1z"/>'),
+  tent: IC('<path d="M7 1h2v2h1v2h1v2h1v2h1v2h1v2h1v2H9v-4H7v4H1v-2h1v-2h1V9h1V7h1V5h1V3h1z"/>'),
+  boat: IC('<path d="M7 1h2v7H7zM9 2h2v1h1v2h1v2H9zM1 9h14v2h-1v2h-2v1H4v-1H2v-2H1z"/>'),
+  ice: IC('<path d="M7 1h2v2h2v1H9v2h1v1h2V5h1v2h2v2h-2v2h-1V9h-2v1H9v2h2v1H9v2H7v-2H5v-1h2v-2H6V9H4v2H3V9H1V7h2V5h1v2h2V6h1V4H5V3h2z"/>'),
+  cast: IC('<path d="M2 13h2v2H2zM4 11h2v2H4zM6 9h2v2H6zM8 7h2v2H8zM10 5h2v2h-2zM8 1h7v7h-2V4h-1V3H8z"/>'),
+  pull: IC('<path d="M7 1h2v7h3v1h-1v1h-1v1H9v1H7v-1H6v-1H5V9H4V8h3zM2 13h12v2H2z"/>'),
+  hook: IC('<path d="M7 1h3v3H9v6h2V8h1V7h1v5h-1v1h-1v1H6v-1H5v-1H4V9h2v3h1z"/>'),
+  reel: IC('<path d="M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2zM7 5v2H5v2h2v2h2V9h2V7H9V5z"/>')
+};
+const MAIN = { tent: ['tent', 'Zelt'], fish: ['fish', 'Angeln'], ice: ['ice', 'Eisloch'], boat: ['boat', 'Einsteigen'] };
+const FMAIN = { ready: ['cast', 'Halten'], wait: ['pull', 'Einholen'], bite: ['hook', 'Jetzt!'], fight: ['reel', 'Halten'] };
+let mainKey = '';
 function updateControls() {
-  const st = fishing.state, on = st !== 'off';
-  $('fhud').classList.toggle('hidden', !on);
-  document.body.classList.toggle('fishing', on);
-  $('big').classList.toggle('hidden', !on || st === 'landed' || st === 'casting' || st === 'retrieve' || st === 'snapped');
-  $('big').classList.toggle('alert', st === 'bite');
-  $('big').innerHTML = { ready: 'Halten:<br>Auswerfen', wait: 'Einholen', bite: 'Anschlagen!', fight: 'Kurbeln<br><small style="font-weight:600">halten</small>' }[st] || '';
-  $('baitChip').disabled = st !== 'ready';
-  $('keys').innerHTML = !on ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen · <kbd>Shift</kbd> rennen · <kbd>F</kbd> Angeln / Zelt · <kbd>Q</kbd>/<kbd>E</kbd> Kamera · <kbd>Mausrad</kbd> Abstand'
-    : st === 'fight' ? '<kbd>Leertaste</kbd> halten: kurbeln · <kbd>A</kbd>/<kbd>D</kbd> gegen den Zug lenken'
+  const st = fishing.state, on = st !== 'off', ch = player.mode === 'free', m = ch ? null : on ? (st === 'ready' && fishing.ice ? ['fish', 'Ablassen'] : FMAIN[st]) : MAIN[player.context], b = $('big');
+  document.body.classList.toggle('fishing', on); document.body.dataset.st = st;
+  b.classList.toggle('hidden', !m); b.classList.toggle('alert', st === 'bite');
+  const key = m ? m.join() : ''; if (key !== mainKey) { mainKey = key; if (m) { b.innerHTML = ICON[m[0]] + `<span>${m[1]}</span>`; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } }
+  $('bBait').classList.toggle('hidden', st !== 'ready'); $('bPack').classList.toggle('hidden', !(st === 'ready' || st === 'wait')); $('bExit').classList.toggle('hidden', on || ch || !player.canExit);
+  $('keys').innerHTML = !on ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen · <kbd>Shift</kbd> rennen · <kbd>F</kbd> Angeln / Zelt · <kbd>Maus</kbd> ziehen: umsehen'
+    : st === 'fight' ? '<kbd>Leertaste</kbd> oder Maustaste halten: Balken steigt · loslassen: Balken sinkt'
     : st === 'bite' ? '<kbd>Leertaste</kbd> jetzt anschlagen!'
     : st === 'wait' ? 'Warten, bis die Pose abtaucht · <kbd>Leertaste</kbd> einholen · <kbd>F</kbd> Angel einpacken'
-    : '<kbd>Leertaste</kbd> halten und loslassen: auswerfen · <kbd>B</kbd> Köder · <kbd>F</kbd> Angel einpacken';
-  $('act').classList.toggle('hidden', on || !player.context);
-  $('act2').classList.toggle('hidden', on || !player.canExit);
-  $('stick').style.opacity = on && st !== 'fight' ? 0.35 : '';
+    : '<kbd>A</kbd>/<kbd>D</kbd> zielen · <kbd>Leertaste</kbd> halten und loslassen: auswerfen · <kbd>B</kbd> Köder · <kbd>F</kbd> Angel einpacken';
+  $('stick').classList.toggle('hidden', (on && st !== 'ready') || ch); $('stick').classList.toggle('aim', st === 'ready');
 }
+function packUp() { fishing.stop(); updateControls(); }
 function interact() {
-  if (fishing.state !== 'off') { if (fishing.state === 'ready' || fishing.state === 'wait') fishing.stop(); updateControls(); return; }
-  if (player.context === 'fish' || player.context === 'ice') { fishing.start(); updateControls(); if (!save.fish.length && !save.tip) { save.tip = 1; store(); toast('Halte den Knopf gedrückt und lass los, wenn der Balken die richtige Weite zeigt.', 4200); } }
+  if (fishing.state !== 'off') { if (fishing.state === 'ready' || fishing.state === 'wait') packUp(); return; }
+  if (player.context === 'fish' || player.context === 'ice') { fishing.start(); updateControls(); if (!save.tip2) { save.tip2 = 1; store(); toast('Siehst du Schatten im Wasser? Ziel seitlich, halte den Knopf und lass los, wenn der Ring in ihrer Nähe liegt.', 5200); } }
   else if (player.context === 'tent') openTent('cool');
   else if (player.context === 'boat') { if (player.enterBoat()) { audio.splash(0.5); toast('Mit dem Joystick ruderst du. Angeln kannst du überall auf dem Wasser.', 3200); } }
 }
 function leaveBoat() { if (fishing.state === 'off' && player.boat && player.exitBoat()) { audio.step('wood'); updateControls(); } }
-$('act2').onclick = leaveBoat;
-$('act').onclick = interact;
-$('exitFish').onclick = () => { fishing.stop(); updateControls(); };
-const big = $('big');
-big.addEventListener('pointerdown', e => { e.preventDefault(); try { big.setPointerCapture(e.pointerId); } catch (_) { } fishing.press(); });
-big.addEventListener('pointerup', () => fishing.release());
-big.addEventListener('pointercancel', () => fishing.release());
+// Knöpfe reagieren auf Pointer-Ereignisse, damit sie auch mit dem Daumen auf dem Joystick sofort greifen
+const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); vib(10); f(); });
+tap('bExit', leaveBoat); tap('bPack', packUp); tap('bBait', () => setTimeout(openBait, 30));
+const big = $('big'); let bigId = null, bigWalk = false;
+big.addEventListener('pointerdown', e => { e.preventDefault(); try { big.setPointerCapture(e.pointerId); } catch (_) { } bigId = e.pointerId; bigWalk = fishing.state === 'off'; if (!bigWalk) { vib(8); fishing.press(); } });
+big.addEventListener('pointerup', e => { if (e.pointerId !== bigId) return; bigId = null; if (bigWalk) { vib(10); interact(); } else fishing.release(); });
+big.addEventListener('pointercancel', () => { bigId = null; fishing.release(); });
 
 /* Köderwahl */
 function openBait() {
@@ -219,7 +278,6 @@ function openBait() {
     return `<button data-bait="${b.id}" class="${b.id === fishing.bait.id ? 'on' : ''}" ${has ? '' : 'disabled'}><i style="background:${b.color}"></i><span><b>${b.name}${isFinite(n) ? ` · ${n}×` : ''}</b><small>${has ? b.desc : 'Im Zelt im Laden kaufen'}</small></span></button>`; }).join('');
   $('mBait').classList.remove('hidden');
 }
-$('baitChip').onclick = openBait;
 $('baitList').onclick = e => { const b = e.target.closest('[data-bait]'); if (!b || b.disabled) return; fishing.bait = BAITS.find(x => x.id === b.dataset.bait); save.bait = fishing.bait.id; store(); updateBaitChip(); $('mBait').classList.add('hidden'); };
 
 /* ---------------- Zelt-Menü ---------------- */
@@ -265,7 +323,7 @@ async function travelTo(id) {
   fishing.stop(); updateControls();
   await fade(true, 'Unterwegs …', MAPS.find(m => m.id === id)?.name || '');
   map = await loadMapData(id); save.mapId = map.id;
-  world.setMap(map); world._fliesPlaced = false; world._beesPlaced = false; setFlow(); fishing.flow = map.flow || { x: 0, z: 0 };
+  world.setMap(map); fishing.school.reset(); setFlow(); fishing.flow = map.flow || { x: 0, z: 0 };
   player.spawn(); applyEnvironment(world, clock); $('ttl').textContent = map.name; store();
   await fade(false); toast('Willkommen am ' + map.name);
 }
@@ -286,20 +344,15 @@ async function goSleep() {
 }
 let sleeping = false;
 $('sleepBtn').onclick = goSleep;
-$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderTent(); } };
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (b.dataset.tab === 'char') { openChar(); return; } tab = b.dataset.tab; renderTent(); };
+/* Figur anpassen */
+function openChar() { $('mTent').classList.add('hidden'); player.mode = 'free'; player.freeSide = 1.05; player.freeYaw = 18; player.lock = true; $('pChar').classList.remove('hidden'); document.body.classList.add('charing'); bindCharPanel($('charBody'), () => player.char, c => { player.setChar(c); design.char = player.char; saveDesign('char', player.char); }); updateControls(); }
+$('charOk').onclick = () => { $('pChar').classList.add('hidden'); document.body.classList.remove('charing'); player.mode = 'walk'; player.lock = false; updateControls(); };
 $('closeTent').onclick = () => $('mTent').classList.add('hidden');
 $('lvl').onclick = () => openTent('cool');
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'mCard') m.classList.add('hidden'); }));
 
-/* ---------------- Kamera ---------------- */
-let camSaveT;
-function saveCam() { clearTimeout(camSaveT); camSaveT = setTimeout(() => { settings.cam = { ...cam }; storeSettings(); }, 400); }
-$('camPanel').innerHTML = cameraPanelHTML(cam);
-const syncCam = bindCameraPanel($('camPanel'), () => cam, saveCam);
-$('bCam').onclick = () => {
-  settings.camIdx = ((settings.camIdx || 0) + 1) % CAM_PRESETS.length;
-  const [name, c] = CAM_PRESETS[settings.camIdx]; Object.assign(cam, c); syncCam(); saveCam(); toast('Kamera: ' + name, 1200);
-};
+/* ---------------- Einstellungen ---------------- */
 $('bSet').onclick = () => { const open = $('pSet').classList.toggle('hidden') === false; $('bSet').classList.toggle('on', open); };
 
 /* ---------------- Tastatur ---------------- */
@@ -318,54 +371,57 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') fishing.release(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; fishing.release(); });
-canvas.addEventListener('wheel', e => { e.preventDefault(); const c = cam; c.dist = Math.max(4, Math.min(140, c.dist * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); syncCam(); saveCam(); }, { passive: false });
 
-/* ---------------- Touch-Joystick ---------------- */
-const stick = $('stick'), knob = stick.querySelector('i'), joy = { id: null, x: 0, z: 0 };
-function stickMove(e) {
-  const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, max = r.width / 2 - 10;
-  let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy); if (l > max) { dx *= max / l; dy *= max / l; }
-  knob.style.transform = `translate(${dx}px,${dy}px)`; joy.x = dx / max; joy.z = dy / max;
+/* ---------------- Steuerung auf der Spielfläche ----------------
+   Linke Hälfte: Joystick, erscheint unter dem Daumen (ganz außen = rennen). Rechte Hälfte: umsehen.
+   Beim Anhieb und im Drill zählt der ganze Bildschirm als Knopf. */
+const stick = $('stick'), knob = stick.querySelector('i'), joy = { id: null, x: 0, z: 0, cx: 0, cy: 0 }, looks = new Map(), presses = new Set();
+const joyR = 52;
+function joyMove(e) {
+  let dx = e.clientX - joy.cx, dy = e.clientY - joy.cy; const l = Math.hypot(dx, dy);
+  if (l > joyR * 1.35) { const k = (l - joyR * 1.35) / l; joy.cx += dx * k; joy.cy += dy * k; stick.style.left = joy.cx + 'px'; stick.style.top = joy.cy + 'px'; dx = e.clientX - joy.cx; dy = e.clientY - joy.cy; } // Mitte wandert mit
+  const n = Math.hypot(dx, dy), c = Math.min(1, joyR / (n || 1)), m = Math.min(1, n / joyR), dead = 0.12, g = m < dead ? 0 : (m - dead) / (1 - dead);
+  knob.style.transform = `translate(${dx * c}px,${dy * c}px)`; joy.x = n ? dx / n * g : 0; joy.z = n ? dy / n * g : 0; joy.m = n / joyR; stick.classList.toggle('run', joy.m > 1.12 && fishing.state === 'off');
 }
-stick.addEventListener('pointerdown', e => { joy.id = e.pointerId; try { stick.setPointerCapture(e.pointerId); } catch (_) { } stickMove(e); });
-stick.addEventListener('pointermove', e => { if (e.pointerId === joy.id) stickMove(e); });
-const stickEnd = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.z = 0; knob.style.transform = ''; };
-stick.addEventListener('pointerup', stickEnd); stick.addEventListener('pointercancel', stickEnd);
-// Rennen: auf pointerdown, damit es auch geht, während ein Finger den Joystick hält (click feuert dann oft nicht)
-let runOn = false; $('run').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); runOn = !runOn; $('run').classList.toggle('on', runOn); vib(15); });
-const tp = new Map();
-canvas.addEventListener('pointerdown', e => { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
-canvas.addEventListener('pointermove', e => {
-  const p = tp.get(e.pointerId); if (!p) return;
-  if (tp.size === 1 && !touch && e.buttons) { player.manualCam = 1.5; const c = cam; c.yaw = ((c.yaw - (e.clientX - p.x) * 0.4) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - p.y) * 0.3)); syncCam(); }
-  if (tp.size === 2) { player.manualCam = 1.5; const c = cam; c.yaw = ((c.yaw - (e.clientX - p.x) * 0.2) % 360 + 360) % 360; c.pitch = Math.max(8, Math.min(88, c.pitch + (e.clientY - p.y) * 0.15)); syncCam(); }
-  p.x = e.clientX; p.y = e.clientY;
+function joyEnd() { joy.id = null; joy.x = joy.z = joy.m = 0; knob.style.transform = ''; stick.classList.remove('live', 'run'); stick.style.left = stick.style.top = ''; }
+canvas.addEventListener('pointerdown', e => {
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
+  if (!$('pSet').classList.contains('hidden')) { $('pSet').classList.add('hidden'); $('bSet').classList.remove('on'); }
+  const st = fishing.state, mouse = e.pointerType === 'mouse';
+  if (st === 'bite' || st === 'fight' || (mouse && e.button === 0 && (st === 'ready' || st === 'wait'))) { presses.add(e.pointerId); fishing.press(); return; }
+  if (!mouse && joy.id === null && e.clientX < innerWidth * 0.5 && (st === 'off' || st === 'ready') && player.mode !== 'free') {
+    joy.id = e.pointerId; joy.cx = e.clientX; joy.cy = e.clientY; stick.style.left = joy.cx + 'px'; stick.style.top = joy.cy + 'px'; stick.classList.add('live'); joyMove(e); return;
+  }
+  looks.set(e.pointerId, e.clientX);
 });
-const tEnd = e => { if (tp.delete(e.pointerId)) saveCam(); };
-canvas.addEventListener('pointerup', tEnd); canvas.addEventListener('pointercancel', tEnd);
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerId === joy.id) { joyMove(e); return; }
+  if (!looks.has(e.pointerId)) return; const dx = e.clientX - looks.get(e.pointerId); looks.set(e.pointerId, e.clientX);
+  if (player.mode === 'free') player.freeYaw = (player.freeYaw || 0) - dx * 0.6; else if (fishing.state === 'off') player.look -= dx * 0.32;
+});
+const ptrEnd = e => { if (e.pointerId === joy.id) joyEnd(); looks.delete(e.pointerId); if (presses.delete(e.pointerId)) fishing.release(); };
+canvas.addEventListener('pointerup', ptrEnd); canvas.addEventListener('pointercancel', ptrEnd);
+addEventListener('blur', joyEnd);
 
 /* ---------------- Anzeige für Wurf und Drill ---------------- */
 let meterMode = '';
+const fishIcon = '<svg viewBox="0 0 16 12" shape-rendering="crispEdges"><path d="M5 2h6v1h2v1h1v1h1v2h-1v1h-1v1h-2v1H5V9H4V8H3v1H2v1H0V8h1V4H0V2h2v1h1v1h1V3h1z" fill="#1c120a"/><path d="M5 3h6v1h2v1h1v2h-1v1h-2v1H5V8H4V7H3v1H1V7h1V5H1V4h2v1h1V4h1z" fill="#ffe9c2"/><path d="M5 3h6v1h2v1H4V4h1z" fill="#8fc4dc"/><path d="M11 5h1v1h-1z" fill="#1c120a"/></svg>';
 function renderMeter(h) {
-  const m = $('meter');
-  const mode = h && h.state === 'ready' && h.power != null ? 'power' : h && h.state === 'fight' ? 'fight' : '';
+  const m = $('meter'), F = $('fight');
+  const mode = h && h.state === 'ready' && h.power != null ? 'power' : h && h.state === 'fight' && h.fight ? 'fight' : '';
   if (mode !== meterMode) {
-    meterMode = mode; m.classList.toggle('hidden', !mode); m.classList.remove('danger');
+    meterMode = mode; m.classList.toggle('hidden', mode !== 'power'); F.classList.toggle('hidden', mode !== 'fight');
     if (mode === 'power') m.innerHTML = '<div class="lab"><span>Wurfweite</span><b id="mPw"></b></div><div class="bar pow"><i id="mPb"></i></div>';
-    if (mode === 'fight') m.innerHTML = '<div class="lab"><span>Spannung</span><b id="mDi"></b></div><div class="bar ten"><i id="mTb"></i></div><div class="lab" style="margin-top:8px"><span>Kraft des Fischs</span></div><div class="bar sta"><i id="mSb"></i></div><div class="pull"><span id="mL">◀</span><em id="mPt" style="font-style:normal"></em><span id="mR">▶</span></div>';
+    if (mode === 'fight') { $('fFish').innerHTML = fishIcon; const S = FIGHT_STYLES[h.fight.style]; $('fTag').innerHTML = `<b>${S.name}</b><span>${S.hint}</span>`; $('fTag').classList.remove('go'); void $('fTag').offsetWidth; $('fTag').classList.add('go'); if (!save.tip3) { save.tip3 = 1; store(); toast('Halten: Balken steigt. Loslassen: Balken sinkt. Bleib am Fisch, bis die Leiste rechts voll ist!', 4200); } }
   }
-  if (mode === 'power') { $('mPb').style.width = h.power * 100 + '%'; $('mPw').textContent = Math.round(2 + h.power * (h.range - 2)) + ' m'; }
+  if (mode === 'power') { $('mPb').style.width = h.power * 100 + '%'; $('mPw').textContent = Math.round(2 + h.power * (h.range - 2)) + ' m'; big.style.setProperty('--pw', h.power); }
   if (mode === 'fight') {
-    $('mTb').style.width = Math.min(100, h.tension * 100) + '%'; $('mSb').style.width = h.stamina * 100 + '%'; $('mDi').textContent = h.dist.toFixed(1) + ' m';
-    const side = steerSide(); // +1 = auf dem Bildschirm nach rechts lenken
-    $('mL').classList.toggle('on', side < 0); $('mR').classList.toggle('on', side > 0);
-    $('mPt').textContent = side ? (touch ? 'Joystick zur gelben Seite!' : (side < 0 ? 'A' : 'D') + ' drücken: gegenlenken!') : 'Der Fisch ruht, jetzt kurbeln';
-    m.classList.toggle('danger', !!h.danger);
+    const f = h.fight, H = $('fTrack').clientHeight, b = $('fBar');
+    b.style.height = f.len * H + 'px'; b.style.transform = `translateY(${(1 - f.bar - f.len) * H}px)`; b.classList.toggle('in', f.inside); b.classList.toggle('hold', fishing.input.hold);
+    const wob = f.warn > 0 ? Math.sin(f.t * 60) * 3 : 0; $('fFish').style.transform = `translate(${wob}px,${(1 - f.fish) * H - 15}px) rotate(${Math.max(-40, Math.min(40, -f.fishV * 46))}deg)`; $('fFish').className = f.warn > 0 ? 'warn' : f.run > 0 ? 'run' : '';
+    const p = $('fProg'); p.style.height = f.progress * 100 + '%'; p.style.background = `hsl(${Math.round(f.progress * 105)} 72% 52%)`; F.classList.toggle('low', f.progress < 0.16); F.classList.toggle('lead', f.progress > 0.82);
   }
 }
-// Gegenlenken: steer = -pull. Welche Bildschirmseite ist das?
-let screenSign = 1;
-function steerSide() { const f = fishing.fight; return f && f.pull ? -f.pull * screenSign : 0; }
 
 /* ---------------- Schleife ---------------- */
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); pix.setSize(w, h); }
@@ -383,20 +439,14 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; renderer.info.reset();
   const se = QUALITY[qualKey].shadowEvery || 1; renderer.shadowMap.autoUpdate = se === 1; if (se > 1 && (frameNo++ % se === 0)) renderer.shadowMap.needsUpdate = true;
-  let ix = joy.x, iz = joy.z;
+  let ix = joy.x, iz = joy.z; if (modalOpen()) ix = iz = 0;
   if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1; if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
-  if (fishing.state === 'off' && (keys.q || keys.e)) { player.manualCam = 1.2; const c = cam; c.yaw = ((c.yaw + (keys.q ? 1 : -1) * 70 * dt) % 360 + 360) % 360; syncCam(); saveCam(); }
-  if (fishing.state !== 'off') {
-    // Bildschirm-rechts als Weltvektor; positives "steer" dreht die Schnur nach links von der Wurfrichtung
-    const yaw = cam.yaw * Math.PI / 180, d = fishing.dir, rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    const leftOfCast = { x: d.z, z: -d.x }; // f.angle > 0 dreht dorthin
-    screenSign = Math.sign(rx * leftOfCast.x + rz * leftOfCast.z) || 1;
-    fishing.input.steer = Math.max(-1, Math.min(1, ix * screenSign));
-  }
-  player.input.x = ix; player.input.z = iz; player.input.run = runOn || !!keys.shift || Math.hypot(joy.x, joy.z) > 0.97;
+  if (fishing.state === 'off' && (keys.q || keys.e)) player.look += (keys.q ? 1 : -1) * 90 * dt;
+  if (fishing.state === 'ready') { const a = joy.id !== null ? joy.x : ix; fishing.turn(-a * Math.abs(a) * dt * 1.15); }
+  player.input.x = ix; player.input.z = iz; player.input.run = !!keys.shift || joy.m > 1.12;
   const msg = player.update(dt, camera, cam);
-  if (msg !== lastPrompt) { lastPrompt = msg; $('prompt').innerHTML = msg; $('prompt').classList.toggle('hidden', !msg); }
-  if (player.context + player.canExit !== lastCtx) { lastCtx = player.context + player.canExit; $('act').textContent = { tent: 'Zelt öffnen', ice: 'Eisloch bohren', boat: 'Einsteigen', land: 'Aussteigen' }[player.context] || 'Angeln'; updateControls(); }
+  if (msg !== lastPrompt) { lastPrompt = msg; $('prompt').innerHTML = msg; $('prompt').classList.toggle('hidden', !msg || touch); }
+  if (player.context + player.canExit !== lastCtx) { lastCtx = player.context + player.canExit; updateControls(); }
   // Tageszeit: läuft weiter, außer im Menü und beim Schlafen
   if (!sleeping && !modalOpen2()) clock.update(dt);
   applyEnvironment(world, clock); updClock();
@@ -411,12 +461,12 @@ function loop(now) {
   if ((saveTimer += dt) > 6) { saveTimer = 0; store(); }
   const hud = fishing.update(dt); renderMeter(hud);
   const fighting = fishing.state === 'fight';
-  audio.reel(dt, (fighting && fishing.input.hold) || fishing.state === 'retrieve', fighting && fishing.fight.pull ? fishing.fight.tension : 0);
+  audio.reel(dt, (fighting && fishing.input.hold) || fishing.state === 'retrieve', fighting && !fishing.fight.inside ? fishing.fight.tension : 0);
   audio.setDuck(fighting ? 1 : 0); audio.update();
   world.setFocus(true, foc.set(player.x, player.y + 0.95, player.z), camera.position);
-  world.update(dt, player.camT, camera);
+  pix.focusD = camera.position.distanceTo(foc); world.update(dt, player.camT, camera);
   pix.render(scene, camera);
   if (settings.fps) { fpsN++; fpsT += dt; if (fpsT >= 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' Draws · ' + Math.round(renderer.info.render.triangles / 1000) + 'k Dreiecke'; fpsN = 0; fpsT = 0; } }
 }
 requestAnimationFrame(loop);
-window.__play = { world, player, get map() { return map; }, camera, fishing, save, landFish, audio, renderer, applyQuality, clock, travelTo, openTent, goSleep, cam };
+window.__play = { world, player, get map() { return map; }, camera, fishing, save, audio, renderer, applyQuality, clock, travelTo, openTent, goSleep, cam, pix, design, openChar, showCatch: (c, p) => { catchInfo = landFish(c, p); showCatch(catchInfo); } };

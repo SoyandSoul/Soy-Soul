@@ -67,6 +67,7 @@ export function renderEncyclopedia(root, { save = {} } = {}) {
       const b = document.createElement('button');
       b.className = 'enc-card' + (counts[f.id] ? '' : ' new');
       b.appendChild(sprite(f.id, 3));
+      const md = save.medals && save.medals[f.id]; if (md != null) b.insertAdjacentHTML('beforeend', `<svg class="encm" viewBox="0 0 10 13" shape-rendering="crispEdges"><path d="M2 0h2l1 4h-2zM8 0H6L5 4h2z" fill="#b8402f"/><path d="M3 4h4v1h1v1h1v4H8v1H7v1H3v-1H2v-1H1V6h1V5h1z" fill="#1c120a"/><path d="M3 5h4v1h1v4H7v1H3v-1H2V6h1z" fill="${['#c07a45', '#c3cdd8', '#ffcf5a'][md]}"/><path d="M3 6h2v1H4v1H3z" fill="#fff"/></svg>`);
       b.insertAdjacentHTML('beforeend', `<b>${esc(f.name)}</b><small>${counts[f.id] ? `${counts[f.id]}× gefangen` : 'noch nicht gefangen'}</small>`);
       b.onclick = () => detail(f.id);
       grid.appendChild(b);

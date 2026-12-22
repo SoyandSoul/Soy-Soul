@@ -495,52 +495,6 @@ export function xpForCatch(c, firstOfSpecies, record) {
   return Math.round(f.xp * (0.7 + c.size * 0.9)) + (firstOfSpecies ? 25 : 0) + (record ? 10 : 0);
 }
 
-/* Drill ----------------------------------------------------------------
-   Zustand f: { power, stamina, dist, tension, pull, pullT, snapT, slackT, angle }
-   input: { reel: 0|1, steer: -1..1 } ; rod: aus RODS
-   Rückgabe: null | 'caught' | 'snap' | 'slack' | 'runout' */
-export function newFight(fish, dist, rnd = Math.random) {
-  return { power: fish.power, stamina: 1, dist, tension: 0.25, pull: 0, pullT: 1 + rnd(), snapT: 0, slackT: 0, angle: 0, burst: 0 };
-}
-export function fightStep(f, input, rod, dt, rnd = Math.random) {
-  const P = f.power / rod.strength;
-  // Fischverhalten
-  f.pullT -= dt;
-  if (f.pullT <= 0) {
-    const r = rnd();
-    f.pull = r < 0.38 ? -1 : r < 0.76 ? 1 : 0;
-    f.pullT = (0.9 + rnd() * 1.8) / (0.7 + f.power * 0.4);
-    f.burst = rnd() < 0.18 + f.power * 0.15 ? 0.8 : 0;
-  }
-  f.burst = Math.max(0, f.burst - dt);
-  const pullStr = P * (0.35 + 0.65 * f.stamina) * (f.burst > 0 ? 1.6 : 1);
-  const steer = input.steer || 0;
-  const good = f.pull !== 0 && Math.sign(steer) === -f.pull && Math.abs(steer) > 0.3;
-  const wrong = f.pull !== 0 && Math.sign(steer) === f.pull && Math.abs(steer) > 0.3;
-  // Spannung
-  let target = pullStr * (f.pull ? 0.75 : 0.4) + input.reel * (0.3 + pullStr * 0.45);
-  if (good) target -= 0.3 * pullStr; if (wrong) target += 0.22 * pullStr;
-  target = Math.max(0, target);
-  f.tension += (target - f.tension) * Math.min(1, dt * 3.2);
-  // Distanz
-  const reelSpd = 1.25 * rod.reel * (1 - 0.65 * Math.min(1, pullStr) * (f.pull ? 1 : 0.4));
-  f.dist -= input.reel * reelSpd * dt;
-  f.dist += pullStr * (input.reel ? 0.25 : 0.9) * dt * (f.burst > 0 ? 1.5 : 1);
-  // Ausdauer
-  f.stamina = Math.max(0, f.stamina - dt * (0.025 + input.reel * 0.03 + (good ? 0.07 : 0) + f.tension * 0.03) / (0.45 + f.power * 0.7));
-  // Seitliche Bewegung
-  f.angle += f.pull * dt * 0.22 * (0.4 + f.stamina) / Math.max(1.5, f.dist) * 3;
-  f.angle = Math.max(-0.9, Math.min(0.9, f.angle * (1 - dt * 0.15)));
-  // Ende?
-  if (f.tension > 0.95) f.snapT += dt; else f.snapT = Math.max(0, f.snapT - dt * 2);
-  if (f.snapT > 0.55) return 'snap';
-  if (f.tension < 0.08 && f.stamina > 0.35) f.slackT += dt; else f.slackT = Math.max(0, f.slackT - dt * 2);
-  if (f.slackT > 4.5) return 'slack';
-  if (f.dist > rod.range + 7) return 'runout';
-  if (f.dist <= 1.4) return 'caught';
-  return null;
-}
-
 /* Pixel-Sprite eines Fischs auf ein Canvas zeichnen (Seitenansicht, Kopf rechts, 40 x 20 Zellen)
    look: h (Körperhöhe), Farben back/side/belly/fin/eye, pattern scales|bigscales|bars|spots|pikespots|troutspots|mottled|none
    Formen: eel (Aal), catfish (Wels), burbot (Quappe), long (schlank), round (runde Schwanzflosse)
