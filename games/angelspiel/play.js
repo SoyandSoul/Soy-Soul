@@ -23,12 +23,13 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
-const pix = new PixelPass(renderer, !touch), world = new World(scene);
+const pix = new PixelPass(renderer, !touch), world = new World(scene); world.batchProps = true;
 
 /* ---------------- Gewässer (Maps) ---------------- */
 let MAPS = [{ id: 'waldteich', name: 'Waldteich', file: 'waldteich.json', level: 1, waterType: 'pond', desc: 'Ein ruhiger Teich mitten im Wald.' }];
 try { const r = await fetch('maps/index.json', { cache: 'no-cache' }); if (r.ok) MAPS = await r.json(); } catch (e) { }
 try { if (localStorage.getItem(MAP_STORE)) MAPS.push({ id: 'custom', name: 'Eigene Map', level: 1, custom: true, desc: 'Deine Map aus dem Map-Editor.' }); } catch (e) { }
+const atMap = () => MAPS.find(m => m.id === map.id)?.at || 'an diesem Gewässer';
 async function loadMapData(id) {
   const e = MAPS.find(m => m.id === id) || MAPS[0];
   try {
@@ -209,7 +210,7 @@ function drawMedal(cv, tier, id) {
 function showCatch(I) {
   const c = I.c, f = FISH_BY_ID[c.id], T = TIERS[I.tier], quick = !I.full;
   const title = I.first ? 'Neue Art entdeckt!' : I.record ? 'Neuer Rekord!' : I.tier === 2 ? 'Prachtexemplar!' : I.levelUp ? `Level ${I.levelUp}!` : 'Gefangen!';
-  const badges = [I.first && 'Neu im Fischbuch', I.record && 'Persönlicher Rekord', I.perfect && 'Makelloser Drill +25 % XP', I.rank && I.rank <= 3 && `Platz ${I.rank} am ${map.name}`, I.levelUp && `Level ${I.levelUp} erreicht`].filter(Boolean);
+  const badges = [I.first && 'Neu im Fischbuch', I.record && 'Persönlicher Rekord', I.perfect && 'Makelloser Drill +25 % XP', I.rank && I.rank <= 3 && `Platz ${I.rank} ${atMap()}`, I.levelUp && `Level ${I.levelUp} erreicht`].filter(Boolean);
   $('ban').textContent = title; $('ban').className = 'ban' + (quick ? ' small' : ''); 
   const cd = $('card'); cd.className = 'card glass catch' + (quick ? ' quick' : ''); cd.style.setProperty('--ray', T.ray);
   cd.innerHTML = `<div class="cmed"><canvas id="cMed"></canvas><b>${T.name}</b></div><div class="cinfo"><h2>${f.name}</h2><div class="lat">${f.latin}</div>
@@ -337,7 +338,7 @@ async function travelTo(id) {
   map = await loadMapData(id); save.mapId = map.id;
   world.setMap(map); fishing.school.reset(); setFlow(); fishing.flow = map.flow || { x: 0, z: 0 };
   player.spawn(); applyEnvironment(world, clock); $('ttl').textContent = map.name; store();
-  await fade(false); toast('Willkommen am ' + map.name);
+  await fade(false); toast('Willkommen ' + atMap());
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function fade(on, title = '', sub = '') {

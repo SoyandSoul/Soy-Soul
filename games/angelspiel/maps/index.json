@@ -5,7 +5,8 @@
     "file": "waldteich.json",
     "level": 1,
     "waterType": "pond",
-    "desc": "Stiller Teich mitten im Wald. Schilf, Seerosen, ein kleiner Steg und das erste Lagerfeuer."
+    "desc": "Stiller Teich mitten im Wald. Schilf, Seerosen, ein kleiner Steg und das erste Lagerfeuer.",
+    "at": "am Waldteich"
   },
   {
     "id": "see",
@@ -13,7 +14,8 @@
     "file": "see.json",
     "level": 3,
     "waterType": "lake",
-    "desc": "Ein See mit tiefer Mitte, breitem Schilfgürtel, Seerosenbucht und einer kleinen Insel. Zwei Stege, Strand und Ruderboot."
+    "desc": "Ein See mit tiefer Mitte, breitem Schilfgürtel, Seerosenbucht und einer kleinen Insel. Zwei Stege, Strand und Ruderboot.",
+    "at": "am Kleinen See"
   },
   {
     "id": "fluss",
@@ -21,6 +23,16 @@
     "file": "fluss.json",
     "level": 6,
     "waterType": "river",
-    "desc": "Ein Fluss schlängelt sich durch Wiesen und Wald. Strömung, Kiesbänke in den Kurven, Steine im Wasser und eine Holzbrücke zum anderen Ufer."
+    "desc": "Ein Fluss schlängelt sich durch Wiesen und Wald. Strömung, Kiesbänke in den Kurven, Steine im Wasser und eine Holzbrücke zum anderen Ufer.",
+    "at": "am Fluss"
+  },
+  {
+    "id": "delta",
+    "name": "Wildes Delta",
+    "file": "delta.json",
+    "level": 7,
+    "waterType": "pond",
+    "desc": "Weites, verzweigtes Delta mit vielen Wasserarmen und kleinen Inseln. Lavendelfelder, Pilzwald, Felsen, Laternenwege und ein Boot am Steg.",
+    "at": "im Wilden Delta"
   }
 ]

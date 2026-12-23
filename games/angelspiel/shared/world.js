@@ -719,6 +719,7 @@ export class PixelPass {
 /* ------------------------------------------------------------------ */
 const DEPTHS = [0.46, 0.92, 1.6, 2.2, 2.7, 3.0]; // Wassertiefe je Kachel Abstand zum Ufer: erst flach, dann steil
 export const WADE = 0.6; // so tief darf die Figur hinein (Hüfthöhe)
+const MAX_FIRE = 4, BATCH = new Set(['lavender', 'mushrooms', 'fern', 'bush', 'rock', 'waterrock', 'pine', 'oak', 'stump', 'log', 'sunflower', 'raspberry', 'blueberry']);
 export class World {
   constructor(scene) {
     this.scene = scene; this.time = 0; this.uTime = { value: 0 }; this.uWind = { value: 1 };
@@ -756,7 +757,7 @@ export class World {
     this.inst = {};
     this.group = new THREE.Group(); scene.add(this.group);
     this.propGroup = new THREE.Group(); scene.add(this.propGroup);
-    this.flames = []; this.fireLights = []; this.smokeSrc = [];
+    this.firePool = []; this.flames = []; this.fireLights = []; this.smokeSrc = [];
 
     // Licht
     this.hemi = new THREE.HemisphereLight('#ffffff', '#445533', 1); scene.add(this.hemi);
@@ -1118,22 +1119,24 @@ export class World {
     for (const key of Object.keys(this.inst)) if (!used.has(key)) { const im = this.inst[key]; this.group.remove(im); im.dispose(); delete this.inst[key]; }
   }
 
-  makeProp(o, ghostMat = null) {
-    const g = new THREE.Group();
-    const geo = (this.classic ? classicPropGeometry : propGeometry)(o.t, o);
+  propGeo(o) {
+    const geo = (this.classic ? classicPropGeometry : propGeometry)(o.t, o); if (geo) return geo;
     const SE = this.season, sk = o.t === 'oak' ? ({ autumn: 'oakAut', winter: 'oakBare' }[SE] || 'oak') : o.t === 'bush' ? ({ autumn: 'bushAut', winter: 'bushSnow' }[SE] || 'bush') : o.t === 'pine' && SE === 'winter' ? 'pineSnow' : o.t;
-    const mesh = new THREE.Mesh(geo || this.decoModels[sk], ghostMat || this.matProp);
+    return this.decoModels[sk];
+  }
+  makeProp(o, ghostMat = null) {
+    const g = new THREE.Group(), mesh = new THREE.Mesh(this.propGeo(o), ghostMat || this.matProp);
     mesh.castShadow = !ghostMat; mesh.receiveShadow = !ghostMat; mesh.customDepthMaterial = this.matDepth; g.add(mesh);
     if (ghostMat) { if (o.t === 'campfire') { const f = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 5), ghostMat); f.position.y = 0.38; g.add(f); } this.placeProp(g, o); return g; }
     if (o.t === 'campfire') {
       const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 5), this.matFlame); f1.position.y = 0.38;
       const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.4, 5), this.matFlame2); f2.position.y = 0.3;
       g.add(f1, f2); this.flames.push(f1, f2); (this.smokeSrc = this.smokeSrc || []).push(g);
-      const L = new THREE.PointLight('#ff9a4a', 6, 11, 1.4); L.position.y = 0.9; g.add(L); this.fireLights.push({ l: L, base: 6 });
+      this.fireLights.push({ g, y: 0.9, color: '#ff9a4a', range: 11, decay: 1.4, base: 6, ph: o.x * 3 });
     }
     if (o.t === 'lantern') {
       const gl = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.2, 0.13), this.matGlow); gl.position.y = 0.16; g.add(gl);
-      const L = new THREE.PointLight('#ffd27a', 2.5, 6, 1.5); L.position.y = 0.4; g.add(L); this.fireLights.push({ l: L, base: 2.5 });
+      this.fireLights.push({ g, y: 0.4, color: '#ffd27a', range: 6, decay: 1.5, base: 2.5, ph: o.x * 3 });
     }
     this.placeProp(g, o);
     g.userData.prop = o; return g;
@@ -1144,9 +1147,19 @@ export class World {
     const s = o.s || 1; g.scale.set(s, s, s);
   }
   rebuildProps() {
-    for (const c of [...this.propGroup.children]) this.propGroup.remove(c);
+    for (const c of [...this.propGroup.children]) { this.propGroup.remove(c); if (c.isInstancedMesh) c.dispose(); }
     this.flames = []; this.fireLights = []; this.smokeSrc = [];
-    for (const o of this.map.objects) this.propGroup.add(this.makeProp(o));
+    // Im Spiel werden gleiche Pflanzen und Steine blockweise gebündelt (ein Zeichenaufruf je Sorte und Block). Der Editor braucht sie einzeln zum Anfassen.
+    const packs = new Map();
+    for (const o of this.map.objects) {
+      if (!this.batchProps || !BATCH.has(o.t)) { this.propGroup.add(this.makeProp(o)); continue; }
+      const k = o.t + '@' + Math.floor(o.x / 16) + ',' + Math.floor(o.z / 16); if (!packs.has(k)) packs.set(k, []); packs.get(k).push(o);
+    }
+    for (const L of packs.values()) {
+      const im = new THREE.InstancedMesh(this.propGeo(L[0]), this.matProp, L.length), d = new THREE.Object3D();
+      L.forEach((o, i) => { this.placeProp(d, o); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
+      im.castShadow = im.receiveShadow = true; im.customDepthMaterial = this.matDepth; im.computeBoundingSphere(); im.boundingSphere.radius += 1; this.propGroup.add(im);
+    }
     if (this.light) this._applyFire();
   }
 
@@ -1209,7 +1222,20 @@ export class World {
     this.rain.visible = L.rain > 0; this.flies.visible = L.flies > 0; this.beeLight = !L.rain && key !== 'night';
     this._applyFire();
   }
-  _applyFire() { for (const f of this.fireLights) f.l.intensity = f.base * this.light.fire; }
+  _applyFire() { this._updateFire(this._fireAt); }
+  /* Feuer und Laternen: Jede Lichtquelle leuchtet, aber nur die nächsten vier rechnen echtes Licht. Jede weitere würde jeden Bildpunkt verteuern.
+     Das Licht der vierten blendet weich aus, sobald eine fünfte näher kommt. */
+  _updateFire(at) {
+    const src = this.fireLights = this.fireLights.filter(f => !f.g.userData.prop || f.g.parent), n = Math.min(MAX_FIRE, src.length), t = this.time; this._fireAt = at;
+    while (this.firePool.length < n) { const l = new THREE.PointLight(); this.scene.add(l); this.firePool.push(l); }
+    while (this.firePool.length > n) this.scene.remove(this.firePool.pop());
+    for (const f of src) f.d = at ? Math.hypot(f.g.position.x - at.x, f.g.position.z - at.z) : 0;
+    const near = src.length > n ? [...src].sort((a, b) => a.d - b.d) : src, next = near[n] ? near[n].d : Infinity;
+    for (let i = 0; i < n; i++) {
+      const f = near[i], l = this.firePool[i]; l.color.set(f.color); l.distance = f.range; l.decay = f.decay; l.position.copy(f.g.position); l.position.y += f.y * f.g.scale.y;
+      l.intensity = f.base * this.light.fire * Math.min(1, (next - f.d) / 2) * (0.85 + Math.sin(t * 11 + f.ph) * 0.08 + Math.sin(t * 17.3 + f.ph) * 0.07);
+    }
+  }
 
   _initRain() {
     const N = 1600, pos = new Float32Array(N * 6); this.rainN = N;
@@ -1386,7 +1412,7 @@ export class World {
     if (camera && this.light) { const d = camera.position.distanceTo(camTarget); this.uGround.uCaus.value = Math.max(0.08, this.daylight ?? 0.85) * 0.75; this.scene.fog.density = Math.min(0.055, this.light.fogD * this.fogMul) * Math.max(0.12, Math.min(1, 16 / d)); }
     this.water.material.uniforms.uTime.value = t; this.matFoam.color.set('#dff4f2').multiply(this.water.material.uniforms.uLight.value);
     for (let i = 0; i < this.flames.length; i++) { const f = this.flames[i], k = 0.8 + Math.sin(t * 13 + i * 2) * 0.12 + Math.sin(t * 7.3 + i) * 0.1; f.scale.set(1, k, 1); f.rotation.y = t * 2 + i; }
-    for (let i = 0; i < this.fireLights.length; i++) { const f = this.fireLights[i]; f.l.intensity = f.base * this.light.fire * (0.85 + Math.sin(t * 11 + i * 3) * 0.08 + Math.sin(t * 17.3 + i) * 0.07); }
+    if (this.light) this._updateFire(camTarget);
     if (this.rain.visible) {
       const p = this.rain.geometry.attributes.position, a = p.array, cx = camTarget.x, cz = camTarget.z;
       for (let i = 0; i < this.rainN; i++) {

@@ -15,7 +15,7 @@
 // dass man vom Zelt aus lange Uferstrecken erreicht – beim Fluss auf beiden Ufern über die Brücke.
 import { register } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -26,7 +26,8 @@ register('data:text/javascript,' + encodeURIComponent(
 const W = await import(pathToFileURL(join(ROOT, 'shared/world.js')).href);
 const { G, DECO, OBJECTS, GROUND, World, createMap, createStarterMap, encodeMap, decodeMap, hash, vnoise, waterDistance } = W;
 
-const CHECK_ONLY = process.argv.includes('--check');
+// Die Maps wurden nach dem Erzeugen von Hand verfeinert: ohne --ueberschreiben wird nur geprüft
+const CHECK_ONLY = !process.argv.includes('--ueberschreiben');
 const LOOSE = process.argv.includes('--loose'); // Entwicklung: Fehler nur melden, trotzdem schreiben
 const fail = msg => { if (LOOSE) console.warn('WARNUNG:', msg); else throw new Error(msg); };
 const PI = Math.PI;
@@ -101,7 +102,7 @@ function grove(m, put, free, land, t, cx, cz, n, R, k, opt = {}) {
 
 /* Begehbarkeit wie im Spiel (World.walkable + Spieler-Radius aus Player.canStand) */
 function walker(m) {
-  const fake = { map: m, onDock: World.prototype.onDock };
+  const fake = { map: m, onDock: World.prototype.onDock, heightAt: () => -9 }; // geprüft wird nur der trockene Weg, ohne Waten
   const walkable = (x, z) => World.prototype.walkable.call(fake, x, z);
   const r = 0.22;
   const canStand = (x, z) => walkable(x, z) && walkable(x + r, z) && walkable(x - r, z) && walkable(x, z + r) && walkable(x, z - r);
@@ -565,9 +566,9 @@ function buildFluss() {
 /* Bauen, prüfen, schreiben                                            */
 /* ------------------------------------------------------------------ */
 const MAPS = [
-  { build: buildWaldteich, file: 'waldteich.json', desc: 'Stiller Teich mitten im Wald. Schilf, Seerosen, ein kleiner Steg und das erste Lagerfeuer.', opt: { minShore: 0.5 } },
-  { build: buildSee, file: 'see.json', desc: 'Ein See mit tiefer Mitte, breitem Schilfgürtel, Seerosenbucht und einer kleinen Insel. Zwei Stege, Strand und Ruderboot.', opt: { minShore: 0.7, minWater: 0.36, maxWater: 0.45 } },
-  { build: buildFluss, file: 'fluss.json', desc: 'Ein Fluss schlängelt sich durch Wiesen und Wald. Strömung, Kiesbänke in den Kurven, Steine im Wasser und eine Holzbrücke zum anderen Ufer.', opt: { minShore: 0.6, banks: true } }
+  { build: buildWaldteich, file: 'waldteich.json', at: 'am Waldteich', desc: 'Stiller Teich mitten im Wald. Schilf, Seerosen, ein kleiner Steg und das erste Lagerfeuer.', opt: { minShore: 0.5 } },
+  { build: buildSee, file: 'see.json', at: 'am Kleinen See', desc: 'Ein See mit tiefer Mitte, breitem Schilfgürtel, Seerosenbucht und einer kleinen Insel. Zwei Stege, Strand und Ruderboot.', opt: { minShore: 0.7, minWater: 0.36, maxWater: 0.45 } },
+  { build: buildFluss, file: 'fluss.json', at: 'am Fluss', desc: 'Ein Fluss schlängelt sich durch Wiesen und Wald. Strömung, Kiesbänke in den Kurven, Steine im Wasser und eine Holzbrücke zum anderen Ufer.', opt: { minShore: 0.6, banks: true } }
 ];
 const index = [];
 const outDir = join(ROOT, 'maps');
@@ -577,7 +578,12 @@ for (const def of MAPS) {
   if (m._width) { console.log(m.id + ': Flussbreite ' + m._width); delete m._width; }
   const { enc } = check(m, { ...def.opt, banks: def.opt.banks ? banks : undefined });
   if (!CHECK_ONLY) writeFileSync(join(outDir, def.file), enc + '\n');
-  index.push({ id: m.id, name: m.name, file: def.file, level: m.level, waterType: m.waterType, desc: def.desc });
+  index.push({ id: m.id, name: m.name, file: def.file, level: m.level, waterType: m.waterType, desc: def.desc, at: def.at });
 }
+// Von Hand im Map-Editor gebaute Maps: Datei bleibt unangetastet, nur der Eintrag kommt ins Verzeichnis
+const HANDMADE = [
+  { file: 'delta.json', desc: 'Weites, verzweigtes Delta mit vielen Wasserarmen und kleinen Inseln. Lavendelfelder, Pilzwald, Felsen, Laternenwege und ein Boot am Steg.', at: 'im Wilden Delta' }
+];
+for (const h of HANDMADE) { const m = JSON.parse(readFileSync(join(outDir, h.file), 'utf8')); index.push({ id: m.id, name: m.name, file: h.file, level: m.level, waterType: m.waterType, desc: h.desc, at: h.at }); }
 if (!CHECK_ONLY) writeFileSync(join(outDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');
 console.log(CHECK_ONLY ? 'Geprüft, nichts geschrieben.' : `Geschrieben: ${MAPS.map(d => d.file).join(', ')}, index.json`);
