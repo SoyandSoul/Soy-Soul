@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { G, GRASSY, DOCK_Y, hash, vnoise, waterPlants } from './world.js';
 import { LAYERS } from './classicground.js';
-import { addSize } from './geo.js';
+import { addSize, neverHide } from './geo.js';
 const COLORS = ['#5c9a45', '#78a94a', '#9b7752', '#d8c38c', '#3e6b35', '#355e2f', '#2d5131', '#a39e92', '#84ad4c'];
 const VARIANTS = [['#8fae4e', '#3f8a48', '#7a9a3e'], ['#a9b24c', '#4f9348', '#98a83f'], ['#b08a5c', '#7d5c3e', '#8c7a4c'], ['#e6d6a4', '#c4ab74', '#d9b98a'], ['#54803a', '#2c5a3a', '#5f7a34'],
   ['#5a6a30', '#284f34', '#6a5a32'], ['#4a5a34', '#234838', '#5a4c30'], ['#b8b2a2', '#87867f', '#a5987f'], ['#a3b850', '#5f9a48', '#b0a848']].map(v => v.map(c => new THREE.Color(c)));
@@ -266,6 +266,7 @@ export function classicPropGeometry(t, o) {
     case 'pot': g = merge([part(Cyl(0.035, 0.035, 0.9, 4), '#3a3a3a', [0.35, 0.45, 0], [0, 0, 0.35]), part(Cyl(0.035, 0.035, 0.9, 4), '#3a3a3a', [-0.35, 0.45, 0], [0, 0, -0.35]),
       part(Cyl(0.02, 0.02, 0.6, 4), '#3a3a3a', [0, 0.86, 0], [0, 0, Math.PI / 2]), part(Cyl(0.16, 0.13, 0.2, 8), '#4a4f55', [0, 0.6, 0]), part(Cyl(0.005, 0.005, 0.2, 3), '#3a3a3a', [0, 0.76, 0])]); break;
   }
+  if (t === 'dock' || t === 'boat') neverHide(g);
   _propGeoCache[key] = g; return g;
 }
 

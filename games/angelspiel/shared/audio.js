@@ -80,10 +80,11 @@ export class GameAudio {
     this.water = { g: ag };
     this.nextBird = c.currentTime + 2; this.nextCricket = c.currentTime + 1; this.nextFrog = c.currentTime + 4;
   }
-  setLight(key) {
-    this.light = key; if (!this.ctx) return;
+  setLight(key, weather) {
+    this.light = key; if (weather) this.weather = weather; if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.windBase = { morning: 0.05, noon: 0.06, sunset: 0.05, night: 0.035, overcast: 0.11, rain: 0.13 }[key] ?? 0.06;
+    if (this.weather === 'wind') this.windBase = 0.2; else if (this.weather === 'fog') this.windBase = 0.03;
     this.rain.g.gain.setTargetAtTime(key === 'rain' ? 0.22 : 0, t, 1.5);
     this.birdRate = { morning: 1, noon: 0.45, sunset: 0.55, night: 0, overcast: 0.3, rain: 0.05 }[key] ?? 0.4;
     this.cricketOn = key === 'night' || key === 'sunset';

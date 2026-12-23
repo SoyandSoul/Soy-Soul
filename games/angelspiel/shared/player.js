@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { DOCK_Y, WATER_Y, OBJECTS } from './world.js';
 
-import { makeAngler, normalizeChar, LEG } from './character.js';
+import { makeAngler, normalizeChar, LEG, charFill } from './character.js';
 export { makeAngler };
 
 /* Eine feste Third-Person-Kamera mit einstellbarer Trägheit (Regler im Editor) */
@@ -158,6 +158,8 @@ export class Player {
   }
   /* Verfolgerkamera. Modi: walk (hinter der Figur), fish (Figur + Pose), show (Fang zeigen), free (Editor: Figur von vorn) */
   updateCam(dt, camera, c, turnIn) {
+    const dark = 1 - Math.min(1, this.world.daylight ?? 1), want = dark * (this.mode === 'show' ? 0.85 : this.mode === 'free' ? 0.8 : 0.1);
+    this.fill = (this.fill || 0) + (want - (this.fill || 0)) * (this.snapCam ? 1 : 1 - Math.exp(-dt / 0.35)); charFill.value.setRGB(this.fill, this.fill * 0.86, this.fill * 0.68);
     this._cam = c; const v = this.view, W = this.world, A = this.adj, snap = this.snapCam, portrait = camera.aspect < 1, D = Math.PI / 180; this.snapCam = false;
     const ease = tau => snap ? 1 : 1 - Math.exp(-dt / Math.max(0.001, tau));
     if (snap) { v.yaw = this.rot / D + 180; v.vYaw = 0; }

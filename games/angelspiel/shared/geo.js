@@ -36,6 +36,8 @@ export function part(geo, color, p, r, s, surf) {
 }
 // Höhe und Radius je Modell für das Ausblenden vor der Kamera
 export function addSize(g) { const b = g.boundingBox, r = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = b.max.y; a[i * 2 + 1] = r; } g.setAttribute('aH', new THREE.BufferAttribute(a, 2)); return g; }
+/* Steg und Boot liegen flach unter der Figur: nie als Sichthindernis ausblenden (Höhe weit unter jeder Sichtlinie) */
+export function neverHide(g) { const a = g.attributes.aH; if (a) for (let i = 0; i < a.count; i++) a.setX(i, -99); return g; }
 export function merge(parts) {
   let n = 0; for (const g of parts) n += g.attributes.position.count;
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), nor = new Float32Array(n * 3), at = new Float32Array(n * 4); let o = 0;

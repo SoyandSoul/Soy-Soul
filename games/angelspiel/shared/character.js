@@ -94,6 +94,14 @@ function rbox(w, h, d, r = 0.05, seg = 3, tx = 1, tz = 1) {
 const LEG = { hip: 0.568, l1: 0.245, l2: 0.235, ankle: 0.085 }; // Beinmaße, die Laufanimation rechnet damit
 export { LEG };
 
+/* Fülllicht von vorn, nur auf der Figur: macht sie nachts beim Fang gut sichtbar, ohne die Nacht drumherum aufzuhellen */
+export const charFill = { value: new THREE.Color(0, 0, 0) };
+function fillLight(sh) {
+  sh.uniforms.uFill = charFill;
+  sh.fragmentShader = 'uniform vec3 uFill;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * uFill * (0.4 + 0.6 * smoothstep(0.15, 0.95, dot(normal, normalize(vViewPosition))));
+#include <opaque_fragment>`);
+}
+
 /* Figur bauen. Gelenke in userData: body, torso, head, legL/R (knee, foot), armL/R (elbow, hand), rod */
 export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT) {
   const c = normalizeChar(char), mats = {}, texs = [];
@@ -201,6 +209,7 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT) {
     const bm = new THREE.Mesh(bg, mat); bm.castShadow = true; g.add(bm);
   };
   for (const g of joints) { fuse(g, g.children.filter(o => o.isMesh && o !== pole && !Array.isArray(o.material) && !o.material.map), vm); fuse(g, g.children.filter(o => o.isMesh && o.material === am), am, true); }
+  root.traverse(o => { for (const m of [].concat(o.material || [])) m.onBeforeCompile = fillLight; });
   const open = face.map; let shut = false;
   root.userData = { body, torso, head, legL, legR, armL, armR, rod, pole, bodyY: LEG.hip, blink(on) { if (on !== shut) { shut = on; face.map = on ? blink : open; } }, dispose() { for (const t of texs) t.dispose(); root.traverse(o => o.geometry && o.geometry.dispose()); } };
   return root;

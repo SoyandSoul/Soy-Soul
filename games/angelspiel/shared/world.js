@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { PALETTES } from './style.js';
 import { groundTexture, patchTerrain } from './groundtex.js';
 import { surfaceTexture, patchSurface, S } from './surface.js';
-import { part, merge, Cyl, Tube, Cone, Box, Ico, Dode, Oct, leafBlob, pineTiers, crossCards, boulder } from './geo.js';
+import { neverHide, part, merge, Cyl, Tube, Cone, Box, Ico, Dode, Oct, leafBlob, pineTiers, crossCards, boulder } from './geo.js';
 import { classicDecoModels, classicPropGeometry, classicWaterMaterial, classicTerrain } from './classic.js';
 import { classicGroundTexture, patchClassicTerrain } from './classicground.js';
 
@@ -444,6 +444,7 @@ function propGeometry(t, o) {
     case 'pot': g = merge([part(Cyl(0.035, 0.035, 0.9, 4), '#3a3a3a', [0.35, 0.45, 0], [0, 0, 0.35]), part(Cyl(0.035, 0.035, 0.9, 4), '#3a3a3a', [-0.35, 0.45, 0], [0, 0, -0.35]),
       part(Cyl(0.02, 0.02, 0.6, 4), '#3a3a3a', [0, 0.86, 0], [0, 0, Math.PI / 2]), part(Cyl(0.16, 0.13, 0.2, 8), '#4a4f55', [0, 0.6, 0]), part(Cyl(0.005, 0.005, 0.2, 3), '#3a3a3a', [0, 0.76, 0])]); break;
   }
+  if (t === 'dock' || t === 'boat') neverHide(g);
   _propGeoCache[key] = g; return g;
 }
 
@@ -634,10 +635,10 @@ export class PixelPass {
     this.mat = new THREE.ShaderMaterial({
       uniforms: { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, res: { value: new THREE.Vector2() }, near: { value: 0.1 }, far: { value: 300 }, uOut: { value: 0.55 }, uLevels: { value: 28 },
         uSat: { value: 1 }, uCon: { value: 1 }, uBri: { value: 1 }, uWarm: { value: 0 }, uShade: { value: C() }, uLite: { value: C() }, uTint: { value: 0 }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFocD: { value: 8 },
-        uVig: { value: 0 }, uDith: { value: 0 }, uPaint: { value: 0 }, uK: { value: 1 }, uPal: { value: Array.from({ length: 14 }, () => new THREE.Vector3()) }, uPalN: { value: 0 }, uClassic: { value: 0 } },
+        uVig: { value: 0 }, uDith: { value: 0 }, uPaint: { value: 0 }, uK: { value: 1 }, uPal: { value: Array.from({ length: 14 }, () => new THREE.Vector3()) }, uPalN: { value: 0 }, uClassic: { value: 0 }, uFogD: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }',
       fragmentShader: `
-        uniform sampler2D tC, tD; uniform vec2 res; uniform float near, far, uOut, uLevels, uClassic; varying vec2 vUv;
+        uniform sampler2D tC, tD; uniform vec2 res; uniform float near, far, uOut, uLevels, uClassic, uFogD; varying vec2 vUv;
         uniform float uSat, uCon, uBri, uWarm, uTint, uBloom, uBlur, uFocD, uVig, uDith, uPaint, uK; uniform vec3 uShade, uLite, uPal[14]; uniform int uPalN;
         float lin(vec2 uv){ float z = texture2D(tD, uv).r*2.0-1.0; return (2.0*near*far)/(far+near - z*(far-near)); }
         float h2(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -655,13 +656,14 @@ export class PixelPass {
             float coc = smoothstep(0.25, 1.9, abs(d - uFocD) / uFocD) * uBlur;
             if (coc > 0.04) { vec3 s = c; float w = 1.0; for (int i = 0; i < 10; i++) { float a = float(i)*2.399, rr = sqrt((float(i)+0.6)/10.0)*3.6*coc*uK; vec2 o = uv + vec2(cos(a), sin(a))*rr*px; float dd = lin(o); float k = dd > uFocD*0.75 || d < uFocD ? 1.0 : 0.15; s += texture2D(tC, o).rgb*k; w += k; } c = s/w; }
           }
-          if (uOut > 0.01) {
+          float fv = exp(-uFogD*uFogD*d*d), ou = uOut * smoothstep(0.0, 0.75, fv); // im Nebel verschwinden auch die Konturen
+          if (ou > 0.01) {
             float dl = lin(uv-vec2(px.x,0.0)), dr = lin(uv+vec2(px.x,0.0)), du = lin(uv+vec2(0.0,px.y)), dd = lin(uv-vec2(0.0,px.y)), m = max(max(dl, dr), max(du, dd)); if (min(min(dl, dr), min(du, dd)) - d > 0.05 * d) m = d; // einzelne Punkte (Überblendung) bekommen keine schwarze Kontur
             float fo = 1.0 - smoothstep(22.0, 55.0, d);
-            if (uClassic > 0.5) { if ((m - d) / d > 0.09 && d < far*0.6) c *= 1.0 - 0.6*uOut; }
-            else if ((m - d) / d > 0.055 && d < far*0.6) { float lc = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, mix(vec3(lc), c, 1.25) * vec3(0.24, 0.21, 0.3), uOut * mix(0.45, 1.0, fo)); } // Kontur: dunkler, satter, leicht violett
+            if (uClassic > 0.5) { if ((m - d) / d > 0.09 && d < far*0.6) c *= 1.0 - 0.6*ou; }
+            else if ((m - d) / d > 0.055 && d < far*0.6) { float lc = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, mix(vec3(lc), c, 1.25) * vec3(0.24, 0.21, 0.3), ou * mix(0.45, 1.0, fo)); } // Kontur: dunkler, satter, leicht violett
             else { float cv = (max(dl + dr, du + dd) - 2.0*d) / d, cc = (min(dl + dr, du + dd) - 2.0*d) / d; // Kanten: erhabene heller, Fugen dunkler
-              if (cv > 0.006 && cv < 0.05 && cc > -0.004) c *= 1.0 + 0.42 * uOut * fo * vec3(1.05, 1.0, 0.85); else if (cc < -0.008 && cc > -0.06) c *= 1.0 - 0.3 * uOut * fo; }
+              if (cv > 0.006 && cv < 0.05 && cc > -0.004) c *= 1.0 + 0.42 * ou * fo * vec3(1.05, 1.0, 0.85); else if (cc < -0.008 && cc > -0.06) c *= 1.0 - 0.3 * ou * fo; }
           }
           // Leuchten: helle Stellen strahlen ab
           if (uBloom > 0.01) { vec3 s = vec3(0.0); for (int i = 0; i < 10; i++) { float a = float(i)*2.399, rr = sqrt((float(i)+0.5)/10.0)*7.0*uK; vec3 q = texture2D(tC, uv + vec2(cos(a), sin(a))*rr*px).rgb; s += q * smoothstep(0.5, 1.1, max(q.r, max(q.g, q.b))); } c += s/10.0 * uBloom * 0.75; }
@@ -706,6 +708,7 @@ export class PixelPass {
   }
   render(scene, camera) {
     const u = this.mat.uniforms; u.near.value = camera.near; u.far.value = camera.far; u.uOut.value = this.outline; u.uLevels.value = this.levels; u.uFocD.value = this.focusD; u.uClassic.value = this.classic ? 1 : 0;
+    u.uFogD.value = scene.fog ? scene.fog.density : 0;
     this.r.setRenderTarget(this.rt); this.r.render(scene, camera);
     this.r.setRenderTarget(null); this.r.render(this.scene, this.cam);
   }
@@ -1335,21 +1338,21 @@ export class World {
     this.fx.frustumCulled = false; this.fx.visible = false; this.scene.add(this.fx); this._fxMode = '';
   }
   _updateSeasonFx(dt, target) {
-    const SE = this.season, mode = SE === 'autumn' ? 'leaves' : SE === 'winter' ? 'snow' : SE === 'spring' ? 'petals' : '';
+    const SE = this.season, mode = SE === 'autumn' ? 'leaves' : SE === 'winter' ? 'snow' : SE === 'spring' ? 'petals' : (this.windy || 0) > 0.25 ? 'green' : '';
     if (!mode) { this.fx.visible = false; return; }
     const g = this.fx.geometry, p = g.attributes.position.array, c = g.attributes.color.array;
-    const n = mode === 'snow' ? this.fxN : mode === 'leaves' ? 160 : 60;
+    const n = mode === 'snow' ? this.fxN : mode === 'leaves' ? 160 : mode === 'green' ? 70 : 60;
     if (mode !== this._fxMode) {
       this._fxMode = mode; this.fx.material.size = mode === 'snow' ? 2 : 3;
-      const pal = mode === 'leaves' ? AUT_LEAVES : mode === 'petals' ? PETALS : null;
+      const pal = mode === 'leaves' ? AUT_LEAVES : mode === 'petals' ? PETALS : mode === 'green' ? ['#7fae4a', '#a8c65a', '#5f9440'] : null;
       for (let i = 0; i < this.fxN; i++) { const col = pal ? _tmpC.set(pal[i % pal.length]) : _tmpC.setRGB(0.95, 0.97, 1); c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
       g.attributes.color.needsUpdate = true; g.setDrawRange(0, n);
     }
     this.fx.visible = true;
-    const wind = this.uWind ? this.uWind.value : 1, fall = mode === 'snow' ? 1.1 : mode === 'leaves' ? 0.8 : 0.35, t = this.time;
+    const wind = this.uWind ? this.uWind.value : 1, fall = mode === 'snow' ? 1.1 : mode === 'leaves' || mode === 'green' ? 0.8 : 0.35, t = this.time, gale = (this.windy || 0) * 3.2;
     for (let i = 0; i < n; i++) {
       const d = this.fxData[i];
-      d.y -= dt * fall * d.sp; d.x += dt * (0.35 * wind + Math.sin(t * 1.3 + d.ph) * (mode === 'snow' ? 0.25 : 0.9)); d.z += dt * Math.cos(t * 0.9 + d.ph) * 0.3;
+      d.y -= dt * fall * d.sp; d.x += dt * (0.35 * wind + gale * (0.6 + 0.4 * Math.sin(t * 0.7)) + Math.sin(t * 1.3 + d.ph) * (mode === 'snow' ? 0.25 : 0.9)); d.z += dt * Math.cos(t * 0.9 + d.ph) * 0.3;
       if (d.y < 0 || Math.abs(d.x) > 18 || Math.abs(d.z) > 18) { d.y = 5 + Math.random() * 5; d.x = Math.random() * 36 - 18; d.z = Math.random() * 36 - 18; }
       p[i * 3] = target.x + d.x; p[i * 3 + 1] = Math.max(0, this.heightAt(target.x + d.x, target.z + d.z)) + d.y; p[i * 3 + 2] = target.z + d.z;
     }
@@ -1380,7 +1383,7 @@ export class World {
       const a = Math.round(_shT.dot(_shR) / tx) * tx, b = Math.round(_shT.dot(_shU) / tx) * tx, c = Math.round(_shT.dot(D)); _shT.set(ax, 0, az).addScaledVector(_shR, a).addScaledVector(_shU, b).addScaledVector(D, c);
       this.sun.target.position.copy(_shT); this.sun.target.updateMatrixWorld(); this.sun.position.copy(_shT).addScaledVector(D, 80);
     }
-    if (camera && this.light) { const d = camera.position.distanceTo(camTarget); this.uGround.uCaus.value = Math.max(0.08, this.daylight ?? 0.85) * 0.75; this.scene.fog.density = this.light.fogD * this.fogMul * Math.max(0.12, Math.min(1, 16 / d)); }
+    if (camera && this.light) { const d = camera.position.distanceTo(camTarget); this.uGround.uCaus.value = Math.max(0.08, this.daylight ?? 0.85) * 0.75; this.scene.fog.density = Math.min(0.055, this.light.fogD * this.fogMul) * Math.max(0.12, Math.min(1, 16 / d)); }
     this.water.material.uniforms.uTime.value = t; this.matFoam.color.set('#dff4f2').multiply(this.water.material.uniforms.uLight.value);
     for (let i = 0; i < this.flames.length; i++) { const f = this.flames[i], k = 0.8 + Math.sin(t * 13 + i * 2) * 0.12 + Math.sin(t * 7.3 + i) * 0.1; f.scale.set(1, k, 1); f.rotation.y = t * 2 + i; }
     for (let i = 0; i < this.fireLights.length; i++) { const f = this.fireLights[i]; f.l.intensity = f.base * this.light.fire * (0.85 + Math.sin(t * 11 + i * 3) * 0.08 + Math.sin(t * 17.3 + i) * 0.07); }

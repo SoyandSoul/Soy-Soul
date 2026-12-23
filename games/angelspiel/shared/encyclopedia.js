@@ -15,22 +15,33 @@ const CSS = `
 .enc-card.new canvas{filter:brightness(0) opacity(.35)}
 .enc-card b{font-size:13px}
 .enc-card small{color:var(--mute);font-size:11.5px}
-.enc-back{height:34px;padding:0 12px;border-radius:10px;background:var(--bg2);font-weight:600;font-size:13px;margin:0 0 10px}
-.enc-hero{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
-.enc-hero canvas{width:200px;max-width:100%;image-rendering:pixelated;background:rgba(255,255,255,.05);border-radius:12px}
-.enc-hero h3{margin:0;font-family:var(--display);font-size:20px}
-.enc-hero i{color:var(--mute);font-size:12.5px}
-.enc-chip{display:inline-block;margin:4px 4px 0 0;padding:3px 8px;border-radius:99px;background:var(--bg2);font-size:11.5px;font-weight:600}
-.enc-chip.got{background:var(--acc)}
-.enc-txt{margin:6px 0 12px;line-height:1.5}
-.enc-sec{margin:14px 0 6px;font-family:var(--display);font-size:14px}
-.enc-bars{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;align-items:center;font-size:12.5px}
-.enc-bar{height:8px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden}
-.enc-bar span{display:block;height:100%;background:var(--acc);border-radius:8px}
-.enc-bars .lock{color:var(--mute)}
-.enc-facts{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12.5px}
+.enc-back{height:38px;padding:0 14px;border-radius:10px;background:var(--bg2);font-weight:600;font-size:14px;margin:0 0 12px}
+.enc-pic{position:relative;display:grid;place-items:center;padding:14px 10px;border-radius:14px;background:linear-gradient(#4c93ad,#2b647f 60%,#1d4a62);box-shadow:inset 0 0 0 2px rgba(28,18,10,.55),inset 0 -10px 0 rgba(0,0,0,.12)}
+.enc-pic canvas{width:min(280px,86%);height:auto;image-rendering:pixelated}
+.enc-l h3{margin:12px 0 0;font-family:var(--display);font-size:26px;line-height:1.1;font-weight:700}
+.enc-sub{color:var(--mute);font-size:13px;line-height:1.4;margin:3px 0 0}
+.enc-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}
+.enc-tiles div,.enc-when div{border-radius:11px;background:rgba(0,0,0,.2);padding:9px 6px;text-align:center;min-width:0}
+.enc-tiles b{display:block;font-size:17px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.enc-tiles span{font-size:12px;color:var(--mute)}
+.enc-none{margin:12px 0 0;border-radius:11px;background:rgba(0,0,0,.2);padding:10px 12px;font-size:13.5px;color:var(--mute);text-align:center}
+.enc-sec{margin:22px 0 10px;font-family:var(--display);font-size:18px;font-weight:700;line-height:1.2}
+.enc-lab{margin:14px 0 6px;font-size:13px;font-weight:600;color:var(--mute)}
+.enc-tip{margin:0;border-radius:11px;background:rgba(255,207,90,.13);box-shadow:inset 0 0 0 1.5px rgba(255,207,90,.35);padding:11px 13px;font-size:14.5px;line-height:1.5}
+.enc-when{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.enc-when b{display:block;font-size:13px;font-weight:600;line-height:1.2}
+.enc-when small{display:block;font-size:11.5px;line-height:1.2;color:var(--mute);margin-top:5px}
+.enc-when i{display:flex;justify-content:center;gap:4px;margin-top:7px}.enc-when i u{width:9px;height:9px;border-radius:3px;background:rgba(255,255,255,.13)}
+.enc-when .q1 u:nth-child(-n+1),.enc-when .q2 u:nth-child(-n+2),.enc-when .q3 u{background:#9cd060}
+.enc-when .q3{background:rgba(107,155,63,.34)}.enc-when .q3 small{color:#d3efaf}
+.enc-baits{display:flex;flex-wrap:wrap;gap:6px}.enc-baits span{display:inline-flex;align-items:center;gap:7px;border-radius:99px;background:rgba(0,0,0,.2);padding:7px 13px 7px 9px;font-size:14px;font-weight:600}
+.enc-baits i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.3)}.enc-baits .best{background:rgba(107,155,63,.4)}.enc-baits small{font-size:11.5px;color:#d3efaf;font-weight:600}
+.enc-txt{margin:0 0 10px;font-size:14.5px;line-height:1.55}
+.enc-facts{margin:0;font-size:14px;line-height:1.45}.enc-facts div{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:8px 0;border-top:1px solid rgba(255,226,180,.13)}.enc-facts div:first-child{border-top:0}
 .enc-facts dt{color:var(--mute)}.enc-facts dd{margin:0}
-.enc-list{margin:4px 0 0;padding-left:18px;line-height:1.5}
+@media (orientation:landscape) and (max-height:560px){.enc-ctl{display:flex;gap:10px;align-items:center;margin:0 0 8px}.enc-ctl .enc-top{flex:0 0 150px;margin:0}.enc-ctl .enc-filter{flex:1;min-width:0;margin:0}
+.enc-d{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:18px;align-items:start}.enc-l{position:sticky;top:0}.enc-r .enc-sec:first-child{margin-top:0}.enc-l h3{font-size:22px;margin-top:9px}.enc-pic{padding:8px}.enc-tiles{gap:5px;margin-top:9px}.enc-tiles div{padding:7px 2px}.enc-tiles b{font-size:14px}.enc-tiles span{font-size:11px}}
+.enc-list{margin:0;padding-left:20px;font-size:14.5px;line-height:1.5}.enc-list li{margin:0 0 7px}
 `;
 let cssDone = false;
 function ensureCss() { if (cssDone) return; cssDone = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
@@ -40,10 +51,14 @@ const BAIT_NAME = Object.fromEntries(BAITS.map(b => [b.id, b]));
 const HAB = { shallow: 'Flachwasser, nahe am Ufer', deep: 'Tiefes Wasser', current: 'Strömung', any: 'Überall' };
 const FILTERS = [['all', 'Alle'], ['got', 'Gefangen'], ['pond', 'Teich'], ['lake', 'See'], ['river', 'Fluss'], ['ice', 'Unter Eis']];
 
+const medalSvg = md => `<svg class="encm" viewBox="0 0 10 13" shape-rendering="crispEdges"><path d="M2 0h2l1 4h-2zM8 0H6L5 4h2z" fill="#b8402f"/><path d="M3 4h4v1h1v1h1v4H8v1H7v1H3v-1H2v-1H1V6h1V5h1z" fill="#1c120a"/><path d="M3 5h4v1h1v4H7v1H3v-1H2V6h1z" fill="${['#c07a45', '#c3cdd8', '#ffcf5a'][md]}"/><path d="M3 6h2v1H4v1H3z" fill="#fff"/></svg>`;
 function sprite(id, px) { const c = document.createElement('canvas'); try { drawFish(c, id, px); } catch (e) { } return c; }
-function bars(obj, names, max = 2) {
-  return Object.keys(names).map(k => `<span>${names[k]}</span><div class="enc-bar"><span style="width:${Math.round(Math.min(1, (obj[k] || 0) / max) * 100)}%"></span></div>`).join('');
+/* Vier Felder mit bis zu drei Punkten statt langer Balken: auf einen Blick zu lesen */
+const RATE = ['kaum', 'mäßig', 'gut', 'sehr gut'], SHORT = { dawn: 'Morgen', day: 'Tag', dusk: 'Abend', night: 'Nacht' };
+function when(obj, names) {
+  return `<div class="enc-when">${Object.keys(names).map(k => { const v = obj[k] || 0, q = v >= 1.15 ? 3 : v >= 0.8 ? 2 : v >= 0.4 ? 1 : 0; return `<div class="q${q}"><b>${names[k]}</b><i><u></u><u></u><u></u></i><small>${RATE[q]}</small></div>`; }).join('')}</div>`;
 }
+const num = (v, d = 1) => (+v).toLocaleString('de-DE', { maximumFractionDigits: d }), kg = g => g >= 1000 ? num(g / 1000, 2) + ' kg' : Math.round(g) + ' g';
 
 export function renderEncyclopedia(root, { save = {} } = {}) {
   ensureCss();
@@ -53,8 +68,8 @@ export function renderEncyclopedia(root, { save = {} } = {}) {
 
   function list() {
     const got = FISH.filter(f => counts[f.id]).length;
-    root.innerHTML = `<div class="enc-top"><input type="search" placeholder="Fisch suchen …" value="${esc(st.q)}"></div>
-      <div class="enc-filter">${FILTERS.map(([k, n]) => `<button data-f="${k}" class="${st.filter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    root.innerHTML = `<div class="enc-ctl"><div class="enc-top"><input type="search" placeholder="Fisch suchen …" value="${esc(st.q)}"></div>
+      <div class="enc-filter">${FILTERS.map(([k, n]) => `<button data-f="${k}" class="${st.filter === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
       <p class="enc-sum">${got} von ${FISH.length} Arten gefangen. Tippe auf einen Fisch für alle Infos.</p>
       <div class="enc-grid"></div>`;
     const grid = root.querySelector('.enc-grid');
@@ -67,7 +82,7 @@ export function renderEncyclopedia(root, { save = {} } = {}) {
       const b = document.createElement('button');
       b.className = 'enc-card' + (counts[f.id] ? '' : ' new');
       b.appendChild(sprite(f.id, 3));
-      const md = save.medals && save.medals[f.id]; if (md != null) b.insertAdjacentHTML('beforeend', `<svg class="encm" viewBox="0 0 10 13" shape-rendering="crispEdges"><path d="M2 0h2l1 4h-2zM8 0H6L5 4h2z" fill="#b8402f"/><path d="M3 4h4v1h1v1h1v4H8v1H7v1H3v-1H2v-1H1V6h1V5h1z" fill="#1c120a"/><path d="M3 5h4v1h1v4H7v1H3v-1H2V6h1z" fill="${['#c07a45', '#c3cdd8', '#ffcf5a'][md]}"/><path d="M3 6h2v1H4v1H3z" fill="#fff"/></svg>`);
+      const md = save.medals && save.medals[f.id]; if (md != null) b.insertAdjacentHTML('beforeend', medalSvg(md));
       b.insertAdjacentHTML('beforeend', `<b>${esc(f.name)}</b><small>${counts[f.id] ? `${counts[f.id]}× gefangen` : 'noch nicht gefangen'}</small>`);
       b.onclick = () => detail(f.id);
       grid.appendChild(b);
@@ -79,34 +94,22 @@ export function renderEncyclopedia(root, { save = {} } = {}) {
   }
 
   function detail(id) {
-    const f = FISH_BY_ID[id], e = f.enc || {}, lvl = levelFromXp(save.xp || 0).level;
-    const rec = records[id], n = counts[id] || 0;
-    const baits = Object.entries(f.bait || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-    root.innerHTML = `<button class="enc-back">‹ Alle Fische</button>
-      <div class="enc-hero"></div>
-      <p class="enc-txt">${esc(e.text || f.info || '')}</p>
-      <div class="enc-sec">Beste Tageszeit</div><div class="enc-bars">${bars(f.times || {}, PHASES)}</div>
-      <div class="enc-sec">Jahreszeit</div><div class="enc-bars">${bars(f.seasons || {}, SEASONS)}</div>
-      <div class="enc-sec">Köder</div><div class="enc-bars">${baits.map(([b, v]) => { const bb = BAIT_NAME[b] || { name: b, lvl: 1 }; const lk = bb.lvl > lvl; return `<span class="${lk ? 'lock' : ''}">${esc(bb.name)}${lk ? ` · ab Lv ${bb.lvl}` : ''}</span><div class="enc-bar"><span style="width:${Math.round(v * 100)}%"></span></div>`; }).join('')}</div>
-      <div class="enc-sec">Steckbrief</div>
-      <dl class="enc-facts">
-        <dt>Gewässer</dt><dd>${f.waters.map(w => WATER_NAMES[w] || w).join(', ')}${f.ice ? ' · beißt auch unter Eis' : ''}</dd>
-        <dt>Standort</dt><dd>${HAB[f.habitat] || '–'}${f.reeds > 1.2 ? ', gern am Schilf' : ''}</dd>
-        <dt>Größe im Spiel</dt><dd>${f.len[0]}–${f.len[1]} cm</dd>
-        ${f.maxCm ? `<dt>In der Natur</dt><dd>bis etwa ${f.maxCm} cm${f.recordKg ? `, Rekord um ${f.recordKg} kg` : ''}</dd>` : ''}
-        ${e.lebensraum ? `<dt>Lebensraum</dt><dd>${esc(e.lebensraum)}</dd>` : ''}
-        ${e.nahrung ? `<dt>Nahrung</dt><dd>${esc(e.nahrung)}</dd>` : ''}
-        ${e.laichzeit ? `<dt>Laichzeit</dt><dd>${esc(e.laichzeit)}</dd>` : ''}
-        ${e.verbreitung ? `<dt>Verbreitung</dt><dd>${esc(e.verbreitung)}</dd>` : ''}
-        <dt>Marktwert</dt><dd>${f.value || 4} Münzen pro kg</dd>
-      </dl>
-      ${e.tipp ? `<div class="enc-sec">Angeltipp</div><p class="enc-txt">${esc(e.tipp)}</p>` : ''}
-      ${(e.fakten || []).length ? `<div class="enc-sec">Wusstest du?</div><ul class="enc-list">${e.fakten.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
-    const hero = root.querySelector('.enc-hero');
-    hero.appendChild(sprite(id, 5));
-    hero.insertAdjacentHTML('beforeend', `<div><h3>${esc(f.name)}</h3><i>${esc(f.latin || '')}</i><br><small style="color:var(--mute)">${esc(f.family || '')}</small><div>
-      <span class="enc-chip ${n ? 'got' : ''}">${n ? `${n}× gefangen` : 'noch nicht gefangen'}</span>
-      ${rec ? `<span class="enc-chip">Rekord ${rec.len} cm · ${rec.weight >= 1000 ? (rec.weight / 1000).toFixed(2).replace('.', ',') + ' kg' : rec.weight + ' g'}</span>` : ''}</div></div>`);
+    const f = FISH_BY_ID[id], e = f.enc || {}, rec = records[id], n = counts[id] || 0, md = save.medals && save.medals[id];
+    const baits = Object.entries(f.bait || {}).filter(([, v]) => v >= 0.3).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const facts = rows => `<dl class="enc-facts">${rows.filter(r => r[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+    root.innerHTML = `<button class="enc-back">‹ Alle Fische</button><div class="enc-d">
+      <div class="enc-l"><div class="enc-pic">${md != null ? medalSvg(md) : ''}</div><h3>${esc(f.name)}</h3><p class="enc-sub"><i>${esc(f.latin || '')}</i><br>${esc(f.family || '')}</p>
+        ${n ? `<div class="enc-tiles"><div><b>${n}×</b><span>gefangen</span></div><div><b>${rec ? num(rec.len) + ' cm' : '–'}</b><span>Rekord</span></div><div><b>${rec ? kg(rec.weight) : '–'}</b><span>Gewicht</span></div></div>` : '<p class="enc-none">Noch nicht gefangen</p>'}</div>
+      <div class="enc-r"><div class="enc-sec">So fängst du ihn</div>
+        ${e.tipp ? `<p class="enc-tip">${esc(e.tipp)}</p>` : ''}
+        <div class="enc-lab">Köder</div><div class="enc-baits">${baits.map(([b, v], i) => { const bb = BAIT_NAME[b] || { name: b, color: '#ccc' }; return `<span class="${i ? '' : 'best'}"><i style="background:${bb.color}"></i>${esc(bb.name)}${i ? '' : ' <small>am besten</small>'}</span>`; }).join('')}</div>
+        <div class="enc-lab">Tageszeit</div>${when(f.times || {}, SHORT)}
+        <div class="enc-lab">Jahreszeit</div>${when(f.seasons || {}, SEASONS)}
+        <div class="enc-lab">Ort</div>${facts([['Gewässer', f.waters.map(w => WATER_NAMES[w] || w).join(', ') + (f.ice ? ', auch unter Eis' : '')], ['Standort', (HAB[f.habitat] || '–') + (f.reeds > 1.2 ? ', gern am Schilf' : '')]])}
+        <div class="enc-sec">Über den Fisch</div><p class="enc-txt">${esc(e.text || f.info || '')}</p>
+        ${facts([['Größe im Spiel', `${f.len[0]}–${f.len[1]} cm`], ['In der Natur', f.maxCm && `bis etwa ${f.maxCm} cm${f.recordKg ? `, Rekord um ${num(f.recordKg)} kg` : ''}`], ['Lebensraum', esc(e.lebensraum)], ['Nahrung', esc(e.nahrung)], ['Laichzeit', esc(e.laichzeit)], ['Verbreitung', esc(e.verbreitung)], ['Marktwert', `${f.value || 4} Münzen pro kg`]])}
+        ${(e.fakten || []).length ? `<div class="enc-sec">Wusstest du?</div><ul class="enc-list">${e.fakten.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`;
+    root.querySelector('.enc-pic').prepend(sprite(id, 5));
     root.querySelector('.enc-back').onclick = list;
     const sc = root.closest('.sh-body'); if (sc) sc.scrollTop = 0;
   }

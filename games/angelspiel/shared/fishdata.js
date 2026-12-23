@@ -446,7 +446,7 @@ export function unlocksAt(l) { return [...RODS.filter(r => r.lvl === l).map(r =>
 const LIGHT_TO_PHASE = { morning: 'dawn', noon: 'day', sunset: 'dusk', night: 'night', overcast: 'day', rain: 'day' };
 const LIGHT_TO_WEATHER = { overcast: 'cloud', rain: 'rain' };
 const PHASE_RATE = { dawn: 1.3, day: 0.8, dusk: 1.35, night: 1.0 };
-const WEATHER_RATE = { sun: 1.0, cloud: 1.12, rain: 1.25 };
+const WEATHER_RATE = { sun: 1.0, cloud: 1.12, rain: 1.25, fog: 1.15, wind: 1.05 };
 
 /* Fehlende Felder ergänzen; alte ctx.light-Werte werden übersetzt */
 function norm(ctx) {

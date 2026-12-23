@@ -234,7 +234,7 @@ export class Fishing {
     const s = this.show = this.show || { full: true, color: '#ffd76a' }; this.showT = 0; this.landedT = 0; this.presented = false;
     drawFish(this.fishCv, this.fish.id, 1); this.fishTex.needsUpdate = true;
     this.vis = Math.max(0.55, Math.min(1.75, 0.35 + this.fish.len / 100 * 1.35)); this.fishM.scale.set(this.vis, this.vis, 1); this.fishM.visible = true;
-    this.fishM.material.color.setScalar(0.72 + 0.28 * Math.min(1, this.world.daylight ?? 1)); this.rayM.material.uniforms.uC.value.set(s.color); this.player.mode = 'show';
+    this.fishM.material.color.setScalar(0.9 + 0.1 * Math.min(1, this.world.daylight ?? 1)); this.rayM.material.uniforms.uC.value.set(s.color); this.player.mode = 'show';
     this._burst(this.from.x, 0.1, this.from.z, 34, ['#ffffff', '#cfeaf5', '#9fd2ea'], 1.6, 3);
   }
   _hideShow() { if (!this.fishM) return; this.fishM.visible = this.rayM.visible = this.conf.visible = false; }

@@ -8,7 +8,7 @@ import { STYLES, STYLE_BY_KEY, PALETTE_NAMES, LOOKS, normalizeStyle, applyStyle,
 import { charPanelHTML, bindCharPanel, normalizeChar } from '../shared/character.js';
 import { loadDesign, saveDesign, designFile, parseDesign, KEYS } from '../shared/config.js';
 
-const VERSION = 'v0.8';
+const VERSION = 'v0.9';
 const STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', CUR = 'angelspiel.editor.current', OWN = 'angelspiel.styles.own';
 const TILE_NAMES = ['', 'grob', 'mittel', 'fein', 'feiner', 'feinst'];
 const $ = id => document.getElementById(id);

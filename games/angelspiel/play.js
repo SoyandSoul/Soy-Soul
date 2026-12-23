@@ -112,6 +112,7 @@ let save = { v: 2, xp: 0, rod: 'bamboo', bait: 'bread', fish: [], records: {}, c
 try { const s = localStorage.getItem(SAVE_STORE); if (s) save = { ...save, ...JSON.parse(s) }; } catch (e) { }
 initEconomy(save); save.board = save.board || {}; save.medals = save.medals || {};
 const clock = new DayClock(save.clock || {});
+const WEATHER_DE = { sun: 'sonnig', cloud: 'bewölkt', rain: 'Schauer', fog: 'neblig', wind: 'windig' };
 const SEASON_DE = { spring: 'Frühling', summer: 'Sommer', autumn: 'Herbst', winter: 'Winter' };
 const currentSeason = () => settings.seasonMode && settings.seasonMode !== 'auto' ? settings.seasonMode : (clock.season || 'summer');
 world.setSeason(currentSeason());
@@ -188,7 +189,7 @@ function landFish(c, perfect = false) {
   if (!full) addToCooler(save, entry);
   store(); updLevel();
   const after = lvl().level;
-  return { c, first, record, tier, newMedal, xp, perfect, rank, coolerFull: full, price, levelUp: after > before ? after : 0, newWaters: MAPS.filter(m => !m.custom && m.level > before && m.level <= after), full: first || record || tier === 2 || after > before };
+  return { c, prev: first ? null : rec, first, record, tier, newMedal, xp, perfect, rank, coolerFull: full, price, levelUp: after > before ? after : 0, newWaters: MAPS.filter(m => !m.custom && m.level > before && m.level <= after), full: first || record || tier === 2 || after > before };
 }
 /* Medaille als Pixelbild: Band, Prägung, Fisch */
 function drawMedal(cv, tier, id) {
@@ -212,8 +213,9 @@ function showCatch(I) {
   $('ban').textContent = title; $('ban').className = 'ban' + (quick ? ' small' : ''); 
   const cd = $('card'); cd.className = 'card glass catch' + (quick ? ' quick' : ''); cd.style.setProperty('--ray', T.ray);
   cd.innerHTML = `<div class="cmed"><canvas id="cMed"></canvas><b>${T.name}</b></div><div class="cinfo"><h2>${f.name}</h2><div class="lat">${f.latin}</div>
-    <div class="cnum"><div><b id="nLen"></b><span>Länge</span></div><div><b id="nWgt"></b><span>Gewicht</span></div></div></div>
-    <div class="cfoot"><div class="cgain"><span class="coins">+${I.price} Münzen wert</span><span class="cxp">+${I.xp} XP</span></div>
+    <div class="cxp">+${I.xp} XP</div></div>
+    <div class="cfoot"><div class="cnum"><div><b id="nLen"></b><span>Länge</span></div><div><b id="nWgt"></b><span>Gewicht</span></div><div><b>${I.price}</b><span>Münzen wert</span></div></div>
+    <div class="cscale"><div class="cs-h"><span>Größe für diese Art</span>${I.prev ? `<span>${I.record ? 'Vorher' : 'Dein Rekord'}: ${fmtL(I.prev.len)}</span>` : ''}</div><div class="cs-b"><i></i><i></i><i></i><u style="left:${Math.max(2, Math.min(98, (c.size ?? 0.3) * 100))}%"></u></div><div class="cs-l"><span>Bronze</span><span>Silber</span><span>Gold</span></div></div>
     ${badges.length ? `<div class="badges">${badges.map((x, i) => `<span style="animation-delay:${(quick ? 0.25 : 1.75) + i * 0.12}s">${x}</span>`).join('')}</div>` : ''}
     ${I.newWaters.length ? `<p class="info"><b style="color:var(--ink)">Neues Gewässer:</b> ${I.newWaters.map(m => m.name).join(', ')}. Reisen kannst du im Zelt.</p>` : ''}
     ${I.coolerFull ? '<p class="info"><b style="color:#ff8a6a">Die Kühlbox ist voll.</b> Verkauf im Zelt Fische, um Platz zu schaffen. Diesen Fisch lässt du wieder frei.</p>' : ''}
@@ -301,7 +303,7 @@ function equip(kind, id) {
 }
 function renderTent() {
   const L = lvl();
-  $('xpBox').innerHTML = `<b style="color:var(--ink)">Tag ${clock.day} · ${SEASON_DE[currentSeason()]}</b> · <b style="color:var(--ink)">Level ${L.level}</b> · ${L.next ? `${L.into} / ${L.next} XP bis Level ${L.level + 1}` : 'Höchstes Level'} · <span class="coins">${(save.money || 0).toLocaleString('de-DE')} Münzen</span><div class="bar"><i style="width:${L.next ? L.into / L.next * 100 : 100}%"></i></div>`;
+  $('xpBox').innerHTML = `<div class="xr"><b>Tag ${clock.day} · ${SEASON_DE[currentSeason()]}</b><span class="coins">${(save.money || 0).toLocaleString('de-DE')}<em>Münzen</em></span></div><div class="xr"><b>Level ${L.level}</b><span>${L.next ? `${L.into} / ${L.next} XP` : 'Höchstes Level'}</span></div><div class="bar"><i style="width:${L.next ? L.into / L.next * 100 : 100}%"></i></div>`;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   const sb = $('sleepBtn'); sb.disabled = !clock.canSleep(); sb.title = clock.canSleep() ? 'Bis zur Morgendämmerung schlafen' : 'Schlafen geht ab 17 Uhr';
   const body = $('tentBody'); body.innerHTML = ''; body.scrollTop = 0;
@@ -316,7 +318,7 @@ function renderBoard(body) {
   const ids = MAPS.map(m => m.id); boardMap = boardMap && ids.includes(boardMap) ? boardMap : map.id;
   const list = (save.board[boardMap] || []);
   body.innerHTML = `<div class="board-chips">${MAPS.map(m => `<button data-bm="${m.id}" class="${m.id === boardMap ? 'on' : ''}">${m.name}</button>`).join('')}</div>
-    ${list.length ? list.map((f, i) => `<div class="rank"><b class="n">${i + 1}</b><canvas data-fish="${f.id}"></canvas><div><b>${FISH_BY_ID[f.id]?.name || f.id}</b><br><span>${fmtL(f.len)} · ${ago(f.t)}</span></div><div class="w">${fmtW(f.weight)}</div></div>`).join('')
+    ${list.length ? '<div class="board-l">' + list.map((f, i) => `<div class="rank"><b class="n">${i + 1}</b><canvas data-fish="${f.id}"></canvas><div><b>${FISH_BY_ID[f.id]?.name || f.id}</b><br><span>${fmtL(f.len)} · ${ago(f.t)}</span></div><div class="w">${fmtW(f.weight)}</div></div>`).join('') + '</div>'
       : '<p class="sum">Hier hast du noch nichts gefangen. Die 15 schwersten Fische jedes Gewässers landen in dieser Liste.</p>'}`;
   body.querySelectorAll('canvas[data-fish]').forEach(c => drawFish(c, c.dataset.fish, 3));
   body.querySelectorAll('[data-bm]').forEach(b => b.onclick = () => { boardMap = b.dataset.bm; renderTent(); });
@@ -343,12 +345,11 @@ async function fade(on, title = '', sub = '') {
   if (on) { $('sleepT').textContent = title; $('sleepS').textContent = sub; el.classList.remove('hidden'); await wait(20); el.classList.add('on'); await wait(850); }
   else { el.classList.remove('on'); await wait(850); el.classList.add('hidden'); }
 }
-const WEATHER_DE = { sun: 'sonnig', cloud: 'bewölkt', rain: 'Regen' };
 async function goSleep() {
   if (!clock.canSleep()) return;
   $('mTent').classList.add('hidden'); fishing.stop(); updateControls(); sleeping = true;
   await fade(true, 'Gute Nacht …', '');
-  clock.sleep(); applyEnvironment(world, clock); audio.setLight(clock.lightKey); player.spawn(); store();
+  clock.viewSeason = currentSeason(); clock.sleep(); applyEnvironment(world, clock); audio.setLight(clock.lightKey, clock.weather); player.spawn(); store();
   $('sleepT').textContent = 'Guten Morgen!'; $('sleepS').textContent = `Tag ${clock.day} · ${clock.timeString()} · ${WEATHER_DE[clock.weather] || ''}`;
   await wait(1300); sleeping = false; await fade(false);
 }
@@ -391,8 +392,7 @@ const stick = $('stick'), knob = stick.querySelector('i'), joy = { id: null, x: 
 const joyR = 52;
 function joyMove(e) {
   joy.lx = e.clientX; joy.ly = e.clientY;
-  let dx = e.clientX - joy.cx, dy = e.clientY - joy.cy; const l = Math.hypot(dx, dy);
-  if (l > joyR * 1.35) { const k = (l - joyR * 1.35) / l; joy.cx += dx * k; joy.cy += dy * k; stick.style.left = joy.cx + 'px'; stick.style.top = joy.cy + 'px'; dx = e.clientX - joy.cx; dy = e.clientY - joy.cy; } // Mitte wandert mit
+  const dx = e.clientX - joy.cx, dy = e.clientY - joy.cy; // Die Mitte bleibt, wo der Daumen aufgesetzt hat, egal wie weit er zieht
   const n = Math.hypot(dx, dy), c = Math.min(1, joyR / (n || 1)), m = Math.min(1, n / joyR), dead = 0.12, g = m < dead ? 0 : (m - dead) / (1 - dead);
   knob.style.transform = `translate(${dx * c}px,${dy * c}px)`; joy.x = n ? dx / n * g : 0; joy.z = n ? dy / n * g : 0; joy.m = n / joyR; stick.classList.toggle('run', joy.m > 1.12 && fishing.state === 'off');
 }
@@ -464,9 +464,9 @@ let last = performance.now(), lastPrompt = '', lastCtx = null, fpsN = 0, fpsT = 
 const modalOpen2 = () => [...document.querySelectorAll('.modal')].some(m => !m.classList.contains('hidden'));
 function updClock() {
   const t = clock.timeString(10); if (t === lastClock) return; lastClock = t; $('clockT').textContent = t;
-  $('clockW').className = clock.phase === 'night' ? 'moon' : clock.weather;
+  const w = clock.weather, night = clock.phase === 'night' && (w === 'sun' || w === 'cloud'); $('clockW').className = night ? 'moon' : w; $('clock').title = WEATHER_DE[w];
 }
-applyEnvironment(world, clock); audio.setLight(clock.lightKey); updClock();
+applyEnvironment(world, clock); audio.setLight(clock.lightKey, clock.weather); updClock();
 const foc = new THREE.Vector3();
 updateControls();
 function loop(now) {
@@ -484,13 +484,14 @@ function loop(now) {
   // Tageszeit: läuft weiter, außer im Menü und beim Schlafen
   if (!sleeping && !modalOpen2()) clock.update(dt);
   applyEnvironment(world, clock); updClock();
+  clock.viewSeason = currentSeason();
   if (currentSeason() !== world.season) {
     world.setSeason(currentSeason()); setFlow();
     if (!player.boat && !world.tileOK(player.x, player.z)) player.spawn();
     if (world.season === 'winter') toast(world.frozen ? 'Winter! Das Wasser ist zugefroren – geh aufs Eis und bohr ein Loch.' : 'Winter! Am Fluss friert es nicht zu.', 4200);
     else toast(SEASON_DE[world.season] + ' beginnt.', 2400);
   }
-  if (clock.lightKey !== lastLight) { lastLight = clock.lightKey; audio.setLight(lastLight); }
+  if (clock.lightKey + clock.weather !== lastLight) { lastLight = clock.lightKey + clock.weather; audio.setLight(clock.lightKey, clock.weather); }
   if (clock.phase === 'night' && nightHint !== clock.day && clock.time > 21) { nightHint = clock.day; toast('Es wird Nacht. Im Zelt kannst du bis zum Morgen schlafen – oder du versuchst dein Glück bei Aal und Wels.', 4200); }
   if ((saveTimer += dt) > 6) { saveTimer = 0; store(); }
   const hud = fishing.update(dt); renderMeter(hud);
