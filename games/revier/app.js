@@ -62,7 +62,8 @@ async function sync() {
   busy = false; if (!document.hidden) timer = setTimeout(sync, fails ? Math.min(30000, 4000 * fails) : 4000);
 }
 let cfgKey = "";
-document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+let hiddenAt = 0, followed = false;
+document.addEventListener("visibilitychange", () => { if (document.hidden) { hiddenAt = Date.now(); return; } if (Date.now() - hiddenAt > 180000) followed = false; sync(); });
 window.addEventListener("online", sync);
 
 function render() {
@@ -103,7 +104,6 @@ function drawRec() {
   if (s.pending) u = `${s.pending} ${s.pending === 1 ? "Runde wartet" : "Runden warten"} auf Internet`;
   $("#rT").textContent = t; $("#rS").textContent = u;
 }
-let followed = false;
 tracker.addEventListener("state", () => {
   const s = tracker.state; drawRec(); const me = world.players.get(world.me); const c = me ? me.color : col;
   map.trail(s.trail, c); if (s.lat != null) { map.me(s.lon, s.lat, c); if (!followed && s.running && s.mode !== "sim") { followed = true; map.map.easeTo({ center: [s.lon, s.lat], zoom: Math.max(15, map.map.getZoom()) }); } }

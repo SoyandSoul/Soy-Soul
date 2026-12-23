@@ -113,7 +113,7 @@ jobs:
             "" \
             "**Herunterladen:** unten bei *Assets* auf **Revier.apk** tippen." \
             "Installieren: Die Datei auf dem Android-Handy öffnen. Beim ersten Mal fragt Android, ob der Browser bzw. die Dateien-App Apps installieren darf – einmal erlauben." \
-            "Ein Update installiert sich einfach über die alte App, der Anmeldung und Spielstand bleibt erhalten." \
+            "Ein Update installiert sich einfach über die alte App, deine Anmeldung bleibt erhalten." \
             "" \
             "Version ${VERSION_NAME} · Anleitung: apps/revier-android/README.md")
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
