@@ -23,7 +23,7 @@
     "file": "fluss.json",
     "level": 6,
     "waterType": "river",
-    "desc": "Ein Fluss schlängelt sich durch Wiesen und Wald. Strömung, Kiesbänke in den Kurven, Steine im Wasser und eine Holzbrücke zum anderen Ufer.",
+    "desc": "Ein Fluss schlängelt sich durch Wiesen und Wald. Strömung, Kiesbänke in den Kurven und eine Holzbrücke zum anderen Ufer. Tipp: Hinter Wasserpflanzen ist es ruhig, dort stehen die Fische.",
     "at": "am Fluss"
   },
   {
@@ -31,8 +31,8 @@
     "name": "Wildes Delta",
     "file": "delta.json",
     "level": 7,
-    "waterType": "pond",
-    "desc": "Weites, verzweigtes Delta mit vielen Wasserarmen und kleinen Inseln. Lavendelfelder, Pilzwald, Felsen, Laternenwege und ein Boot am Steg.",
+    "waterType": "river",
+    "desc": "Weites, verzweigtes Flussdelta mit vielen Armen und kleinen Inseln. Sanfte Strömung, Lavendelfelder, Pilzwald und ein Boot am Steg. Tipp: Hinter Wasserpflanzen ist es ruhig, dort stehen die Fische.",
     "at": "im Wilden Delta"
   }
 ]

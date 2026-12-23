@@ -159,6 +159,7 @@ function onFishEvent(ev, data) {
   if (ev === 'drill') { audio.step('gravel'); setTimeout(() => audio.step('gravel'), 120); setTimeout(() => audio.splash(0.3), 300); }
   if (ev === 'nibble') audio.nibble();
   if (ev === 'splash') audio.splash(data);
+  if (ev === 'eddy' && !save.eddyTip) { save.eddyTip = 1; toast('Kehrwasser! Hier ist es ruhig, die Fische beißen schneller.', 3200); }
   if (ev === 'scared') toast('Zu nah dran! Der Fisch ist geflohen.', 1600);
   if (ev === 'run') { vib(40); $('fight').classList.add('hit'); setTimeout(() => $('fight').classList.remove('hit'), 260); }
   if (ev === 'lost') { audio.lost(); vib([30, 60, 30]); }

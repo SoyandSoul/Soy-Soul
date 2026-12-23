@@ -568,7 +568,7 @@ function buildFluss() {
 const MAPS = [
   { build: buildWaldteich, file: 'waldteich.json', at: 'am Waldteich', desc: 'Stiller Teich mitten im Wald. Schilf, Seerosen, ein kleiner Steg und das erste Lagerfeuer.', opt: { minShore: 0.5 } },
   { build: buildSee, file: 'see.json', at: 'am Kleinen See', desc: 'Ein See mit tiefer Mitte, breitem Schilfgürtel, Seerosenbucht und einer kleinen Insel. Zwei Stege, Strand und Ruderboot.', opt: { minShore: 0.7, minWater: 0.36, maxWater: 0.45 } },
-  { build: buildFluss, file: 'fluss.json', at: 'am Fluss', desc: 'Ein Fluss schlängelt sich durch Wiesen und Wald. Strömung, Kiesbänke in den Kurven, Steine im Wasser und eine Holzbrücke zum anderen Ufer.', opt: { minShore: 0.6, banks: true } }
+  { build: buildFluss, file: 'fluss.json', at: 'am Fluss', desc: 'Ein Fluss schlängelt sich durch Wiesen und Wald. Strömung, Kiesbänke in den Kurven und eine Holzbrücke zum anderen Ufer. Tipp: Hinter Wasserpflanzen ist es ruhig, dort stehen die Fische.', opt: { minShore: 0.6, banks: true } }
 ];
 const index = [];
 const outDir = join(ROOT, 'maps');
@@ -582,7 +582,7 @@ for (const def of MAPS) {
 }
 // Von Hand im Map-Editor gebaute Maps: Datei bleibt unangetastet, nur der Eintrag kommt ins Verzeichnis
 const HANDMADE = [
-  { file: 'delta.json', desc: 'Weites, verzweigtes Delta mit vielen Wasserarmen und kleinen Inseln. Lavendelfelder, Pilzwald, Felsen, Laternenwege und ein Boot am Steg.', at: 'im Wilden Delta' }
+  { file: 'delta.json', desc: 'Weites, verzweigtes Flussdelta mit vielen Armen und kleinen Inseln. Sanfte Strömung, Lavendelfelder, Pilzwald und ein Boot am Steg. Tipp: Hinter Wasserpflanzen ist es ruhig, dort stehen die Fische.', at: 'im Wilden Delta' }
 ];
 for (const h of HANDMADE) { const m = JSON.parse(readFileSync(join(outDir, h.file), 'utf8')); index.push({ id: m.id, name: m.name, file: h.file, level: m.level, waterType: m.waterType, desc: h.desc, at: h.at }); }
 if (!CHECK_ONLY) writeFileSync(join(outDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');

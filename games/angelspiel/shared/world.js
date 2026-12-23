@@ -976,7 +976,48 @@ export class World {
     tex.needsUpdate = true;
   }
   // Strömung in m/s (Welt-x/z), z. B. für Flüsse; 0,0 = stehendes Wasser
-  setWaterFlow(x = 0, z = 0) { this.water.material.uniforms.uFlow.value.set(x, z); }
+  setWaterFlow(x = 0, z = 0) { this.water.material.uniforms.uFlow.value.set(x, z); this._buildEddies(); }
+  /* Kehrwasser: Hinter Wasserpflanzen bricht die Strömung, dort ist es ruhig. Zwei Schaumspuren zeigen die Stelle. */
+  _buildEddies() {
+    const f = this.water.material.uniforms.uFlow.value, sp = f.length(); this.eddies = [];
+    if (this.eddyMesh) { this.scene.remove(this.eddyMesh); this.eddyMesh.geometry.dispose(); this.eddyMesh = null; }
+    if (sp < 0.05 || !this.map) return;
+    const fx = f.x / sp, fz = f.y / sp; this.eddyDir = [fx, fz];
+    const pos = [], uv = [], SEG = 7;
+    for (const o of this.map.objects) {
+      if (o.t !== 'waterrock') continue; const s = o.s || 1, e = { x: o.x, z: o.z, len: 2.9 * s, w: 0.62 * s }; this.eddies.push(e);
+      for (const side of [-1, 1]) for (let i = 0; i < SEG; i++) {
+        const q = (k, d) => { const a = k * e.len, b = side * (e.w * (0.8 + 0.55 * k) + d * 0.07); return [o.x + fx * a - fz * b, WATER_Y + 0.016, o.z + fz * a + fx * b]; };
+        const k0 = i / SEG, k1 = (i + 1) / SEG, m = (k0 + k1) / 2; if (!this.waterAt(Math.floor(q(m, 0)[0]), Math.floor(q(m, 0)[2]))) break; // endet am Ufer
+        const A = q(k0, -1), B = q(k0, 1), C = q(k1, -1), D = q(k1, 1), ph = o.x * 1.7 + o.z + side;
+        pos.push(...A, ...B, ...C, ...B, ...D, ...C); for (const k of [k0, k0, k1, k0, k1, k1]) uv.push(k, k * e.len + ph);
+      }
+    }
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(uv, 2));
+    this.matEddy = this.matEddy || new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: this.uTime, uSp: { value: 0.5 }, uL: this.water.material.uniforms.uLight, uFg: { value: 0 } },
+      vertexShader: 'attribute vec2 aK; varying vec2 vK; varying float vD; void main(){ vK = aK; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `varying vec2 vK; varying float vD; uniform float uT, uSp, uFg; uniform vec3 uL;
+        float h(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
+        void main(){ float a = vK.y * 2.6 - uT * uSp * 2.6, c = floor(a), on = step(fract(a), 0.35 + 0.4 * h(c)); // Schaumstriche, die mit der Strömung wandern
+          float al = on * (1.0 - vK.x) * smoothstep(0.0, 0.12, vK.x) * 0.7 * exp(-uFg * uFg * vD * vD) * (1.0 - smoothstep(24.0, 40.0, vD));
+          if (al < 0.03) discard; gl_FragColor = vec4(vec3(0.74, 0.9, 0.89) * uL, al);
+          #include <colorspace_fragment>
+        }` });
+    this.matEddy.uniforms.uSp.value = sp;
+    this.eddyMesh = new THREE.Mesh(g, this.matEddy); this.eddyMesh.renderOrder = 3; this.scene.add(this.eddyMesh);
+  }
+  // Wie ruhig ist das Wasser hier? 0 = volle Strömung, 1 = mitten im Kehrwasser
+  eddyAt(x, z) {
+    let best = 0; if (!this.eddies || !this.eddies.length) return 0; const [fx, fz] = this.eddyDir;
+    for (const e of this.eddies) {
+      const dx = x - e.x, dz = z - e.z, a = dx * fx + dz * fz; if (a < -0.3 || a > e.len) continue;
+      const b = Math.abs(-dx * fz + dz * fx), w = e.w * (0.95 + 0.55 * Math.max(0, a) / e.len); if (b > w) continue;
+      best = Math.max(best, Math.min(1, (1 - a / e.len) * 1.8) * Math.min(1, (1 - b / w) * 2.5));
+    }
+    return best;
+  }
   // 0 Ruhig (Standard), 1 Glitzer, 2 Klassisch – nur ein Uniform, kein Neu-Kompilieren
   setWaterStyle(n = 0) { const s = Math.max(0, Math.min(WATER_STYLES.length - 1, Math.round(+n) || 0)); this.waterStyle = s; this.water.material.uniforms.uStyle.value = s; return s; }
 
@@ -1410,6 +1451,7 @@ export class World {
       this.sun.target.position.copy(_shT); this.sun.target.updateMatrixWorld(); this.sun.position.copy(_shT).addScaledVector(D, 80);
     }
     if (camera && this.light) { const d = camera.position.distanceTo(camTarget); this.uGround.uCaus.value = Math.max(0.08, this.daylight ?? 0.85) * 0.75; this.scene.fog.density = Math.min(0.055, this.light.fogD * this.fogMul) * Math.max(0.12, Math.min(1, 16 / d)); }
+    if (this.matEddy) this.matEddy.uniforms.uFg.value = this.scene.fog.density;
     this.water.material.uniforms.uTime.value = t; this.matFoam.color.set('#dff4f2').multiply(this.water.material.uniforms.uLight.value);
     for (let i = 0; i < this.flames.length; i++) { const f = this.flames[i], k = 0.8 + Math.sin(t * 13 + i * 2) * 0.12 + Math.sin(t * 7.3 + i) * 0.1; f.scale.set(1, k, 1); f.rotation.y = t * 2 + i; }
     if (this.light) this._updateFire(camTarget);

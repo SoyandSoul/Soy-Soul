@@ -129,7 +129,7 @@ export class Fishing {
     // Haltung der Figur: Gesamtwinkel der Rute (0 = senkrecht, + = nach vorn)
     let rodAng = 0.95, rodZ = 0, arm = -0.95;
     if (S === 'ready') { if (this.charging) { this.power += this.powerDir * dt / 1.1; if (this.power >= 1) { this.power = 1; this.powerDir = -1; } if (this.power <= 0) { this.power = 0; this.powerDir = 1; } rodAng = 0.5 - this.power * 0.9; arm = -1.4; } hud.power = this.charging ? this.power : null; hud.range = this.rod.range;
-      const d = 2 + (this.charging ? this.power : 0.5) * (this.rod.range - 2); this.aim.visible = this.charging && !this.ice; if (this.aim.visible) { const x = p.x + this.dir.x * d, z = p.z + this.dir.z * d, wet = this.world.isWaterPoint(x, z); this.aim.position.set(x, wet ? WATER_Y + 0.03 : this.world.heightAt(x, z) + 0.06, z); this.aim.material.color.set(wet ? '#fff3c4' : '#ff6a4a'); this.aim.scale.setScalar(1 + Math.sin(this.time * 9) * 0.12); } }
+      const d = 2 + (this.charging ? this.power : 0.5) * (this.rod.range - 2); this.aim.visible = this.charging && !this.ice; if (this.aim.visible) { const x = p.x + this.dir.x * d, z = p.z + this.dir.z * d, wet = this.world.isWaterPoint(x, z); this.aim.position.set(x, wet ? WATER_Y + 0.03 : this.world.heightAt(x, z) + 0.06, z); this.aim.material.color.set(!wet ? '#ff6a4a' : this.world.eddyAt(x, z) > 0.25 ? '#a8f07a' : '#fff3c4'); this.aim.scale.setScalar(1 + Math.sin(this.time * 9) * 0.12); } }
     if (S === 'casting') {
       const k = Math.min(1, this.t / 0.18); rodAng = -0.4 + k * 1.5; arm = -1.4 + k * 0.6;
       const ft = Math.max(0, this.t - 0.12) / this.flight;
@@ -139,15 +139,17 @@ export class Fishing {
         this.bobPos.lerpVectors(this.from, this.to, tt); this.bobPos.y += Math.sin(tt * Math.PI) * (1.2 + this.castDist * 0.25);
         if (tt >= 1) {
           if (this.onWater) {
-            this.splash(this.to, 0.8); this.emit('land'); const ctx = this.context(); this.ctx = ctx;
-            this.biteT = biteDelay(ctx) * 0.85; this._lure();
+            const w0 = this.world; this.splash(this.to, 0.8); this.emit('land'); const ctx = this.context(); this.ctx = ctx;
+            const ed = w0.eddyAt(this.to.x, this.to.z); this.biteT = biteDelay(ctx) * 0.85 * (1 - 0.4 * ed); this._lure(); // im Kehrwasser stehen mehr Fische
+            if (ed > 0.25) this.emit('eddy');
             this.setState('wait');
           } else this.retrieve('Daneben, der Köder liegt an Land.');
         }
       } else p.rodTip(this.bobPos);
     }
     if (S === 'wait' && !this.ice && (this.flow.x || this.flow.z)) { // Strömung: die Pose treibt ab
-      this.to.x += this.flow.x * dt * 0.55; this.to.z += this.flow.z * dt * 0.55;
+      const v = dt * 0.55 * (1 - 0.92 * this.world.eddyAt(this.to.x, this.to.z)); // im Kehrwasser bleibt sie fast stehen
+      this.to.x += this.flow.x * v; this.to.z += this.flow.z * v;
       if (!this.world.isWaterPoint(this.to.x, this.to.z) || Math.hypot(this.to.x - p.x, this.to.z - p.z) > this.rod.range + 4) { this.bobPos.copy(this.to); this.retrieve('Die Pose ist abgetrieben. Wirf neu aus.'); }
     }
     if (this.state === 'wait') {

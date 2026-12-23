@@ -31,7 +31,9 @@ export class School {
   env() { const e = this.getEnv() || {}; return { waterType: this.world.map.waterType || 'pond', phase: e.phase, season: e.season, weather: e.weather, current: this.world.map.waterType === 'river' }; }
   depth(x, z) { const w = this.world, m = w.map, cx = Math.floor(x), cz = Math.floor(z); return cx >= 0 && cz >= 0 && cx < m.w && cz < m.h && m.water[cz * m.w + cx] ? w.dist[cz * m.w + cx] || 1 : 0; }
   free(x, z) { return this.depth(x, z) >= 1 && this.world.isWaterPoint(x, z); }
-  _cells() { const m = this.world.map, c = []; for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) if (m.water[z * m.w + x] && this.world.dist[z * m.w + x] >= 1.5) c.push([x + 0.5, z + 0.5]); return c; }
+  _cells() { const m = this.world.map, c = []; for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) if (m.water[z * m.w + x] && this.world.dist[z * m.w + x] >= 1.5) c.push([x + 0.5, z + 0.5]);
+    this.calm = []; const [fx, fz] = this.world.eddyDir || [0, 0]; for (const e of this.world.eddies || []) { const x = e.x + fx * e.len * 0.4, z = e.z + fz * e.len * 0.4; if (this.free(x, z)) this.calm.push([x, z]); }
+    return c; }
   spawn(x, z, data) {
     if (!data) { const b = BAITS[(Math.random() * BAITS.length) | 0]; data = pickFish({ ...this.env(), bait: b.id, depth: Math.min(6, this.depth(x, z)) }); if (!data) return null; }
     const f = { x, z, h: Math.random() * 6.28, sp: 0.4, data, len: shadowLen(data), w: Math.max(0.42, Math.min(1.5, (FISH_BY_ID[data.id].look?.h || 0.34) / 0.34)), state: 'wander', t: 0, a: 0, tx: x, tz: z, beat: 6 };
@@ -66,7 +68,7 @@ export class School {
     const want = Math.min(this.count, Math.ceil(this.cells.length / 9));
     if (this.list.length < want && this.cells.length) {
       const first = this.list.length < want * 0.6;
-      for (let k = 0; k < 6; k++) { const c = this.cells[(Math.random() * this.cells.length) | 0], d = Math.hypot(c[0] - px, c[1] - pz); if (d < 26 && (first || d > 7)) { this.spawn(c[0], c[1]); break; } }
+      for (let k = 0; k < 6; k++) { const src = this.calm.length && Math.random() < 0.35 ? this.calm : this.cells, c = src[(Math.random() * src.length) | 0], d = Math.hypot(c[0] - px, c[1] - pz); if (d < 26 && (first || d > 7)) { this.spawn(c[0], c[1]); break; } }
     }
     let n = 0;
     for (let i = this.list.length - 1; i >= 0; i--) {
@@ -76,6 +78,7 @@ export class School {
       if (f.state === 'wander') {
         if (Math.hypot(f.tx - f.x, f.tz - f.z) < 0.6 || f.t > 7) { f.t = 0; f.rest = Math.random() < 0.35 ? rnd(0.8, 2.6) : 0; for (let k = 0; k < 8; k++) { const a = f.h + rnd(-1.5, 1.5), r = rnd(2, 5), x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r; if (this.free(x, z)) { f.tx = x; f.tz = z; break; } if (k === 7) { const c = this.cells[(Math.random() * this.cells.length) | 0]; f.tx = c[0]; f.tz = c[1]; } } }
         if (f.rest > 0) { f.rest -= dt; sp *= 0.12; }
+        const calm = this.calm.length ? w.eddyAt(f.x, f.z) : 0; if (calm > 0.2 && !(f.leave > 0)) { const [fx, fz] = w.eddyDir; f.tx = f.x - fx * 2; f.tz = f.z - fz * 2; sp *= 0.1; f.t = Math.min(f.t, 6); f.stay = (f.stay ?? rnd(8, 25)) - dt; if (f.stay < 0) { f.stay = undefined; f.leave = 8; f.t = 9; } } else f.leave = (f.leave || 0) - dt; // steht im Kehrwasser, Kopf gegen die Strömung
         if (this.onRise && far < 20 && Math.random() < dt * 0.05) this.onRise(f); // kommt kurz an die Oberfläche
       } else if (f.state === 'come') {
         const d = Math.hypot(f.target.x - f.x, f.target.z - f.z); f.tx = f.target.x; f.tz = f.target.z; turn = 3.2; sp = d > 1.6 ? 1.15 + f.len * 0.3 : 0.45;
