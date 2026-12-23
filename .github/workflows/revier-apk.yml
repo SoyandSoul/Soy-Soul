@@ -1,0 +1,130 @@
+# Baut die Android-App (APK) des Spiels Revier und stellt sie unter
+# Releases → "revier-latest" → Revier.apk zum Download bereit.
+# Läuft bei jedem Push auf main, der das Spiel oder die App betrifft, oder per Hand:
+# Actions → "Revier APK" → "Run workflow". Details: apps/revier-android/README.md
+name: Revier APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'games/revier/**'
+      - 'apps/revier-android/**'
+      - 'assets/fonts/bricolage-latin.woff2'
+      - '.github/workflows/revier-apk.yml'
+
+permissions:
+  contents: write
+
+# Nur ein Build gleichzeitig; ein neuerer Push bricht den älteren ab
+concurrency:
+  group: revier-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/revier-android
+    env:
+      RELEASE_TAG: revier-latest
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v7
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/revier-android/package-lock.json
+
+      - name: Java einrichten
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: apps/revier-android/package-lock.json
+
+      - name: Android SDK einrichten
+        uses: android-actions/setup-android@v4
+
+      - name: Capacitor installieren
+        run: npm ci
+
+      - name: Spiel in www/ kopieren
+        run: node scripts/prepare-www.mjs
+
+      - name: Android-Projekt erzeugen
+        run: npx cap add android
+
+      - name: Android-Projekt anpassen (Standortdienst, Rechte, Icon, Signatur)
+        run: node scripts/patch-android.mjs
+
+      - name: Versionsnummer setzen
+        run: |
+          sed -i -E \
+            -e "s/^([[:space:]]*)versionCode [0-9]+/\1versionCode ${VERSION_CODE}/" \
+            -e "s/^([[:space:]]*)versionName \"[^\"]*\"/\1versionName \"${VERSION_NAME}\"/" \
+            android/app/build.gradle
+          grep -E "versionCode ${VERSION_CODE}$" android/app/build.gradle
+          grep -E "versionName \"${VERSION_NAME}\"$" android/app/build.gradle
+
+      - name: Web-Dateien synchronisieren
+        run: npx cap sync android
+
+      - name: APK bauen (Gradle)
+        working-directory: apps/revier-android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --console=plain
+
+      - name: APK umbenennen
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Revier.apk
+          ls -la dist
+
+      - name: APK als Artefakt hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          path: apps/revier-android/dist/Revier.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Release "revier-latest" aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          TITLE="Revier für Android (Build ${VERSION_CODE})"
+          NOTES=$(printf '%s\n' \
+            "Automatisch gebaut aus Commit ${SHORT_SHA} am $(TZ=Europe/Berlin date '+%d.%m.%Y um %H:%M') Uhr." \
+            "" \
+            "**Herunterladen:** unten bei *Assets* auf **Revier.apk** tippen." \
+            "Installieren: Die Datei auf dem Android-Handy öffnen. Beim ersten Mal fragt Android, ob der Browser bzw. die Dateien-App Apps installieren darf – einmal erlauben." \
+            "Ein Update installiert sich einfach über die alte App, deine Anmeldung bleibt erhalten." \
+            "" \
+            "Version ${VERSION_NAME} · Anleitung: apps/revier-android/README.md")
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            # APK ersetzen (gleicher Dateiname, damit der Download-Link gleich bleibt)
+            gh release upload "$RELEASE_TAG" dist/Revier.apk --clobber
+            gh release edit "$RELEASE_TAG" --title "$TITLE" --notes "$NOTES" --latest=false
+            # Tag auf den gebauten Commit verschieben (nur Kosmetik – wenn GitHub das ablehnt, ist die APK trotzdem aktuell)
+            gh api -X PATCH "repos/${GH_REPO}/git/refs/tags/${RELEASE_TAG}" -f sha="$GITHUB_SHA" -F force=true >/dev/null \
+              || echo "::warning::Tag ${RELEASE_TAG} konnte nicht verschoben werden – die APK im Release ist trotzdem neu."
+          else
+            gh release create "$RELEASE_TAG" dist/Revier.apk --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest=false
+          fi
+          echo "### Revier.apk (Build ${VERSION_CODE}) ist fertig" >> "$GITHUB_STEP_SUMMARY"
+          echo "Download: ${GITHUB_SERVER_URL}/${GH_REPO}/releases/download/${RELEASE_TAG}/Revier.apk" >> "$GITHUB_STEP_SUMMARY"

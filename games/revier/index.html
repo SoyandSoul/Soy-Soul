@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Revier · Soy &amp; Soul</title>
+<meta name="description" content="Lauf eine Runde und das Gebiet gehört dir. Wer am Monatsende am meisten von der Stadt hält, gewinnt.">
+<meta name="theme-color" content="#14202e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314202e'/%3E%3Cpath d='M14 20 34 12l18 14-8 24-26 2z' fill='%23e8462e' stroke='%23fff' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="shared/ui.css">
+<style>
+.tug{position:fixed;z-index:6;top:calc(var(--st) + 10px);left:10px;right:10px}
+.bar{display:flex;gap:2px;height:36px;border-radius:9px;overflow:hidden;background:var(--bg);box-shadow:var(--sh)}
+.bar button{flex:var(--g) 1 0;background:var(--c);color:var(--i);font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;min-width:5px;transition:flex-grow .8s cubic-bezier(.2,.8,.2,1);padding:0 8px;text-align:left}
+.bar button.nar{padding:0;font-size:0}
+.bar button.me{font-weight:800;box-shadow:inset 0 -4px 0 var(--i)}
+.bar p{margin:auto;font-size:14px;font-weight:600;color:var(--mute)}
+.under{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+.chip{background:var(--bg);box-shadow:var(--sh);border-radius:7px;padding:4px 9px;font-size:13px;font-weight:600}
+.chip.off{background:var(--bad);color:#fff}
+.maplibregl-ctrl-top-left{top:calc(var(--st) + 82px)}
+.side{position:fixed;z-index:6;right:10px;bottom:calc(var(--sheet) + 12px);display:grid;gap:8px;transition:bottom .28s}
+.side button{width:48px;height:48px;border-radius:10px;background:var(--bg);box-shadow:var(--sh);display:grid;place-items:center}
+.side svg{width:24px;height:24px}
+.sheet{position:fixed;z-index:10;left:0;right:0;bottom:0;height:var(--sheet);background:var(--bg);box-shadow:0 -2px 18px rgba(20,32,46,.22);border-radius:16px 16px 0 0;display:flex;flex-direction:column;transition:height .28s cubic-bezier(.2,.8,.2,1)}
+:root{--sheet:calc(152px + var(--sb))}
+:root[data-open]{--sheet:min(74vh,640px)}
+.grab{width:100%;height:20px;flex:none;display:grid;place-items:center}
+.grab i{width:44px;height:4px;border-radius:2px;background:var(--line)}
+.rec{display:flex;align-items:center;gap:12px;padding:0 14px 10px;flex:none}
+.rec .go{width:58px;height:58px;flex:none;border-radius:50%;background:var(--me);color:var(--meink);display:grid;place-items:center;position:relative}
+.rec .go svg{width:26px;height:26px}
+.rec .go.on::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:3px solid var(--me);border-right-color:transparent;animation:sp 1.6s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}
+.rec b{font-family:var(--head);font-size:18px;display:block;line-height:1.2}
+.rec span{color:var(--mute);font-size:14px;display:block;line-height:1.3}
+.tabs{display:flex;flex:none;padding:0 6px;border-top:1px solid var(--line)}
+.tabs button{flex:1;height:52px;font-weight:650;font-size:15px;color:var(--mute);position:relative}
+.tabs button[aria-selected=true]{color:var(--ink)}
+:root[data-open] .tabs button[aria-selected=true]::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:4px;border-radius:4px 4px 0 0;background:var(--me)}
+.body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px calc(18px + var(--sb));border-top:1px solid var(--line)}
+:root:not([data-open]) .body{visibility:hidden}
+.rk{display:grid;grid-template-columns:30px 1fr auto;column-gap:8px;align-items:baseline;width:100%;text-align:left;padding:10px 0 12px;border-bottom:1px solid var(--line)}
+.rk .p{font:800 22px/1 var(--head);color:var(--mute)}
+.rk .n{font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk .n em{font-style:normal;font-weight:500;color:var(--mute);font-size:14px}
+.rk .s{font:800 22px/1 var(--head);font-variant-numeric:tabular-nums}
+.rk .d{grid-column:2/4;color:var(--mute);font-size:14px;display:flex;justify-content:space-between}
+.rk .b{grid-column:2/4;height:9px;border-radius:3px;background:var(--soft);margin-top:7px;overflow:hidden}
+.rk .b i{display:block;height:100%;width:var(--w);background:var(--c);border-radius:3px;transition:width .8s}
+.ev{display:grid;grid-template-columns:12px 1fr auto;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.ev i{width:12px;height:12px;border-radius:3px;background:var(--c);margin-top:5px}
+.ev time{color:var(--mute);font-size:13px;white-space:nowrap;padding-top:1px}
+.ev.hurt{font-weight:650}
+.mon{padding:12px 0;border-bottom:1px solid var(--line)}
+.mon h3{font-size:17px;margin-bottom:6px}
+.mon div{display:flex;justify-content:space-between;gap:10px;padding:2px 0;font-size:15px}
+.mon div:first-of-type{font-weight:750}
+.set{padding:13px 0;border-bottom:1px solid var(--line)}
+.set h3{font-size:16px;margin-bottom:3px}
+.set p{margin:0 0 8px;color:var(--mute);font-size:14px}
+.set ol,.set ul{margin:0;padding-left:20px;font-size:15px}.set li{margin:3px 0}
+.perm{display:flex;align-items:center;gap:10px;padding:9px 0}
+.perm>span{flex:1;font-size:15px}.perm small{display:block;color:var(--mute);font-size:13px}
+.perm b{color:var(--ok);font-size:14px}
+.empty{color:var(--mute);padding:18px 0}
+.join{position:fixed;inset:0;z-index:30;overflow-y:auto;background:linear-gradient(transparent 0,transparent 26vh,var(--bg) 26vh)}
+.join form{max-width:480px;margin:0 auto;padding:24px 20px calc(28px + var(--sb));margin-top:26vh;background:var(--bg);min-height:74vh;border-radius:18px 18px 0 0}
+.join h1{font-size:46px;font-weight:800;letter-spacing:-.03em}
+.join .lead{font-size:18px;margin:6px 0 20px;line-height:1.4}
+.join form .btn{width:100%;margin-top:6px;min-height:54px;font-size:17px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note{background:var(--soft);border-radius:10px;padding:11px 13px;font-size:14px;margin:0 0 16px}
+.home{position:fixed;z-index:31;top:calc(var(--st) + 10px);left:10px;background:var(--bg);box-shadow:var(--sh);text-decoration:none;color:inherit}
+.in-app .home{display:none}
+@media (min-width:860px){
+ :root,:root[data-open]{--sheet:0px}
+ .sheet{left:0;right:auto;top:0;height:auto;width:380px;border-radius:0;box-shadow:2px 0 18px rgba(20,32,46,.16)}
+ .grab{display:none}.rec{padding:18px 16px 14px}
+ :root:not([data-open]) .body{visibility:visible}
+ .tabs button[aria-selected=true]::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:4px;border-radius:4px 4px 0 0;background:var(--me)}
+ .tug{left:396px;right:16px}.maplibregl-ctrl-top-left{left:386px}
+ .side{bottom:16px;right:16px}
+ .join form{margin-top:12vh;min-height:0;border-radius:18px;box-shadow:var(--sh)}
+ .join{background:rgba(20,32,46,.38)}
+ .toast{left:calc(50% + 190px)}
+}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Karte der Reviere"></div>
+<header class="tug" hidden><div class="bar" id="bar"></div><div class="under"><span class="chip" id="left"></span><span class="chip" id="demo" hidden>Demo: Mitspieler sind simuliert</span><span class="chip off" id="net" hidden>Keine Verbindung</span></div></header>
+<div class="side" hidden id="side">
+  <button id="bField" aria-label="Ganze Stadt zeigen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="bLoc" aria-label="Zu meinem Standort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+</div>
+<section class="sheet" id="sheet" hidden>
+  <button class="grab" id="grab" aria-label="Rangliste auf- und zuklappen"><i></i></button>
+  <div class="rec"><button class="go" id="go" aria-label="Aufzeichnung starten"></button><div aria-live="polite"><b id="rT"></b><span id="rS"></span></div></div>
+  <div class="tabs" role="tablist"><button role="tab" data-t="rank">Rangliste</button><button role="tab" data-t="feed">Zuletzt</button><button role="tab" data-t="months">Sieger</button><button role="tab" data-t="more">Mehr</button></div>
+  <div class="body" id="body"></div>
+</section>
+<div class="join" id="join" hidden><a class="btn sm home" href="../../#games">Zurück zur Seite</a><form id="jf" autocomplete="off">
+  <h1>Revier</h1><p class="lead">Lauf eine Runde, und das Gebiet darin gehört dir. Bis jemand anderes drum herumläuft.</p>
+  <p class="note" id="jDemo" hidden>Das ist die Demo mit simulierten Mitspielern. Deine Runden bleiben auf diesem Gerät.</p>
+  <label class="fld" id="jInv"><span>Gruppencode</span><input type="text" id="inv" autocapitalize="characters" maxlength="12"></label>
+  <div class="two"><label class="fld"><span>Dein Name</span><input type="text" id="nm" maxlength="20" autocomplete="nickname"></label>
+  <label class="fld"><span>PIN (4 Ziffern)</span><input type="text" id="pin" inputmode="numeric" maxlength="8" autocomplete="off"></label></div>
+  <p class="hint" style="margin:-6px 0 16px">Mit Name und PIN kommst du auch auf einem anderen Gerät wieder rein.</p>
+  <div class="fld"><span>Deine Farbe</span><div class="sws" id="sws"></div></div>
+  <p class="err" id="jerr" role="alert" hidden></p>
+  <button class="btn main" id="jgo">Mitspielen</button>
+</form></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="lib/maplibre-gl.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

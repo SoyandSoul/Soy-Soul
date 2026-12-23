@@ -1,0 +1,62 @@
+# Testet die Revier-App im Android-Emulator gegen eine echte PostGIS-Datenbank. Nur per Hand oder über den Branch revier-test.
+name: Revier Test
+on:
+  workflow_dispatch:
+  push:
+    branches: [revier-test]
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      db:
+        image: postgis/postgis:16-3.4
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    env: { PGHOST: localhost, PGPORT: 5432, PGUSER: postgres }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v4
+      - name: App für den Test bauen
+        working-directory: apps/revier-android
+        run: |
+          npm ci
+          node scripts/parity-test.mjs
+          sed -i 's#{ url: "", key: "" }#{ url: "http://10.0.2.2:8799", key: "testkey" }#' ../../games/revier/shared/config.js
+          node scripts/prepare-www.mjs
+          sed -i 's/"backgroundColor"/"allowMixedContent": true, "backgroundColor"/' capacitor.config.json
+          npx cap add android
+          node scripts/patch-android.mjs
+          sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon --console=plain | tail -60
+      - name: Test-Datenbank
+        run: |
+          mkdir -p /tmp/srv && cp -r games/revier/tests games/revier/server /tmp/srv/ && cd /tmp/srv/tests && npm init -y >/dev/null && npm i pg >/dev/null
+          nohup node server.mjs > /tmp/server.log 2>&1 &
+          sleep 8; cat /tmp/server.log
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node apps/revier-android/tests/emulator.mjs apps/revier-android/android/app/build/outputs/apk/debug/app-debug.apk
+      - if: always()
+        run: cat /tmp/server.log | tail -40
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: shots, path: shots }

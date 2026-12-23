@@ -1,0 +1,8 @@
+{
+  "appId": "de.soyandsoul.revier",
+  "appName": "Revier",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "backgroundColor": "#dfe6e8" },
+  "plugins": { "SystemBars": { "insetsHandling": "css", "initialViewportFitValueHint": "cover" } }
+}

@@ -1,0 +1,48 @@
+# Revier
+
+Lauf eine Runde, und das Gebiet darin gehört dir. Läuft jemand anderes drum herum, wechselt es den Besitzer.
+Am Monatsende gewinnt, wer am meisten hält.
+
+- **Spiel:** `games/revier/` (Browser) und Android-App (`Revier.apk`, siehe `apps/revier-android/`)
+- **Admin:** `games/revier/admin/`
+
+Ohne Datenbank läuft alles im **Demo-Modus** mit simulierten Mitspielern, nur im eigenen Browser.
+
+## Online schalten (einmalig, kostenlos)
+
+1. Auf supabase.com ein Konto anlegen und ein neues Projekt erstellen. Region: **Frankfurt (eu-central-1)**.
+2. Links **SQL Editor** öffnen, den kompletten Inhalt von `server/revier.sql` einfügen, **Run** drücken.
+   Unten stehen danach **gruppencode** (für die Freunde) und **admin_schluessel** (nur für dich). Beide notieren.
+3. In den Projekteinstellungen die **Project URL** und den **Publishable Key** (oder den älteren „anon“ Key) kopieren
+   und in `shared/config.js` bei `SERVER` eintragen. Diese beiden dürfen öffentlich sein.
+   Den **Secret Key / service_role** niemals eintragen oder weitergeben.
+4. Nach dem Push auf `main` baut GitHub die App neu. Diese APK bekommen die Freunde, dazu den Gruppencode.
+
+Nach einem Update von `revier.sql` das Skript einfach noch einmal ausführen, der Spielstand bleibt.
+Der kostenlose Tarif pausiert Projekte, die eine Woche lang niemand nutzt; im Supabase-Dashboard lässt sich das Projekt wieder starten.
+
+## Regeln
+
+- Eine Runde ist zu, sobald man die eigene Spur kreuzt oder ihr auf 25 m nahe kommt. Sie darf bis zu 24 Stunden offen bleiben.
+- Hin und zurück auf derselben Straße ergibt keine Fläche. Mindestens 500 m² (einstellbar).
+- Gewertet wird nur innerhalb des Spielfelds, voreingestellt ist die Stadtgrenze Frankfurt.
+- Prozent groß: Anteil an allem, was erobert ist. Prozent klein: Anteil am Spielfeld.
+- Tempogrenze, größte Fläche pro Runde und Monatswechsel stellt man im Admin ein.
+
+## Datenschutz
+
+Die gelaufene Spur und der aktuelle Standort bleiben auf dem Gerät. Übertragen wird nur der Umriss einer fertigen Runde.
+Lesen kann den Spielstand nur, wer mit Gruppencode angemeldet ist.
+
+## Technik
+
+| Datei | Aufgabe |
+| --- | --- |
+| `shared/trail.js` | Rundenerkennung im Browser, identisch mit `LoopEngine.java` in der App (`parity-test.mjs` vergleicht) |
+| `shared/demo.js`, `shared/geo.js` | Demo-Server im Browser (Clipper) |
+| `server/revier.sql` | echter Server: PostGIS-Funktionen `revier_join`, `revier_sync`, `revier_claim`, `revier_admin` |
+| `shared/backend.js` | wählt Demo oder Supabase, gleicht alle 4 Sekunden nur Änderungen ab |
+| `shared/map.js`, `shared/tracker.js` | Karte; Aufzeichnung im Browser bzw. Brücke zum nativen Dienst |
+| `tests/server.mjs` | Test-Server (PostGIS), `.github/workflows/revier-test.yml` testet die App im Emulator |
+
+Karte: OpenFreeMap, © OpenStreetMap-Mitwirkende. MapLibre GL (BSD-3), Clipper (Boost License).
