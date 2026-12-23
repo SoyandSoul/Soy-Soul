@@ -8,7 +8,7 @@ import { STYLES, STYLE_BY_KEY, PALETTE_NAMES, LOOKS, normalizeStyle, applyStyle,
 import { charPanelHTML, bindCharPanel, normalizeChar } from '../shared/character.js';
 import { loadDesign, saveDesign, designFile, parseDesign, KEYS } from '../shared/config.js';
 
-const VERSION = 'v0.7';
+const VERSION = 'v0.8';
 const STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', CUR = 'angelspiel.editor.current', OWN = 'angelspiel.styles.own';
 const TILE_NAMES = ['', 'grob', 'mittel', 'fein', 'feiner', 'feinst'];
 const $ = id => document.getElementById(id);
@@ -19,7 +19,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
 const pix = new PixelPass(renderer);
@@ -72,7 +72,7 @@ const OBJ_ICON = {
   log: sw('#2e3440', '<rect x="5" y="15" width="22" height="9" rx="2" fill="#6a472c"/><ellipse cx="27" cy="19.5" rx="3" ry="4.5" fill="#c49a68"/>'),
   dock: sw('#3d8db0', '<rect x="11" y="3" width="12" height="28" fill="#8a6440"/><path d="M11 8h12M11 13h12M11 18h12M11 23h12" stroke="#6a4a2c" stroke-width="1.4"/>'),
   boat: sw('#3d8db0', '<path d="M17 4c5 4 6 11 6 16v8H11v-8c0-5 1-12 6-16z" fill="#b8903e"/><rect x="12" y="17" width="10" height="2.5" fill="#6a4a2c"/>'),
-  waterrock: sw('#3d8db0', '<path d="M7 24l5-9 8-2 8 7v4z" fill="#7d8079"/>'),
+  waterrock: sw('#3d8db0', '<ellipse cx="11" cy="22" rx="6" ry="3" fill="#5fa043"/><ellipse cx="23" cy="24" rx="6" ry="3" fill="#4f8f3c"/><path d="M17 23l-3-14 4 9 1-13 2 13 4-8-4 13z" fill="#7cad4c"/><circle cx="19" cy="6" r="2.4" fill="#f2cf3e"/>'),
   tent: sw('#2e3440', '<path d="M4 27 17 7l13 20z" fill="#d9773b"/><path d="M17 27l-4-7h8z" fill="#3a2618"/>'),
   chair: sw('#2e3440', '<rect x="9" y="17" width="16" height="3" fill="#2e6e8e"/><rect x="10" y="7" width="14" height="10" fill="#2e6e8e"/><path d="M10 20l-2 8M24 20l2 8" stroke="#ddd" stroke-width="1.6"/>'),
   campfire: sw('#2e3440', '<path d="M17 6c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z" fill="#ffb347"/><path d="M17 14c2 3 3 4 3 6a3 3 0 0 1-6 0c0-2 1-3 3-6z" fill="#fff0a0"/><path d="M7 28h20" stroke="#5a3a22" stroke-width="3"/>'),
@@ -595,7 +595,7 @@ function updatePreview(dt) {
 /* Testlauf                                                            */
 /* ------------------------------------------------------------------ */
 const player = new Player(world, scene, world.grad, design.char);
-let camAtStart = null, lastPrompt = '', testDrag = null;
+let camAtStart = null, lastPrompt = '', testDrag = null, shN = 0;
 const syncCamPanel = bindCameraPanel($('camPanel'), () => cam, () => saveDesign('cam', cam)), syncPanelCam = bindCameraPanel(panel, () => cam, () => { saveDesign('cam', cam); if (!S.preview && !S.testing) { setPreview('walk'); renderPanel(); } });
 function startTest() {
   if (S.testing) return;
@@ -686,7 +686,7 @@ function loop(now) {
   if (live) world.setFocus(true, _foc.set(player.x, player.y + 0.95, player.z), camera.position, S.preview === 'char'); else world.setFocus(false);
   pix.focusD = camera.position.distanceTo(live ? _foc : controls.target);
   world.update(dt, live ? player.camT : controls.target, camera);
-  pix.render(scene, camera);
+  renderer.shadowMap.autoUpdate = false; if ((shN = (shN + 1) % 3) === 0) renderer.shadowMap.needsUpdate = true; pix.render(scene, camera);
 }
 
 /* ------------------------------------------------------------------ */

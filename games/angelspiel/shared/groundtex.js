@@ -86,7 +86,7 @@ export function patchTerrain(mat, U) {
         float lay = float(g); bool sand = g == 3 || g == 7, wet = P.y < -0.02;
         // Uferböschung: erdiger, steiniger Streifen unter der Grasnarbe
         float bankY = 0.075 + (gn(p * 2.3) - 0.5) * 0.07 + jag * 0.025; bool bank = !wet && isG && uSnow < 0.5 && P.y < bankY;
-        if (wet) { lay = sand ? 10.0 : 9.0; vec3 bed = sand ? uBase[3] : mix(vec3(0.185, 0.162, 0.07), vec3(0.27, 0.228, 0.1), step(0.55, tn.y)); b = mix(bed, vec3(0.022, 0.06, 0.044), min(0.82, max(0.0, (-P.y - 0.4) / 2.6))); }
+        if (wet) { lay = sand ? 10.0 : 9.0; vec3 bed = sand ? uBase[3] : mix(vec3(0.185, 0.162, 0.07), vec3(0.27, 0.228, 0.1), step(0.55, tn.y)); b = mix(bed * 0.72, vec3(0.012, 0.036, 0.03), min(0.94, max(0.0, (-P.y - 0.12) / 1.0))); }
         else if (bank) { lay = 7.0; b = uShoreC * 1.25; }
         else if (uSnow > 0.5 && isG) lay = 11.0;
         if (lay != float(g)) tx = texture(uGT, vec3(P.xz * uTx / 256.0, lay));

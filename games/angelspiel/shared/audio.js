@@ -195,6 +195,7 @@ export class GameAudio {
   step(surface) {
     if (!this.ok) return; const t = this.ctx.currentTime, pan = rnd(-0.1, 0.1);
     if (surface === 'wood') { this._tone(t, { f0: rnd(150, 190), f1: 90, dur: 0.09, amp: 0.09 }); this._burst(t, { f0: 900, dur: 0.05, amp: 0.05, pan }); }
+    else if (surface === 'water') { this._burst(t, { f0: rnd(900, 1300), f1: 350, dur: 0.22, amp: 0.07, attack: 0.02, pan }); this._burst(t + 0.05, { type: 'bandpass', f0: rnd(1500, 2300), q: 1.2, dur: 0.12, amp: 0.03, pan }); }
     else if (surface === 'gravel') { for (let i = 0; i < 3; i++) this._burst(t + i * 0.012, { type: 'highpass', f0: rnd(2500, 4000), dur: 0.04, amp: 0.05, pan }); }
     else if (surface === 'sand') this._burst(t, { f0: 1100, dur: 0.07, amp: 0.05, pan });
     else this._burst(t, { type: 'bandpass', f0: rnd(1800, 2800), q: 0.9, dur: 0.06, amp: 0.045, pan });

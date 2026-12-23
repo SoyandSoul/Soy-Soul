@@ -1,8 +1,9 @@
 // Angelspiel – Welt-Look „Klassisch“ (Stand v0.12): Low-Poly-Modelle mit glatten Flächen, Bodenkacheln, ruhiges Wasser.
 // Nur das Aussehen steckt hier. Aufbau, Regeln und Verhalten der Welt kommen aus world.js und gelten für beide Looks.
 import * as THREE from 'three';
-import { G, GRASSY, DOCK_Y, hash, vnoise } from './world.js';
+import { G, GRASSY, DOCK_Y, hash, vnoise, waterPlants } from './world.js';
 import { LAYERS } from './classicground.js';
+import { addSize } from './geo.js';
 const COLORS = ['#5c9a45', '#78a94a', '#9b7752', '#d8c38c', '#3e6b35', '#355e2f', '#2d5131', '#a39e92', '#84ad4c'];
 const VARIANTS = [['#8fae4e', '#3f8a48', '#7a9a3e'], ['#a9b24c', '#4f9348', '#98a83f'], ['#b08a5c', '#7d5c3e', '#8c7a4c'], ['#e6d6a4', '#c4ab74', '#d9b98a'], ['#54803a', '#2c5a3a', '#5f7a34'],
   ['#5a6a30', '#284f34', '#6a5a32'], ['#4a5a34', '#234838', '#5a4c30'], ['#b8b2a2', '#87867f', '#a5987f'], ['#a3b850', '#5f9a48', '#b0a848']].map(v => v.map(c => new THREE.Color(c)));
@@ -28,7 +29,7 @@ function merge(parts) {
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(n * 4), 4)); // Lage 0, Art 0 = glatte Fläche
-  out.computeVertexNormals(); out.computeBoundingSphere(); out.computeBoundingBox();
+  out.computeVertexNormals(); out.computeBoundingSphere(); out.computeBoundingBox(); addSize(out);
   return out;
 }
 const Cyl = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s);
@@ -162,7 +163,7 @@ export function classicPropGeometry(t, o) {
   switch (t) {
     case 'oak': case 'pine': case 'bush': g = null; break; // nutzt Deko-Geometrie
     case 'rock': g = merge([part(Dode(0.55), '#7f817a', [0, 0.18, 0], [0.4, 0.2, 0.1], [1, 0.62, 0.9]), part(Dode(0.3), '#8f9189', [0.42, 0.1, 0.2], [0.2, 1, 0], [1, 0.6, 1])]); break;
-    case 'waterrock': g = merge([part(Dode(0.6), '#6f736c', [0, -0.05, 0], [0.4, 0.2, 0.1], [1, 0.7, 0.9]), part(Dode(0.3), '#7d8079', [0.45, -0.1, 0.25], [0.2, 1, 0], [1, 0.7, 1])]); break;
+    case 'waterrock': g = merge(waterPlants(3, 1.15, true)); break;
     case 'raspberry': {
       const ps = [part(Ico(0.5), '#3c7a33', [0, 0.45, 0], [0.2, 0, 0.3], [1, 0.9, 1]), part(Ico(0.38), '#47893a', [0.32, 0.35, 0.18], [0.5, 0.2, 0]), part(Ico(0.36), '#336b2c', [-0.3, 0.32, -0.16], [0.1, 0.9, 0])];
       for (let i = 0; i < 16; i++) { const a = hash(i, 1, 2, 9) * 6.28, e = 0.2 + hash(i, 2, 2, 9) * 1.1, r = 0.5; ps.push(part(Oct(0.055), i % 5 ? '#d8344a' : '#f06a7a', [Math.cos(a) * Math.cos(e) * r, 0.42 + Math.sin(e) * r * 0.85, Math.sin(a) * Math.cos(e) * r])); }
@@ -321,6 +322,7 @@ export function classicWaterMaterial(uniforms) {
         col = mix(col, shal * 1.1, shalK * 0.75);
         col = mix(col, uSky, 0.1 * sK) * uLight;
 
+        col *= mix(1.0, 0.7, smoothstep(0.35, 1.5, depth)); // nach unten hin verschluckt das Wasser das Licht
         // sanfte, großflächige Farbbewegung + weiche helle Wellenbänder
         float hgt = wv.x;
         col *= 0.9 + 0.2 * smoothstep(0.2, 0.8, big.x);
@@ -389,7 +391,7 @@ export function classicWaterMaterial(uniforms) {
         // Uferschaum: schmales, weiches, sanft pulsierendes Band an der Uferlinie + leise auslaufende Welle
         float fn = vn(p * 1.1 + vec2(t * 0.08, -t * 0.05));
         float pulse = 0.5 + 0.5 * sin(t * 0.8 + fn * 5.0);
-        float fw = 0.04 + 0.04 * pulse;
+        float fw = 0.026 + 0.026 * pulse;
         float foam = (1.0 - smoothstep(fw * 0.25, fw, depth)) * (0.65 + 0.35 * fn);
         float lp = fract(t * 0.1 + fn * 0.3), d2 = 0.04 + lp * 0.2;
         float lap = (1.0 - smoothstep(0.0, 0.03, abs(depth - d2))) * (1.0 - lp) * smoothstep(0.0, 0.15, lp) * 0.35;
@@ -398,7 +400,7 @@ export function classicWaterMaterial(uniforms) {
         col = mix(col, foamCol, foam * 0.62);
 
         // Transparenz: flach durchsichtiger, tief satter
-        float a = mix(uAlpha * 0.38, min(uAlpha + 0.1, 0.86), smoothstep(0.1, 2.3, depth));
+        float a = mix(0.3, 0.985, smoothstep(0.0, 0.95, depth)) * min(1.0, uAlpha / 0.66);
         a = mix(a, 0.95, fr * 0.5 + foam * 0.55);
         a += gl * 0.5 + spark * 0.3 + band * 0.12 + rings * uRain * 0.1 + streak * 0.05;
         gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
@@ -436,7 +438,7 @@ export function classicTerrain(W0, { SUB, st, GW, GH, vw, vh, sd, M }) {
         const snowy = W0.season === 'winter' && hm >= -0.03 && g !== G.PATH && g !== G.GRAVEL && g !== G.SAND;
         gid.fill(hm < -0.03 ? (g === G.SAND || g === G.GRAVEL ? LAYERS.SANDBED : LAYERS.MUD) : snowy ? LAYERS.SNOW : g, p / 3, p / 3 + 6);
         if (hm >= -0.03) W0._seasonTint(c, g, hm);
-        if (hm < -0.03) c.lerp(g === G.SAND ? base[G.SAND] : n2 > 0.55 ? bedB : mud, 0.8).lerp(deep, Math.min(0.85, Math.max(0, (-hm - 0.4) / 2.6)));
+        if (hm < -0.03) c.lerp(g === G.SAND ? base[G.SAND] : n2 > 0.55 ? bedB : mud, 0.8).lerp(deep, Math.min(0.92, Math.max(0, (-hm - 0.15) / 1.1))).multiplyScalar(0.8);
         else if (hm < 0.13 && GRASSY.has(g)) c.lerp(shore, 0.5 * (1 - hm / 0.13));
         const v = 1 + (hash(gx, gz, 7, sd) - 0.5) * (SUB === 1 ? 0.09 : 0.06) + (vnoise(wx * 0.35, wz * 0.35, sd + 30) - 0.5) * 0.08;
         const X0 = x0, X1 = x0 + st, Z0 = z0, Z1 = z0 + st;

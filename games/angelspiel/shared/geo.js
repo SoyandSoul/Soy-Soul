@@ -34,6 +34,8 @@ export function part(geo, color, p, r, s, surf) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aT', new THREE.BufferAttribute(t, 4));
   geo.dispose(); return g;
 }
+// Höhe und Radius je Modell für das Ausblenden vor der Kamera
+export function addSize(g) { const b = g.boundingBox, r = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = b.max.y; a[i * 2 + 1] = r; } g.setAttribute('aH', new THREE.BufferAttribute(a, 2)); return g; }
 export function merge(parts) {
   let n = 0; for (const g of parts) n += g.attributes.position.count;
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), nor = new Float32Array(n * 3), at = new Float32Array(n * 4); let o = 0;
@@ -51,7 +53,7 @@ export function merge(parts) {
   const out = new THREE.BufferGeometry(); out.setIndex(idx);
   const pos_ = pos.slice(0, m * 3), col_ = col.slice(0, m * 3), nor_ = nor.slice(0, m * 3), at_ = at.slice(0, m * 4);
   out.setAttribute('position', new THREE.BufferAttribute(pos_, 3)); out.setAttribute('color', new THREE.BufferAttribute(col_, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor_, 3)); out.setAttribute('aT', new THREE.BufferAttribute(at_, 4));
-  out.computeBoundingSphere(); out.computeBoundingBox(); if (at_.some((v, i) => i % 4 === 3 && v > 1.5)) out.boundingSphere.radius += 0.6; return out;
+  out.computeBoundingSphere(); out.computeBoundingBox(); addSize(out); if (at_.some((v, i) => i % 4 === 3 && v > 1.5)) out.boundingSphere.radius += 0.6; return out;
 }
 export const Cyl = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s);
 export const Tube = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s, 1, true);

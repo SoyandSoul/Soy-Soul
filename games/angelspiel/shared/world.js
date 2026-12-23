@@ -8,6 +8,14 @@ import { part, merge, Cyl, Tube, Cone, Box, Ico, Dode, Oct, leafBlob, pineTiers,
 import { classicDecoModels, classicPropGeometry, classicWaterMaterial, classicTerrain } from './classic.js';
 import { classicGroundTexture, patchClassicTerrain } from './classicground.js';
 
+// Weiche Schattenkanten mit 4 statt 17 Abfragen je Bildpunkt; zum Rand der Schattenkarte hin blenden Schatten aus, statt abzureißen
+{ const C = THREE.ShaderChunk, s = C.shadowmap_pars_fragment, i = s.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), j = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', i);
+  if (i > 0 && j > i) C.shadowmap_pars_fragment = s.slice(0, i) + `#if defined( SHADOWMAP_TYPE_PCF )
+      vec2 sp = shadowCoord.xy * shadowMapSize - 0.5, sf = fract( sp ), ts = 1.0 / shadowMapSize, sb = ( floor( sp ) + 0.5 ) * ts;
+      shadow = mix( mix( texture2DCompare( shadowMap, sb, shadowCoord.z ), texture2DCompare( shadowMap, sb + vec2( ts.x, 0.0 ), shadowCoord.z ), sf.x ), mix( texture2DCompare( shadowMap, sb + vec2( 0.0, ts.y ), shadowCoord.z ), texture2DCompare( shadowMap, sb + ts, shadowCoord.z ), sf.x ), sf.y );
+      shadow = mix( shadow, 1.0, smoothstep( 0.4, 0.5, length( shadowCoord.xy - 0.5 ) ) );
+    ` + s.slice(j); }
+
 /* ------------------------------------------------------------------ */
 /* Datenmodell                                                         */
 /* ------------------------------------------------------------------ */
@@ -216,6 +224,25 @@ const AUT_LEAVES = ['#e07a2a', '#c0432c', '#e2b43a', '#9a6a32', '#d9962e'], PETA
 // Partikel werden mit der Entfernung kleiner (mindestens 1 Pixel)
 const uPtFix = { value: 0 }; // Klassisch: feste Punktgröße
 const nearPts = m => { m.onBeforeCompile = sh => { sh.uniforms.uPtFix = uPtFix; sh.vertexShader = 'uniform float uPtFix;\n' + sh.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = mix(clamp(size * 8.0 / -mvPosition.z, 1.0, size * 1.2), size, uPtFix);'); }; return m; };
+/* Wasserpflanzen: Schwimmblätter in Gruppen, dazu Schwertlilien, die aus dem Wasser ragen */
+function floatLeaves(out, n, spread, seed) {
+  const cols = ['#4f8f3c', '#63a544', '#3f7f46', '#7aae48'];
+  for (let i = 0; i < n; i++) { const a = i * 2.4 + seed, d = spread * Math.sqrt((i + 0.5) / n) * (0.9 + hash(i, seed, 4, 5) * 0.25), r = 0.08 + hash(i, seed, 1, 5) * 0.055, x = Math.cos(a) * d, z = Math.sin(a) * d, ro = hash(i, seed, 2, 5) * 6.28;
+    out.push(part(new THREE.CircleGeometry(r * 1.12, 9), '#2c5a34', [x, 0.018 + i * 0.0006, z], [-Math.PI / 2, 0, ro], [1.08, 0.92, 1], S.PLAIN), part(new THREE.CircleGeometry(r, 9), cols[i % 4], [x, 0.026 + i * 0.0006, z], [-Math.PI / 2, 0, ro], [1.08, 0.92, 1], S.PLAIN), part(Box(r * 1.1, 0.004, 0.012), '#86b858', [x + Math.cos(ro) * r * 0.4, 0.028 + i * 0.0006, z - Math.sin(ro) * r * 0.4], [0, ro, 0], undefined, S.PLAIN)); }
+}
+function irisBlades(out, n, h, spread, seed, flowers = 2) {
+  const cols = ['#4e8a3a', '#659f42', '#3d7440', '#7cad4c'];
+  for (let i = 0; i < n; i++) { const a = i * 2.4 + seed, d = spread * Math.sqrt((i + 0.3) / n), hh = h * (0.65 + hash(i, seed, 3, 5) * 0.5), l = 0.1 + d * 0.5, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    out.push(part(new THREE.ConeGeometry(0.05, hh, 4, 1, true), cols[i % 4], [x + Math.cos(a) * l * hh * 0.5, hh * 0.47 - 0.05, z + Math.sin(a) * l * hh * 0.5], [Math.sin(a) * l, 0, -Math.cos(a) * l], [1, 1, 0.35], S.PLAIN)); }
+  for (let i = 0; i < flowers; i++) { const a = i * 3.3 + seed * 1.7, x = Math.cos(a) * spread * 0.45, z = Math.sin(a) * spread * 0.45, y = h * (0.85 + i * 0.12);
+    out.push(part(Tube(0.012, 0.014, y, 4), '#5f9440', [x, y / 2 - 0.03, z], undefined, undefined, S.PLAIN)); for (let k = 0; k < 3; k++) { const b = k * 2.09 + a; out.push(part(Oct(0.05), '#f2cf3e', [x + Math.cos(b) * 0.05, y - 0.01, z + Math.sin(b) * 0.05], [0, b, 0.5], [1, 0.45, 0.8], S.PLAIN)); } out.push(part(Oct(0.034), '#fbe98a', [x, y + 0.03, z], undefined, [1, 1.4, 1], S.PLAIN)); }
+}
+export function waterPlants(seed = 1, s = 1, big = false) {
+  const out = []; if (!big) { floatLeaves(out, 8, 0.52 * s, seed); return out; }
+  floatLeaves(out, 16, 0.85 * s, seed); const up = []; irisBlades(up, 13, 0.62, 0.26, seed, 3); for (const g of up) out.push(g.translate(0.15, 0, -0.1)); return out;
+}
+let _wp = null; // Modelle für beide Looks
+const waterPlantModels = () => _wp || (_wp = { wleaf: merge(waterPlants(5)), wup: (() => { const o = []; irisBlades(o, 9, 0.58, 0.17, 2, 1); return merge(o); })() });
 function buildDecoModels(q = 1) { // q < 1: weniger, dafür größere Blattkarten
   const M = {}, cq = n => Math.max(5, Math.round(n * q)), sz = 1 / Math.sqrt(q);
   const near = q > 0.8, trunk = (c, r0, r1, h) => part(Tube(r0, r1, h, near ? 7 : 4), c, [0, h / 2, 0], undefined, undefined, S.BARK), roots = c => (near ? [0, 1.5, 2.9, 4.4] : []).map((a, i) => part(Cone(0.07, 0.42, 4), c, [Math.cos(a) * 0.22, 0.08, Math.sin(a) * 0.22], [Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15], undefined, S.BARK));
@@ -292,7 +319,7 @@ export const OBJECTS = {
   // Wasser-Objekte
   dock:     { name: 'Steg',          group: 'water', radius: 0, onWater: 'any' },
   boat:     { name: 'Ruderboot',     group: 'water', radius: 0, onWater: true },
-  waterrock:{ name: 'Stein im Wasser', group: 'water', radius: 0, onWater: true, natural: true },
+  waterrock:{ name: 'Wasserpflanzen', group: 'water', radius: 0, onWater: true, natural: true },
   // Camp
   tent:     { name: 'Zelt (Home Point)', group: 'camp', radius: 1.35, unique: true },
   chair:    { name: 'Campingstuhl',  group: 'camp', radius: 0.35 },
@@ -319,7 +346,7 @@ function propGeometry(t, o) {
   switch (t) {
     case 'oak': case 'pine': case 'bush': g = null; break; // nutzt Deko-Geometrie
     case 'rock': g = merge([boulder(0.62, '#8b8e87', [0, 0.2, 0], [1, 0.78, 0.9], 11, 0.4), boulder(0.34, '#9a9c94', [0.52, 0.1, 0.24], [1, 0.75, 1], 13, 0.2), boulder(0.2, '#7f827b', [-0.5, 0.04, 0.34], [1, 0.7, 1], 17)]); break;
-    case 'waterrock': g = merge([boulder(0.66, '#7f847e', [0, 0.02, 0], [1, 0.8, 0.9], 19, 0.3), boulder(0.34, '#8c908a', [0.55, -0.04, 0.3], [1, 0.8, 1], 23)]); break;
+    case 'waterrock': g = merge(waterPlants(3, 1.15, true)); break; // Kennung aus alten Maps, war früher ein Stein
     case 'raspberry': {
       const ps = []; leafBlob(ps, '#3f8036', [0, 0.45, 0], 0.5, { n: 18, layer: S.LEAF2, seed: 21, sq: 0.9, low: -0.4 }); leafBlob(ps, '#4b8f3c', [0.32, 0.35, 0.18], 0.36, { n: 10, layer: S.LEAF2, seed: 22 }); leafBlob(ps, '#36702e', [-0.3, 0.32, -0.16], 0.34, { n: 10, layer: S.LEAF2, seed: 23 });
       for (let i = 0; i < 16; i++) { const a = hash(i, 1, 2, 9) * 6.28, e = 0.2 + hash(i, 2, 2, 9) * 1.1, r = 0.56; ps.push(part(Oct(0.055), i % 5 ? '#d8344a' : '#f06a7a', [Math.cos(a) * Math.cos(e) * r, 0.42 + Math.sin(e) * r * 0.85, Math.sin(a) * Math.cos(e) * r])); }
@@ -499,6 +526,7 @@ function makeWaterMaterial() {
         col = mix(col, shal * 1.1, shalK * 0.75);
         col = mix(col, uSky, 0.1 * sK) * uLight;
 
+        col *= mix(1.0, 0.68, smoothstep(0.35, 1.5, depth)); // nach unten hin verschluckt das Wasser das Licht
         // sanfte, großflächige Farbbewegung + weiche helle Wellenbänder
         float hgt = wv.x;
         // gemalte Tiefenstufen mit unruhigem Rand + geschwungene helle Wellenstriche (im Pixelraster der Welt)
@@ -517,7 +545,7 @@ function makeWaterMaterial() {
         // Himmelsspiegelung bei flachem Blickwinkel (Fresnel)
         float ndv = clamp(dot(N, V), 0.0, 1.0);
         float fr = clamp(0.02 + 0.8 * pow(1.0 - ndv, 3.4), 0.0, 0.6);
-        col = mix(col, mix(uSky, uSky * vec3(0.42, 0.92, 0.95), 0.8) * (0.7 + 0.2 * uLight), fr * 0.62);
+        col = mix(col, mix(uSky, uSky * vec3(0.42, 0.92, 0.95), 0.8) * (0.66 + 0.2 * uLight), fr * 0.52);
 
         col = mix(col, mix(shal * 1.5, uSky, 0.35) * uLight, wline * 0.7 * lfade); col *= 1.0 - wsh * 0.14 * lfade;
 
@@ -577,7 +605,7 @@ function makeWaterMaterial() {
         // Uferschaum: schmales, weiches, sanft pulsierendes Band an der Uferlinie + leise auslaufende Welle
         float fn = vn(p * 1.1 + vec2(t * 0.08, -t * 0.05));
         float pulse = 0.5 + 0.5 * sin(t * 0.8 + fn * 5.0);
-        float fj = (h12(floor(p * 13.0)) - 0.5) * 0.028 + (vn(pg * 3.1 + t * 0.1) - 0.5) * 0.06, fw = 0.028 + 0.022 * pulse;
+        float fj = (h12(floor(p * 13.0)) - 0.5) * 0.016 + (vn(pg * 3.1 + t * 0.1) - 0.5) * 0.034, fw = 0.014 + 0.014 * pulse;
         float foam = 1.0 - step(fw + fj, depth);                                    // helle Kante direkt am Ufer
         float lp = fract(t * 0.09 + fn * 0.35), d2 = 0.1 + lp * 0.24;
         float lap = (1.0 - step(0.018, abs(depth + fj * 0.8 - d2))) * step(0.28, vn(pg * 2.2 + 5.0)) * (1.0 - lp) * 0.75; // auslaufende Welle
@@ -586,7 +614,7 @@ function makeWaterMaterial() {
         col = mix(col, foamCol, foam * 0.85);
 
         // Transparenz: flach durchsichtiger, tief satter
-        float a = mix(uAlpha * 0.42, min(uAlpha + 0.14, 0.88), smoothstep(0.1, 2.0, depth));
+        float a = mix(0.3, 0.985, smoothstep(0.0, 0.95, depth)) * min(1.0, uAlpha / 0.66);
         a += (wline * 0.35 + wsh * 0.06) * lfade;
         a = mix(a, 0.95, fr * 0.5 + foam * 0.55);
         a += gl * 0.5 + spark * 0.3 + band * 0.12 + rings * uRain * 0.1 + streak * 0.05;
@@ -597,6 +625,7 @@ function makeWaterMaterial() {
 }
 
 /* Pixel-Pass: Szene in niedriger Auflösung + Konturen über Tiefe + Stil (Farbe, Leuchten, Tiefenunschärfe, Palette) */
+const _shR = new THREE.Vector3(), _shU = new THREE.Vector3(), _shT = new THREE.Vector3();
 export class PixelPass {
   constructor(renderer, hdr = true) {
     this.r = renderer; this.px = 3; this.outline = 0.55; this.levels = 28; this.hdr = hdr; this.focusD = 8;
@@ -627,7 +656,7 @@ export class PixelPass {
             if (coc > 0.04) { vec3 s = c; float w = 1.0; for (int i = 0; i < 10; i++) { float a = float(i)*2.399, rr = sqrt((float(i)+0.6)/10.0)*3.6*coc*uK; vec2 o = uv + vec2(cos(a), sin(a))*rr*px; float dd = lin(o); float k = dd > uFocD*0.75 || d < uFocD ? 1.0 : 0.15; s += texture2D(tC, o).rgb*k; w += k; } c = s/w; }
           }
           if (uOut > 0.01) {
-            float dl = lin(uv-vec2(px.x,0.0)), dr = lin(uv+vec2(px.x,0.0)), du = lin(uv+vec2(0.0,px.y)), dd = lin(uv-vec2(0.0,px.y)), m = max(max(dl, dr), max(du, dd));
+            float dl = lin(uv-vec2(px.x,0.0)), dr = lin(uv+vec2(px.x,0.0)), du = lin(uv+vec2(0.0,px.y)), dd = lin(uv-vec2(0.0,px.y)), m = max(max(dl, dr), max(du, dd)); if (min(min(dl, dr), min(du, dd)) - d > 0.05 * d) m = d; // einzelne Punkte (Überblendung) bekommen keine schwarze Kontur
             float fo = 1.0 - smoothstep(22.0, 55.0, d);
             if (uClassic > 0.5) { if ((m - d) / d > 0.09 && d < far*0.6) c *= 1.0 - 0.6*uOut; }
             else if ((m - d) / d > 0.055 && d < far*0.6) { float lc = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, mix(vec3(lc), c, 1.25) * vec3(0.24, 0.21, 0.3), uOut * mix(0.45, 1.0, fo)); } // Kontur: dunkler, satter, leicht violett
@@ -685,6 +714,8 @@ export class PixelPass {
 /* ------------------------------------------------------------------ */
 /* Welt                                                                */
 /* ------------------------------------------------------------------ */
+const DEPTHS = [0.46, 0.92, 1.6, 2.2, 2.7, 3.0]; // Wassertiefe je Kachel Abstand zum Ufer: erst flach, dann steil
+export const WADE = 0.6; // so tief darf die Figur hinein (Hüfthöhe)
 export class World {
   constructor(scene) {
     this.scene = scene; this.time = 0; this.uTime = { value: 0 }; this.uWind = { value: 1 };
@@ -696,7 +727,7 @@ export class World {
     patchTerrain(this.matTerrain, this.uGround); this.fogMul = 1;
     this.uSurface = { uST: { value: surfaceTexture() }, uSurf: { value: 0.85 } };
     this.matProp = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
-    this.matSway = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
+    this.matSway = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
     this.matDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); this.matDepth.onBeforeCompile = sh => patchSurface(sh, this.uSurface, true); // Schatten mit Blattlücken
     this.uOcc = { value: 0 }; this.uOccLow = { value: 0.25 }; this.uFocus = { value: new THREE.Vector3() }; this.uCam = { value: new THREE.Vector3() };
     this.matProp.onBeforeCompile = sh => { patchSurface(sh, this.uSurface); this._occlusion(sh); };
@@ -704,12 +735,15 @@ export class World {
       patchSurface(sh, this.uSurface); this._occlusion(sh);
       sh.uniforms.uTime = this.uTime; sh.uniforms.uWind = this.uWind;
       sh.vertexShader = 'uniform float uTime; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec3 shBase = transformed;
         #ifdef USE_INSTANCING
           vec3 ip = vec3(instanceMatrix[3]);
-          float sw = sin(uTime*1.7 + ip.x*0.6 + ip.z*0.45) + 0.4*sin(uTime*3.1 + ip.x*1.3);
+          float sw = sin(uTime*0.95 + ip.x*0.35 + ip.z*0.28) + 0.35*sin(uTime*1.7 + ip.x*0.9);
           float hh = max(position.y - 0.4, 0.0);
-          transformed.x += sw * 0.035 * uWind * hh; transformed.z += sw * 0.02 * uWind * hh;
-        #endif`);
+          float bend = hh / (1.0 + hh * 0.35); // große Bäume wiegen sich nur leicht
+          transformed.x += sw * 0.028 * uWind * bend; transformed.z += sw * 0.016 * uWind * bend;
+        #endif`).replace('#include <worldpos_vertex>', THREE.ShaderChunk.worldpos_vertex.replace('vec4( transformed, 1.0 )', 'vec4( shBase, 1.0 )')).replace('#include <begin_vertex>\n vT', '#include <begin_vertex>\n vT');
+      if (!/shBase, 1/.test(sh.vertexShader)) console.warn('Schatten-Anker fehlt');
     };
     this.matFoam = new THREE.MeshBasicMaterial({ color: '#dff4f2', transparent: true, opacity: 0.8, depthWrite: false });
     this.matFlame = new THREE.MeshBasicMaterial({ color: '#ffb347' });
@@ -724,7 +758,7 @@ export class World {
     // Licht
     this.hemi = new THREE.HemisphereLight('#ffffff', '#445533', 1); scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight('#ffffff', 2); this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.03;
+    this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.045; this.sun.shadow.radius = 1.6;
     scene.add(this.sun, this.sun.target);
     scene.fog = new THREE.FogExp2('#bfe0f0', 0.01);
     scene.background = new THREE.Color('#9fd0f0');
@@ -743,25 +777,27 @@ export class World {
   }
 
   /* ---------- Verdeckung: Objekte zwischen Kamera und Spieler werden gerastert ausgeblendet ---------- */
+  // Entschieden wird je Objekt, nicht je Bildpunkt: Ein Baum im Weg verschwindet ganz (schmaler Übergang, beim Laufen nur ein paar Bilder lang), statt als Punktraster stehen zu bleiben.
   _occlusion(sh) {
     sh.uniforms.uOcc = this.uOcc; sh.uniforms.uOccLow = this.uOccLow; sh.uniforms.uFocus = this.uFocus; sh.uniforms.uCam = this.uCam;
-    sh.vertexShader = 'varying vec3 vOccW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-      #ifdef USE_INSTANCING
-        vOccW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
-      #else
-        vOccW = (modelMatrix * vec4(transformed, 1.0)).xyz;
-      #endif`);
-    sh.fragmentShader = 'uniform float uOcc; uniform float uOccLow; uniform vec3 uFocus; uniform vec3 uCam; varying vec3 vOccW;\n' +
+    sh.vertexShader = 'attribute vec2 aH; uniform float uOcc, uOccLow; uniform vec3 uFocus, uCam; varying float vOccK;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vOccK = 0.0;
+      if (uOcc > 0.5) {
+        mat4 om = modelMatrix;
+        #ifdef USE_INSTANCING
+          om = modelMatrix * instanceMatrix;
+        #endif
+        vec3 oc = om[3].xyz, sg = uCam - uFocus; float os = length(om[0].xyz), oh = aH.x * os, or = aH.y * os, gl2 = max(dot(sg.xz, sg.xz), 0.01), gl = sqrt(gl2);
+        float tr = dot(oc.xz - uFocus.xz, sg.xz) / gl2, tc = clamp(tr, 0.0, 1.0), od = length(oc.xz - (uFocus.xz + sg.xz * tc));
+        float need = mix(0.35, 1.3, tc) + or * 0.8, ly = uFocus.y - 0.5 + (sg.y + 0.5) * clamp(tr - or / gl, 0.0, 1.0); // Sichtlinie zur Hüfte: auch der Körper bleibt frei
+        float khigh = uOccLow > 1.0 ? smoothstep(0.42, 0.5, oc.y + oh - uFocus.y + 0.95) : smoothstep(0.0, 0.12, oc.y + oh - ly);
+        vOccK = (1.0 - smoothstep(need - 0.16, need, od)) * khigh * smoothstep(0.2, 0.34, tr * gl) * (1.0 - smoothstep(0.6, 0.8, (tr - 1.0) * gl - or));
+      }`);
+    sh.fragmentShader = 'varying float vOccK;\n' +
       `float occBayer(vec2 p){ int x = int(mod(p.x, 4.0)), y = int(mod(p.y, 4.0)); int i = x + y * 4;
         float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + 0.5) / 16.0; }\n` +
       sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        if (uOcc > 0.5 && vOccW.y > uFocus.y - uOccLow) {
-          vec3 sg = uCam - uFocus; float t = clamp(dot(vOccW - uFocus, sg) / dot(sg, sg), 0.0, 1.0);
-          float d = length(vOccW - (uFocus + sg * t)), R = mix(1.7, 5.5, t);
-          float k = (1.0 - smoothstep(R * 0.62, R, d)) * smoothstep(0.03, 0.12, t);
-          if (uOccLow > 1.0) k = max(k, step(0.02, t) * step(d, R * 0.9)); // Figur zeigen: ganz frei stellen
-          if (k > occBayer(gl_FragCoord.xy)) discard;
-        }`);
+        if (vOccK > 0.02 && vOccK > occBayer(gl_FragCoord.xy)) discard;`);
   }
   // full: auch niedrige Dinge vor der Figur ausblenden (Fang zeigen, Figur anpassen)
   setFocus(on, focus, cam, full = false) { this.uOcc.value = on ? 1 : 0; this.uOccLow.value = full ? 3 : 0.25; if (on) { this.uFocus.value.copy(focus); this.uCam.value.copy(cam); } }
@@ -793,13 +829,13 @@ export class World {
     const bias = this.lodBias || 0, near = 15 - bias * 6, mid = 30 - bias * 9, tiny = (this.tinyFar || 60) * (this.classic ? 2 : 1);
     for (const key in this.inst) {
       const im = this.inst[key], bs = im.boundingSphere; if (!bs) continue; const d = Math.max(0, Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius + 3), k = im.userData.model;
-      const l = d < near ? 0 : d < mid ? 1 : 2, g = (l ? this.decoLod[l - 1] : this.decoModels)[k]; if (im.geometry !== g) im.geometry = g;
-      if (im.userData.cast) im.castShadow = d < (this.castFar || 40);
-      if (im.userData.tiny) im.visible = d < tiny;
+      const o = im.userData.lod ?? 9, l = d < near + (o <= 0 ? 1.5 : 0) ? 0 : d < mid + (o <= 1 ? 2.5 : 0) ? 1 : 2, g = (l ? this.decoLod[l - 1] : this.decoModels)[k]; im.userData.lod = l; if (im.geometry !== g) im.geometry = g;
+      if (im.userData.cast) im.castShadow = d < (this.castFar || 40) + (im.castShadow ? 2 : 0);
+      if (im.userData.tiny) im.visible = d < tiny + (im.visible ? 2 : 0);
     }
   }
   setModelQuality(q) { if (q === this.modelQ) return; this.modelQ = q; if (this.classic) return; this._models(q); this._clearInst(); if (this.map) { this.rebuildDeco(); this.rebuildProps(); } }
-  _models(q) { if (this.classic) { this.decoModels = this._classicModels = this._classicModels || classicDecoModels(); this.decoLod = [this.decoModels, this.decoModels]; return; } this.decoModels = buildDecoModels(q); this.decoLod = [buildDecoModels(Math.min(0.55, q * 0.8)), buildDecoModels(0.24)]; }
+  _models(q) { if (this.classic) { this.decoModels = this._classicModels = this._classicModels || Object.assign(classicDecoModels(), waterPlantModels()); this.decoLod = [this.decoModels, this.decoModels]; return; } [this.decoModels, ...this.decoLod] = [q, Math.min(0.55, q * 0.8), 0.24].map(v => Object.assign(buildDecoModels(v), waterPlantModels())); }
   setShadows(on) { this.sun.castShadow = on; }
   setTile(n) { const ch = n !== this.tile; this.tile = n; if (this.classic && ch && this.map) this.rebuildTerrain(); this.uGround.uTx.value = [0, 16, 24, 32, 40, 48][n] || 32; return true; } // Feinheit der Bodentextur in Pixeln pro Meter
   setDecoDensity(d) { if (d === this.decoDensity) return false; this.decoDensity = d; if (this.map) this.rebuildDeco(); return true; }
@@ -819,7 +855,7 @@ export class World {
 
   cellHeight(x, z) {
     const m = this.map, s = m.seed;
-    if (this.waterAt(x, z)) { const d = this.dist[z * m.w + x]; return -(0.3 + 0.5 * Math.min(d, 5.4)); }
+    if (this.waterAt(x, z)) { const d = this.dist[z * m.w + x]; const k = Math.max(0, Math.min(DEPTHS.length - 1.001, d - 1)), i = Math.floor(k); return -(DEPTHS[i] + (DEPTHS[i + 1] - DEPTHS[i]) * (k - i)); }
     const g = this.groundAt(x, z);
     let h = 0.2 + vnoise(x * 0.17, z * 0.17, s + 2) * 0.16;
     if (g === G.SAND) h = 0.1 + vnoise(x * 0.3, z * 0.3, s) * 0.05;
@@ -962,7 +998,7 @@ export class World {
       if (tent && (k === 'gravel' || k === 'pebble' || k === 'tuft' || k === 'tall') && Math.hypot(x - tent.x, z - tent.z) < 1.3 * (tent.s || 1)) return; // Zeltboden bleibt frei
       if (k === 'foam') for (let i = 0; i < 6; i++) { const a = i * 1.047; if (this.heightAt(x + Math.cos(a) * sc, z + Math.sin(a) * sc) > -0.03) return; } // Ringe nur in offenem Wasser
       if (SE === 'winter') {
-        if (k === 'flower' || k === 'bloom' || k === 'stem' || k === 'lily' || k === 'lotus' || k === 'mush' || k === 'fernD' || k === 'clover' || k === 'daisy' || k === 'leaves') return;
+        if (k === 'flower' || k === 'wleaf' || k === 'wup' || k === 'bloom' || k === 'stem' || k === 'lily' || k === 'lotus' || k === 'mush' || k === 'fernD' || k === 'clover' || k === 'daisy' || k === 'leaves') return;
         if (k === 'oak') k = 'oakBare'; else if (k === 'bush') { k = 'bushSnow'; col = null; } else if (k === 'pine') k = 'pineSnow';
         else if (k === 'tuft' || k === 'tall') { if (hash(Math.floor(x * 7), Math.floor(z * 7), 3, s) < 0.75) return; col = K ? [1.1, 0.9, 0.62] : [0.42, 0.33, 0.17]; }
         else if (k === 'reeds') col = [1.2, 0.95, 0.65];
@@ -990,12 +1026,16 @@ export class World {
           const n = 1 + (r(1) < 0.55 ? 1 : 0);
           for (let i = 0; i < n; i++) { const x = cx + 0.2 + r(10 + i) * 0.6, z = cz + 0.2 + r(20 + i) * 0.6; add('lily', x, z, WATER_Y, r(30 + i) * 6.28, 0.75 + r(40 + i) * 0.6); if (i === 0 && r(5) < 0.33) add('lotus', x, z, WATER_Y, r(6) * 6.28, 1, FL[r(7) < 0.75 ? 0 : 2]); }
         }
-        if (dc & DECO.REEDS) for (let i = 0; i < 3; i++) { const x = cx + 0.1 + r(50 + i) * 0.8, z = cz + 0.1 + r(60 + i) * 0.8; add('reeds', x, z, Math.max(hy(x, z), -0.35), r(70 + i) * 6.28, 0.9 + r(80 + i) * 0.6); if (hy(x, z) < -0.08) add('foam', x, z, 0.014, r(75 + i) * 6.28, 0.42 + r(85 + i) * 0.16); }
+        if (dc & DECO.REEDS) for (let i = 0; i < 3; i++) { const x = cx + 0.1 + r(50 + i) * 0.8, z = cz + 0.1 + r(60 + i) * 0.8; if (this.onDock(x, z)) continue; add('reeds', x, z, Math.max(hy(x, z), -0.35), r(70 + i) * 6.28, 0.9 + r(80 + i) * 0.6); if (hy(x, z) < -0.08) add('foam', x, z, 0.014, r(75 + i) * 6.28, 0.42 + r(85 + i) * 0.16); }
         // Gewässergrund: Wasserpflanzen in Feldern, Steine, versunkene Äste, Muscheln
         if (!(SE === 'winter' && m.waterType !== 'river')) {
           const d = this.dist[cz * m.w + cx], D = this.decoDensity, sandy = g === G.SAND || g === G.GRAVEL, bed = vnoise(cx * 0.22, cz * 0.22, s + 71);
           if (!sandy && bed > 0.5 && d <= 5) { const n = Math.floor((bed - 0.5) * 9 * D + r(500)); for (let i = 0; i < Math.min(3, n); i++) { const x = cx + r(501 + i), z = cz + r(511 + i), y = hy(x, z); add('weed', x, z, y, r(531 + i) * 6.28, Math.min(1.25, Math.max(0.35, -y * 0.8)) * (0.75 + r(541 + i) * 0.4), r(521 + i) < 0.6 ? null : [1.7, 0.8, 0.8]); } }
-          if (r(550) < (sandy ? 0.2 : 0.28) * D) { const x = cx + r(551), z = cz + r(552); const q = 0.5 + r(554) * 1.1, yy = hy(x, z) - 0.02; add('shoreRock', x, z, yy, r(553) * 6.28, q); if (yy < -0.05 && yy + 0.24 * q > 0.03) add('foam', x, z, 0.014, r(555) * 6.28, q * 0.78); }
+          if (d <= 2.5 && !(dc & DECO.REEDS)) { // Flachwasser: Schwimmblätter und Schwertlilien statt Steinen
+            const pl = (i, k, sc) => { const x = cx + r(i), z = cz + r(i + 1); if (hy(x, z) < -0.1 && !this.onDock(x, z) && !this.onDock(x + 0.5, z) && !this.onDock(x - 0.5, z)) add(k, x, z, WATER_Y, r(i + 2) * 6.28, sc); };
+            if (r(550) < (bed > 0.45 ? 0.24 : 0.07)) pl(551, 'wleaf', 0.8 + r(554) * 0.6);
+            if (r(555) < (bed > 0.52 ? 0.15 : 0.035) && d <= 1.5) pl(556, 'wup', 0.8 + r(559) * 0.5);
+          }
           if (r(560) < 0.3 * D) { const x = cx + r(561), z = cz + r(562); add('pebble', x, z, hy(x, z), r(563) * 6.28, 0.7 + r(564) * 0.8); }
           if (r(570) < 0.014) { const x = cx + r(571), z = cz + r(572); add('sunk', x, z, hy(x, z) + 0.03, r(573) * 6.28, 0.9 + r(574) * 0.8); }
           if (r(580) < (sandy ? 0.16 : 0.05)) { const x = cx + r(581), z = cz + r(582); add('shell', x, z, hy(x, z), r(583) * 6.28, 0.8 + r(584) * 0.6); }
@@ -1010,7 +1050,7 @@ export class World {
       if (r(400) < 0.9 && !(dc & DECO.REEDS)) {
         let shore = false; for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.waterAt(cx + ox, cz + oz)) { shore = true; break; }
         if (shore) {
-          if (g !== G.PATH && r(401) < 0.32 * D) { const x = cx + r(402), z = cz + r(403); add('shoreRock', x, z, hy(x, z) - 0.03, r(404) * 6.28, 0.6 + r(405) * 0.7); }
+          if (g !== G.PATH && r(401) < 0.32 * D) { const x = cx + r(402), z = cz + r(403); if (hy(x, z) > 0.07) add('shoreRock', x, z, hy(x, z) - 0.03, r(404) * 6.28, 0.6 + r(405) * 0.7); }
           if (GRASSY.has(g) || g === G.THICKET) tufts(K ? 2 : 3, 410, 0.3);
           if ((g === G.SAND || g === G.GRAVEL) && r(406) < 0.06) { const x = cx + r(407), z = cz + r(408); add('drift', x, z, hy(x, z), r(409) * 6.28, 0.7 + r(411) * 0.5); }
         }
@@ -1051,21 +1091,21 @@ export class World {
     }
     if (!(SE === 'winter' && m.waterType !== 'river')) for (const o of m.objects) { // Schaumringe an Pfosten und Felsen
       const c = Math.cos(o.r || 0), q = Math.sin(o.r || 0), ring = (lx, lz, sc) => { const x = o.x + lx * c + lz * q, z = o.z - lx * q + lz * c; if (this.waterAt(Math.floor(x), Math.floor(z))) add('foam', x, z, 0.014, x * 7 + z, sc); };
-      if (o.t === 'waterrock') { ring(0, 0, 1.45 * (o.s || 1)); ring(0.55 * (o.s || 1), 0.3 * (o.s || 1), 0.75 * (o.s || 1)); }
       if (o.t === 'dock') { const len = o.len || 4; for (let z = 0.2; z <= len; z += 1.6) for (const x of [-0.72, 0.72]) ring(x, Math.min(z, len - 0.15), 0.36); }
     }
     const col = new THREE.Color(), tint = new THREE.Color(), CH = 16, used = new Set();
     for (const k of Object.keys(lists)) {
-      const shadow = /^(pine|oak|bush)/.test(k) || k === 'reeds' || k === 'tall' || k === 'shoreRock' || k === 'drift';
+      const tree = /^(pine|oak|bush)/.test(k), shadow = tree || k === 'shoreRock' || k === 'drift';
       const byChunk = new Map();
       for (const it of lists[k]) { const ck = Math.floor((it[0] + M) / CH) + ',' + Math.floor((it[2] + M) / CH); if (!byChunk.has(ck)) byChunk.set(ck, []); byChunk.get(ck).push(it); }
       for (const [ck, L] of byChunk) {
       const key = k + '@' + ck; used.add(key);
-      const im = this._ensureInst(key, L.length, ['lily', 'pebble', 'lotus', 'gravel', 'mush', 'twig', 'leaves', 'shoreRock', 'drift', 'clover', 'sunk', 'shell'].includes(k) ? this.matProp : k === 'foam' ? this.matFoam : this.matSway, shadow, k); if (k === 'foam') { im.renderOrder = 3; im.receiveShadow = false; }
+      const im = this._ensureInst(key, L.length, ['lily', 'pebble', 'lotus', 'gravel', 'mush', 'twig', 'leaves', 'shoreRock', 'drift', 'clover', 'sunk', 'shell', 'wleaf'].includes(k) ? this.matProp : k === 'foam' ? this.matFoam : this.matSway, shadow, k); im.receiveShadow = !tree && k !== 'foam'; if (k === 'foam') im.renderOrder = 3; // Kronen tragen ihren Schatten fest in der Farbe
       for (let i = 0; i < L.length; i++) {
         const [x, y, z, rot, sc, cc] = L[i];
         _q.setFromAxisAngle(_v.set(0, 1, 0), rot); _m.compose(_v.set(x, y, z), _q, _s.set(sc, sc, sc)); im.setMatrixAt(i, _m);
         if (Array.isArray(cc)) col.setRGB(cc[0], cc[1], cc[2]); else if (cc) col.set(cc); else { const v = 0.9 + hash(i, L.length, 9, s) * 0.2; col.setRGB(v, v, v); if (k === 'oak' || k === 'bush' || (k === 'oakA' && false)) col.multiply(tint.setHSL(0.25 + hash(i, 3, 4, s) * 0.06, 0.5, 0.5).lerp(new THREE.Color(1, 1, 1), 0.8)); }
+        if (tree) col.multiplyScalar(0.86); // Kronen fangen keinen Schatten mehr, dafür von Haus aus etwas satter
         im.setColorAt(i, col);
       }
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -1125,11 +1165,20 @@ export class World {
     }
     return false;
   }
+  // Tiefe des Wassers an dieser Stelle in Metern, 0 an Land, auf dem Steg und auf Eis
+  wadeDepth(x, z) { return this.isWaterPoint(x, z) ? Math.max(0, WATER_Y - this.heightAt(x, z)) : 0; }
+  // Nur der Untergrund, ohne Gegenstände (die Figur läuft um sie herum)
+  tileOK(x, z) {
+    if (this.onDock(x, z)) return true;
+    const cx = Math.floor(x), cz = Math.floor(z), m = this.map; if (cx < 0 || cz < 0 || cx >= m.w || cz >= m.h) return false;
+    if (m.water[cz * m.w + cx] && !this.frozen) return this.heightAt(x, z) > -WADE;
+    return GROUND[m.ground[cz * m.w + cx]].walk;
+  }
   walkable(x, z) {
     if (this.onDock(x, z)) return true;
     const cx = Math.floor(x), cz = Math.floor(z), m = this.map;
     if (cx < 0 || cz < 0 || cx >= m.w || cz >= m.h) return false;
-    if (m.water[cz * m.w + cx] && !this.frozen) return false;
+    if (m.water[cz * m.w + cx] && !this.frozen) return this.heightAt(x, z) > -WADE;
     if (!GROUND[m.ground[cz * m.w + cx]].walk) return false;
     for (const o of m.objects) { const r = OBJECTS[o.t].radius * (o.s || 1); if (r && (x - o.x) ** 2 + (z - o.z) ** 2 < r * r) return false; }
     return true;
@@ -1325,10 +1374,11 @@ export class World {
   update(dt, camTarget, camera) {
     this.time += dt; const t = this.time; this.uTime.value = t;
     if (this.shadowFocus && this.sunDir) {
-      const s = this.shadowR / 8, fx = Math.round(camTarget.x / s) * s, fz = Math.round(camTarget.z / s) * s;
-      if (fx !== this._sfx || fz !== this._sfz) { this._sfx = fx; this._sfz = fz;
-        this.sun.target.position.set(fx, 0, fz); this.sun.target.updateMatrixWorld();
-        this.sun.position.set(fx + this.sunDir.x * 80, this.sunDir.y * 80, fz + this.sunDir.z * 80); }
+      // Schattenkarte folgt der Figur nur in ganzen Bildpunkten der Karte, sonst flimmern alle Schattenkanten beim Laufen
+      const D = this.sunDir, ax = Math.round(camTarget.x / 24) * 24, az = Math.round(camTarget.z / 24) * 24, tx = 2 * this.shadowR / this.sun.shadow.mapSize.x;
+      _shR.set(D.z, 0, -D.x).normalize(); _shU.crossVectors(D, _shR).normalize(); _shT.set(camTarget.x - ax, 0, camTarget.z - az);
+      const a = Math.round(_shT.dot(_shR) / tx) * tx, b = Math.round(_shT.dot(_shU) / tx) * tx, c = Math.round(_shT.dot(D)); _shT.set(ax, 0, az).addScaledVector(_shR, a).addScaledVector(_shU, b).addScaledVector(D, c);
+      this.sun.target.position.copy(_shT); this.sun.target.updateMatrixWorld(); this.sun.position.copy(_shT).addScaledVector(D, 80);
     }
     if (camera && this.light) { const d = camera.position.distanceTo(camTarget); this.uGround.uCaus.value = Math.max(0.08, this.daylight ?? 0.85) * 0.75; this.scene.fog.density = this.light.fogD * this.fogMul * Math.max(0.12, Math.min(1, 16 / d)); }
     this.water.material.uniforms.uTime.value = t; this.matFoam.color.set('#dff4f2').multiply(this.water.material.uniforms.uLight.value);

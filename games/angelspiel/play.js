@@ -21,7 +21,7 @@ const design = await loadDesign();
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; renderer.info.autoReset = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
 const pix = new PixelPass(renderer, !touch), world = new World(scene);
 
@@ -43,9 +43,9 @@ try { savedMapId = JSON.parse(localStorage.getItem(SAVE_STORE) || '{}').mapId ||
 let map = await loadMapData(savedMapId);
 /* Grafikstufen: Flüssig / Ausgewogen / Schön */
 const QUALITY = {
-  low:  { name: 'Flüssig',    shadowEvery: 2, shadow: 1024, shadowR: 13, deco: 0.5, tileCap: 2, far: 90,  hdr: false, fish: 9, model: 0.6, px: 1.5, lod: 1.4, tiny: 16, note: 'Weniger Gras, einfachere Flächen, kurze Sichtweite.' },
-  mid:  { name: 'Ausgewogen', shadow: 1024, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, fish: 14, model: 0.75, px: 1, lod: 1, shadowEvery: 2, tiny: 26, note: 'Guter Kompromiss fürs Handy.' },
-  high: { name: 'Schön',      shadow: 2048, shadowR: 30, deco: 1,   tileCap: 9, far: 300, hdr: true, fish: 18, model: 1, px: 1, lod: 0, tiny: 60,  note: 'Volle Details, für PC und schnelle Handys.' }
+  low:  { name: 'Flüssig',    shadowEvery: 3, shadow: 1024, shadowR: 13, deco: 0.5, tileCap: 2, far: 90,  hdr: false, fish: 9, model: 0.6, px: 1.5, lod: 1.4, tiny: 16, note: 'Weniger Gras, einfachere Flächen, kurze Sichtweite.' },
+  mid:  { name: 'Ausgewogen', shadow: 1024, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, fish: 14, model: 0.75, px: 1, lod: 1, shadowEvery: 3, tiny: 26, note: 'Guter Kompromiss fürs Handy.' },
+  high: { name: 'Schön',      shadowEvery: 2, shadow: 2048, shadowR: 30, deco: 1,   tileCap: 9, far: 300, hdr: true, fish: 18, model: 1, px: 1, lod: 0, tiny: 60,  note: 'Volle Details, für PC und schnelle Handys.' }
 };
 let qualKey = touch ? 'mid' : 'high', stylePick = 'auto', lookPick = 'auto';
 try { const s = JSON.parse(localStorage.getItem('angelspiel.settings') || '{}'); if (QUALITY[s.quality]) qualKey = s.quality; if (STYLE_BY_KEY[s.style]) stylePick = s.style; if (s.look === 'fein' || s.look === 'klassisch') lookPick = s.look; } catch (e) { }
@@ -122,7 +122,7 @@ updLevel();
 
 /* ---------------- Figur & Angeln ---------------- */
 const player = new Player(world, scene, world.grad, design.char); player.spawn();
-player.onStep = s => audio.step(s);
+player.onStep = s => { audio.step(s); if (s === 'water' && fishing.school) fishing.school.scare(player, 1.5); }; // wer ins Wasser stapft, verscheucht Fische in der Nähe
 player.texts = {
   tent: touch ? 'Zelt (Home Point)<small>Kühlbox, Laden, Schlafen, Reisen</small>' : 'Zelt (Home Point)<small><kbd>F</kbd> öffnen: Kühlbox, Laden, Schlafen, Reisen</small>',
   fish: touch ? 'Angelplatz' : 'Angelplatz<small><kbd>F</kbd> Angel auspacken</small>',
@@ -270,10 +270,16 @@ function leaveBoat() { if (fishing.state === 'off' && player.boat && player.exit
 // Knöpfe reagieren auf Pointer-Ereignisse, damit sie auch mit dem Daumen auf dem Joystick sofort greifen
 const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); vib(10); f(); });
 tap('bExit', leaveBoat); tap('bPack', packUp); tap('bBait', () => setTimeout(openBait, 30));
-const big = $('big'); let bigId = null, bigWalk = false;
-big.addEventListener('pointerdown', e => { e.preventDefault(); try { big.setPointerCapture(e.pointerId); } catch (_) { } bigId = e.pointerId; bigWalk = fishing.state === 'off'; if (!bigWalk) { vib(8); fishing.press(); } });
-big.addEventListener('pointerup', e => { if (e.pointerId !== bigId) return; bigId = null; if (bigWalk) { vib(10); interact(); } else fishing.release(); });
-big.addEventListener('pointercancel', () => { bigId = null; fishing.release(); });
+// Der große Knopf handelt schon beim Berühren, nicht erst beim Loslassen. So geht kein Tippen verloren, wenn der Daumen rutscht.
+const big = $('big'); let bigId = null, bigWalk = false, bigT = 0;
+big.addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation(); if (bigId !== null && e.timeStamp - bigT < 250) return; bigT = e.timeStamp; try { big.setPointerCapture(e.pointerId); } catch (_) { }
+  bigId = e.pointerId; bigWalk = fishing.state === 'off'; if (bigWalk) { vib(10); interact(); } else { vib(8); fishing.press(); }
+});
+big.addEventListener('pointerup', e => { if (e.pointerId !== bigId) return; bigId = null; if (!bigWalk) fishing.release(); });
+big.addEventListener('pointercancel', () => { bigId = null; if (!bigWalk) fishing.release(); });
+big.addEventListener('contextmenu', e => e.preventDefault());
+for (const id of ['big', 'bExit', 'bPack', 'bBait']) $(id).addEventListener('touchstart', e => e.preventDefault(), { passive: false }); // kein nachgeschobener Klick auf das, was unter dem Finger aufgeht
 
 /* Köderwahl */
 function openBait() {
@@ -354,7 +360,8 @@ function openChar() { $('mTent').classList.add('hidden'); player.mode = 'free'; 
 $('charOk').onclick = () => { $('pChar').classList.add('hidden'); document.body.classList.remove('charing'); player.mode = 'walk'; player.lock = false; updateControls(); };
 $('closeTent').onclick = () => $('mTent').classList.add('hidden');
 $('lvl').onclick = () => openTent('cool');
-document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'mCard') m.classList.add('hidden'); }));
+// Fenster schließen beim Tippen daneben – aber nur, wenn der Finger auch dort aufgesetzt hat (nicht der Tipp, der das Fenster gerade erst geöffnet hat)
+document.querySelectorAll('.modal').forEach(m => { let own = false; m.addEventListener('pointerdown', e => { own = e.target === m; }); m.addEventListener('click', e => { if (own && e.target === m && m.id !== 'mCard') m.classList.add('hidden'); own = false; }); });
 
 /* ---------------- Einstellungen ---------------- */
 $('bSet').onclick = () => { const open = $('pSet').classList.toggle('hidden') === false; $('bSet').classList.toggle('on', open); };
@@ -479,7 +486,7 @@ function loop(now) {
   applyEnvironment(world, clock); updClock();
   if (currentSeason() !== world.season) {
     world.setSeason(currentSeason()); setFlow();
-    if (!player.canStand(player.x, player.z)) player.spawn();
+    if (!player.boat && !world.tileOK(player.x, player.z)) player.spawn();
     if (world.season === 'winter') toast(world.frozen ? 'Winter! Das Wasser ist zugefroren – geh aufs Eis und bohr ein Loch.' : 'Winter! Am Fluss friert es nicht zu.', 4200);
     else toast(SEASON_DE[world.season] + ' beginnt.', 2400);
   }
