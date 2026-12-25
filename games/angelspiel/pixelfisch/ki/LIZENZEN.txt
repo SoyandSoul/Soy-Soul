@@ -1,0 +1,3 @@
+freisteller.onnx: IS-Net (DIS), Xuebin Qin u. a., Apache-2.0, Gewichte auf 8 Bit gespeichert
+ort*: ONNX Runtime Web, Microsoft, MIT
+Fischdaten: Fakten aus der deutschsprachigen Wikipedia, Texte neu formuliert. Bilder: Wikimedia Commons, Quelle und Lizenz stehen bei jedem Fisch.
