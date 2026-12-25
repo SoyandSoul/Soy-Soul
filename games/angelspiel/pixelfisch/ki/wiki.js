@@ -3,16 +3,23 @@
 const WP = 'https://de.wikipedia.org/w/api.php', CO = 'https://commons.wikimedia.org/w/api.php', WD = 'https://query.wikidata.org/sparql';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let last = 0; export const net = { onWait: () => { }, gap: 350 };
-async function get(url) { // eine Anfrage nach der anderen, bei „zu viele Anfragen“ so lange warten, wie Wikipedia vorgibt
-  for (let t = 0; t < 7; t++) {
+const PAUSE = [2, 4, 8, 15, 25, 40, 60, 60];
+// Eine Anfrage nach der anderen. Bremst Wikipedia („zu viele Anfragen“), so lange warten wie vorgegeben.
+// Manche Brems-Antworten sieht der Browser nur als „keine Verbindung“, deshalb auch dann abwarten und neu versuchen.
+export async function patient(job) {
+  for (let t = 0; t < PAUSE.length; t++) {
     const w = net.gap - (Date.now() - last); if (w > 0) await sleep(w); last = Date.now();
-    let r; try { r = await fetch(url); } catch (e) { if (t > 2) throw new Error('Keine Verbindung zu Wikipedia'); await sleep(2000); continue; }
-    if (r.ok) { const j = await r.json(); if (j.error && /busy|ratelimit|maxlag/.test(j.error.code)) { net.onWait(8); await sleep(8000); continue; } return j; }
-    if (r.status !== 429 && r.status !== 503) throw new Error('Wikipedia antwortet mit Fehler ' + r.status);
-    const s = Math.min(60, (+r.headers.get('retry-after') || 10) + 1); net.onWait(s); await sleep(s * 1000);
+    const r = await job(); if (r !== undefined && !(r && r.wait)) return r;
+    const s = Math.min(90, Math.max(PAUSE[t], ((r && r.wait) || 0) + 1)); if (s > 5) net.onWait(s); await sleep(s * 1000);
   }
-  throw new Error('Wikipedia lässt gerade keine weiteren Anfragen zu. Bitte später noch einmal.');
+  throw new Error(navigator.onLine === false ? 'Keine Internetverbindung.' : 'Wikipedia lässt gerade keine weiteren Anfragen zu. Bitte in ein paar Minuten noch einmal.');
 }
+const get = (url, body) => patient(async () => {
+  let r; try { r = await fetch(url, body && { method: 'POST', body }); } catch (e) { return undefined; }
+  if (r.ok) { const j = await r.json(); return j.error && /busy|ratelimit|maxlag/.test(j.error.code) ? { wait: 8 } : j; }
+  if (r.status === 429 || r.status >= 500) return { wait: +r.headers.get('retry-after') || 1 };
+  throw new Error('Wikipedia antwortet mit Fehler ' + r.status);
+});
 const q = o => new URLSearchParams({ format: 'json', formatversion: 2, origin: '*', ...o });
 export const LISTS = {
   meer: { name: 'Nord- und Ostsee', fish: ['Atlantischer Kabeljau', 'Makrele', 'Atlantischer Hering', 'Flunder', 'Scholle (Fisch)', 'Steinbutt', 'Gewöhnlicher Hornhecht', 'Europäischer Wolfsbarsch', 'Wittling', 'Köhler (Fisch)', 'Meerforelle', 'Atlantischer Lachs'] },
@@ -35,17 +42,22 @@ export async function articles(names) { // deutsche oder lateinische Namen → A
 /* ---------- Bilder ---------- */
 const GOOD = [[/Ichtyolog|Ichthyolog|Bloch/i, 10], [/white background|weißer Hintergrund/i, 7], [/Gervais|Denton|Iduns/i, 6], [/La Pêche et les poissons|Unsere Süßwasserf/i, 5], [/illustration|drawing|zeichnung|plate|tafel/i, 3], [/cropped|museum/i, 1.5]];
 const BAD = /skelet|anatom|\bhead\b|kopf|\bmap\b|distrib|verbreit|scale|schupp|\begg|dish|cook|food|recipe|stamp|coin|wappen|larva|juvenil|jungfisch|tooth|teeth|graph|parasit|otolith|fishing|angler|market|filet|smok|swarm|school|spawn|\bFMIB\b|brain|\.(gif|svg|tiff?|pdf|webm|og[gv])$/i;
-export async function pictures(latin, cat, first = [], limit = 10) {
-  const cats = [...new Set([cat, latin].filter(Boolean))], all = cats.flatMap(c => [c, `${c} (illustrations)`, `${c} illustrations`, `Illustrations of ${c}`]);
-  const sp = `SELECT ?c ?title WHERE { VALUES ?c {${all.map(c => JSON.stringify('Category:' + c)).join(' ')}} SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "commons.wikimedia.org"; wikibase:api "Generator"; mwapi:generator "categorymembers"; mwapi:gcmtitle ?c; mwapi:gcmtype "file"; mwapi:gcmlimit "max". ?title wikibase:apiOutput mwapi:title. } }`;
-  const j = await get(WD + '?format=json&query=' + encodeURIComponent(sp)), S = new Map();
-  for (const f of first) S.set(f, 4);
-  for (const b of j.results.bindings) { const f = b.title.value.replace(/^File:/, ''); if (BAD.test(f)) continue; let s = /llustration/.test(b.c.value) ? 2 : 0; for (const [r, p] of GOOD) if (r.test(f)) s += p; S.set(f, Math.max(S.get(f) || 0, s)); }
-  const top = [...S].sort((a, b) => b[1] - a[1]).slice(0, limit); if (!top.length) return [];
-  const i = await get(CO + '?' + q({ action: 'query', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: 1280, iiextmetadatafilter: 'LicenseShortName|Artist|LicenseUrl', titles: top.map(t => 'File:' + t[0]).join('|') })), by = {};
-  for (const p of i.query?.pages || []) if (p.imageinfo) by[p.title.slice(5).replace(/_/g, ' ')] = p.imageinfo[0];
+export async function pictures(list, limit = 8) { // [{latin, cat, imgs}] → je Fisch eine Liste guter Bilder; gebündelt, damit Wikipedia wenig Anfragen bekommt
+  const cats = f => [...new Set([f.cat, f.latin].filter(Boolean))].flatMap(c => [c, `${c} (illustrations)`, `${c} illustrations`, `Illustrations of ${c}`]), files = new Map();
+  for (let i = 0; i < list.length; i += 6) {
+    const all = [...new Set(list.slice(i, i + 6).flatMap(cats))];
+    const sp = `SELECT ?c ?title WHERE { VALUES ?c {${all.map(c => JSON.stringify('Category:' + c)).join(' ')}} SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "commons.wikimedia.org"; wikibase:api "Generator"; mwapi:generator "categorymembers"; mwapi:gcmtitle ?c; mwapi:gcmtype "file"; mwapi:gcmlimit "max". ?title wikibase:apiOutput mwapi:title. } }`;
+    for (const b of (await get(WD + '?format=json&query=' + encodeURIComponent(sp))).results.bindings) { const c = b.c.value.slice(9); files.has(c) || files.set(c, []); files.get(c).push(b.title.value.replace(/^File:/, '')); }
+  }
+  const tops = list.map(f => {
+    const S = new Map(); for (const x of f.imgs || []) S.set(x, 4);
+    for (const c of cats(f)) for (const x of files.get(c) || []) { if (BAD.test(x)) continue; let s = /llustration/.test(c) ? 2 : 0; for (const [r, p] of GOOD) if (r.test(x)) s += p; S.set(x, Math.max(S.get(x) || 0, s)); }
+    return [...S].sort((a, b) => b[1] - a[1]).slice(0, limit);
+  });
+  const by = {}, ask = [...new Set(tops.flat().map(t => 'File:' + t[0]))];
+  for (let i = 0; i < ask.length; i += 50) for (const p of (await get(CO + '?origin=*', new URLSearchParams({ format: 'json', formatversion: 2, action: 'query', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: 1280, iiextmetadatafilter: 'LicenseShortName|Artist', titles: ask.slice(i, i + 50).join('|') }))).query?.pages || []) if (p.imageinfo) by[p.title.slice(5).replace(/_/g, ' ')] = p.imageinfo[0];
   const txt = h => { const d = new DOMParser().parseFromString(h || '', 'text/html'); return d.body.textContent.trim().replace(/\s+/g, ' ').slice(0, 90); };
-  return top.map(([f, s]) => { const p = by[f.replace(/_/g, ' ')]; return p && p.width >= 500 ? { file: f, rank: s, url: p.width > 1280 ? p.thumburl : p.url, page: p.descriptionurl, license: p.extmetadata?.LicenseShortName?.value || 'siehe Seite', author: txt(p.extmetadata?.Artist?.value) } : null; }).filter(Boolean);
+  return tops.map(top => top.map(([f, s]) => { const p = by[f.replace(/_/g, ' ')]; return p && p.width >= 500 ? { file: f, rank: s, url: p.width > 1280 ? p.thumburl : p.url, page: p.descriptionurl, license: p.extmetadata?.LicenseShortName?.value || 'siehe Seite', author: txt(p.extmetadata?.Artist?.value) } : null; }).filter(Boolean));
 }
 export async function itemInfo(qids) { // Kategorie und Hauptbilder je Art in einer Anfrage
   const j = await get(WD + '?format=json&query=' + encodeURIComponent(`SELECT ?i ?img ?cat WHERE { VALUES ?i {${qids.map(x => 'wd:' + x).join(' ')}} OPTIONAL{?i wdt:P18 ?img} OPTIONAL{?i wdt:P373 ?cat} }`)), o = {};

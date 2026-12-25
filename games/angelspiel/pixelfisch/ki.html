@@ -28,13 +28,13 @@ textarea{width:100%;min-height:112px;background:#22262e;border:1px solid var(--l
 .b .miss{font-size:13px;color:#ffc98a;margin:0}.act{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}.act button{padding:7px 11px;font-size:13.5px}
 details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--mute)}dl{margin:8px 0 0;display:grid;grid-template-columns:92px 1fr;gap:5px 10px;font-size:13.5px}dt{color:var(--mute)}dd{margin:0}dd small{display:block;color:var(--mute);font-size:12px;border-left:2px solid var(--line);padding-left:7px;margin-top:3px}
 .vals{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.vals label{font-size:12.5px;color:var(--mute)}.vals input{width:100%;background:#22262e;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--ink)}
-body.bild header,body.bild .ctl,body.bild .act,body.bild details,body.bild .miss,body.bild .t{display:none}body.bild main{max-width:none;padding:8px}body.bild .grid{grid-template-columns:repeat(4,1fr);gap:8px}body.bild .pic{height:200px}body.bild .b{padding:6px 12px 9px;gap:0}
+body.bild header,body.bild .ctl:not(.st),body.bild .act,body.bild details,body.bild .miss,body.bild .t{display:none}body.bild .st{padding:6px 12px}body.bild .st .top{display:block}body.bild .st .top>div:first-child,body.bild .st h2,body.bild .st p,body.bild .st .row,body.bild .bar{display:none}body.bild main{max-width:none;padding:8px}body.bild .grid{grid-template-columns:repeat(4,1fr);gap:8px}body.bild .pic{height:200px}body.bild .b{padding:6px 12px 9px;gap:0}
 </style>
 </head>
 <body>
 <header><a href="../">← Zum Spiel</a><h1>Fisch-KI</h1><a href="./">Pixel-Fisch-Werkstatt</a><a href="../editor/">Map-Editor</a></header>
 <main>
-  <section class="box ctl"><div class="top">
+  <section class="box ctl st"><div class="top">
     <div><h2>1 · Welche Fische?</h2><p class="n">Schreib Namen, einen pro Zeile. Deutsch oder lateinisch, beides geht.</p>
       <textarea id="names" placeholder="Bachsaibling&#10;Makrele&#10;Europäischer Stör"></textarea>
       <div class="row" id="lists"></div></div>

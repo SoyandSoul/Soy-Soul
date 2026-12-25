@@ -16,7 +16,10 @@ $('lev').onclick = async e => { const b = e.target.closest('[data-k]'); if (!b) 
 
 const say = t => { $('stat').textContent = t; }, bar = f => { $('bar').style.width = Math.round(f * 100) + '%'; };
 W.net.onWait = s => say(`Wikipedia bittet um eine kurze Pause (${s} Sekunden) …`);
-const loadImg = url => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; const t = setTimeout(() => no(new Error('Zeit abgelaufen')), 45000); i.onload = () => { clearTimeout(t); ok(i); }; i.onerror = () => { clearTimeout(t); no(new Error('Bild nicht ladbar')); }; i.src = url; });
+const loadOnce = url => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; const t = setTimeout(() => no(new Error('Zeit abgelaufen')), 45000); i.onload = () => { clearTimeout(t); ok(i); }; i.onerror = () => { clearTimeout(t); no(new Error('Bild nicht ladbar')); }; i.src = url; });
+
+const loadImg = url => { let n = 0; return W.patient(async () => { try { return await loadOnce(url); } catch (e) { if (++n > 5) throw e; return undefined; } }); };
+const query = f => ({ latin: f.latin, cat: f.meta.cat, imgs: f.meta.imgs });
 
 /* ---------- Ablauf ---------- */
 async function run(names) {
@@ -25,14 +28,15 @@ async function run(names) {
     say('Suche die Artikel auf Wikipedia …'); bar(0.02);
     const found = await W.articles(names), miss = found.filter(f => !f.art).map(f => f.name), ok = found.filter(f => f.art), info = await W.itemInfo(ok.map(f => f.art.qid).filter(Boolean));
     const list = ok.map(o => { const F = W.facts(o.art), g = W.gameData(F), k = known[F.latin]; const f = { ...g, facts: { src: F.src, der: F.der }, inGame: k ? k.id : null, id: k ? k.id : g.id, pick: 0, flip: false, state: 'wartet', yes: null }; f.meta = info[o.art.qid] || { imgs: [] }; fish.set(f.id, f); draw(f); return f; });
+    say('Suche passende Bilder …'); { const c = await W.pictures(list.map(query)); list.forEach((f, i) => f.cands = c[i]); }
     say('Lade den Freisteller (nur beim ersten Mal) …'); await P.loadModel(p => bar(0.05 + p * 0.1));
-    for (let i = 0; i < list.length && !stopIt; i++) { const f = list[i]; bar(0.15 + 0.85 * i / list.length); say(`${f.name} (${i + 1} von ${list.length}): suche Bilder …`); try { await pictureFor(f, t => say(`${f.name} (${i + 1} von ${list.length}): ${t}`)); } catch (e) { f.state = 'Kein passendes Bild gefunden'; console.warn(f.name, e.message); } draw(f); store(); }
+    for (let i = 0; i < list.length && !stopIt; i++) { const f = list[i]; bar(0.15 + 0.85 * i / list.length); say(`${f.name} (${i + 1} von ${list.length}): lade Bild …`); try { await pictureFor(f, t => say(`${f.name} (${i + 1} von ${list.length}): ${t}`)); } catch (e) { f.state = 'Kein passendes Bild gefunden'; console.warn(f.name, e.message); } draw(f); store(); }
     bar(1); say((stopIt ? 'Angehalten. ' : 'Fertig. ') + `${list.length} Fische geholt.` + (miss.length ? ` Nicht gefunden: ${miss.join(', ')}.` : ''));
   } catch (e) { say(e.message); }
   busy = false; $('go').disabled = false; $('stop').disabled = true;
 }
 async function pictureFor(f, tell) {
-  f.cands = await W.pictures(f.latin, f.meta.cat, f.meta.imgs); if (!f.cands.length) throw new Error('keine Bilder'); let best = null;
+  if (!f.cands.length) throw new Error('keine Bilder'); let best = null;
   for (let i = 0; i < Math.min(4, f.cands.length) && !stopIt; i++) { // bis zu vier Bilder prüfen, das beste nehmen
     tell(`prüfe Bild ${i + 1} …`); let r; try { r = await cut(f.cands[i]); } catch (e) { continue; }
     if (r.A.box && (!best || r.A.score > best.r.A.score)) best = { i, r }; if (r.A.score > 0.84) break;
@@ -71,7 +75,7 @@ $('grid').onclick = async e => {
   if (a === 'yes') f.yes = f.yes ? null : true; else if (a === 'no') f.yes = f.yes === false ? null : false;
   else if (busy) return say('Bitte warten, bis alle Fische fertig sind.');
   else { busy = true; try {
-    if (!f.cands) f.cands = await W.pictures(f.latin, f.meta.cat, f.meta.imgs);
+    if (!f.cands) f.cands = (await W.pictures([query(f)]))[0];
     if (a === 'flip') { f.flip = !f.flip; if (!work.has(f.id)) work.set(f.id, await cut(f.cands[f.pick])); repix(f); }
     else for (let n = 0; n < f.cands.length; n++) { f.pick = (f.pick + 1) % f.cands.length; f.flip = false; say(`${f.name}: prüfe Bild ${f.pick + 1} von ${f.cands.length} …`); try { const r = await cut(f.cands[f.pick]); if (!r.A.box) continue; work.set(f.id, r); repix(f); say(`${f.name}: Bild ${f.pick + 1} von ${f.cands.length}` + (f.why ? ` (${f.why})` : '')); break; } catch (x) { } }
   } catch (x) { say(x.message); } busy = false; }
