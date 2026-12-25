@@ -1,7 +1,7 @@
 // Fisch-KI: Oberfläche und Ablauf. Lesen: ki/wiki.js, Freistellen und Pixel-Look: ki/pixel.js
 import * as FD from '../shared/fishdata.js';
-import * as W from './ki/wiki.js?v=4';
-import * as P from './ki/pixel.js?v=4';
+import * as W from './ki/wiki.js?v=5';
+import * as P from './ki/pixel.js?v=5';
 
 const $ = id => document.getElementById(id), STORE = 'angelspiel.fischki', Q = new URLSearchParams(location.search);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
