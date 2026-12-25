@@ -40,7 +40,7 @@ export async function articles(names) { // deutsche oder lateinische Namen → A
 }
 
 /* ---------- Bilder ---------- */
-const GOOD = [[/Ichtyolog|Ichthyolog|Bloch/i, 10], [/white background|weißer Hintergrund/i, 7], [/Gervais|Denton|Iduns/i, 6], [/La Pêche et les poissons|Unsere Süßwasserf/i, 5], [/illustration|drawing|zeichnung|plate|tafel/i, 3], [/cropped|museum/i, 1.5]];
+const GOOD = [[/(Ichtyolog|Ichthyolog).*(Plate|Pl\.) /i, 11], [/D\. Marcus Elieser/i, -3], [/white background|weißer Hintergrund/i, 7], [/Gervais|Denton|Iduns/i, 6], [/La Pêche et les poissons|Unsere Süßwasserf/i, 5], [/illustration|drawing|zeichnung|plate|tafel/i, 3], [/cropped|museum/i, 1.5]];
 const BAD = /skelet|anatom|\bhead\b|kopf|\bmap\b|distrib|verbreit|scale|schupp|\begg|dish|cook|food|recipe|stamp|coin|wappen|larva|juvenil|jungfisch|tooth|teeth|graph|parasit|otolith|fishing|angler|market|filet|smok|swarm|school|spawn|\bFMIB\b|brain|\.(gif|svg|tiff?|pdf|webm|og[gv])$/i;
 export async function pictures(list, limit = 8) { // [{latin, cat, imgs}] → je Fisch eine Liste guter Bilder; gebündelt, damit Wikipedia wenig Anfragen bekommt
   const cats = f => [...new Set([f.cat, f.latin].filter(Boolean))].flatMap(c => [c, `${c} (illustrations)`, `${c} illustrations`, `Illustrations of ${c}`]), files = new Map();
@@ -49,9 +49,10 @@ export async function pictures(list, limit = 8) { // [{latin, cat, imgs}] → je
     const sp = `SELECT ?c ?title WHERE { VALUES ?c {${all.map(c => JSON.stringify('Category:' + c)).join(' ')}} SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "commons.wikimedia.org"; wikibase:api "Generator"; mwapi:generator "categorymembers"; mwapi:gcmtitle ?c; mwapi:gcmtype "file"; mwapi:gcmlimit "max". ?title wikibase:apiOutput mwapi:title. } }`;
     for (const b of (await get(WD + '?format=json&query=' + encodeURIComponent(sp))).results.bindings) { const c = b.c.value.slice(9); files.has(c) || files.set(c, []); files.get(c).push(b.title.value.replace(/^File:/, '')); }
   }
+  const seen = {}; for (const f of list) for (const x of new Set(cats(f).flatMap(c => files.get(c) || []))) seen[x] = (seen[x] || 0) + 1; // Tafeln mit mehreren Arten erkennt man daran, dass sie bei mehreren Fischen einsortiert sind
   const tops = list.map(f => {
     const S = new Map(); for (const x of f.imgs || []) S.set(x, 4);
-    for (const c of cats(f)) for (const x of files.get(c) || []) { if (BAD.test(x)) continue; let s = /llustration/.test(c) ? 2 : 0; for (const [r, p] of GOOD) if (r.test(x)) s += p; S.set(x, Math.max(S.get(x) || 0, s)); }
+    for (const c of cats(f)) for (const x of files.get(c) || []) { if (BAD.test(x)) continue; let s = /llustration/.test(c) ? 2 : 0; for (const [r, p] of GOOD) if (r.test(x)) s += p; if (seen[x] > 1) s -= 8; S.set(x, S.has(x) ? Math.max(S.get(x), s) : s); }
     return [...S].sort((a, b) => b[1] - a[1]).slice(0, limit);
   });
   const by = {}, ask = [...new Set(tops.flat().map(t => 'File:' + t[0]))];

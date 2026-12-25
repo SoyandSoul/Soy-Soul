@@ -1,7 +1,7 @@
 // Fisch-KI: Oberfläche und Ablauf. Lesen: ki/wiki.js, Freistellen und Pixel-Look: ki/pixel.js
 import * as FD from '../shared/fishdata.js';
-import * as W from './ki/wiki.js?v=2';
-import * as P from './ki/pixel.js?v=2';
+import * as W from './ki/wiki.js?v=4';
+import * as P from './ki/pixel.js?v=4';
 
 const $ = id => document.getElementById(id), STORE = 'angelspiel.fischki', Q = new URLSearchParams(location.search);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -39,14 +39,15 @@ async function pictureFor(f, tell) {
   if (!f.cands.length) throw new Error('keine Bilder'); let best = null;
   for (let i = 0; i < Math.min(4, f.cands.length) && !stopIt; i++) { // bis zu vier Bilder prüfen, das beste nehmen
     tell(`prüfe Bild ${i + 1} …`); let r; try { r = await cut(f.cands[i]); } catch (e) { continue; }
-    if (r.A.box && (!best || r.A.score > best.r.A.score)) best = { i, r }; if (r.A.score > 0.84) break;
+    if (r.A.box && (!best || r.A.score > best.r.A.score)) best = { i, r }; if (r.A.score > 0.74) break;
   }
-  if (!best) throw new Error('nichts erkannt'); f.pick = best.i; work.set(f.id, best.r); f.state = ''; repix(f);
+  if (!best) throw new Error('nichts erkannt'); f.pick = best.i; f.bent = best.r.A.crook > 0.05; f.flip = false; work.set(f.id, f.bent ? { ...P.upright(P.straighten(best.r.src, best.r.M)), orig: best.r.src } : best.r); f.state = ''; repix(f);
 }
 async function cut(c) { const src = P.toCanvas(await loadImg(c.url)), M = P.makeMask(src, await P.segment(src)); return { src, M, A: P.analyse(src, M) }; }
+async function again(f) { const r = await cut(f.cands[f.pick]); work.set(f.id, f.bent ? { ...P.upright(P.straighten(r.src, r.M)), orig: r.src } : r); }
 function repix(f) {
   const w = work.get(f.id), sp = P.pixelate(w.src, w.M, w.A, { ...P.LEVELS[level], flip: f.flip }), c = f.cands[f.pick]; f.sprite = { w: sp.w, h: sp.h, png: P.spriteCanvas(sp).toDataURL('image/png') };
-  const t = document.createElement('canvas'), k = 148 / w.src.width; t.width = 148; t.height = Math.round(w.src.height * k); const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(w.src, 0, 0, t.width, t.height); f.thumb = t.toDataURL('image/jpeg', 0.8);
+  const O = w.orig || w.src, t = document.createElement('canvas'), k = 148 / O.width; t.width = 148; t.height = Math.round(O.height * k); const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(O, 0, 0, t.width, t.height); f.thumb = t.toDataURL('image/jpeg', 0.8);
   f.credit = { file: c.file, page: c.page, license: c.license, author: c.author }; f.score = +w.A.score.toFixed(2); f.why = w.A.why;
 }
 
@@ -57,7 +58,7 @@ function draw(f) {
   el.innerHTML = `<div class="pic">${f.sprite ? '<canvas class="s"></canvas>' : `<span class="w">${esc(f.state)}</span>`}${f.thumb ? `<img class="o" alt="Vorlage" src="${f.thumb}">` : ''}</div>
     <div class="b"><div><h3>${esc(f.name)}</h3><em>${esc(f.latin)}</em></div><p class="t">${esc(f.enc.text)}</p>${f.miss.length ? `<p class="miss">Im Artikel nicht gefunden: ${esc(f.miss.join(', '))}</p>` : ''}
     <details><summary>Steckbrief, Verhalten, Werte</summary><div class="d"></div></details>
-    <div class="act"><button data-a="yes" class="${f.yes ? 'on' : ''}">Gefällt mir</button><button data-a="no">Weg</button><button data-a="next">Anderes Bild</button><button data-a="flip">Spiegeln</button></div></div>`;
+    <div class="act"><button data-a="yes" class="${f.yes ? 'on' : ''}">Gefällt mir</button><button data-a="no">Weg</button><button data-a="next">Anderes Bild</button><button data-a="flip">Spiegeln</button><button data-a="bend" class="${f.bent ? 'on' : ''}">Geradebiegen</button></div></div>`;
   if (f.sprite) { const i = new Image(); i.onload = () => { const c = el.querySelector('canvas.s'); if (!c) return; c.width = i.width; c.height = i.height; const s = Math.max(1, Math.floor(Math.min(282 / i.width, 170 / i.height) * 2) / 2); c.style.width = i.width * s + 'px'; c.getContext('2d').drawImage(i, 0, 0); }; i.src = f.sprite.png; }
   el.querySelector('details').ontoggle = e => { if (e.target.open) detail(f, el.querySelector('.d')); }; count();
 }
@@ -76,8 +77,9 @@ $('grid').onclick = async e => {
   else if (busy) return say('Bitte warten, bis alle Fische fertig sind.');
   else { busy = true; try {
     if (!f.cands) f.cands = (await W.pictures([query(f)]))[0];
-    if (a === 'flip') { f.flip = !f.flip; if (!work.has(f.id)) work.set(f.id, await cut(f.cands[f.pick])); repix(f); }
-    else for (let n = 0; n < f.cands.length; n++) { f.pick = (f.pick + 1) % f.cands.length; f.flip = false; say(`${f.name}: prüfe Bild ${f.pick + 1} von ${f.cands.length} …`); try { const r = await cut(f.cands[f.pick]); if (!r.A.box) continue; work.set(f.id, r); repix(f); say(`${f.name}: Bild ${f.pick + 1} von ${f.cands.length}` + (f.why ? ` (${f.why})` : '')); break; } catch (x) { } }
+    if (a === 'flip') { f.flip = !f.flip; if (!work.has(f.id)) await again(f); repix(f); }
+    else if (a === 'bend') { f.bent = !f.bent; say(`${f.name}: wird neu berechnet …`); await again(f); repix(f); say(''); }
+    else for (let n = 0; n < f.cands.length; n++) { f.pick = (f.pick + 1) % f.cands.length; f.flip = false; f.bent = false; say(`${f.name}: prüfe Bild ${f.pick + 1} von ${f.cands.length} …`); try { const r = await cut(f.cands[f.pick]); if (!r.A.box) continue; work.set(f.id, r); repix(f); say(`${f.name}: Bild ${f.pick + 1} von ${f.cands.length}` + (f.why ? ` (${f.why})` : '')); break; } catch (x) { } }
   } catch (x) { say(x.message); } busy = false; }
   draw(f); store();
 };
@@ -91,7 +93,7 @@ $('allyes').onclick = () => { for (const f of fish.values()) if (f.sprite && f.y
 $('clear').onclick = () => { if (fish.size && confirm('Alle Fische aus dieser Liste entfernen?')) { fish.clear(); work.clear(); $('grid').innerHTML = ''; store(); } };
 $('save').onclick = () => {
   const L = [...fish.values()].filter(f => f.yes && f.sprite); if (!L.length) return say('Markiere zuerst Fische mit „Gefällt mir“.');
-  const data = L.map(({ facts, meta, cands, thumb, state, yes, pick, flip, why, ...f }) => f), a = document.createElement('a');
+  const data = L.map(({ facts, meta, cands, thumb, state, yes, pick, flip, bent, why, ...f }) => f), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'angelspiel-fischpaket', version: 1, look: level, fish: data })], { type: 'application/json' })); a.download = 'fischpaket.json'; a.click(); say(`${L.length} Fische gespeichert.`);
 };
 window.__ki = { fish, work, run, P, W };
