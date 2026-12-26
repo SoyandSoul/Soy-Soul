@@ -31,6 +31,7 @@ export const union = (a, b = []) => run(ctUnion, a, b);
 export const diff = (a, b) => !a.length ? [] : !b.length ? a : run(ctDifference, a, b);
 export const inter = (a, b) => !a.length || !b.length ? [] : run(ctIntersection, a, b);
 export const area = p => Math.abs(C.JS.AreaOfPolygons ? C.JS.AreaOfPolygons(p) : p.reduce((s, q) => s + C.Clipper.Area(q), 0)) / S / S;
+export const isOuter = q => C.Clipper.Orientation(q);
 export function offset(p, m) {
   if (!p.length) return [];
   const co = new C.ClipperOffset(2, 0.25 * S); co.AddPaths(p, C.JoinType.jtMiter, C.EndType.etClosedPolygon);

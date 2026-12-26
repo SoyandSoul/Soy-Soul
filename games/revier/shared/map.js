@@ -41,7 +41,7 @@ const shade = (hex, k) => "#" + [1, 3, 5].map(i => Math.round(Math.min(255, Math
 
 export class RevierMap {
   constructor(el, { theme = "light", center = [8.682, 50.114], zoom = 12.6 } = {}) {
-    this.theme = theme; this.data = {};
+    this.theme = theme; this.data = {}; this.icons = new Map();
     this.map = new ml.Map({ container: el, style: style(theme), center, zoom, minZoom: 8, maxZoom: 19, attributionControl: false, dragRotate: false, pitchWithRotate: false, fadeDuration: 120 });
     this.map.touchZoomRotate.disableRotation();
     this.map.addControl(new ml.AttributionControl({ compact: true }), "top-left");
@@ -51,7 +51,8 @@ export class RevierMap {
   setTheme(t) { if (t === this.theme) return; this.theme = t; this.map.setStyle(style(t), { diff: false }); }
   _layers() {
     const m = this.map, c = T[this.theme], dark = this.theme === "dark";
-    for (const id of ["mask", "terr", "names", "trail", "flash", "draft", "claim"]) m.addSource(id, { type: "geojson", data: this.data[id] || FC([]) });
+    for (const id of ["mask", "terr", "names", "trail", "flash", "draft", "claim", "pick"]) m.addSource(id, { type: "geojson", data: this.data[id] || FC([]) });
+    for (const [id, img] of this.icons) if (!m.hasImage(id)) m.addImage(id, img, { pixelRatio: 1 });
     const add = l => m.addLayer(l, "slot"), top = l => m.addLayer(l);
     const mine = ["==", ["get", "me"], true];
     add({ id: "terr-f", type: "fill", source: "terr", paint: { "fill-color": ["get", "color"], "fill-opacity": ["case", mine, dark ? .62 : .56, dark ? .46 : .4] } });
@@ -61,11 +62,13 @@ export class RevierMap {
     add({ id: "mask-l", type: "line", source: "mask", paint: { "line-color": c.edge, "line-width": 1.6, "line-dasharray": [3, 2] } });
     add({ id: "claim-f", type: "fill", source: "claim", paint: { "fill-color": ["get", "color"], "fill-opacity": .35 } });
     add({ id: "claim-l", type: "line", source: "claim", paint: { "line-color": dark ? "#fff" : "#14202e", "line-width": 2.5 } });
+    top({ id: "pick-c", type: "line", source: "pick", layout: { "line-join": "round" }, paint: { "line-color": dark ? "#0d141b" : "#ffffff", "line-width": 7 } });
+    top({ id: "pick-l", type: "line", source: "pick", layout: { "line-join": "round" }, paint: { "line-color": dark ? "#ffffff" : "#14202e", "line-width": 3 } });
     top({ id: "trail-c", type: "line", source: "trail", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": dark ? "#0d141b" : "#ffffff", "line-width": 9, "line-opacity": .9 } });
     top({ id: "trail-l", type: "line", source: "trail", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 5 } });
     top({ id: "draft-l", type: "line", source: "draft", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": dark ? "#fff" : "#14202e", "line-width": 3, "line-dasharray": [1.6, 1.4] } });
     top({ id: "draft-p", type: "circle", source: "draft", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 5, "circle-color": "#fff", "circle-stroke-color": "#14202e", "circle-stroke-width": 2.5 } });
-    top({ id: "names-t", type: "symbol", source: "names", minzoom: 11, layout: { "text-field": ["get", "name"], "text-font": BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 11, 11, 15, 16], "symbol-sort-key": ["get", "rank"], "text-padding": 4 }, paint: { "text-color": ["get", dark ? "lite" : "deep"], "text-halo-color": dark ? "#141c24" : "#ffffff", "text-halo-width": 2 } });
+    top({ id: "names-t", type: "symbol", source: "names", minzoom: 11, layout: { "text-field": ["get", "name"], "text-font": BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 11, 11, 15, 16], "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 11, .3, 15, .5], "icon-anchor": "bottom", "text-anchor": ["case", ["==", ["get", "icon"], ""], "center", "top"], "text-optional": true, "symbol-sort-key": ["get", "rank"], "text-padding": 4 }, paint: { "text-color": ["get", dark ? "lite" : "deep"], "text-halo-color": dark ? "#141c24" : "#ffffff", "text-halo-width": 2 } });
   }
   set(id, data) { this.data[id] = data; const s = this.map.getSource(id); if (s) s.setData(data); }
 
@@ -75,11 +78,21 @@ export class RevierMap {
     this.set("mask", FC([{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[-30, 30], [50, 30], [50, 72], [-30, 72], [-30, 30]], ...outer] } }]));
     this.bounds = outer.flat().reduce((b, p) => b.extend(p), new ml.LngLatBounds(outer[0][0], outer[0][0]));
   }
+  // rundes Kartenzeichen mit Ring in Spielerfarbe
+  async avatar(id, src, color) {
+    const key = `av-${id}-${color}-${src.length}-${src.slice(-24)}`; if (this.icons.has(key)) return key;
+    const im = new Image(); im.src = src; try { await im.decode(); } catch { return null; }
+    const n = 96, c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d");
+    x.beginPath(); x.arc(n / 2, n / 2, 46, 0, 7); x.fillStyle = "#fff"; x.fill(); x.beginPath(); x.arc(n / 2, n / 2, 43, 0, 7); x.fillStyle = color; x.fill();
+    x.beginPath(); x.arc(n / 2, n / 2, 36, 0, 7); x.clip(); x.drawImage(im, n / 2 - 36, n / 2 - 36, 72, 72);
+    const d = x.getImageData(0, 0, n, n); this.icons.set(key, d); if (this.map.getSource("names") && !this.map.hasImage(key)) this.map.addImage(key, d, { pixelRatio: 1 });
+    return key;
+  }
   territories(players, me) {
     const f = [], n = [];
     players.forEach((p, i) => {
       if (!p.geom || !p.geom.coordinates.length) return;
-      const props = { id: p.id, name: p.name, color: p.color, deep: shade(p.color, -.38), lite: shade(p.color, .45), me: p.id === me, rank: i };
+      const props = { id: p.id, name: p.name, color: p.color, deep: shade(p.color, -.38), lite: shade(p.color, .45), me: p.id === me, rank: i, icon: p.icon || "" };
       f.push({ type: "Feature", properties: props, geometry: p.geom });
       const polys = p.geom.type === "Polygon" ? [p.geom.coordinates] : p.geom.coordinates;
       polys.map(q => [Math.abs(ringArea(q[0])), q[0]]).sort((a, b) => b[0] - a[0]).slice(0, 4).filter((q, k, a) => k === 0 || q[0] > a[0][0] * .25)
@@ -87,6 +100,8 @@ export class RevierMap {
     });
     this.set("terr", FC(f)); this.set("names", FC(n));
   }
+  // ausgewähltes Gebiet oder Stadtteil umranden
+  pick(g) { this.set("pick", FC(g ? [{ type: "Feature", properties: {}, geometry: g }] : [])); }
   trail(coords, color) { this.set("trail", FC(coords && coords.length > 1 ? [{ type: "Feature", properties: { color }, geometry: { type: "LineString", coordinates: coords } }] : [])); }
   flash(ring) {
     this.set("flash", FC([{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[...ring, ring[0]]] } }]));

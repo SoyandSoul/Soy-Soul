@@ -2,7 +2,8 @@ import { COLORS, VERSION, APK_REPO, APK_TAG } from "./shared/config.js";
 import { api, online, World } from "./shared/backend.js";
 import { RevierMap } from "./shared/map.js";
 import { Tracker, native, plugin } from "./shared/tracker.js";
-import { pct, area, dist, ago, monthName, daysLeft, esc, ink } from "./shared/fmt.js";
+import { pct, area, dist, ago, daysLeft, esc, ink } from "./shared/fmt.js";
+import { face, shrink, playerCard, statsTab, sinceCard, chartHover, districts, districtAt, partAt } from "./shared/social.js";
 
 const $ = s => document.querySelector(s), root = document.documentElement;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("revier." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("revier." + k, JSON.stringify(v)); } catch {} } };
@@ -56,21 +57,74 @@ async function sync() {
     const s = await api.sync(ses.token, world.rev);
     if (!s.ok) { if (s.err === "auth") { ses = null; store.set(SK, null); tracker.token = null; busy = false; if (tracker.state.running) tracker.stop(); showJoin(); toast("Bitte melde dich neu an."); return; } throw 0; }
     fails = 0; $("#net").hidden = true;
-    if (world.merge(s)) { store.set("cfg", 1); render(); if (cfgKey !== JSON.stringify(world.settings)) { cfgKey = JSON.stringify(world.settings); tracker.configure(ses.token, world.settings); } }
+    const changed = world.merge(s); if (s.now || world.now) world.seen = s.now || world.seen;
+    if (changed) { store.set("cfg", 1); render(); if (cfgKey !== JSON.stringify(world.settings)) { cfgKey = JSON.stringify(world.settings); tracker.configure(ses.token, world.settings); } }
     else if (tab === "feed") drawBody();
+    await sinceCheck();
   } catch { if (++fails > 1) $("#net").hidden = false; }
   busy = false; if (!document.hidden) timer = setTimeout(sync, fails ? Math.min(30000, 4000 * fails) : 4000);
 }
 let cfgKey = "";
 let hiddenAt = 0, followed = false;
-document.addEventListener("visibilitychange", () => { if (document.hidden) { hiddenAt = Date.now(); return; } if (Date.now() - hiddenAt > 180000) followed = false; sync(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { hiddenAt = Date.now(); return; } if (Date.now() - hiddenAt > 180000) followed = false; if (hiddenAt && Date.now() - hiddenAt > 600000) fresh = true; sync(); });
 window.addEventListener("online", sync);
 
 function render() {
   rows = world.ranking(); const me = rows.find(r => r.id === world.me); if (me) myColor(me.color);
   if (world.field && map.fieldRef !== world.field) { map.fieldRef = world.field; map.field(world.field); }
-  map.territories(rows, world.me); drawBar(); drawBody(); drawRec();
+  icons(); map.territories(withIcons(), world.me); drawBar(); drawBody(); drawRec(); if (card && !card.busy) drawCard();
 }
+async function icons() {
+  let neu = false; for (const r of rows) { const img = world.avatars.get(r.id), p = world.players.get(r.id); if (!p) continue; if (!img) { if (p.icon) p.icon = ""; continue; }
+    const k = await map.avatar(r.id, img, r.color); if (k && icon.get(r.id) !== k) { icon.set(r.id, k); neu = true; } }
+   if (neu) map.territories(withIcons(), world.me);
+}
+const icon = new Map(), withIcons = () => rows.map(r => ({ ...r, icon: world.avatars.has(r.id) ? icon.get(r.id) || "" : "" }));
+
+// ---------- Seit dem letzten Mal ----------
+let fresh = true;
+const LK = () => "last." + SK + "." + world.me;
+async function sinceCheck() {
+  const me = rows.find(r => r.id === world.me); if (!me) return; const now = Date.now(), last = store.get(LK(), null);
+  if (fresh) {
+    fresh = false; if (last && now - last.local > 10 * 60000) try {
+      const d = await api.since(ses.token, last.at), h = d.ok && sinceCard(world, last, d);
+      if (h) { $("#since div").innerHTML = h; $("#since").hidden = false; $("#since .btn")?.focus({ preventScroll: true }); } else if (d.ok) toast(`Seit deinem letzten Besuch ${ago(last.at)} hat sich bei dir nichts geändert.`);
+    } catch (e) { console.warn(e); fresh = true; return; }
+  }
+  store.set(LK(), { at: world.seen || new Date().toISOString(), local: now, area: me.area, pos: me.pos, month: world.month });
+}
+$("#since").onclick = e => { const b = e.target.closest("[data-s]"); if (e.target.id !== "since" && !b) return; $("#since").hidden = true; if (b && b.dataset.s === "p") openCard(+b.dataset.id); };
+
+// ---------- Spielerkarte ----------
+let card = null;
+function openCard(id, spot) { if (!world.players.has(id)) return; card = { id, life: false, spot }; openSheet(false); drawCard(); const c = $("#card"); c.hidden = false; c.scrollTop = 0; requestAnimationFrame(() => c.classList.add("on")); map.pick(spot ? spot.geom : null); }
+function closeCard() { if (!card) return; card = null; $("#card").classList.remove("on"); map.pick(null); setTimeout(() => { if (!card) $("#card").hidden = true; }, 260); }
+function drawCard() { const h = playerCard(world, card.id, card); if (!h) return closeCard(); const c = $("#card"), y = c.scrollTop; c.innerHTML = h; c.scrollTop = y; }
+$("#card").onclick = async e => {
+  const d = e.target.closest("[data-d]"); if (d) return showDistrict(d.dataset.d);
+  const b = e.target.closest("[data-c]"); if (!b || !card) return;
+  switch (b.dataset.c) {
+    case "close": closeCard(); break; case "m": card.life = false; drawCard(); break; case "l": card.life = true; drawCard(); break;
+    case "map": { const p = world.players.get(card.id); closeCard(); if (p.geom) map.fit(p.geom, 90); break; }
+    case "pic": $("#file").click(); break;
+    case "nopic": if (confirm("Profilbild entfernen?")) savePic(null); break;
+  }
+};
+{ let y0 = null; const c = $("#card"); c.addEventListener("touchstart", e => { y0 = c.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true }); c.addEventListener("touchend", e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90 && c.scrollTop <= 0) closeCard(); }, { passive: true }); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeCard(); $("#since").hidden = true; } });
+async function savePic(img) { try { const r = await api.avatar(ses.token, img); if (!r.ok) throw 0; toast(img ? "Profilbild gespeichert. Deine Mitspieler sehen es jetzt." : "Profilbild entfernt."); await sync(); } catch { toast("Das Bild konnte nicht gespeichert werden. Prüf dein Internet und versuch es noch einmal."); } }
+$("#file").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { await savePic(await shrink(f)); } catch (x) { toast(x.message); } };
+function showDistrict(n) { const d = districts(world).find(x => x.name === n); if (!d) return; closeCard(); openSheet(false); map.pick(d.geom); map.fit(d.geom, 60); }
+map.map.on("click", async e => {
+  if (!ses || !$("#join").hidden) return; const f = map.map.getLayer("terr-f") && map.map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: ["terr-f"] });
+  if (!f || !f.length) { closeCard(); map.pick(null); return; }
+  const id = f[0].properties.id, { lng, lat } = e.lngLat, part = partAt(world.players.get(id)?.geom, lng, lat); if (!part) return openCard(id);
+  const spot = { ...part, where: districtAt(lng, lat), log: null }; openCard(id, spot);
+  if (innerWidth < 860) map.map.easeTo({ center: [lng, lat], offset: [0, -innerHeight * .28], duration: 400 });
+  try { const r = await api.spot(ses.token, lng, lat); if (r.ok && card && card.spot === spot) { spot.log = r.log; drawCard(); } } catch {}
+});
+map.map.on("mousemove", e => { map.map.getCanvas().style.cursor = map.map.getLayer("terr-f") && map.map.queryRenderedFeatures(e.point, { layers: ["terr-f"] }).length ? "pointer" : ""; });
 function drawBar() {
   const on = rows.filter(r => r.area > 0), bar = $("#bar");
   if (!on.length) { bar.innerHTML = `<p>Noch gehört die Stadt niemandem</p>`; }
@@ -86,8 +140,7 @@ function drawBar() {
   }
   const d = daysLeft(); $("#left").textContent = d <= 1 ? "Letzter Tag des Monats" : `Noch ${d} Tage`;
 }
-$("#bar").onclick = e => { const b = e.target.closest("button"); if (b) focus(+b.dataset.id); };
-function focus(id) { const p = world.players.get(id); if (p && p.geom) { openSheet(false); map.fit(p.geom, 90); } }
+$("#bar").onclick = e => { const b = e.target.closest("button"); if (b) openCard(+b.dataset.id); };
 
 // ---------- Aufzeichnung ----------
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 4.5v15l12-7.5z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1"/><rect x="13.8" y="5" width="4.2" height="14" rx="1"/></svg>';
@@ -141,21 +194,22 @@ $("#grab").onclick = () => openSheet(!isOpen());
 { let y0 = null; const sh = $("#sheet"); sh.addEventListener("touchstart", e => { y0 = e.target.closest(".body") ? null : e.touches[0].clientY; }, { passive: true });
   sh.addEventListener("touchend", e => { if (y0 == null) return; const d = e.changedTouches[0].clientY - y0; if (Math.abs(d) > 36) openSheet(d < 0); }, { passive: true }); }
 function show(t) { tab = t; document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === t)); drawBody(true); }
-document.querySelector(".tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; if (isOpen() && tab === b.dataset.t) return openSheet(false); show(b.dataset.t); openSheet(true); };
+document.querySelector(".tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; if (isOpen() && tab === b.dataset.t) return openSheet(false); show(b.dataset.t); openSheet(true); closeCard(); };
 
 function drawBody(top) {
+  if (!top && !isOpen() && innerWidth < 860 && tab === "stats") return;
   const el = $("#body"), sc = el.scrollTop; el.innerHTML = VIEWS[tab](); el.scrollTop = top ? 0 : sc;
 }
 const who = id => world.players.get(id);
 const VIEWS = {
-  rank: () => !rows.length ? "" : rows.map(r => `<button class="rk" data-focus="${r.id}" style="--c:${r.color};--w:${rows[0].area ? r.area / rows[0].area * 100 : 0}%"><span class="p">${r.pos}</span><span class="n">${esc(r.name)}${r.id === world.me ? " <em>(du)</em>" : ""}</span><span class="s">${pct(r.share)}</span><span class="d"><span>${area(r.area)}</span><span>${pct(r.city)} der Stadt</span></span><span class="b"><i></i></span></button>`).join("") + `<p class="hint">Große Zahl: Anteil an allem, was erobert ist. Klein: Anteil an ${esc(world.fieldName || "")} (${area(world.fieldArea || 0)}).</p>`,
+  rank: () => !rows.length ? "" : rows.map(r => `<button class="rk" data-player="${r.id}" style="--c:${r.color};--w:${rows[0].area ? r.area / rows[0].area * 100 : 0}%"><span class="p">${r.pos}</span>${face(world, r.id, 40)}<span class="n">${esc(r.name)}${r.id === world.me ? " <em>(du)</em>" : ""}</span><span class="s">${pct(r.share)}</span><span class="d"><span>${area(r.area)}</span><span>${pct(r.city)} der Stadt</span></span><span class="b"><i></i></span></button>`).join("") + `<p class="hint">Große Zahl: Anteil an allem, was erobert ist. Klein: Anteil an ${esc(world.fieldName || "")} (${area(world.fieldArea || 0)}).</p>`,
   feed: () => !world.feed.length ? `<p class="empty">Noch hat niemand etwas erobert. Lauf die erste Runde.</p>` : world.feed.filter(f => who(f.player)).map(f => {
     const p = who(f.player), st = f.stolen.filter(s => who(s.id)), hurt = st.find(s => s.id === world.me), me = f.player === world.me;
     const other = st.filter(s => s !== hurt).map(s => esc(who(s.id).name));
     const tx = hurt ? `${esc(p.name)} hat dir ${area(hurt.m2)} abgenommen` : `${me ? "Du hast" : esc(p.name) + " hat"} ${area(f.gained)} erobert${other.length ? `, auch von ${other.join(" und ")}` : ""}`;
-    return `<div class="ev${hurt ? " hurt" : ""}" style="--c:${p.color}"><i></i><span>${tx}</span><time>${ago(f.at)}</time></div>`;
+    return `<button class="ev${hurt ? " hurt" : ""}" data-player="${p.id}">${face(world, p.id, 34)}<span>${tx}</span><time>${ago(f.at)}</time></button>`;
   }).join(""),
-  months: () => !world.seasons.length ? `<p class="empty">Der erste Sieger steht am Monatsende fest.</p>` : world.seasons.map(s => `<div class="mon"><h3>${monthName(s.month)}</h3>${s.standings.slice(0, 5).map((p, i) => `<div><span>${i + 1}. ${esc(p.name)}</span><span>${pct(p.area / s.total * 100)}</span></div>`).join("")}</div>`).join(""),
+  stats: () => statsTab(world),
   more: () => {
     const p = tracker.state.perms || {}, th = store.get("theme", "auto"), me = who(world.me);
     const step = (ok, a, t, h) => `<div class="perm"><span>${t}<small>${h}</small></span>${ok ? "<b>Erledigt</b>" : `<button class="btn sm main" data-perm="${a}">Erlauben</button>`}</div>`;
@@ -163,18 +217,21 @@ const VIEWS = {
     + (native ? `<div class="set"><h3>Aufzeichnung im Hintergrund</h3><p>Die App erfasst deinen Standort auch dann, wenn sie geschlossen ist, um deine Runden zu erkennen. Übertragen werden nur fertige Flächen. Dein Weg und dein aktueller Standort bleiben auf dem Handy.</p>${step(p.fine, "fine", "Standort", "Genauen Standort bei Nutzung der App zulassen")}${step(p.notify, "notify", "Hinweis in der Statusleiste", "Zeigt dir, dass aufgezeichnet wird")}${step(p.always, "always", "Immer zulassen", "Damit es nach einem Neustart weiterläuft")}${step(p.battery, "battery", "Akku nicht einschränken", "Sonst beendet Android die Aufzeichnung")}</div>`
       : `<div class="set"><h3>Android-App</h3><p>Im Browser wird nur aufgezeichnet, solange die Seite offen ist. Die App läuft im Hintergrund weiter.</p><a class="btn" style="text-decoration:none;color:inherit" href="https://github.com/${APK_REPO}/releases/download/${APK_TAG}/Revier.apk">App herunterladen</a></div>`)
     + (!online ? `<div class="set"><h3>Testlauf</h3><p>Läuft eine Runde in der Nähe der Kartenmitte für dich ab. So siehst du, wie das Erobern funktioniert.</p><button class="btn" data-a="sim">Testlauf starten</button></div>` : "")
-    + `<div class="set"><h3>So geht's</h3><ul><li>Zu Fuß, mit Rad, Auto oder Bahn: Jede Runde zählt, sobald du deine eigene Spur wieder erreichst.</li><li>Hin und zurück auf derselben Straße ergibt keine Fläche.</li><li>Läufst du um fremdes Gebiet, gehört es dir.</li><li>Am Monatsende gewinnt, wer am meisten hält.${world.settings.clearMonthly ? " Danach startet die Karte leer." : ""}</li></ul></div>`
+    + `<div class="set"><h3>So geht's</h3><ul><li>Zu Fuß, mit Rad, Auto oder Bahn: Jede Runde zählt, sobald du deine eigene Spur wieder erreichst.</li><li>Hin und zurück auf derselben Straße ergibt keine Fläche.</li><li>Läufst du um fremdes Gebiet, gehört es dir.</li><li>Tipp auf ein Gebiet, um zu sehen, wem es gehört und wer es vorher hatte.</li><li>Am Monatsende gewinnt, wer am meisten hält.${world.settings.clearMonthly ? " Danach startet die Karte leer." : ""}</li></ul></div>`
     + `<div class="set"><h3>Darstellung</h3><select id="th" aria-label="Darstellung"><option value="auto">Wie das Gerät</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>`
-    + `<div class="set"><h3>${me ? esc(me.name) : ""}</h3><p>Version ${VERSION}${tracker.state.build ? ` (App ${tracker.state.build})` : ""}</p><button class="btn sm" data-a="logout">Abmelden</button></div>`;
+    + `<div class="set"><div class="mine">${face(world, world.me, 52)}<div><h3>${me ? esc(me.name) : ""}</h3><button class="lnk" data-a="me">Profil und Bild ändern</button></div></div><p>Version ${VERSION}${tracker.state.build ? ` (App ${tracker.state.build})` : ""}</p><button class="btn sm" data-a="logout">Abmelden</button></div>`;
   }
 };
+for (const t of ["pointermove", "pointerdown"]) $("#body").addEventListener(t, e => { if (e.target.closest("#cht")) chartHover(world, e); });
 $("#body").addEventListener("change", e => { if (e.target.id === "th") { store.set("theme", e.target.value); applyTheme(); } });
 new MutationObserver(() => { const t = $("#th"); if (t) t.value = store.get("theme", "auto"); }).observe($("#body"), { childList: true });
 $("#body").onclick = async e => {
-  const f = e.target.closest("[data-focus]"); if (f) return focus(+f.dataset.focus);
+  const f = e.target.closest("[data-player]"); if (f) return openCard(+f.dataset.player);
+  const di = e.target.closest("[data-d]"); if (di) return showDistrict(di.dataset.d);
   const pm = e.target.closest("[data-perm]"); if (pm) { await plugin.requestPerm({ what: pm.dataset.perm }); const p = await plugin.checkPerms(); if (pm.dataset.perm === "fine" && p.fine && !tracker.state.running) await tracker.start(); return tracker.pull(); }
   const a = e.target.closest("[data-a]"); if (!a) return;
   if (a.dataset.a === "logout") { if (!confirm("Abmelden? Mit Name und PIN kommst du wieder rein.")) return; await tracker.stop(); if (native) await plugin.forget(); ses = null; store.set(SK, null); location.reload(); }
+  if (a.dataset.a === "me") return openCard(world.me);
   if (a.dataset.a === "sim") simRun();
   if (a.dataset.a === "update") window.open(update, "_system");
 };
@@ -198,10 +255,10 @@ async function checkUpdate() {
     const b = +(/Build (\d+)/.exec(r.name || "") || [])[1]; if (b > tracker.state.build) { update = `https://github.com/${APK_REPO}/releases/download/${APK_TAG}/Revier.apk`; toast("Neue Version verfügbar, unter „Mehr“."); } } catch {}
 }
 
-async function enter(fresh) {
+async function enter(first) {
   $("#join").hidden = true; for (const s of ["#sheet", "#side", ".tug"]) $(s).hidden = false; $("#demo").hidden = online;
   show("rank"); drawRec(); await sync();
-  if (fresh && world.players.size) { const lead = rows[0]; if (lead && lead.geom) map.map.easeTo({ center: [8.688, 50.117], zoom: 12.9 }); if (native) { permsOpen = true; show("more"); openSheet(true); } }
+  if (first && world.players.size) { const lead = rows[0]; if (lead && lead.geom) map.map.easeTo({ center: [8.688, 50.117], zoom: 12.9 }); if (native) { permsOpen = true; show("more"); openSheet(true); } }
   api.startBots(() => sync()); setTimeout(checkUpdate, 5000);
 }
 await map.ready;

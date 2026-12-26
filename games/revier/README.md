@@ -31,7 +31,7 @@ Der kostenlose Tarif pausiert Projekte, die eine Woche lang niemand nutzt; im Su
 
 ## Datenschutz
 
-Die gelaufene Spur und der aktuelle Standort bleiben auf dem Gerät. Übertragen wird nur der Umriss einer fertigen Runde.
+Die gelaufene Spur und der aktuelle Standort bleiben auf dem Gerät. Übertragen wird nur der Umriss einer fertigen Runde und, wenn man will, ein Profilbild. Das Bild wird vorher auf dem Gerät auf 192 × 192 Pixel verkleinert, Aufnahmeort und andere Bilddaten gehen dabei verloren.
 Lesen kann den Spielstand nur, wer mit Gruppencode angemeldet ist.
 
 ## Technik
@@ -40,7 +40,9 @@ Lesen kann den Spielstand nur, wer mit Gruppencode angemeldet ist.
 | --- | --- |
 | `shared/trail.js` | Rundenerkennung im Browser, identisch mit `LoopEngine.java` in der App (`parity-test.mjs` vergleicht) |
 | `shared/demo.js`, `shared/geo.js` | Demo-Server im Browser (Clipper) |
-| `server/revier.sql` | echter Server: PostGIS-Funktionen `revier_join`, `revier_sync`, `revier_claim`, `revier_admin` |
+| `shared/social.js` | Spielerkarte, Statistik, Abzeichen, Profilbild, „Seit dem letzten Mal“ |
+| `shared/districts-frankfurt.js` | Grenzen der 46 Stadtteile |
+| `server/revier.sql` | echter Server: PostGIS-Funktionen `revier_join`, `_sync`, `_claim`, `_avatar`, `_since`, `_spot`, `_admin` |
 | `shared/backend.js` | wählt Demo oder Supabase, gleicht alle 4 Sekunden nur Änderungen ab |
 | `shared/map.js`, `shared/tracker.js` | Karte; Aufzeichnung im Browser bzw. Brücke zum nativen Dienst |
 | `tests/server.mjs` | Test-Server (PostGIS), `.github/workflows/revier-test.yml` testet die App im Emulator |

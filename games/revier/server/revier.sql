@@ -1,12 +1,12 @@
--- Revier – Datenbank für den Mehrspieler-Modus (Supabase)
+-- Revier – Datenbank für den Mehrspieler-Modus (Supabase) · Stand v0.2
 -- ---------------------------------------------------------------------------
 -- So geht's: In Supabase links auf "SQL Editor", dieses komplette Skript einfügen, "Run" drücken.
 -- Unten erscheint eine Zeile mit  gruppencode  und  admin_schluessel  – beide notieren.
 -- Das Skript darf mehrfach laufen (z. B. nach einem Update), Spielstände bleiben erhalten.
 --
--- Sicherheit: Alle Tabellen sind von außen gesperrt. Zugriff geht nur über die vier Funktionen
--- revier_join / revier_sync / revier_claim / revier_admin, die Token bzw. Admin-Schlüssel prüfen.
--- Gespeichert werden nur fertige Flächen, keine Bewegungsspuren.
+-- Sicherheit: Alle Tabellen sind von außen gesperrt. Zugriff geht nur über sieben Funktionen
+-- revier_join / _sync / _claim / _avatar / _since / _spot / _admin, die Token bzw. Admin-Schlüssel prüfen.
+-- Gespeichert werden nur fertige Flächen (und wer mag, ein Profilbild), keine Bewegungsspuren.
 
 create schema if not exists extensions;
 create extension if not exists postgis with schema extensions;
@@ -41,6 +41,15 @@ create table if not exists revier_seasons (
   id bigint generated always as identity primary key,
   month text not null, standings jsonb not null, total float8 not null, closed_at timestamptz not null default now()
 );
+create table if not exists revier_history (            -- Fläche je Spieler und Tag, für das Verlaufs-Diagramm
+  day date not null, player_id bigint not null references revier_players on delete cascade, area float8 not null, primary key (day, player_id)
+);
+alter table revier_config  add column if not exists month_start timestamptz not null default now();
+alter table revier_players add column if not exists avatar text;
+alter table revier_players add column if not exists avatar_rev bigint not null default 0;
+alter table revier_players add column if not exists life jsonb not null default '{}';   -- Summen aus abgeschlossenen Monaten
+alter table revier_claims  add column if not exists len float8 not null default 0;       -- Umfang der Runde in m
+alter table revier_history enable row level security;
 alter table revier_config  enable row level security;
 alter table revier_players enable row level security;
 alter table revier_tokens  enable row level security;
@@ -48,7 +57,7 @@ alter table revier_claims  enable row level security;
 alter table revier_seasons enable row level security;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on revier_config, revier_players, revier_tokens, revier_claims, revier_seasons from anon, authenticated;
+    revoke all on revier_config, revier_players, revier_tokens, revier_claims, revier_seasons, revier_history from anon, authenticated;
   end if;
 end $$;
 
@@ -128,6 +137,37 @@ begin
   return jsonb_build_object('gained', greatest(0, round(v_a - v_old)), 'size', round(st_area(g)), 'stolen', v_stolen);
 end $$;
 
+create or replace function revier__today() returns date language sql stable as $$ select (now() at time zone 'Europe/Berlin')::date $$;
+
+-- Tagesstand aller Spieler festhalten, deren Fläche sich gerade geändert hat
+create or replace function revier__log() returns void language sql set search_path = public, extensions as $$
+  insert into revier_history (day, player_id, area)
+  select revier__today(), p.id, p.area from revier_players p where p.rev = (select rev from revier_config where id = 1)
+  on conflict (day, player_id) do update set area = excluded.area $$;
+
+-- Statistik je Spieler für den laufenden Monat
+create or replace function revier__stats() returns table (id bigint, s jsonb) language sql stable set search_path = public, extensions as $$
+  with c as (
+    select k.*, coalesce(k.walked_at, k.created_at) at time zone 'Europe/Berlin' t,
+      (select coalesce(sum((e ->> 'm2')::float8), 0) from jsonb_array_elements(k.stolen) e) st
+    from revier_claims k where k.player_id is not null and k.created_at >= (select month_start from revier_config where id = 1)
+  ), a as (
+    select player_id, count(*) rounds, sum(gained) gained, sum(st) stolen, max(size) best, sum(len) len, count(distinct t::date) days,
+      count(*) filter (where extract(hour from t) between 4 and 6) early, count(*) filter (where extract(hour from t) >= 22 or extract(hour from t) < 4) night
+    from c where kind in ('walk', 'test') group by player_id
+  ), l as (
+    select (e ->> 'id')::bigint pid, sum((e ->> 'm2')::float8) lost from c, jsonb_array_elements(c.stolen) e group by 1
+  )
+  select p.id, jsonb_build_object('rounds', coalesce(a.rounds, 0), 'gained', round(coalesce(a.gained, 0)), 'stolen', round(coalesce(a.stolen, 0)), 'lost', round(coalesce(l.lost, 0)),
+    'best', round(coalesce(a.best, 0)), 'len', round(coalesce(a.len, 0)), 'days', coalesce(a.days, 0), 'early', coalesce(a.early, 0), 'night', coalesce(a.night, 0))
+  from revier_players p left join a on a.player_id = p.id left join l on l.pid = p.id $$;
+
+-- zwei Statistiken zusammenzählen („best“ ist ein Höchstwert, der Rest sind Summen)
+create or replace function revier__merge(a jsonb, b jsonb) returns jsonb language sql immutable as $$
+  select coalesce(jsonb_object_agg(k, case when k = 'best' then greatest(coalesce((a ->> k)::float8, 0), coalesce((b ->> k)::float8, 0))
+    else coalesce((a ->> k)::float8, 0) + coalesce((b ->> k)::float8, 0) end), '{}')
+  from (select jsonb_object_keys(a) k union select jsonb_object_keys(b)) x $$;
+
 -- Karte aus allen Eroberungen neu aufbauen (nach Rückgängig, Spieler gelöscht, neues Spielfeld)
 create or replace function revier__replay() returns void language plpgsql set search_path = public, extensions as $$
 declare c revier_config; r record; j jsonb;
@@ -138,6 +178,7 @@ begin
     j := revier__apply(r.player_id, st_transform(r.geom, c.srid));
     update revier_claims set gained = (j ->> 'gained')::float8, stolen = j -> 'stolen' where id = r.id;
   end loop;
+  perform revier__log();
 end $$;
 
 create or replace function revier__standings() returns jsonb language sql stable set search_path = public, extensions as
@@ -145,17 +186,20 @@ $$ select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'color',
    from revier_players where active and area > 0 $$;
 
 create or replace function revier__close(p_month text, p_archive boolean) returns void language plpgsql set search_path = public, extensions as $$
-declare s jsonb := revier__standings();
+declare v_s jsonb := revier__standings();
 begin
-  if p_archive and jsonb_array_length(s) > 0 then
-    insert into revier_seasons (month, standings, total) values (p_month, s, (select sum((e ->> 'area')::float8) from jsonb_array_elements(s) e));
+  if p_archive and jsonb_array_length(v_s) > 0 then
+    update revier_players p set life = revier__merge(p.life, x.s || jsonb_build_object('months', case when p.area > 0 then 1 else 0 end, 'wins', case when p.id = (v_s -> 0 ->> 'id')::bigint then 1 else 0 end))
+      from revier__stats() x where x.id = p.id;
+    insert into revier_seasons (month, standings, total) values (p_month, v_s, (select sum((e ->> 'area')::float8) from jsonb_array_elements(v_s) e));
   end if;
   if not p_archive or revier__setting('clearMonthly', 1) = 1 then
     delete from revier_claims where true;
     update revier_config set epoch = now() where id = 1;
     update revier_players set geom = null, area = 0, rev = (select rev + 1 from revier_config where id = 1) where true;
   end if;
-  update revier_config set rev = rev + 1, month = revier__month() where id = 1;
+  delete from revier_history where true;
+  update revier_config set rev = rev + 1, month = revier__month(), month_start = now() where id = 1;
 end $$;
 
 -- Monatswechsel: passiert automatisch beim ersten Zugriff im neuen Monat
@@ -217,6 +261,14 @@ begin
   return jsonb_build_object('ok', true, 'rev', c.rev, 'month', c.month, 'settings', c.settings,
     'fieldName', c.field_name, 'fieldArea', round(c.field_area),
     'field', case when c.field_rev > p_since then st_asgeojson(st_transform(c.field, 4326), 5)::jsonb end,
+    'now', now(),
+    'stats', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'm', x.s, 'l', p.life, 'since', p.created_at, 'parts', coalesce(st_numgeometries(p.geom), 0))), '[]')
+              from revier_players p join revier__stats() x on x.id = p.id where p.active),
+    'duels', (select coalesce(jsonb_agg(d), '[]') from (
+                select k.player_id a, (e ->> 'id')::bigint b, round(sum((e ->> 'm2')::float8)) m2 from revier_claims k, jsonb_array_elements(k.stolen) e
+                where k.player_id is not null and k.created_at >= c.month_start group by 1, 2) d),
+    'history', (select coalesce(jsonb_agg(jsonb_build_array(day, player_id, round(area)) order by day), '[]') from revier_history),
+    'avatars', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'img', avatar)), '[]') from revier_players where avatar_rev > p_since),
     'ids', (select coalesce(jsonb_agg(id), '[]') from revier_players where active),
     'players', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'color', color, 'area', round(area), 'geom', revier__geo(geom))), '[]')
                 from revier_players where active and rev > p_since),
@@ -254,9 +306,48 @@ begin
   update revier_config set rev = rev + 1 where id = 1;
   j := revier__apply(v_id, g);
   if j ? 'why' then update revier_config set rev = rev - 1 where id = 1; return j || '{"ok":true}'; end if;
-  insert into revier_claims (player_id, uid, geom, gained, size, stolen, walked_at)
-    values (v_id, p_uid, st_transform(g, 4326), (j ->> 'gained')::float8, (j ->> 'size')::float8, j -> 'stolen', least(p_at, now()));
+  insert into revier_claims (player_id, uid, geom, gained, size, stolen, walked_at, len)
+    values (v_id, p_uid, st_transform(g, 4326), (j ->> 'gained')::float8, (j ->> 'size')::float8, j -> 'stolen', least(p_at, now()), st_perimeter(g));
+  perform revier__log();
   return j || '{"ok":true}';
+end $$;
+
+-- Profilbild setzen oder entfernen (null). Die App verkleinert es vorher auf 192 × 192.
+create or replace function revier_avatar(p_token text, p_img text) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_id bigint := revier__auth(p_token); v_rev bigint;
+begin
+  if v_id is null then return '{"ok":false,"err":"auth"}'; end if;
+  if p_img is not null and (length(p_img) > 60000 or p_img !~ '^data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+=*$') then return '{"ok":false,"err":"img"}'; end if;
+  update revier_config set rev = rev + 1 where id = 1 returning rev into v_rev;
+  update revier_players set avatar = p_img, avatar_rev = v_rev where id = v_id;
+  return '{"ok":true}';
+end $$;
+
+-- Was ist seit dem letzten Öffnen passiert?
+create or replace function revier_since(p_token text, p_at timestamptz) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_id bigint := revier__auth(p_token); v_from timestamptz;
+begin
+  if v_id is null then return '{"ok":false,"err":"auth"}'; end if;
+  select greatest(p_at, month_start) into v_from from revier_config where id = 1;
+  return jsonb_build_object('ok', true,
+    'rounds', (select count(*) from revier_claims where player_id = v_id and created_at > v_from),
+    'gained', (select round(coalesce(sum(gained), 0)) from revier_claims where player_id = v_id and created_at > v_from),
+    'took', (select coalesce(jsonb_agg(x order by x.m2 desc), '[]') from (select (e ->> 'id')::bigint id, round(sum((e ->> 'm2')::float8)) m2
+             from revier_claims k, jsonb_array_elements(k.stolen) e where k.player_id = v_id and k.created_at > v_from group by 1) x),
+    'lost', (select coalesce(jsonb_agg(x order by x.m2 desc), '[]') from (select k.player_id id, round(sum((e ->> 'm2')::float8)) m2
+             from revier_claims k, jsonb_array_elements(k.stolen) e where (e ->> 'id')::bigint = v_id and k.created_at > v_from group by 1) x));
+end $$;
+
+-- Wer hat diese Stelle der Karte wann erobert?
+create or replace function revier_spot(p_token text, p_lon float8, p_lat float8) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  if revier__auth(p_token) is null then return '{"ok":false,"err":"auth"}'; end if;
+  return jsonb_build_object('ok', true, 'log', (select coalesce(jsonb_agg(x order by x.id desc), '[]') from (
+    select id, player_id player, kind, created_at at, round(size) size from revier_claims
+    where created_at >= (select epoch from revier_config where id = 1) and st_intersects(geom, st_setsrid(st_makepoint(p_lon, p_lat), 4326)) order by id desc limit 6) x));
 end $$;
 
 -- ---------- Admin ----------
@@ -273,7 +364,7 @@ begin
     j := revier__snapshot(coalesce((p_data ->> 'since')::bigint, 0));
     if not (j ? 'same') then
       j := j || jsonb_build_object('invite', c.invite,
-        'roster', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'color', color, 'active', active, 'area', round(area),
+        'roster', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'color', color, 'active', active, 'area', round(area), 'avatar', avatar is not null,
                      'lastSeen', last_seen, 'created', created_at, 'claims', (select count(*) from revier_claims k where k.player_id = p.id)) order by area desc, id), '[]') from revier_players p),
         'claims', (select coalesce(jsonb_agg(x order by (x ->> 'id')::bigint desc), '[]') from (
                      select jsonb_build_object('id', id, 'player', player_id, 'kind', kind, 'gained', round(gained), 'size', round(size), 'at', created_at,
@@ -296,6 +387,9 @@ begin
     update revier_players set pin_hash = revier__hash(id || ':' || v_txt), fails = 0, locked_until = null where id = v_id;
     delete from revier_tokens where player_id = v_id;
     return jsonb_build_object('ok', true, 'pin', v_txt);
+  when 'avatar_delete' then
+    update revier_config set rev = rev + 1 where id = 1 returning * into c;
+    update revier_players set avatar = null, avatar_rev = c.rev where id = v_id;
   when 'player_delete' then
     delete from revier_players where id = v_id;
     perform revier__replay();
@@ -306,8 +400,9 @@ begin
     update revier_config set rev = rev + 1 where id = 1;
     j := revier__apply(v_player, g);
     if j ? 'why' then return j || '{"ok":false,"err":"shape"}'; end if;
-    insert into revier_claims (player_id, kind, geom, gained, size, stolen)
-      values (v_player, case when v_player is null then 'erase' else coalesce(p_data ->> 'kind', 'admin') end, st_transform(g, 4326), (j ->> 'gained')::float8, (j ->> 'size')::float8, j -> 'stolen');
+    insert into revier_claims (player_id, kind, geom, gained, size, stolen, len)
+      values (v_player, case when v_player is null then 'erase' else coalesce(p_data ->> 'kind', 'admin') end, st_transform(g, 4326), (j ->> 'gained')::float8, (j ->> 'size')::float8, j -> 'stolen', st_perimeter(g));
+    perform revier__log();
     return j || '{"ok":true}';
   when 'claim_delete' then
     delete from revier_claims where id = v_id;
@@ -332,13 +427,13 @@ begin
   return '{"ok":true}';
 end $$;
 
--- ---------- Rechte: nur die vier App-Funktionen sind von außen aufrufbar ----------
+-- ---------- Rechte: nur diese App-Funktionen sind von außen aufrufbar ----------
 do $$ declare f record; begin
   for f in select p.oid::regprocedure::text as sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'revier\_%' loop
     execute 'revoke all on function ' || f.sig || ' from public';
     if exists (select 1 from pg_roles where rolname = 'anon') then
       execute 'revoke all on function ' || f.sig || ' from anon, authenticated';
-      if f.proname in ('revier_join', 'revier_sync', 'revier_claim', 'revier_admin') then
+      if f.proname in ('revier_join', 'revier_sync', 'revier_claim', 'revier_avatar', 'revier_since', 'revier_spot', 'revier_admin') then
         execute 'grant execute on function ' || f.sig || ' to anon, authenticated';
       end if;
     end if;
