@@ -374,7 +374,7 @@ function renderBoard(body) {
 function renderTravel(body) {
   const n = totalStars(save), icon2 = { pond: ['#3d8db0', 'T'], lake: ['#2f6fa8', 'S'], river: ['#3aa0a0', 'F'], sea: ['#2a6a9a', 'M'], alpine: ['#5a8ab0', 'B'], puddle: ['#4a8a6a', 'T'] };
   body.innerHTML = `<p class="sum">Du hast <b class="gold">★ ${n}</b> von ${MAX_STARS} Sternen. Jede Art bringt bis zu drei, eine Legende drei auf einmal.</p>` + MAPS.map(m => {
-    const locked = !isOpen(m), here = m.id === map.id, ic = m.id === 'nebelmoor' ? ['#5a6a3a', 'N'] : icon2[m.waterType] || ['#6a6a6a', '★'];
+    const locked = !isOpen(m), here = m.id === map.id, ic = m.id === 'nebelmoor' ? ['#5a6a3a', 'N'] : m.id === 'ostsee' ? ['#4a9ab0', 'O'] : icon2[m.waterType] || ['#6a6a6a', '★'];
     return `<button class="trip ${here ? 'on' : ''}" data-trip="${m.id}" ${locked || here ? 'disabled' : ''}><i style="background:${ic[0]}">${locked ? '🔒' : ic[1]}</i><span><b>${m.name}</b>${m.species ? `<small class="gold">★ ${mapStars(save, m)} / ${m.species.length * 3}${save.legends[m.id] ? ' · Legende gefangen' : ''}</small>` : ''}<small>${here ? 'Du bist hier. ' : locked ? `Öffnet bei ★ ${m.stars}, dir fehlen noch ${m.stars - n}. ` : ''}${m.desc || ''}</small></span></button>`;
   }).join('');
   body.querySelectorAll('[data-trip]').forEach(b => b.onclick = () => { $('mTent').classList.add('hidden'); travelTo(b.dataset.trip); });
@@ -576,7 +576,7 @@ function fightVib(dt) {
 let finT = 0;
 function finder(dt) {
   const el = $('finder'), on = fishing.state === 'ready' && has(save, 'finder') && !fishing.ice; if (!on) { if (finT >= 0) { el.classList.add('hidden'); finT = -1; } return; } finT -= dt; if (finT > 0) return; finT = 0.5;
-  const p = player, d = 2 + (fishing.charging ? fishing.power : 0.6) * (fishing.rod.range - 2); fishing.to.set(p.x + fishing.dir.x * d, 0, p.z + fishing.dir.z * d); if (!world.isWaterPoint(fishing.to.x, fishing.to.z)) { el.classList.add('hidden'); return; }
+  const p = player, d = 2 + (fishing.charging ? fishing.power : 0.6) * (fishing.rod.range - 2); fishing.to.set(p.x + fishing.dir.x * d, 0, p.z + fishing.dir.z * d); if (!world.castWater(fishing.to.x, fishing.to.z)) { el.classList.add('hidden'); return; }
   const w = speciesWeights(fishing.context()).sort((a, b) => b[1] - a[1]), sum = w.reduce((q, x) => q + x[1], 0); el.classList.remove('hidden');
   el.innerHTML = `${icon('finder')}<div>${w.length ? w.slice(0, 4).map(([f, k]) => `<span>${save.counts[f.id] ? f.name : `<i>${f.name}</i>`}<em>${Math.max(1, Math.round(k / sum * 100))} %</em></span>`).join('') : '<span>Hier beißt mit diesem Köder nichts.</span>'}</div>`;
 }

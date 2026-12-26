@@ -10,7 +10,7 @@ export const starsOf = (save, id) => save.counts && save.counts[id] ? 1 + (save.
 export const bigLen = f => Math.ceil(f.len[0] + (f.len[1] - f.len[0]) * BIG), hugeLen = f => Math.ceil(f.len[0] + (f.len[1] - f.len[0]) * HUGE);
 export const totalStars = save => FISH.reduce((s, f) => s + starsOf(save, f.id), 0) + Object.keys(save.legends || {}).length * 3;
 export const mapStars = (save, m) => (m.species || []).reduce((s, id) => s + starsOf(save, id), 0);
-export const MAX_STARS = FISH.length * 3 + 21;
+export const MAX_STARS = FISH.length * 3 + 24; // 8 Legenden
 
 /* ---------------- Legenden ----------------
    when: Bedingungen; der Fisch kommt dann mit etwa einem Drittel Wahrscheinlichkeit */
@@ -28,12 +28,14 @@ export const LEGENDS = [
   { map: 'delta', id: 'wels', name: 'Der Bürgermeister', len: 262, weight: 128000, reward: 1800, when: { phase: ['night'], bait: ['deadbait', 'boilie'], deep: 3 },
     story: 'Im Delta passiert nichts, ohne dass er es merkt. Bootsleute grüßen ihn, sicher ist sicher.', hints: ['Ein gewaltiger Wels, dem das ganze Delta gehört.', 'Er frisst nur nachts und nur große Happen: Köderfisch oder Boilie.', 'Tiefe Stellen, weit weg vom Ufer. Das Boot hilft.'] },
   { map: 'bergsee', id: 'char', name: 'Firngeist', len: 76, weight: 5100, reward: 2000, when: { phase: ['dawn'], bait: ['spinner', 'maggot'], deep: 4, weather: ['sun', 'fog'] },
-    story: 'Fast weiß und beinahe durchsichtig. Er lebt so tief, dass ihn kaum jemand je gesehen hat.', hints: ['Ein heller Saibling, der zum Sonnenaufgang aufsteigt.', 'Klarer Himmel oder Nebel, Spinner oder Made.', 'Ganz weit draußen, wo der See am tiefsten ist.'] }
+    story: 'Fast weiß und beinahe durchsichtig. Er lebt so tief, dass ihn kaum jemand je gesehen hat.', hints: ['Ein heller Saibling, der zum Sonnenaufgang aufsteigt.', 'Klarer Himmel oder Nebel, Spinner oder Made.', 'Ganz weit draußen, wo der See am tiefsten ist.'] },
+  { map: 'ostsee', id: 'seatrout', name: 'Die Kreidekönigin', len: 118, weight: 17200, reward: 2400, when: { phase: ['dawn', 'dusk'], bait: ['spinner', 'lure'], weather: ['wind', 'cloud', 'rain'], shallow: 3 },
+    story: 'Eine Meerforelle, so hell wie die Felsen. Tausend Würfe reichen für sie nicht, sagt man auf der Seebrücke.', hints: ['Eine silberne Wanderin, die unter den Kreidefelsen jagt.', 'Sie mag es ungemütlich: Wind, Wolken oder Regen, morgens oder abends.', 'Spinner oder Gummifisch, aber nicht ins Tiefe. Sie zieht dicht am Ufer entlang.'] }
 ];
 export const legendOf = map => LEGENDS.find(l => l.map === map);
 export function legendReady(l, ctx, time) {
   const w = l.when; if (w.phase && !w.phase.includes(ctx.phase)) return false; if (w.bait && !w.bait.includes(ctx.bait)) return false; if (w.weather && !w.weather.includes(ctx.weather)) return false;
-  if (w.deep && ctx.depth < w.deep) return false; if (w.reeds && !ctx.nearReeds) return false; if (w.hours && !(time >= w.hours[0] || time < w.hours[1])) return false; return true;
+  if (w.deep && ctx.depth < w.deep) return false; if (w.shallow && ctx.depth > w.shallow) return false; if (w.reeds && !ctx.nearReeds) return false; if (w.hours && !(time >= w.hours[0] || time < w.hours[1])) return false; return true;
 }
 export const legendFish = l => ({ id: l.id, len: l.len, weight: l.weight, size: 1, power: Math.min(1.7, FISH_BY_ID[l.id].fight * 1.25), legend: l.map });
 /* Hinweise: durch Sterne auf der Karte (4, 9, 15) oder als Tagesbonus */

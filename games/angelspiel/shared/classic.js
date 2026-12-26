@@ -438,7 +438,7 @@ export function classicTerrain(W0, { SUB, st, GW, GH, vw, vh, sd, M }) {
         const va = VARIANTS[g], n1 = vnoise(wx * 0.13, wz * 0.13, sd + 61), n2 = vnoise(wx * 0.31 + 9, wz * 0.31, sd + 62);
         if (n1 > 0.52) c.lerp(va[0], Math.min(1, (n1 - 0.52) * 3.4) * 0.62); else if (n1 < 0.44) c.lerp(va[1], Math.min(1, (0.44 - n1) * 3.4) * 0.62);
         if (n2 > 0.66) c.lerp(va[2], Math.min(1, (n2 - 0.66) * 4) * 0.5);
-        const wetC = hm < -0.03 && W0.nearWaterCell(Math.floor(wx), Math.floor(wz)), stp = Math.max(Math.abs(h10 - h00), Math.abs(h01 - h00), Math.abs(h11 - h10), Math.abs(h11 - h01)) / st, cliff = hm > 0.3 && stp > 0.85 && g !== G.SAND && g !== G.DUNE && g !== G.FIRN; if (cliff) c.set('#85888a').multiplyScalar(0.9 + hash(gx, gz, 8, sd) * 0.2);
+        const wetC = hm < -0.03 && W0.nearWaterCell(Math.floor(wx), Math.floor(wz)), stp = Math.max(Math.abs(h10 - h00), Math.abs(h01 - h00), Math.abs(h11 - h10), Math.abs(h11 - h01)) / st, cliff = hm > 0.3 && stp > 0.85 && g !== G.SAND && g !== G.DUNE && g !== G.FIRN; if (cliff) c.set(g === G.CHALK || W0.map.scene === 'baltic' ? '#e4e2d4' : '#85888a').multiplyScalar(0.9 + hash(gx, gz, 8, sd) * 0.2);
         const snowy = W0.season === 'winter' && hm >= -0.03 && g !== G.PATH && g !== G.GRAVEL && g !== G.SAND;
         gid.fill(wetC ? (SANDY.has(g) ? LAYERS.SANDBED : LAYERS.MUD) : cliff ? LAYERS.ROCK : snowy ? LAYERS.SNOW : LAYER_OF[g], p / 3, p / 3 + 6);
         if (!wetC && !cliff) W0._seasonTint(c, g, hm);

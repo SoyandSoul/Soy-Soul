@@ -15,6 +15,7 @@ const MUSIC = {
   delta: { bpm: 96, per: 16, even: 0.32, odd: 0.2, cut: 900, arp: [0, null, 1, 2, null, 1, 3, null, 0, null, 1, 2, null, 3, 1, null], scale: [59, 61, 64, 66, 68, 71, 73, 76, 78], chords: [[40, [56, 59, 64, 66]], [38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [40, [56, 59, 62, 68]]], night: [28, 64, 65, 71, 76, 77] },
   nebelmoor: { bpm: 50, per: 16, even: 0.17, odd: 0.05, lead: 'bell', cut: 760, scale: [62, 65, 67, 69, 72, 74, 77, 81], chords: [[38, [53, 57, 62, 64]], [34, [53, 58, 62, 65]], [36, [52, 55, 60, 67]], [33, [52, 57, 61, 64]]], night: [26, 62, 65, 68, 69, 73, 74] },
   nordsee: { bpm: 80, per: 12, even: 0.36, odd: 0.1, lead: 'reed', arp: [0, null, 1, null, 2, null, 0, null, 1, null, 2, null], scale: [62, 64, 66, 69, 71, 74, 76, 78], chords: [[38, [54, 57, 62]], [43, [55, 59, 62]], [35, [54, 59, 62]], [45, [52, 57, 61]]], night: [26, 57, 62, 63, 69, 70] },
+  ostsee: { bpm: 68, per: 12, even: 0.34, odd: 0.12, cut: 1250, arp: [0, null, 2, null, 1, null, 3, null, 2, null, 1, null], scale: [64, 65, 67, 71, 72, 74, 76, 79, 83], chords: [[36, [55, 59, 64, 67]], [41, [57, 60, 64, 69]], [33, [55, 57, 60, 64]], [43, [55, 59, 62, 65]]], night: [28, 60, 64, 65, 71, 72] },
   bergsee: { bpm: 58, per: 16, even: 0.27, odd: 0.07, lead: 'bell', cut: 1500, scale: [64, 69, 71, 73, 75, 76, 80, 81, 83], chords: [[45, [57, 64, 69, 71]], [47, [59, 63, 66, 71]], [42, [57, 61, 64, 68]], [40, [56, 59, 64, 71]]], night: [33, 64, 69, 75, 76, 81] }
 };
 
@@ -104,9 +105,9 @@ export class GameAudio {
     if (this.weather === 'wind') this.windBase = 0.2; else if (this.weather === 'fog') this.windBase = 0.03;
     this.rain.g.gain.setTargetAtTime(key === 'rain' ? 0.22 : 0, t, 1.5);
     this.birdRate = { morning: 1, noon: 0.45, sunset: 0.55, night: 0, overcast: 0.3, rain: 0.05 }[key] ?? 0.4;
-    if (this.place === 'nordsee') this.birdRate *= 0.12; if (this.place === 'nebelmoor') this.birdRate *= 0.3; if (this.place === 'bergsee') this.birdRate *= 0.45;
+    if (this.place === 'nordsee') this.birdRate *= 0.12; if (this.place === 'ostsee') this.birdRate *= 0.6; if (this.place === 'nebelmoor') this.birdRate *= 0.3; if (this.place === 'bergsee') this.birdRate *= 0.45;
     this.sea.g.gain.setTargetAtTime(this.place === 'bergsee' ? 0.035 : 0, t, 1);
-    this.cricketOn = (key === 'night' || key === 'sunset') && this.place !== 'nordsee' && this.place !== 'bergsee';
+    this.cricketOn = (key === 'night' || key === 'sunset') && !['nordsee', 'ostsee', 'bergsee'].includes(this.place);
     this.frogRate = key === 'night' ? 0.8 : key === 'sunset' ? 0.4 : key === 'rain' ? 0.3 : 0;
   }
   _ambUpdate() {
@@ -120,11 +121,11 @@ export class GameAudio {
     }
     if (this.birdRate > 0 && t > this.nextBird) { this._bird(t + 0.05); this.nextBird = t + rnd(1.2, 5.5) / this.birdRate; }
     if (this.cricketOn && t > this.nextCricket) { this._cricket(t + 0.02); this.nextCricket = t + rnd(0.5, 1.1); }
-    if (this.place === 'nordsee') {
-      if (t > this.sea.next) { const up = rnd(1.6, 2.6), down = rnd(3, 4.6), a = rnd(0.09, 0.17), G = this.sea.g.gain, F = this.sea.f.frequency; G.setTargetAtTime(a, t, up / 2.4); F.setTargetAtTime(rnd(900, 1500), t, up / 2.4); G.setTargetAtTime(0.03, t + up, down / 2.6); F.setTargetAtTime(380, t + up, down / 2.2); this.sea.next = t + up + down * 0.8; }
-      if (this.birdRate > 0 && t > this.nextGull) { this._gull(t + 0.05); this.nextGull = t + rnd(6, 17); }
+    if (this.place === 'nordsee' || this.place === 'ostsee') { const calm = this.place === 'ostsee' ? 0.6 : 1; // die Ostsee ist ruhiger
+      if (t > this.sea.next) { const up = rnd(1.6, 2.6), down = rnd(3, 4.6), a = rnd(0.09, 0.17) * calm, G = this.sea.g.gain, F = this.sea.f.frequency; G.setTargetAtTime(a, t, up / 2.4); F.setTargetAtTime(rnd(900, 1500), t, up / 2.4); G.setTargetAtTime(0.03, t + up, down / 2.6); F.setTargetAtTime(380, t + up, down / 2.2); this.sea.next = t + up + down * 0.8; }
+      if (this.birdRate > 0 && t > this.nextGull) { this._gull(t + 0.05); this.nextGull = t + rnd(6, 17) / calm; }
     }
-    if (this.frogRate > 0 && this.place !== 'nordsee' && this.place !== 'bergsee' && t > this.nextFrog) { this._frog(t + 0.02); this.nextFrog = t + rnd(3, 9) / this.frogRate; }
+    if (this.frogRate > 0 && !['nordsee', 'bergsee'].includes(this.place) && t > this.nextFrog) { this._frog(t + 0.02); this.nextFrog = t + rnd(3, 9) / this.frogRate; }
   }
   _bird(t) {
     const c = this.ctx, pan = c.createStereoPanner(), g = c.createGain(); pan.pan.value = rnd(-0.85, 0.85); g.gain.value = rnd(0.025, 0.06);

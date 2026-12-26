@@ -28,9 +28,9 @@ export class School {
     this.mesh = new THREE.InstancedMesh(g, this.mat, MAXN); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.count = 0; scene.add(this.mesh);
   }
   reset() { this.list.length = 0; this.cells = null; }
-  env() { const e = this.getEnv() || {}; return { waterType: this.world.map.waterType || 'pond', phase: e.phase, season: e.season, weather: e.weather, current: this.world.map.waterType === 'river' }; }
-  depth(x, z) { const w = this.world, m = w.map, cx = Math.floor(x), cz = Math.floor(z); return cx >= 0 && cz >= 0 && cx < m.w && cz < m.h && m.water[cz * m.w + cx] ? w.dist[cz * m.w + cx] || 1 : 0; }
-  free(x, z) { return this.depth(x, z) >= 1 && this.world.isWaterPoint(x, z); }
+  env() { const e = this.getEnv() || {}; return { species: this.world.map.species, waterType: this.world.map.waterType || 'pond', phase: e.phase, season: e.season, weather: e.weather, current: this.world.map.waterType === 'river' }; }
+  depth(x, z) { const w = this.world, m = w.map, cx = Math.floor(x), cz = Math.floor(z); return cx >= 0 && cz >= 0 && cx < m.w && cz < m.h ? (m.water[cz * m.w + cx] ? w.dist[cz * m.w + cx] || 1 : 0) : w.castWater(x, z) ? 6 : 0; }
+  free(x, z) { return this.depth(x, z) >= 1 && this.world.castWater(x, z); }
   _cells() { const m = this.world.map, c = []; for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) if (m.water[z * m.w + x] && this.world.dist[z * m.w + x] >= 1.5) c.push([x + 0.5, z + 0.5]);
     this.calm = []; const [fx, fz] = this.world.eddyDir || [0, 0]; for (const e of this.world.eddies || []) { const x = e.x + fx * e.len * 0.4, z = e.z + fz * e.len * 0.4; if (this.free(x, z)) this.calm.push([x, z]); }
     return c; }

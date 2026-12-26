@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BLOCKING } from './world.js';
 import { has } from './gear.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a);
-const LIGHT = { campfire: 7.5, lichterkette: 6.5, tent: 3.6, lantern: 4, leuchtturm: 7.5, almhuette: 5, fischerhuette: 5 }; // so weit fühlt man sich sicher (m)
+const LIGHT = { campfire: 7.5, lichterkette: 6.5, tent: 3.6, lantern: 4, leuchtturm: 7.5, almhuette: 5, fischerhuette: 5, reetdachhaus: 5 }; // so weit fühlt man sich sicher (m)
 
 function shape(kind) { // Silhouetten als Pixelbild
   const c = document.createElement('canvas'), g = c.getContext('2d'), R = (x, y, w, h) => g.fillRect(x, y, w, h); g.fillStyle = '#fff';

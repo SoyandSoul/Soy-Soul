@@ -1,7 +1,7 @@
 // Angelspiel – Map-Editor
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
-import { World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, SCENES, ELEV, ELEV_MIN, ELEV_MAX, DOCK_Y, WATER_Y,
+import { decoKey, decoName, World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, SCENES, ELEV, ELEV_MIN, ELEV_MAX, DOCK_Y, WATER_Y,
   createMap, createStarterMap, encodeMap, decodeMap, vnoise } from '../shared/world.js';
 import { Player, cameraPanelHTML, bindCameraPanel, normalizeCam } from '../shared/player.js';
 import { STYLES, STYLE_BY_KEY, PALETTE_NAMES, LOOKS, normalizeStyle, applyStyle, presetStyle, withLook } from '../shared/style.js';
@@ -9,7 +9,7 @@ import { charPanelHTML, bindCharPanel, normalizeChar } from '../shared/character
 import { hasLen, REGION_OBJECTS } from '../shared/region.js';
 import { loadDesign, saveDesign, designFile, parseDesign, KEYS } from '../shared/config.js';
 
-const VERSION = 'v1.0';
+const VERSION = 'v1.1';
 const STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', CUR = 'angelspiel.editor.current', OWN = 'angelspiel.styles.own';
 const TILE_NAMES = ['', 'grob', 'mittel', 'fein', 'feiner', 'feinst'];
 const $ = id => document.getElementById(id);
@@ -54,6 +54,7 @@ const PAINT = {
   dune:     { name: 'Dünengras', tool: 'ground', icon: sw('#d9c790', '<path d="M8 28q0-10-4-14M9 28q1-11 6-16M20 29q0-9-4-13M21 29q1-11 7-15" stroke="#8a9250" stroke-width="2" fill="none"/>') },
   moor:     { name: 'Moorboden', tool: 'ground', icon: sw('#5d5a35', '<ellipse cx="12" cy="13" rx="7" ry="3.5" fill="#2f3324"/><ellipse cx="23" cy="24" rx="7" ry="3" fill="#2f3324"/><circle cx="24" cy="9" r="2.4" fill="#f1ede0"/><circle cx="8" cy="25" r="2.4" fill="#f1ede0"/>') },
   heath:    { name: 'Heide', tool: 'ground', icon: sw('#6f6b45', '<path d="M7 28v-9M13 28V14M20 28V17M27 28v-8" stroke="#5f7a3c" stroke-width="2"/><g fill="#b765a4"><circle cx="7" cy="17" r="3"/><circle cx="13" cy="12" r="3.4"/><circle cx="20" cy="15" r="3.2"/><circle cx="27" cy="18" r="3"/></g>') },
+  chalk:    { name: 'Kreide', tool: 'ground', icon: sw('#e6e4d6', '<path d="M0 22l7-9 6 5 8-11 6 8 7-5v14H0z" fill="#fbfaf2"/><path d="M4 26h7M18 24h9" stroke="#bdbbaa" stroke-width="1.6"/>') },
   firn:     { name: 'Schneefeld', tool: 'ground', icon: sw('#dfe8ef', '<path d="M0 24q9-7 17-2t17-3v15H0z" fill="#fff"/><circle cx="9" cy="10" r="1.6" fill="#9fb6c8"/><circle cx="24" cy="8" r="1.6" fill="#9fb6c8"/>') },
   water:    { name: 'Wasser',    tool: 'water', icon: sw('#3d8db0', '<path d="M4 14q4-3 8 0t8 0 8 0M4 22q4-3 8 0t8 0 8 0" stroke="#9fd6ee" stroke-width="2" fill="none"/>') },
   land:     { name: 'Land',      tool: 'water', icon: sw('#5c9a45', '<path d="M0 22q8-6 17 0t17 0V34H0z" fill="#3d8db0"/>') },
@@ -103,7 +104,7 @@ const H_BRUSH = {
 };
 const PLANTS = ['raspberry', 'blueberry', 'lavender', 'fern', 'mushrooms', 'sunflower'];
 const TOOL_OBJS = { ground: ['oak', 'pine', 'bush', 'rock', 'stump', 'log', ...PLANTS], water: ['dock', 'boat', 'waterrock'], region: Object.keys(REGION_OBJECTS), camp: ['tent', 'chair', 'campfire', 'lantern', 'cooler', 'rodstand', 'woodpile', 'bucket', 'tackle', 'crate', 'net', 'bench', 'barrel', 'sign', 'pot'] };
-const TOOL_PAINT = { ground: ['meadow', 'lawn', 'bees', 'path', 'gravel', 'rock', 'dune', 'moor', 'heath', 'firn', 'thicket', 'forest', 'pines'], water: ['water', 'land', 'sand', 'reeds', 'lilies', 'cleardeco'] };
+const TOOL_PAINT = { ground: ['meadow', 'lawn', 'bees', 'path', 'gravel', 'rock', 'dune', 'moor', 'heath', 'firn', 'chalk', 'thicket', 'forest', 'pines'], water: ['water', 'land', 'sand', 'reeds', 'lilies', 'cleardeco'] };
 const isPaint = b => !!PAINT[b];
 const isObj = b => !!OBJECTS[b];
 
@@ -151,8 +152,8 @@ function renderPanel() {
       <p class="note">Maustaste gedrückt halten, solange es sich verändern soll. <b>Sehr steile Hänge</b> werden zu Fels, dort kommt die Figur nicht hoch. Am Ufer bleibt immer ein schmaler Rand stehen.</p>
       <h3>Umgebung</h3><div class="row"><select class="sel" id="scene2">${Object.entries(SCENES).map(([k, v]) => `<option value="${k}" ${map.scene === k ? 'selected' : ''}>${v.name}</option>`).join('')}</select></div><p class="note">Das siehst du hinter dem Kartenrand: Wald, Berge, Küste oder Moor.</p>`;
   } else if (t === 'region') {
-    const tabs = { coast: 'Küste', mountain: 'Berge', moor: 'Moor' }, L = Object.keys(REGION_OBJECTS).filter(k => REGION_OBJECTS[k].group === S.regionTab), info = OBJECTS[b];
-    h = `<h2>Regionen</h2><p class="lead">Objekte für Nordsee, Berge und Moor. Passende Böden findest du unter Untergrund.</p>
+    const tabs = { coast: 'Küste', baltic: 'Ostsee', mountain: 'Berge', moor: 'Moor' }, L = Object.keys(REGION_OBJECTS).filter(k => REGION_OBJECTS[k].group === S.regionTab), info = OBJECTS[b];
+    h = `<h2>Regionen</h2><p class="lead">Objekte für Nordsee, Ostsee, Berge und Moor. Passende Böden findest du unter Untergrund.</p>
       <div class="btns">${Object.entries(tabs).map(([k, n]) => `<button class="btn ${S.regionTab === k ? 'on' : ''}" data-region="${k}">${n}</button>`).join('')}</div>
       <div class="grid" style="margin-top:10px">${L.map(k => tile(k, OBJECTS[k].name, thumb(k), b === k)).join('')}</div>
       ${info?.len ? `<div class="row"><label for="olen">${info.unit}</label><input type="range" id="olen" min="${info.len[0]}" max="${info.len[1]}" step="1" value="${Math.max(info.len[0], Math.min(info.len[1], S.objLen))}"><output id="olenO">${S.objLen} m</output></div>` : ''}
@@ -164,11 +165,11 @@ function renderPanel() {
       <p class="note">${hasTent ? '<b>Zelt gesetzt.</b> Ein neues Zelt ersetzt das alte, es gibt nur einen Home Point.' : '<b>Noch kein Zelt.</b> Ohne Zelt startet der Testlauf in der Kartenmitte.'}</p>`;
   } else if (t === 'select') {
     const o = S.selected;
-    h = `<h2>Auswahl</h2><p class="lead">Objekt anklicken, dann ziehen zum Verschieben. Zum Löschen hältst du überall einfach die <b>rechte Maustaste</b>.</p>
+    h = `<h2>Auswahl</h2><p class="lead">Klick an, was du ändern willst: Objekte, aber auch jede einzelne Pflanze, jeden Stein und jeden Baum. Objekte kannst du ziehen. Löschen geht mit <b>Entf</b> oder mit der <b>rechten Maustaste</b>.</p>
       ${o ? `<h3>${OBJECTS[o.t].name}</h3>
         <div class="btns"><button class="btn" data-act="rotL">↺ Drehen</button><button class="btn" data-act="rotR">↻ Drehen</button>
         ${hasLen(o.t) ? '<button class="btn" data-act="lenM">Kürzer</button><button class="btn" data-act="lenP">Länger</button>' : '<button class="btn" data-act="scM">Kleiner</button><button class="btn" data-act="scP">Größer</button>'}
-        <button class="btn danger" data-act="del">Löschen</button></div>` : (b === 'pick' ? '<p class="note">Noch nichts ausgewählt.</p>' : '')}`;
+        <button class="btn danger" data-act="del">Löschen</button></div>` : S.deco ? `<h3>${decoName(S.deco.k)}</h3><p class="note">Vom Spiel automatisch verstreut, deshalb lässt es sich nicht verschieben, nur entfernen.</p><div class="btns"><button class="btn danger" data-act="decoDel">Löschen</button>${GRASS.has(S.deco.k) ? '' : '<button class="btn danger" data-act="decoAll">Alle dieser Art auf der Karte</button>'}</div>` : (b === 'pick' ? '<p class="note">Noch nichts ausgewählt.</p>' : '')}`;
   } else if (t === 'light') {
     h = `<h2>Licht</h2><p class="lead">Die Stimmung der Map. Nachts leuchten Lagerfeuer und Laternen, abends tanzen Glühwürmchen.</p>
       <div class="lights">${Object.entries(LIGHTS).map(([k, L]) => `<button data-light="${k}" aria-pressed="${map.light === k}"><i style="background:${LIGHT_SW[k]}"></i><span>${L.name}</span></button>`).join('')}</div>`;
@@ -240,7 +241,7 @@ panel.addEventListener('click', e => {
   const ob = e.target.closest('[data-own]'); if (ob) { setStyle({ ...ownStyles[+ob.dataset.own].style, key: 'own' + ob.dataset.own }); renderPanel(); return; }
   const ab = e.target.closest('[data-act]');
   if (ab) {
-    const a = ab.dataset.act;
+    const a = ab.dataset.act; if (a === 'decoDel' || a === 'decoAll') { decoAction(a === 'decoAll' ? 'delAll' : 'del'); return; }
     if (a === 'pvWalk' || a === 'pvFish') { const m = a === 'pvWalk' ? 'walk' : 'fish'; setPreview(S.preview === m ? '' : m); renderPanel(); }
     else if (a === 'pvOff') { setPreview(''); renderPanel(); }
     else if (a === 'camDefault') { Object.assign(cam, normalizeCam(null)); saveDesign('cam', cam); renderPanel(); }
@@ -275,7 +276,7 @@ panel.addEventListener('input', e => {
 });
 /* Löschpinsel (rechte Maustaste) und Zurück: immer sichtbar */
 $('esize').oninput = e => { S.esize = +e.target.value; $('esizeO').textContent = S.esize; };
-$('eforest').onchange = e => { S.eforest = e.target.checked; };
+$('eforest').onchange = e => { S.eforest = e.target.checked; }; $('egrass').onchange = e => { S.egrass = e.target.checked; };
 $('undo2').onclick = () => $('undo').click();
 function setScene(k) { if (!SCENES[k] || map.scene === k) return; pushUndo(); map.scene = k; $('mapScene').value = k; rebuildWorld(true); save(); renderPanel(); }
 $('mapScene').innerHTML = Object.entries(SCENES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join(''); $('mapScene').onchange = e => { setScene(e.target.value); e.target.blur(); };
@@ -291,7 +292,7 @@ function updateHints() {
   else if (S.tool === 'camera') h = '<b>Spielkamera einstellen</b> · Vorschau starten, dann <kbd>Mausrad</kbd> für näher oder weiter weg';
   else if (S.tool === 'look') h = '<b>Stil einstellen</b> · Regler ziehen, bis es dir gefällt · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
   else if (S.tool === 'height') h = `<b>${H_BRUSH[b].name}</b> · gedrückt halten · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Mittlere Maus</kbd> drehen <span id="hAt"></span>`;
-  else if (S.tool === 'select') h = '<b>Klicken</b> auswählen · ziehen verschieben · <kbd>Q</kbd>/<kbd>E</kbd> drehen · <kbd>Entf</kbd> löschen';
+  else if (S.tool === 'select') h = '<b>Klicken</b> auswählen, auch Pflanzen und Steine · ziehen verschieben · <kbd>Q</kbd>/<kbd>E</kbd> drehen · <kbd>Entf</kbd> löschen';
   else if (isPaint(b)) h = `<b>${PAINT[b].name}</b> · Linke Maus malen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen`;
   else if (isObj(b) && S.scatter && OBJECTS[b].natural) h = `<b>${OBJECTS[b].name} verstreuen</b> · Linke Maus ziehen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße`;
   else if (isObj(b)) h = `<b>${OBJECTS[b].name}</b> · Klicken platzieren · <kbd>Q</kbd>/<kbd>E</kbd> drehen` + (hasLen(b) ? ' · <kbd>+</kbd>/<kbd>−</kbd> ' + (OBJECTS[b].unit || 'Länge') : ' · <kbd>+</kbd>/<kbd>−</kbd> Größe');
@@ -453,27 +454,29 @@ function paintAt(p) {
 }
 function nearLand(x, z, r) { for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= map.w || nz >= map.h || !map.water[nz * map.w + nx]) return true; } return false; }
 function paintCell(x, z, b) {
-  const i = z * map.w + x;
+  const i = z * map.w + x; map.deco[i] &= ~DECO.BARE; // neu gemalt: hier darf wieder etwas wachsen
+  if (map.gone.size) for (const k of map.gone) { const c = k.indexOf(','), X = k.slice(0, c) / 20, Z = k.slice(c + 1) / 20; if (X >= x && X < x + 1 && Z >= z && Z < z + 1) map.gone.delete(k); }
   switch (b) {
-    case 'lawn': case 'meadow': case 'path': case 'thicket': case 'forest': case 'pines': case 'bees': case 'gravel': case 'rock': case 'dune': case 'moor': case 'heath': case 'firn':
-      if (map.water[i]) return; map.ground[i] = G[{ lawn: 'LAWN', meadow: 'MEADOW', path: 'PATH', thicket: 'THICKET', forest: 'FOREST', pines: 'PINES', bees: 'BEES', gravel: 'GRAVEL', rock: 'ROCK', dune: 'DUNE', moor: 'MOOR', heath: 'HEATH', firn: 'FIRN' }[b]];
+    case 'lawn': case 'meadow': case 'path': case 'thicket': case 'forest': case 'pines': case 'bees': case 'gravel': case 'rock': case 'dune': case 'moor': case 'heath': case 'firn': case 'chalk':
+      if (map.water[i]) return; map.ground[i] = G[{ lawn: 'LAWN', meadow: 'MEADOW', path: 'PATH', thicket: 'THICKET', forest: 'FOREST', pines: 'PINES', bees: 'BEES', gravel: 'GRAVEL', rock: 'ROCK', dune: 'DUNE', moor: 'MOOR', heath: 'HEATH', firn: 'FIRN', chalk: 'CHALK' }[b]];
       if (b === 'path' || b === 'gravel') map.deco[i] &= ~DECO.REEDS; break;
-    case 'water': map.water[i] = 1; if (map.ground[i] !== G.LAWN && map.ground[i] !== G.SAND && map.ground[i] !== G.MEADOW && map.ground[i] !== G.ROCK && map.ground[i] !== G.MOOR) map.ground[i] = map.ground[i] === G.DUNE ? G.SAND : G.LAWN; if (map.elev[i] > 0) map.elev[i] = 0; break;
+    case 'water': map.water[i] = 1; if (map.ground[i] !== G.LAWN && map.ground[i] !== G.SAND && map.ground[i] !== G.MEADOW && map.ground[i] !== G.ROCK && map.ground[i] !== G.CHALK && map.ground[i] !== G.MOOR) map.ground[i] = map.ground[i] === G.DUNE ? G.SAND : G.LAWN; if (map.elev[i] > 0) map.elev[i] = 0; break;
     case 'land': map.water[i] = 0; map.deco[i] &= ~DECO.LILIES; break;
     case 'sand': map.ground[i] = G.SAND; map.deco[i] &= ~DECO.REEDS; break;
     case 'reeds': if (map.water[i] ? nearLand(x, z, 2) : world.nearWaterCell(x, z)) map.deco[i] |= DECO.REEDS; break;
     case 'lilies': if (map.water[i]) map.deco[i] |= DECO.LILIES; break;
-    case 'cleardeco': map.deco[i] = 0; break;
+    case 'cleardeco': map.deco[i] = map.water[i] ? DECO.BARE : 0; break;
   }
 }
-/* Löschpinsel: Objekte, Schilf und Seerosen, auf Wunsch auch gemalten Wald */
+/* Löschpinsel: Objekte und alle Pflanzen im Wasser, auf Wunsch auch gemalten Wald, Gras und Blumen */
 let erasing = null;
 function eraseAt(p, R = S.esize * 0.5 + 0.25) {
   const gone = new Set(map.objects.filter(o => Math.hypot(o.x - p.x, o.z - p.z) <= R + Math.min(0.9, (OBJECTS[o.t].radius || 0.2) * 0.5)));
   if (gone.size) { map.objects = map.objects.filter(o => !gone.has(o)); if (gone.has(S.selected)) select(null); for (const g of [...world.propGroup.children]) if (gone.has(g.userData.prop)) world.propGroup.remove(g); if (erasing) erasing.n += gone.size; }
   for (let z = Math.max(0, Math.floor(p.z - R)); z <= Math.min(map.h - 1, Math.floor(p.z + R)); z++) for (let x = Math.max(0, Math.floor(p.x - R)); x <= Math.min(map.w - 1, Math.floor(p.x + R)); x++) {
     if (Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > R) continue; const i = z * map.w + x, g = map.ground[i];
-    if (map.deco[i]) { map.deco[i] = 0; dirty = true; if (erasing) erasing.n++; }
+    const keep = map.water[i] || S.egrass ? DECO.BARE : map.deco[i] & DECO.BARE; // im Wasser auch das von selbst Gewachsene, an Land nur mit Schalter
+    if (map.deco[i] !== keep) { map.deco[i] = keep; dirty = true; if (erasing) erasing.n++; }
     if (S.eforest && (g === G.THICKET || g === G.FOREST || g === G.PINES)) { map.ground[i] = G.MEADOW; dirty = true; if (erasing) erasing.n++; }
   }
 }
@@ -528,8 +531,9 @@ canvas.addEventListener('pointerdown', e => {
   if (S.tool === 'height') { pushUndo(); sculptStart(p); canvas.setPointerCapture(e.pointerId); return; }
   const b = S.brush[S.tool];
   if (S.tool === 'select') {
-    const o = pickObject(e);
-    select(o); if (o) { pushUndo(); dragging = { dx: o.x - p.x, dz: o.z - p.z, moved: false }; canvas.setPointerCapture(e.pointerId); }
+    const T = ray.intersectObject(world.terrainPick, false)[0]; let o = pickObject(e); const c = pickDeco(o ? S.pickD - 0.4 : (T ? T.distance : 400) + (world.waterAt(Math.floor(p.x), Math.floor(p.z)) ? 6 : 0.6));
+    if (c && !(o && GRASS.has(c.k))) o = null; select(o); selectDeco(o ? null : c);
+    if (o) { pushUndo(); dragging = { dx: o.x - p.x, dz: o.z - p.z, moved: false }; canvas.setPointerCapture(e.pointerId); }
     renderPanel(); return;
   }
   if (!(S.tool in TOOL_OBJS)) return;
@@ -586,13 +590,30 @@ function placeObject(t, p) {
   if (t === 'tent') renderPanel();
 }
 
+/* Automatisch gestreute Pflanzen und Steine anfassen: das vorderste getroffene Stück, Gras nur, wenn sonst nichts da ist */
+const GRASS = new Set(['tuft', 'tall', 'dunegrass', 'gravel', 'heather', 'foam']);
+function pickDeco(max) {
+  let best = null; for (const h of ray.intersectObjects(Object.values(world.inst).filter(im => im.visible && im.userData.model !== 'foam'), false)) {
+    if (h.distance > max) break; const k = h.object.userData.model, it = h.object.userData.items?.[h.instanceId]; if (!it) continue; const c = { k, it, im: h.object, i: h.instanceId, d: h.distance }; if (!GRASS.has(k)) return c; best = best || c;
+  } return best;
+}
+const pickMesh = new THREE.Mesh(), pickM = new THREE.Matrix4(); pickMesh.matrixAutoUpdate = false;
+function selectDeco(c) {
+  S.deco = c; if (!c) return; S.selected = null; c.im.getMatrixAt(c.i, pickM); pickMesh.geometry = c.im.geometry; pickMesh.matrix.copy(pickM); pickMesh.matrixWorld.copy(pickM); if (!c.im.geometry.boundingBox) c.im.geometry.computeBoundingBox();
+  selBox.setFromObject(pickMesh); selBox.visible = true;
+}
+function decoAction(a) {
+  const c = S.deco; if (!c) return; pushUndo(); let n = 1;
+  if (a === 'delAll') { n = 0; for (const im of Object.values(world.inst)) if (im.userData.model === c.k) for (const it of im.userData.items || []) { map.gone.add(decoKey(it[0], it[2])); n++; } } else map.gone.add(decoKey(c.it[0], c.it[2]));
+  S.deco = null; selBox.visible = false; world.rebuildDeco(); save(); renderPanel(); toast(a === 'delAll' ? `${n}-mal ${decoName(c.k)} entfernt` : `${decoName(c.k)} entfernt`);
+}
 function pickObject(e) {
   const hs = ray.intersectObjects(world.propGroup.children, true);
-  for (const h of hs) { let o = h.object; while (o && !o.userData.prop) o = o.parent; if (o) return o.userData.prop; }
+  for (const h of hs) { let o = h.object; while (o && !o.userData.prop) o = o.parent; if (o) { S.pickD = h.distance; return o.userData.prop; } }
   return null;
 }
 function select(o) {
-  S.selected = o;
+  S.selected = o; S.deco = null;
   const g = o && world.propGroup.children.find(c => c.userData.prop === o);
   if (g) { selBox.setFromObject(g); selBox.visible = true; } else selBox.visible = false;
 }
@@ -641,7 +662,7 @@ addEventListener('keydown', e => {
     else if (OBJECTS[b]?.len) { S.objLen = Math.max(OBJECTS[b].len[0], Math.min(OBJECTS[b].len[1], S.objLen + (up ? 1 : -1))); renderPanel(); }
     else if (isObj(b)) { S.ghostScale = Math.max(0.4, Math.min(2.5, S.ghostScale * (up ? 1.1 : 1 / 1.1))); updateGhost(); }
   }
-  if ((k === 'delete' || k === 'backspace') && S.selected) selAction('del');
+  if (k === 'delete' || k === 'backspace') { if (S.selected) selAction('del'); else if (S.deco) decoAction('del'); }
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });

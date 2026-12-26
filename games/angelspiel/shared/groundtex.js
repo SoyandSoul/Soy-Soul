@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const N = 256, K = 2; // K: Feinheit gegenüber den Grundmaßen in den Rezepten unten
 export const LAYERS = { MUD: 9, SANDBED: 10, SNOW: 11, ROCK: 12, MOOR: 13, HEATH: 14 };
 // Textur-Lage je Untergrund (ab 9 weichen Nummer und Lage voneinander ab)
-export const LAYER_OF = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 3, 13, 14, 11], NG = LAYER_OF.length;
+export const LAYER_OF = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 3, 13, 14, 11, 12], NG = LAYER_OF.length;
 function rng(s) { return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const W = v => ((v % N) + N) % N;
 
@@ -68,11 +68,11 @@ export function patchTerrain(mat, U) {
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vGp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGp = (modelMatrix * vec4(position, 1.0)).xyz;');
-    sh.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray uGT; uniform sampler2D uGid, uTone; uniform vec3 uGSize, uShoreC; uniform vec3 uBase[14], uVarA[14], uVarB[14], uVarC[14]; uniform float uDet, uTime, uCaus, uTx, uDap, uSnow; varying vec3 vGp;
+    sh.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray uGT; uniform sampler2D uGid, uTone; uniform vec3 uGSize, uShoreC; uniform vec3 uBase[15], uVarA[15], uVarB[15], uVarC[15]; uniform int uCliff; uniform float uDet, uTime, uCaus, uTx, uDap, uSnow; varying vec3 vGp;
       float gh(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
       float gn(vec2 x){ vec2 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(mix(gh(i),gh(i+vec2(1,0)),f.x), mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x), f.y); }
       float caus(vec2 p, float t){ vec2 q = p*1.7; float v = 0.0; for (int i = 0; i < 3; i++) { q += vec2(sin(q.y*1.3 + t*0.9 + float(i)*1.7), cos(q.x*1.2 - t*0.7 + float(i)*2.3))*0.55; v += 1.0 - abs(sin(q.x + q.y*0.6 + float(i)*0.9)); } return smoothstep(0.62, 0.92, v/3.0); }
-      const int LY[14] = int[14](0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 3, 13, 14, 11);
+      const int LY[15] = int[15](0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 3, 13, 14, 11, 12);
       float wetc(vec2 c){ return texelFetch(uGid, ivec2(clamp(floor(c) + uGSize.z, vec2(0.0), uGSize.xy - 1.0)), 0).g; }
       int gid(vec2 c){ return int(texelFetch(uGid, ivec2(clamp(c + uGSize.z, vec2(0.0), uGSize.xy - 1.0)), 0).r * 255.0 + 0.5); }
       bool grassy(int g){ return g < 2 || g == 8 || (g >= 4 && g <= 6) || g == 11 || g == 12; }
@@ -80,22 +80,22 @@ export function patchTerrain(mat, U) {
         vec2 p = (floor(P.xz * uTx) + 0.5) / uTx; float fd = min(uDet, 1.0) * (1.0 - smoothstep(18.0, 50.0, dc) * 0.7);
         // Untergrund: nächste Zellen gewichten, Kanten verbiegen; Grashalme ragen über den Rand
         float jag = gh(vec2(floor(p.x * uTx * 0.5), floor(p.y * uTx * 0.34))) , wa = gn(p * 0.95 + 3.1), wb = gn(p * 0.95 + 51.7), wc = gn(p * 4.3), wd = gn(p * 4.3 + 17.0);
-        vec2 q = p + (vec2(wa, wb) - 0.5) * 0.85 + (vec2(wc, wd) - 0.5) * 0.3, c0 = floor(q); float acc[14]; for (int i = 0; i < 14; i++) acc[i] = 0.0;
+        vec2 q = p + (vec2(wa, wb) - 0.5) * 0.85 + (vec2(wc, wd) - 0.5) * 0.3, c0 = floor(q); float acc[15]; for (int i = 0; i < 15; i++) acc[i] = 0.0;
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = c0 + vec2(i, j); float w = 1.2 - length(c + 0.5 - q); if (w > 0.0) { int g = gid(c); acc[g] += w + (grassy(g) ? 0.0 : 0.0); } }
         float gr = 0.0, og = 0.0; int g = 0, g2 = 3; float bg = -1.0, bo = -1.0;
-        for (int i = 0; i < 14; i++) { if (acc[i] <= 0.0) continue; if (grassy(i)) { gr += acc[i]; if (acc[i] > bg) { bg = acc[i]; g = i; } } else { og += acc[i]; if (acc[i] > bo) { bo = acc[i]; g2 = i; } } }
+        for (int i = 0; i < 15; i++) { if (acc[i] <= 0.0) continue; if (grassy(i)) { gr += acc[i]; if (acc[i] > bg) { bg = acc[i]; g = i; } } else { og += acc[i]; if (acc[i] > bo) { bo = acc[i]; g2 = i; } } }
         float e = (gr - og) / max(gr + og, 0.001) + (jag - 0.35) * 0.2; bool isG = e > 0.0; if (!isG) g = g2;
         vec2 tn = texture2D(uTone, (p + uGSize.z + 0.5) / uGSize.xy).rg;
         float ly = float(LY[g]);
         // Steile Hänge zeigen Fels (Sand bleibt Sand); die Textur läuft dort senkrecht statt gestreckt
         vec3 sn = normalize(cross(dFdx(P), dFdy(P))); float up = abs(sn.y); bool dry = wetc(P.xz) < 0.5, sandy = g == 3 || g == 10;
         bool cliff = up < 0.77 + (gn(p * 1.6) - 0.5) * 0.12 && P.y > 0.25 && g != 13; vec2 tp = up < 0.7 ? (abs(sn.x) > abs(sn.z) ? P.zy : P.xy) : P.xz;
-        if (cliff) { isG = false; if (!sandy) { g = 9; ly = 12.0; } }
+        if (cliff) { isG = false; if (!sandy) { g = g == 14 ? 14 : uCliff; ly = 12.0; } }
         vec4 tx = texture(uGT, vec3(tp * uTx / 256.0, ly));
         float lum = dot(tx.rgb, vec3(0.33)) * 2.0 - 1.0;
         vec3 b = uBase[g]; if (tn.x > 0.52) b = mix(b, uVarA[g], min(1.0, (tn.x - 0.52) * 3.4) * 0.62); else if (tn.x < 0.44) b = mix(b, uVarB[g], min(1.0, (0.44 - tn.x) * 3.4) * 0.62);
         if (tn.y > 0.66) b = mix(b, uVarC[g], min(1.0, (tn.y - 0.66) * 4.0) * 0.5);
-        float lay = ly; bool sand = g == 3 || g == 7 || g == 9 || g == 10, wet = P.y < -0.02 && !dry;
+        float lay = ly; bool sand = g == 3 || g == 7 || g == 9 || g == 10 || g == 14, wet = P.y < -0.02 && !dry;
         // Uferböschung: erdiger, steiniger Streifen unter der Grasnarbe
         float bankY = 0.075 + (gn(p * 2.3) - 0.5) * 0.07 + jag * 0.025; bool bank = !wet && !dry && isG && uSnow < 0.5 && P.y < bankY;
         if (wet) { lay = sand ? 10.0 : 9.0; vec3 bed = sand ? uBase[3] : mix(vec3(0.185, 0.162, 0.07), vec3(0.27, 0.228, 0.1), step(0.55, tn.y)); b = mix(bed * 0.72, vec3(0.012, 0.036, 0.03), min(0.94, max(0.0, (-P.y - 0.12) / 1.0))); }

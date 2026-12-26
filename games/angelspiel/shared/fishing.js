@@ -79,7 +79,7 @@ export class Fishing {
     this.castDist = 2 + this.power * (this.rod.range - 2);
     const side = (Math.random() - 0.5) * 0.12;
     this.to.copy(this.dir).multiplyScalar(this.castDist).add(this.tmp.set(p.x, 0, p.z)).add(this.tmp2.set(this.dir.z * side, 0, -this.dir.x * side));
-    this.onWater = w.isWaterPoint(this.to.x, this.to.z);
+    this.onWater = w.castWater(this.to.x, this.to.z);
     this.to.y = this.onWater ? WATER_Y : w.heightAt(this.to.x, this.to.z) + 0.05;
     this.aim.visible = false; this.setState('casting'); this.flight = 0.35 + this.castDist * 0.045; this.emit('cast', this.power);
   }
@@ -114,7 +114,7 @@ export class Fishing {
   }
   context() {
     const w = this.world, m = w.map, cx = Math.floor(this.to.x), cz = Math.floor(this.to.z);
-    const depth = cx >= 0 && cz >= 0 && cx < m.w && cz < m.h ? Math.max(1, w.dist[cz * m.w + cx] || 1) : 1;
+    const depth = cx >= 0 && cz >= 0 && cx < m.w && cz < m.h ? Math.max(1, w.dist[cz * m.w + cx] || 1) : m.waterType === 'sea' ? 6 : 1; // draußen vor der Karte ist das Meer tief
     let nearReeds = false;
     for (let dz = -2; dz <= 2 && !nearReeds; dz++) for (let dx = -2; dx <= 2; dx++) if (w.decoAt(cx + dx, cz + dz) & DECO.REEDS) { nearReeds = true; break; }
     const env = this.getEnv() || {};
@@ -136,7 +136,7 @@ export class Fishing {
     // Haltung der Figur: Gesamtwinkel der Rute (0 = senkrecht, + = nach vorn)
     let rodAng = 0.95, rodZ = 0, arm = -0.95;
     if (S === 'ready') { if (this.charging) { this.power += this.powerDir * dt / 1.1; if (this.power >= 1) { this.power = 1; this.powerDir = -1; } if (this.power <= 0) { this.power = 0; this.powerDir = 1; } rodAng = 0.5 - this.power * 0.9; arm = -1.4; } hud.power = this.charging ? this.power : null; hud.range = this.rod.range;
-      const d = 2 + (this.charging ? this.power : 0.5) * (this.rod.range - 2); this.aim.visible = this.charging && !this.ice; if (this.aim.visible) { const x = p.x + this.dir.x * d, z = p.z + this.dir.z * d, wet = this.world.isWaterPoint(x, z); this.aim.position.set(x, wet ? WATER_Y + 0.03 : this.world.heightAt(x, z) + 0.06, z); this.aim.material.color.set(!wet ? '#ff6a4a' : this.world.eddyAt(x, z) > 0.25 ? '#a8f07a' : '#fff3c4'); this.aim.scale.setScalar(1 + Math.sin(this.time * 9) * 0.12); } }
+      const d = 2 + (this.charging ? this.power : 0.5) * (this.rod.range - 2); this.aim.visible = this.charging && !this.ice; if (this.aim.visible) { const x = p.x + this.dir.x * d, z = p.z + this.dir.z * d, wet = this.world.castWater(x, z); this.aim.position.set(x, wet ? WATER_Y + 0.03 : this.world.heightAt(x, z) + 0.06, z); this.aim.material.color.set(!wet ? '#ff6a4a' : this.world.eddyAt(x, z) > 0.25 ? '#a8f07a' : '#fff3c4'); this.aim.scale.setScalar(1 + Math.sin(this.time * 9) * 0.12); } }
     if (S === 'casting') {
       const k = Math.min(1, this.t / 0.18); rodAng = -0.4 + k * 1.5; arm = -1.4 + k * 0.6;
       const ft = Math.max(0, this.t - 0.12) / this.flight;
@@ -157,7 +157,7 @@ export class Fishing {
     if (S === 'wait' && !this.ice && (this.flow.x || this.flow.z)) { // Strömung: die Pose treibt ab
       const v = dt * 0.55 * (1 - 0.92 * this.world.eddyAt(this.to.x, this.to.z)); // im Kehrwasser bleibt sie fast stehen
       this.to.x += this.flow.x * v; this.to.z += this.flow.z * v;
-      if (!this.world.isWaterPoint(this.to.x, this.to.z) || Math.hypot(this.to.x - p.x, this.to.z - p.z) > this.rod.range + 4) { this.bobPos.copy(this.to); this.retrieve('Die Pose ist abgetrieben. Wirf neu aus.'); }
+      if (!this.world.castWater(this.to.x, this.to.z) || Math.hypot(this.to.x - p.x, this.to.z - p.z) > this.rod.range + 4) { this.bobPos.copy(this.to); this.retrieve('Die Pose ist abgetrieben. Wirf neu aus.'); }
     }
     if (this.state === 'wait') {
       this.bobPos.copy(this.to); this.bobPos.y = (this.ice ? 0.06 : WATER_Y) + Math.sin(this.t * 2.2) * 0.015;
@@ -181,7 +181,7 @@ export class Fishing {
       this.tmp.set(this.dir.x * ca + this.dir.z * sa, 0, -this.dir.x * sa + this.dir.z * ca);
       if (this.ice) this.bobPos.set(this.hole.position.x, 0.02 + Math.sin(this.t * 12) * 0.02, this.hole.position.z);
       else { // auf dem Wasser bleiben: näher heran, wenn die Stelle an Land läge
-        let d = f.dist; for (let i = 0; i < 12 && d > 1.4 && !this.world.isWaterPoint(p.x + this.tmp.x * d, p.z + this.tmp.z * d); i++) d -= 0.5;
+        let d = f.dist; for (let i = 0; i < 12 && d > 1.4 && !this.world.castWater(p.x + this.tmp.x * d, p.z + this.tmp.z * d); i++) d -= 0.5;
         this.tmp2.set(p.x + this.tmp.x * d, WATER_Y - 0.06, p.z + this.tmp.z * d); this.bobPos.lerp(this.tmp2, Math.min(1, dt * 7)); this.bobPos.y = WATER_Y - 0.06;
       }
       if ((f.run > 0 && Math.random() < dt * 9) || Math.random() < dt * 1.2) { this.splash(this.bobPos, 0.5 + this.fish.size * 0.8 + (f.run > 0 ? 0.4 : 0)); this.emit('splash', 0.35 + this.fish.size * 0.4); }

@@ -186,5 +186,34 @@
    "perch",
    "burbot"
   ]
+ },
+ {
+  "id": "ostsee",
+  "name": "Ostseebucht",
+  "file": "ostsee.json",
+  "level": 9,
+  "waterType": "sea",
+  "desc": "Weiße Kreidefelsen, ein Buchenwald und eine lange Seebrücke. Das Wasser ist nur wenig salzig, deshalb schwimmen Hering und Hornhecht hier neben Hecht und Barsch. Tipp: Vom Kopf der Seebrücke wirfst du ins Tiefe.",
+  "at": "an der Ostseebucht",
+  "stars": 64,
+  "species": [
+   "herring",
+   "garfish",
+   "flounder",
+   "plaice",
+   "turbot",
+   "seatrout",
+   "whiting",
+   "mackerel",
+   "perch",
+   "pike",
+   "zander",
+   "ide",
+   "roach",
+   "eel",
+   "smelt",
+   "stickleback",
+   "salmon"
+  ]
  }
 ]

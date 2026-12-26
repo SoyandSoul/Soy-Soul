@@ -69,6 +69,35 @@ async (name) => {
     scatter('pine', 44, (x, z, i) => !wetNear(x, z, 1.5) && h[i] > 0.5 && h[i] < 6 && m.ground[i] !== G.FIRN && !(z > 41 && z < 45 && x > 28 && x < 48), 2.6, [0.8, 1.45]); scatter('latsche', 26, (x, z, i) => h[i] > 1.6 && h[i] < 8 && !wetNear(x, z, 1), 2, [0.8, 1.4]); scatter('enzian', 26, (x, z, i) => m.ground[i] < 2 || m.ground[i] === G.BEES, 1.5); scatter('blueberry', 7, (x, z, i) => m.ground[i] < 2, 2.4); scatter('fern', 5, (x, z, i) => m.ground[i] < 2, 2); scatter('waterrock', 6, (x, z) => wet(x, z) && shoreDist(x, z, 3) < 3, 6); scatter('log', 3, (x, z, i) => m.ground[i] < 2 && h[i] < 2, 4);
     each((x, z, i) => { if (!m.water[i] && (z > 63.5 || x < 1.5 || x > 74.5)) m.ground[i] = h[i] > 5 ? m.ground[i] : G.PINES; });
   }
+  if (name === 'ostsee') {
+    mk(84, 66, { id: 'ostsee', name: 'Ostseebucht', level: 9, waterType: 'sea', scene: 'baltic', seed: 52718, light: 'noon', yaw: 12 });
+    const coast = x => 30.5 - 13 * ((x - 45) / 39) ** 2 + (vn(x * 0.13, 7.7, 5) - 0.5) * 3.2 + (x < 30 ? Math.sin(x * 0.55) * 0.9 : 0);
+    const bodden = (x, z) => Math.hypot((x - 69) / 9.5, (z - 53) / 5) + (vn(x * 0.22, z * 0.22, 44) - 0.5) * 0.5;
+    each((x, z, i) => { const c = coast(x), d = z - c, n = vn(x * 0.11, z * 0.11, 61), n2 = vn(x * 0.31, z * 0.31, 62), b = bodden(x, z), west = 1 - sm(26, 35, x + (n2 - 0.5) * 3);
+      if (d < 0) { m.water[i] = 1; m.ground[i] = x < 28 ? G.CHALK : G.SAND; h[i] = -cl(-d * (x < 30 ? 0.24 : 0.14), 0.05, 3.6); return; }
+      if (b < 1) { m.water[i] = 1; m.ground[i] = G.MOOR; h[i] = -sm(0, 0.8, 1 - b) * 1.7; return; }
+      const foot = 3.4 + n2 * 1.4, top = (6.4 + n * 2.6) * west, dune = sm(7, 12, d) * (1 - sm(18, 25, d)) * (1 - west) * (0.5 + n * 2.2 + n2 * 0.6) * sm(1, 1.8, b);
+      h[i] = sm(0, 6, d) * 0.4 + top * sm(foot, foot + 2.6, d) + dune + (n2 - 0.4) * 0.5 * sm(12, 18, d);
+      m.ground[i] = west > 0.45 ? (d < foot + 0.4 ? (n2 > 0.55 ? G.GRAVEL : G.CHALK) : d < foot + 3.4 ? G.CHALK : n > 0.6 ? G.MEADOW : G.LAWN) : d < 8 + n2 * 2.5 ? G.SAND : d < 18 + n * 5 ? G.DUNE : b < 1.45 ? G.MEADOW : n > 0.62 ? G.HEATH : n2 > 0.52 ? G.MEADOW : G.LAWN;
+      if (z > 62.5 + n2 * 2 || ((x < 2.5 + n2 * 2.5 || x > 81 - n2 * 3) && d > (west > 0.4 ? 9 : 15))) m.ground[i] = west > 0.3 ? G.FOREST : n > 0.45 ? G.PINES : G.THICKET; });
+    const cx = 43, cz = 46; flat(cx, cz, 6.4, 0.9, 4.5); flat(60, 42, 3.6, 0.8, 3); flat(70, 41, 3.6, 0.9, 3); flat(17, coast(17) + 10.5, 3, 8.2, 4);
+    const vx = 17, vz = coast(17) + 10.5;
+    path([[43, 46, 0.9], [45, 41, 0.8], [45.5, 36, 0.5], [46, 32, 0.3]], 1.9, G.SAND, 4); path([[46, 46, 0.9], [53, 45, 0.9], [60, 44.6, 0.8], [70, 44, 0.9]], 1.4, G.PATH, 3.5); path([[60, 42, 0.8], [59, 36, 0.4], [58, 32, 0.3]], 1.5, G.SAND, 3);
+    path([[40, 48, 0.9], [34, 52, 1.6], [27, 53, 3.4], [20, 48, 5.6], [15, 41, 7.4], [vx, vz, 8.2]], 1.6, G.PATH, 4.5); path([[36, 42, 0.8], [33, 36, 0.5], [29, coast(29) + 2.2, 0.3], [20, coast(20) + 1.7, 0.25], [9, coast(9) + 1.7, 0.25]], 1.2, null, 1.2);
+    blur(1); paint(cx, cz, 5.2, G.LAWN, 1.4); paint(60, 42, 3.4, G.PATH, 1.2); paint(vx, vz, 2.8, G.LAWN, 0.8);
+    keep.push({ p: [[43, 46], [45, 41], [45.5, 36], [46, 32]], r: 1.8 }, { p: [[46, 46], [53, 45], [60, 44.6], [70, 44]], r: 1.4 }, { p: [[60, 42], [59, 36], [58, 32]], r: 1.4 }, { p: [[40, 48], [34, 52], [27, 53], [20, 48], [15, 41], [vx, vz]], r: 1.6 }, { x: cx, z: cz, r: 6.2 }, { x: vx, z: vz, r: 2.6 });
+    camp(cx, cz, 0.1, [['netzgestell', 5.6, 1.8, 1.1]]);
+    deck('seebruecke', 46, coast(46) + 2.4, 46, coast(46) - 21.6); O('fahne', 42.6, coast(42.6) + 4.6); O('fahne', 49.6, coast(49.6) + 4.8); O('lantern', 43.6, 36.8); O('lantern', 47.6, 35); O('sign', 47, 43.4, 0.4);
+    O('reetdachhaus', 61.4, 40, 2.9); O('reetdachhaus', 70.6, 39.6, -2.8); O('lantern', 63.4, 42.8); O('kutter', 55, coast(55) + 3.6, 2.7); O('kutter', 62.6, coast(62.6) + 3.4, -2.5); O('netzgestell', 66.4, coast(66.4) + 7, 0.5); O('netzgestell', 53, coast(53) + 7.4, -0.4); O('anker', 58.2, 39.4, 0.7); O('barrel', 64.6, 39.4); O('barrel', 65.3, 40.2); O('crate', 64.6, 41, 0.5); O('bench', 66.6, 45.6, 3.1); O('bucket', 56.6, 38.6);
+    for (const [x, d, k] of [[39.5, 5.4, 0], [37, 6.4, 1], [40.6, 7.8, 1], [51.8, 5.6, 0], [35.4, 4.8, 0]]) O(k ? 'strandkorbrot' : 'strandkorb', x, coast(x) + d, PI + (rnd() - 0.5) * 0.8);
+    O('sandburg', 38.4, coast(38.4) + 3); O('boat', 50.4, coast(50.4) - 2.6, 1.3); O('boje', 38, 8); O('boje', 57, 7); O('boje', 27, 6); O('bench', vx + 1.4, vz + 0.6, 3.0); O('gipfelkreuz', vx - 1.6, vz + 0.2, 0.2);
+    let bz = 47; while (bz < 53 && !wet(66, bz)) bz += 0.25; deck('dock', 66, bz - 0.8, 66, bz + 3.6);
+    for (const [x, d, s] of [[5, 1.4, 1.1], [12.6, 0.8, 0.9], [23.6, 0.6, 1.0], [27.4, 1.0, 0.75], [9, -2.6, 0.8]]) O('kreidefels', x, coast(x) + d, rnd() * 6, { s });
+    scatter('findling', 13, (x, z) => x < 32 && wet(x, z) && shoreDist(x, z, 5) < 5, 2.4, [0.45, 0.95]); scatter('feuerstein', 30, (x, z) => x < 36 && !wet(x, z) && z - coast(x) < 4.5, 1, [0.8, 1.3]); scatter('treibholz', 5, (x, z) => !wet(x, z) && z - coast(x) > 1.2 && z - coast(x) < 5, 6);
+    scatter('sanddorn', 18, (x, z, i) => !wet(x, z) && x > 32 && z - coast(x) > 7 && z - coast(x) < 19, 2.2, [0.8, 1.35]); scatter('strandhafer', 34, (x, z, i) => m.ground[i] === G.DUNE, 1, [0.8, 1.3]); scatter('windfluechter', 7, (x, z, i) => !wet(x, z) && (x > 72 || x < 28) && z - coast(x) > 8 && z - coast(x) < 15, 4, [0.9, 1.35], () => ({ r: rnd() * 0.7 - 0.5 }));
+    scatter('buche', 40, (x, z, i) => x < 33 && !wet(x, z) && h[i] > 1.4 && z - coast(x) > 8.5, 2.7, [0.8, 1.35]); scatter('pine', 22, (x, z, i) => x > 34 && !wet(x, z) && z - coast(x) > 19 && bodden(x, z) > 1.15, 2.8, [0.8, 1.3]); scatter('fern', 12, (x, z, i) => x < 34 && h[i] > 1.4 && !wet(x, z) && z - coast(x) > 9, 1.6); scatter('bush', 8, (x, z, i) => !wet(x, z) && z - coast(x) > 20, 2.6); scatter('blueberry', 7, (x, z, i) => !wet(x, z) && x < 40 && z > 44, 2.2); scatter('mushrooms', 5, (x, z, i) => x < 32 && h[i] > 2 && !wet(x, z), 2.5); scatter('log', 2, (x, z, i) => x < 32 && h[i] > 2 && !wet(x, z) && z - coast(x) > 10, 5);
+    reeds((x, z) => bodden(x, z) < 1.1 && shoreDist(x, z, 2) < 2 && vn(x * 0.35, z * 0.35, 72) > 0.34);
+  }
   if (name === 'nebelmoor') {
     mk(72, 70, { id: 'nebelmoor', name: 'Nebelmoor', level: 5, waterType: 'pond', scene: 'moor', seed: 31337, light: 'overcast', yaw: 16 });
     const pools = [[34, 29, 13, 9, 0], [14, 22, 6.5, 5, 1], [55, 18, 8, 5.5, 2], [58, 39, 6, 7, 3], [12, 42, 5, 6.5, 4], [36, 10, 9, 4, 5]];
