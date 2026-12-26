@@ -1,13 +1,14 @@
 // Testfahrt mit Bedienung für Tastatur und Touch. Beide Editoren nutzen dieselbe.
-import { Drive } from './testfahrt.js?v=0.3.1';
+import { Drive } from './testfahrt.js?v=0.4';
 
 const HUD = `<button class="end" id="end">Fertig</button><button class="end tune" id="tune" hidden>Werte</button>
 <div class="meter"><div><i style="--k:#8fd0ff"></i><i style="--k:#ffc04a"></i><i style="--k:#ff6a3d"></i></div><span id="deg"></span></div><div class="live" id="live" hidden></div>
 <div class="pad l" id="steer"><span class="key"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></span><span class="key"><svg class="i" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span></div>
-<div class="pad r"><button class="stop" id="pstop">Bremse</button><button class="drift" id="pdrift">Drift</button></div><div class="hint" id="hint"></div>`;
+<div class="pad r"><button class="stop" id="pstop">Bremse</button><button class="drift" id="pdrift">Drift</button></div><div class="hint" id="hint"></div>
+<div class="uhr" id="uhr" hidden><b></b><span></span><small></small></div><div class="gross" id="gross" hidden><b></b><span></span></div><button class="end retten" id="retten" hidden>Zurücksetzen</button>`;
 
-/** getCar(): Bauplan des Autos, getProps(): [{prop,x,z,yaw}], values: { html(), input(root, el) } für „Werte" */
-export function setupDrive({ stage, renderer, env, getCar, getProps, values, onStart, onEnd }) {
+/** welt(alt): eigene Fahrt statt des Testtischs. getCar(): Bauplan des Autos, getProps(): [{prop,x,z,yaw}], values: { html(), input(root, el) } für „Werte" */
+export function setupDrive({ stage, renderer, env, getCar, getProps, values, onStart, onEnd, welt }) {
   const hud = document.createElement('div'); hud.className = 'hud'; hud.id = 'hud'; hud.hidden = true; hud.innerHTML = HUD; stage.append(hud);
   const $ = id => document.getElementById(id), inp = { throttle: 0, brake: 0, steer: 0, handbrake: 0 }, K = {}, touch = { steer: 0, stop: 0, drift: 0 }, live = $('live'), hint = $('hint');
   const self = { active: false, drive: null, inp, start: () => set(true), frame };
@@ -15,13 +16,13 @@ export function setupDrive({ stage, renderer, env, getCar, getProps, values, onS
   const sp = $('steer'), [kl, kr] = sp.children, setSt = v => { touch.steer = v; kl.classList.toggle('on', v > 0); kr.classList.toggle('on', v < 0); };
   function set(on) {
     self.active = on; document.body.classList.toggle('driving', on); hud.hidden = !on; live.hidden = true; for (const k in K) K[k] = 0; setSt(0); touch.stop = touch.drift = 0;
-    if (on) { document.activeElement?.blur(); self.drive ??= new Drive(env); self.drive.setCar(getCar()); self.drive.setProps(getProps()); self.drive.start(); auto = false; hint.hidden = false; $('tune').hidden = !values; onStart?.(); } else onEnd?.();
+    if (on) { document.activeElement?.blur(); self.drive = welt ? welt(self.drive) : self.drive ?? new Drive(env); self.drive.setCar(getCar()); if (getProps) self.drive.setProps(getProps()); self.drive.aspekt = stage.clientWidth / stage.clientHeight; onStart?.(); self.drive.start(); $('retten').hidden = !self.drive.rennen; auto = false; hint.hidden = false; $('tune').hidden = !values; } else onEnd?.();
   }
-  $('end').onclick = () => set(false);
+  $('end').onclick = () => set(false); $('retten').onclick = e => { self.drive.retten?.(); e.currentTarget.blur(); }; $('gross').onclick = () => self.drive.phase === 'ziel' && self.drive.start();
   $('tune').onclick = () => { live.hidden = !live.hidden; if (!live.hidden) { live.innerHTML = values.html(); values.ready?.(live); } };
   live.addEventListener('input', e => values.input(live, e.target)); live.addEventListener('change', e => { values.done?.(); e.target.blur(); });
   const MAP = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 's', ShiftLeft: 's' };
-  addEventListener('keydown', e => { if (!self.active) return; if (e.key === 'Escape') return set(false); if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) return self.drive.start(); const k = MAP[e.code]; if (k) { K[k] = 1; auto = false; e.preventDefault(); } });
+  addEventListener('keydown', e => { if (!self.active) return; if (e.key === 'Escape') return set(false); if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) return self.drive.start(); if (e.code === 'KeyZ' || e.code === 'KeyY' || e.code === 'Backspace') { if (!e.ctrlKey && !e.metaKey) self.drive.retten?.(); return; } const k = MAP[e.code]; if (k) { K[k] = 1; auto = false; e.preventDefault(); } });
   addEventListener('keyup', e => { const k = MAP[e.code]; if (k) K[k] = 0; }); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
   let sid = null; const stm = e => { const r = sp.getBoundingClientRect(); setSt(e.clientX < r.left + r.width / 2 ? 1 : -1); };
   sp.addEventListener('pointerdown', e => { sid = e.pointerId; sp.setPointerCapture(sid); auto = true; stm(e); e.preventDefault(); }); sp.addEventListener('pointermove', e => e.pointerId === sid && stm(e)); for (const t of ['pointerup', 'pointercancel']) sp.addEventListener(t, e => { if (e.pointerId === sid) { sid = null; setSt(0); } });
@@ -33,6 +34,7 @@ export function setupDrive({ stage, renderer, env, getCar, getProps, values, onS
     const d = self.drive; d.update(dt, inp); renderer.render(d.scene, d.camera); if (inp.throttle && !hint.hidden) hint.hidden = true;
     const k = d.car, t = k.drifting ? k.driftTime : 0, P = d.params.stages; bars.forEach((b, i) => b.style.setProperty('--p', Math.max(0, Math.min(1, (t - (P[i - 1] || 0)) / (P[i] - (P[i - 1] || 0)))).toFixed(2)));
     const s = d.jumpText || (k.boost > .05 ? 'Boost!' : k.drifting ? Math.abs(Math.round(k.slip * 57.3)) + '°' : ''); if (degEl.textContent !== s) degEl.textContent = s;
+    const a = d.anzeige, u = $('uhr'), g = $('gross'); u.hidden = !a; g.hidden = !a?.gross && !a?.klein; if (a) { const say = (el, v) => { if (el.textContent !== v) el.textContent = v; }; say(u.children[0], a.zeit); say(u.children[1], a.runde); say(u.children[2], a.best); say(g.children[0], a.gross); say(g.children[1], a.klein); }
   }
   return self;
 }

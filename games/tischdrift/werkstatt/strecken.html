@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Strecken · Autowerkstatt</title>
+<meta name="description" content="Aus einem Foto vom eigenen Schreibtisch eine Rennstrecke machen: Gegenstände werden zu Hindernissen, die Strecke wird aufgeklebt.">
+<meta name="theme-color" content="#17534a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg transform='translate(20 20)'%3E%3Cellipse rx='9.5' ry='6' transform='rotate(-45) translate(0 -8.5)' fill='%23ff6a3d'/%3E%3Cellipse rx='9.5' ry='6' transform='rotate(45) translate(0 -8.5)' fill='%232f7bff'/%3E%3Cellipse rx='9.5' ry='6' transform='rotate(135) translate(0 -8.5)' fill='%2334c27a'/%3E%3Cellipse rx='9.5' ry='6' transform='rotate(225) translate(0 -8.5)' fill='%238b5cf6'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="./stil.css?v=0.4">
+</head>
+<body>
+<div class="app">
+  <header>
+    <a class="home" href="../../../" aria-label="Soy &amp; Soul"><svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(20 20)"><ellipse opacity=".88" rx="9.5" ry="6" transform="rotate(-45) translate(0 -8.5)" fill="#ff6a3d"/><ellipse opacity=".88" rx="9.5" ry="6" transform="rotate(45) translate(0 -8.5)" fill="#2f7bff"/><ellipse opacity=".88" rx="9.5" ry="6" transform="rotate(135) translate(0 -8.5)" fill="#34c27a"/><ellipse opacity=".88" rx="9.5" ry="6" transform="rotate(225) translate(0 -8.5)" fill="#8b5cf6"/></g></svg></a>
+    <nav class="modes" aria-label="Bereich"><a href="./">Autos</a><a href="./gegenstaende.html">Gegenstände</a><a href="./strecken.html" aria-current="page">Strecken</a></nav>
+    <button class="ib" id="undo" aria-label="Rückgängig"><svg class="i" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="ib" id="redo" aria-label="Wiederholen"><svg class="i" viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button class="ib" id="garage" aria-label="Meine Strecken"><svg class="i" viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10"/></svg></button>
+    <button class="go" id="drive">Rennen</button>
+  </header>
+  <main class="stage" id="stage">
+    <div class="title"><input id="name" aria-label="Name der Strecke" maxlength="24" autocomplete="off" spellcheck="false"></div>
+    <svg id="lage" preserveAspectRatio="none"></svg><canvas id="lupe" width="150" height="150" hidden></canvas><div class="corner"><button id="alles">Ganzes Foto</button></div>
+    <div class="busy" id="busy" hidden><b></b><i></i></div>
+  </main>
+  <section class="panel" id="panel">
+    <div class="tabs vier" role="tablist"><button role="tab" data-tab="foto">Foto</button><button role="tab" data-tab="tisch">Tisch</button><button role="tab" data-tab="dinge">Dinge</button><button role="tab" data-tab="strecke">Strecke</button></div>
+    <div class="pane" id="pane"></div>
+  </section>
+</div>
+<dialog id="dlg"><div class="dh"><h2>Strecken</h2><button class="ib" id="dclose" aria-label="Schließen"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="mine"></div></dialog>
+<input type="file" id="datei" accept="image/*" hidden>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="./strecken.js?v=0.4"></script>
+</body>
+</html>

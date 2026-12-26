@@ -1,0 +1,8 @@
+Bilderkennung im Browser, alles unverändert übernommen, Apache-Lizenz 2.0 (LICENSE.txt), Copyright The MediaPipe Authors.
+
+vision_bundle.js, vision_wasm_internal.js/.wasm   npm @mediapipe/tasks-vision 0.10.35 (vision_bundle.mjs umbenannt)
+magic_touch.tflite          Umriss zum angetippten Punkt, storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch
+efficientdet_lite2.tflite   Namen (COCO), storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2
+
+Nicht auf 1.x aktualisieren: ab 1.0 schickt die Bibliothek Nutzungsdaten an Google (odml.pa.googleapis.com), und der neue
+Segmentierer braucht ohne Grafikkarte rund 6,5 s je Tipp statt 0,2 s. 0.10.35 lädt nichts nach und sendet nichts.

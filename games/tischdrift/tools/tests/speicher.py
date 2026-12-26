@@ -1,17 +1,10 @@
-# Zwei Geräte gegen die echte Datenbank. Danach in Supabase: delete from td_users where name like 'Zz Test %';
-import sys,json,subprocess,random;sys.path.insert(0,__file__.rsplit('/',1)[0])
+# Zwei Geräte gegen die echte Datenbank. Mit KONTO="Name" (PIN 2468) ein vorhandenes Testkonto nehmen, sonst entsteht ein neues.
+# Neue danach in Supabase löschen: delete from td_users where name like 'Zz Test %';
+import sys,os,random;sys.path.insert(0,__file__.rsplit('/',1)[0])
 import helfer as ui
 from playwright.sync_api import sync_playwright
-NAME='Zz Test %d'%random.randint(1000,9999);print(NAME)
-off={'v':False}
-def rt(route):
-    r=route.request
-    if off['v']: return route.abort()
-    if r.method=='OPTIONS': return route.fulfill(status=204,headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'})
-    o=subprocess.run(['curl','-s','-m','20','-w','\n%{http_code}','-X','POST',r.url,'-H','apikey: '+r.headers.get('apikey',''),'-H','Content-Type: application/json','--data-binary','@-'],input=r.post_data,capture_output=True,text=True).stdout
-    b,c=o.rsplit('\n',1); 
-    if c!='200':print('HTTP',c,b[:200])
-    route.fulfill(status=int(c),headers={'access-control-allow-origin':'*','content-type':'application/json'},body=b)
+NAME=os.environ.get('KONTO') or 'Zz Test %d'%random.randint(1000,9999);print(NAME)
+off,rt=ui.off,ui.rt
 def dev(b,page='',**k):
     c=b.new_context(viewport={'width':1300,'height':820},**k);c.route('**/*supabase.co/**',rt);g=c.new_page();g.on('pageerror',lambda e:print('ERR',e));g.goto(ui.U+page);g.wait_for_function('window.werkstatt');g.wait_for_timeout(500);return g
 def cars(g): return g.evaluate("JSON.parse(localStorage['tischdrift.garage']||'[]').map(c=>c.name+':'+c.color.body)")
@@ -26,7 +19,7 @@ with sync_playwright() as p:
     c=b.new_context();g=c.new_page();c.route('**/*supabase.co/**',rt);g.goto(ui.U);g.wait_for_function('window.werkstatt')
     g.click('#garage');g.click('[data-save]');g.evaluate("localStorage.removeItem('tischdrift.abgleich')");st=c.storage_state();c.close()
     A=dev(b,storage_state=st);print('A vorher',cars(A),chip(A));A.click('.cloud');A.wait_for_timeout(900);A.screenshot(path='/tmp/s1.png');A.click('#dclose')
-    login(A,'2468',True);bis(A,'Online gespeichert');A.wait_for_timeout(1500);A.screenshot(path='/tmp/s3.png');A.click('#dclose')
+    login(A,'2468','KONTO' not in os.environ);bis(A,'Online gespeichert');A.wait_for_timeout(1500);A.screenshot(path='/tmp/s3.png');A.click('#dclose')
     A.fill('#name','Büroflitzer');A.keyboard.press('Enter');A.click('.tabs [data-tab=farbe]');A.click('[data-body="#6b4fb3"]');A.click('#garage');A.click('[data-save]');A.click('#dclose');bis(A,'Online gespeichert')
     # Gegenstand
     A.click('.modes a >> nth=1');A.wait_for_function('window.werkstatt&&werkstatt.prop');A.click('#garage');A.click('[data-pre="7"]');A.click('#garage');A.click('[data-save]');A.click('#dclose');bis(A,'Online gespeichert')

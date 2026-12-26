@@ -12,4 +12,14 @@ def go(fn,w=390,h=844,mobile=True,page='',**k):
         c=b.new_context(viewport={'width':w,'height':h},has_touch=mobile,is_mobile=mobile,device_scale_factor=1,**k);g=c.new_page()
         g.on('console',lambda m:m.type=='error' and print('LOG',m.text));g.on('pageerror',lambda e:print('ERR',e))
         g.goto(U+page);g.wait_for_function('window.werkstatt',timeout=60000);g.wait_for_timeout(2500);fn(g);b.close()
-
+# Anfragen an die echte Datenbank über curl leiten, damit es auch hinter einem Proxy klappt. off['v']=True: kein Netz
+import subprocess
+off={'v':False}
+def rt(route):
+    r=route.request
+    if off['v']: return route.abort()
+    if r.method=='OPTIONS': return route.fulfill(status=204,headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'})
+    o=subprocess.run(['curl','-s','-m','60','-w','\n%{http_code}','-X','POST',r.url,'-H','apikey: '+r.headers.get('apikey',''),'-H','Content-Type: application/json','--data-binary','@-'],input=r.post_data,capture_output=True,text=True).stdout
+    b,c=o.rsplit('\n',1)
+    if c!='200':print('HTTP',c,r.url.rsplit('/',1)[1],b[:200])
+    route.fulfill(status=int(c),headers={'access-control-allow-origin':'*','content-type':'application/json'},body=b)

@@ -2,7 +2,8 @@
 import * as THREE from '../lib/three.module.min.js';
 import { OrbitControls } from '../lib/OrbitControls.js';
 
-export function makeStage(stage) {
+/** Zeichenfläche und Umgebungslicht */
+export function makeRenderer(stage) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch (e) {
     stage.insertAdjacentHTML('beforeend', '<p class="no3d">Dieser Browser zeigt gerade kein 3D an. Schalte in den Browser-Einstellungen die Grafik- oder Hardwarebeschleunigung ein und lade die Seite neu.</p>'); throw e;
@@ -15,6 +16,20 @@ export function makeStage(stage) {
     p(0, 8, 0, 9, 4, 3.6); p(9, 4, 5, 5, 4, 2.2); p(-9, 3, -5, 6, 3, 1.6); p(-4, 4, 9, 6, 1.2, 2.6);
     const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, .025).texture; g.dispose(); return t;
   })();
+  return { renderer, env };
+}
+/** Vorschaubilder über dieselbe Zeichenfläche: shoot(canvas, gruppe, box) */
+export function makeShoot({ renderer, env, stage, after }) {
+  const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 10 / 7, .1, 600); sc.environment = env; const l = new THREE.DirectionalLight('#fff', 1.8); l.position.set(-6, 14, 9); sc.add(l);
+  return (canvas, group, b) => {
+    const c = b.getCenter(new THREE.Vector3()), r = Math.max(2.5, b.getSize(new THREE.Vector3()).length()) * 2.15; sc.add(group); cam.position.set(c.x - r * .5, c.y + r * .42, c.z + r * .74); cam.lookAt(c);
+    const pr = renderer.getPixelRatio(), W = Math.min(150, stage.clientWidth), H = W * .7; canvas.width = W * pr | 0; canvas.height = H * pr | 0; renderer.shadowMap.enabled = false; renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.setScissorTest(true); renderer.clear(); renderer.render(sc, cam);
+    canvas.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - canvas.height, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height); renderer.setScissorTest(false); renderer.setViewport(0, 0, stage.clientWidth, stage.clientHeight); renderer.shadowMap.enabled = true; group.removeFromParent(); after?.();
+  };
+}
+
+export function makeStage(stage) {
+  const { renderer, env } = makeRenderer(stage);
   const scene = new THREE.Scene(); scene.environment = env; scene.background = new THREE.Color('#17534a'); scene.fog = new THREE.Fog('#17534a', 30, 62);
   const sun = new THREE.DirectionalLight('#fff6e8', 1.9); sun.position.set(5, 13, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 2, far: 30 }); sun.shadow.radius = 5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; scene.add(sun);
   { // Schneidematte mit Zentimeterraster
