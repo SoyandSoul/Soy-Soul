@@ -1,6 +1,6 @@
 # Übergabe Tischdrift (Arbeitstitel)
 
-Stand: 26.12.2026, v0.7 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
+Stand: 26.12.2026, v0.7.1 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
 
 ## Idee
 Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch wird zur Strecke, Gegenstände sind Hindernisse. Die Strecke zeigt das echte Foto, kein gezeichneter Look.
@@ -17,7 +17,7 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
 
 ## Aufbau
 - `shared/parts.js` Formen aller Teile, `shared/car.js` Bauplan (JSON) → fertiges Auto, Autocode, fertige Autos. Neues Teil: Eintrag in der Liste plus Form in `parts.js`.
-- `shared/pakete.js` Teilepakete als reine Daten (JSON): Karosserie, Anbauteile aus Bausteinen und fertige Autos. `parts.js` (`bricks`) und `car.js` hängen sie automatisch an den Katalog an. Noah lässt sie von Gemini nach `tools/gemini-anleitung.txt` entwerfen. Ablauf: JSON prüfen, in einer Kopie bauen und Bilder zeigen, Fehler korrigieren (oft Kipprichtung beim Auspuff, Endplatten, doppelte Namen), nach Noahs Ja als neuen Eintrag anhängen, vergebene ids und Namen in der Anleitung ergänzen und ihm die neue Anleitung schicken.
+- `shared/pakete.js` Teilepakete als reine Daten (JSON): Karosserie, Anbauteile aus Bausteinen und fertige Autos. `parts.js` (`bricks`) und `car.js` hängen sie automatisch an den Katalog an. Noah lässt sie von Gemini nach `tools/gemini-anleitung.txt` entwerfen. Ablauf: JSON prüfen, in einer Kopie bauen und Bilder zeigen, Fehler korrigieren (oft Kipprichtung bei Auspuff und Spoiler, schwebende Spoiler, Endplatten, doppelte Namen), nach Noahs Ja als neuen Eintrag anhängen, vergebene ids und Namen in der Anleitung ergänzen und ihm die neue Anleitung schicken.
 - `shared/physics.js` Fahrphysik, fester Takt und ohne Zufall (wichtig für zwei Handys). Reihenfolge je Schritt: `step` (Untergrund `car.surf ?? Tisch`), `collideCars`, `collide`, `collideTerrain`, `stepHeight`, `stepBody`, immer mit `DT`. Zeichnen mit `rotation.order = 'YXZ'`, z = `slopePitch` (Nase hoch), x = `slopeRoll` (linke Seite hoch). Haarnadeln brauchen rund 27 cm Breite. Prüfung: `node games/tischdrift/tools/tests/physik.mjs`.
 - `shared/props.js` Gegenstände aus Bausteinen (JSON) → 3D-Form (`buildProp`) und Hindernis (`toPhysics`), Vorlagen in `PROPS`. Befahrbar sind Rampe, Schwungrampe, Dachkeil, Quader und Kuppel, alles andere und alles Gekippte ist ein festes Hindernis. Bausteine mit Unterkante über 2,3 cm lassen Autos darunter durch.
 - `werkstatt/` hat drei Seiten: `index.html` mit `app.js` (Autos), `gegenstaende.html` mit `gegenstaende.js` (Gegenstände) und `strecken.html` mit `strecken.js` (Foto zu Strecke). Gemeinsam: `buehne.js` (Matte, Licht, Kamera), `fahren.js` (Tasten, Touch, Anzeige), `fahrt.js` (Kern jeder Fahrt), `stil.css`. Darauf bauen `testfahrt.js` (Testtisch) und `fotofahrt.js` (Rennen im Foto) auf. Speichert im Browser unter `tischdrift.garage`, `.entwurf`, `.regal`, `.gegenstand`, `.strecken`, `.strecke`, `.best`, Fotos in IndexedDB (`fotos.js`).

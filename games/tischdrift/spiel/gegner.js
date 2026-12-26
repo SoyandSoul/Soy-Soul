@@ -1,6 +1,6 @@
 // Das Auto des anderen im Rennen zu zweit. Es kommen nur rund 10 Meldungen in der Sekunde an, dazwischen fährt es hier mit derselben Physik weiter.
 // Jede Meldung wird bis zur Gegenwart vorgespult, der Unterschied zum bisher gezeigten Platz läuft weich aus. Kennt weder Bild noch Netz, läuft auch in node.
-import * as Phys from '../shared/physics.js?v=0.7';
+import * as Phys from '../shared/physics.js?v=0.7.1';
 
 // Feld und Nachkommastellen, Reihenfolge ist Teil der Übertragung
 const FELDER = [['x', 2], ['z', 2], ['yaw', 3], ['vx', 1], ['vz', 1], ['yawRate', 2], ['steer', 2], ['wheel', 2], ['path', 2], ['ax', 1], ['ay', 1], ['lock', 2], ['boost', 2], ['boostLevel', 0], ['driftTime', 2], ['driftLevel', 0], ['driftDir', 0], ['y', 2], ['vy', 1]];

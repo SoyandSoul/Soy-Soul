@@ -2,7 +2,7 @@
 // Maße in Zentimetern (Auto rund 7 cm lang), Nase zeigt nach +x, y ist oben, z ist die linke Seite.
 // Front, Mittelteil und Heck treffen sich immer an demselben Querschnitt, darum passt jede Kombination.
 import * as THREE from '../lib/three.module.min.js';
-import { PAKETE } from './pakete.js?v=0.7';
+import { PAKETE } from './pakete.js?v=0.7.1';
 
 const { sin, cos, PI, max, min, abs, sqrt, sign } = Math;
 const lerp = (a, b, t) => a + (b - a) * t;

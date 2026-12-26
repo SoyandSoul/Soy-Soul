@@ -1,17 +1,17 @@
 // Strecken-Editor: aus einem Foto vom Schreibtisch wird in vier Schritten eine Rennstrecke.
 import * as THREE from '../lib/three.module.min.js';
-import { normalize, PRESETS } from '../shared/car.js?v=0.7';
-import { PROPS, normalizeProp, buildProp, bounds } from '../shared/props.js?v=0.7';
-import { normiere, kantenArt, ersatzId, MASSE, BAND } from '../shared/karte.js?v=0.7';
-import * as F from '../shared/foto.js?v=0.7';
-import * as S from '../shared/strecke.js?v=0.7';
-import { makeRenderer, makeShoot } from './buehne.js?v=0.7';
-import { setupDrive } from './fahren.js?v=0.7';
-import { FotoFahrt, rechne } from './fotofahrt.js?v=0.7';
-import { store, foto as holeFoto } from './speicher.js?v=0.7';
-import { legeAb, hole, kennung } from './fotos.js?v=0.7';
-import { setupKonto } from './konto.js?v=0.7';
-import { bestzeit } from './bestzeit.js?v=0.7';
+import { normalize, PRESETS } from '../shared/car.js?v=0.7.1';
+import { PROPS, normalizeProp, buildProp, bounds } from '../shared/props.js?v=0.7.1';
+import { normiere, kantenArt, ersatzId, MASSE, BAND } from '../shared/karte.js?v=0.7.1';
+import * as F from '../shared/foto.js?v=0.7.1';
+import * as S from '../shared/strecke.js?v=0.7.1';
+import { makeRenderer, makeShoot } from './buehne.js?v=0.7.1';
+import { setupDrive } from './fahren.js?v=0.7.1';
+import { FotoFahrt, rechne } from './fotofahrt.js?v=0.7.1';
+import { store, foto as holeFoto } from './speicher.js?v=0.7.1';
+import { legeAb, hole, kennung } from './fotos.js?v=0.7.1';
+import { setupKonto } from './konto.js?v=0.7.1';
+import { bestzeit } from './bestzeit.js?v=0.7.1';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane'), lage = $('lage'), lupe = $('lupe');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), klemme = (v, a, b) => Math.min(b, Math.max(a, v)), rund = (v, n = 1) => Math.round(v * n) / n;
@@ -123,7 +123,7 @@ const duenn = (p, d) => p.filter((q, i) => !i || i === p.length - 1 || i % Math.
 const trifft = p => { let b = -1, a = 1e12; karte.dinge.forEach((d, i) => { if (!S.inPoly(d.poly, ...p)) return; const f = Math.abs(F.flaeche(d.poly)); if (f < a) { a = f; b = i; } }); return b; };
 
 // ---------- Gegenstände ----------
-let KI = null; const ki = async () => { if (KI) return KI; busy('Erkennung wird geladen', .02); const m = await import('../shared/erkennung.js?v=0.7'); await m.lade(p => busy('Erkennung wird geladen', p)); return KI = m; };
+let KI = null; const ki = async () => { if (KI) return KI; busy('Erkennung wird geladen', .02); const m = await import('../shared/erkennung.js?v=0.7.1'); await m.lade(p => busy('Erkennung wird geladen', p)); return KI = m; };
 const nimm = d => ({ poly: d.poly, hoehe: d.hoehe, art: d.art === 'flach' ? 'flach' : 'fest', glas: !!d.glas, name: d.name || 'Gegenstand', ...(d.bildschirm ? { matt: true } : {}) });
 let sucht = false;
 async function erkenne() {
@@ -219,7 +219,7 @@ addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].f
 const alsLeinwand = async blob => { const b = await createImageBitmap(blob), c = leinwand(b.width, b.height); c.getContext('2d').drawImage(b, 0, 0); return c; };
 // Beispiel: der Testtisch aus der Testfahrt, wie von einer Handykamera aufgenommen
 async function beispiel() {
-  busy('Beispieltisch wird aufgebaut', .4); await new Promise(r => setTimeout(r, 40)); const { Drive } = await import('./testfahrt.js?v=0.7'), d = new Drive(env), W = 2000, H = 1400, cam = new THREE.PerspectiveCamera(50, W / H, 1, 900); d.erMesh.position.set(-3, 0, 2); d.scene.fog = null; cam.position.set(4, 118, 128); cam.lookAt(2, 0, 8); d.sun.position.set(-40, 90, -30); Object.assign(d.sun.shadow.camera, { left: -110, right: 110, top: 90, bottom: -90, far: 260 }); d.sun.shadow.camera.updateProjectionMatrix(); d.sun.shadow.mapSize.set(2048, 2048);
+  busy('Beispieltisch wird aufgebaut', .4); await new Promise(r => setTimeout(r, 40)); const { Drive } = await import('./testfahrt.js?v=0.7.1'), d = new Drive(env), W = 2000, H = 1400, cam = new THREE.PerspectiveCamera(50, W / H, 1, 900); d.erMesh.position.set(-3, 0, 2); d.scene.fog = null; cam.position.set(4, 118, 128); cam.lookAt(2, 0, 8); d.sun.position.set(-40, 90, -30); Object.assign(d.sun.shadow.camera, { left: -110, right: 110, top: 90, bottom: -90, far: 260 }); d.sun.shadow.camera.updateProjectionMatrix(); d.sun.shadow.mapSize.set(2048, 2048);
   const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.render(d.scene, cam); const c = leinwand(W, H); c.getContext('2d').drawImage(renderer.domElement, 0, 0); renderer.setPixelRatio(pr); resize(); const p = (x, z) => { const v = new THREE.Vector3(x, 0, z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, ecken = [[-90, -55], [90, -55], [90, 55], [-90, 55]].map(q => p(...q));
   await neuesBild(c, { name: 'Beispieltisch', foto: { W, H }, flaeche: ecken, quad: ecken, kanten: ['tief', 'tief', 'tief', 'tief'], mass: { art: 'tisch', b: 180, t: 110 }, autocm: 7, umgebung: false, weite: 17 }); wechsel('dinge'); busy(''); toast('Klick auf „Automatisch erkennen“, oder umfahre die Gegenstände selbst.');
 }

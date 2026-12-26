@@ -1,5 +1,5 @@
 // Die Strecke als reine Daten (JSON), Punkte in Bildpunkten des Fotos. Werkstatt und Spiel lesen sie nur über normiere(), auch Strecken von anderen.
-import { normalizeProp } from './props.js?v=0.7';
+import { normalizeProp } from './props.js?v=0.7.1';
 
 const klemme = (v, a, b) => Math.min(b, Math.max(a, v)), rund = (v, n = 1) => Math.round(v * n) / n;
 const zahl = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? klemme(+v, a, b) : d, neueId = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 10);

@@ -133,7 +133,7 @@ Dazu bei jedem Baustein `m` Material, `p` Mittelpunkt [x, y, z] und optional `ro
 - **Scheinwerfer `head`**: Du baust nur den linken, der rechte wird gespiegelt. Außen ist +x, zur Autoseite +z. Gesamtgröße höchstens 0.75 breit und 0.5 hoch. Gehäuse bei x -0.1 mit Länge um 0.3 (steckt im Blech), Licht bei x 0.04 bis 0.08.
 - **Rücklicht `tail`**: Auch nur links. Außen ist **-x**. Gehäuse bei x 0.07 mit Länge um 0.24, Licht bei x -0.03 bis -0.06.
 - **Auspuff `exhaust`**: Mit `platz`: "beidseitig" (gespiegelt), "einzeln" oder "mitte". Rohre liegen längs, Öffnung nach -x bei x um -0.12. Jedes Rohr: `zyl` in chrome, dazu ein `ring` am Ende und ein etwas kleinerer schwarzer `zyl` als Loch. Gekipptes Rohr, Öffnung nach unten: `rot` [0, 0, 0.15] (positiv), Ring und Loch genau an das Rohrende setzen und gleich drehen.
-- **Spoiler `spoiler`**: Mit `platz`: "kante" (niedrig auf der Heckkante) oder "fluegel" (hoch auf Stützen). Nullpunkt ist das Heckblech in der Mitte. Höhe höchstens 1.1. Stützen beginnen bei y unter 0, damit sie im Blech stecken. Bausteine mit `"beide": 1` werden auf die andere Seite gespiegelt. Endplatten: z = 1.5 mal `breit` des Flügels, sonst sticht er hindurch. Ab z 1.2 wandern Bausteine mit der Autobreite mit.
+- **Spoiler `spoiler`**: Mit `platz`: "kante" (niedrig auf der Heckkante) oder "fluegel" (hoch auf Stützen). Nullpunkt ist das Heckblech in der Mitte. Höhe höchstens 1.1. Nach hinten ansteigende Teile werden **negativ** gekippt, zum Beispiel `rot` [0, 0, -0.4]. Bei "kante" liegt das Teil auf dem Blech: Unterseite bei y -0.03 bis 0, hinten höchstens bis x -0.2, sonst schwebt es hinter dem Auto. Stützen beginnen bei y unter 0, damit sie im Blech stecken. Bausteine mit `"beide": 1` werden auf die andere Seite gespiegelt. Endplatten: z = 1.5 mal `breit` des Flügels, sonst sticht er hindurch. Ab z 1.2 wandern Bausteine mit der Autobreite mit.
 - **Radhaus `fender`**: Kein `teile`, sondern `profil`: 3 bis 6 Punkte [Abstand vom Radausschnitt, wie weit es vorsteht], vom Rad nach außen. Erster Abstand 0, letzter höchstens 0.3 mit Überstand 0. `ext` = größter Überstand, 0.05 bis 0.32. `m` "paintSolid" oder "plastic".
 - **Felge `wheel`**: Eigene Maße: Radius des ganzen Rads = 1, Außenseite = +z. Der Reifen kommt automatisch dazu und reicht nach innen bis Radius 0.68. Alles muss innerhalb von Radius 0.66 und zwischen z 0.05 und 0.55 bleiben. Zusätzliche Formen:
   - `speichen`: `n` Anzahl, `w0` halbe Breite innen, `w1` halbe Breite außen, `r0` und `r1` Beginn und Ende (0.06 bis 0.64), `z` Lage, `th` Dicke, `off` Drehversatz
@@ -235,15 +235,15 @@ Ein Auto kombiniert Teile (vorhandene aus Abschnitt 7 oder neue aus demselben Pa
 
 Diese ids kannst du in Autos verwenden, für neue Teile sind sie vergeben:
 
-- **front**: gt (Sport GT), keil (Keil), klassik (Klassiker), muscle (Muscle), kompakt (Kompakt), bullig (Gelände), schaufel (flache Keilnase), bagger (hoch, Rammbügel)
+- **front**: gt (Sport GT), keil (Keil), klassik (Klassiker), muscle (Muscle), kompakt (Kompakt), bullig (Gelände), schaufel (flache Keilnase), bagger (hoch, Rammbügel), chromnase (breiter Grill, Chromstoßstange), klappkeil (flacher Keil)
 - **mid**: coupe, kompakt, limousine, chop (Tiefdach), kanzel (runde Kanzel), roadster (offen)
-- **rear**: fliess (Fließheck), stufe (Stufenheck), steil (Steilheck), kombi, pritsche (Ladefläche), lang (Rennheck), turbolader (Abrisskante, Diffusor)
+- **rear**: fliess (Fließheck), stufe (Stufenheck), steil (Steilheck), kombi, pritsche (Ladefläche), lang (Rennheck), turbolader (Abrisskante, Diffusor), fastback (lange, flache Scheibe), koffer (kantiger Kofferraum)
 - **head**: rund, doppel, eckig, mandel, led, klapp (Klapplicht), rallye, schlitz, vierauge
 - **tail**: rund, block, band, hoch, drei, blitz
 - **fender**: glatt, lippe, rund, breit, niet, offroad, wulst, stufe, balken, schutz
 - **wheelF, wheelR**: fuenf, fein, tief, aero, rallye, stahl, wabe, scheibe, klinge
 - **exhaust**: doppel, einzel, vier, mitte, seite, hoch, kein, ofenrohr
-- **spoiler**: kein, lippe, buerzel, fluegel, gt, dach, schwalbe
+- **spoiler**: kein, lippe, buerzel, fluegel, gt, dach, schwalbe, entenschwanz, buegel, kamm
 
 Vergeben sind außerdem die ids aus den Beispielen hier: hai, panorama, ente, kralle, ringe, trio, doppeldeck, kante, turbine.
 

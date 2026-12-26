@@ -1,5 +1,5 @@
 // Bestzeit und Geist je Strecke, gilt nur für dieselbe Linie, Rundenzahl und Autogröße. Liegt nur in diesem Browser.
-import { store } from './speicher.js?v=0.7';
+import { store } from './speicher.js?v=0.7.1';
 const hashe = s => { let a = 7; for (let i = 0; i < s.length; i++) a = Math.imul(a ^ s.charCodeAt(i), 2654435761) >>> 0; return a.toString(36); };
 const fruehere = k => hashe(JSON.stringify([k.linie, k.rund, k.runden, k.weite, k.autocm, k.props.length])); // bis v0.6
 /** Kennung der Rangliste: ändert sich mit allem, was die Fahrzeit beeinflusst. Auf jedem Gerät gleich, gilt für normiere()-te Karten. */
