@@ -1,10 +1,15 @@
 # Klickt beide Editoren und die Testfahrt durch. Aufruf: python3 games/tischdrift/tools/tests/werkstatt.py
 from helfer import go
 
-def kombis(g):  # alle 216 Karosserien ohne Rechenfehler
+def kombis(g):  # alle Karosserien ohne Rechenfehler
     print(g.evaluate('''async()=>{const {buildCar,PRESETS,normalize,CATEGORIES,randomCar,encode,decode}=await import('/games/tischdrift/shared/car.js');let bad=0,n=0,t=0;const F=CATEGORIES[0].list,M=CATEGORIES[1].list,R=CATEGORIES[2].list;
     for(const f of F)for(const m of M)for(const r of R){const c=randomCar();c.parts.front.id=f.id;c.parts.mid.id=m.id;c.parts.rear.id=r.id;for(const k in c.parts){const q=c.parts[k];q.s=q.s.map(()=>.6+Math.random()*1.1);q.p=q.p.map(()=>Math.random()-.5)};c.ride=Math.random()*.5-.1;const t0=performance.now(),b=buildCar(c);t+=performance.now()-t0;n++;b.group.updateMatrixWorld(true);b.group.traverse(o=>{if(o.isMesh){const a=o.geometry.attributes.position.array;for(let i=0;i<a.length;i++)if(!Number.isFinite(a[i])){bad++;console.error(f.id,m.id,r.id,o.userData.part);break}}});if(JSON.stringify(decode(encode(c)))!==JSON.stringify(normalize(c)))console.error('code');b.dispose()}return {n,bad,ms:t/n}}'''))
 go(kombis)
+def paketteile(g):  # Pakete: ids und Namen eindeutig, jedes Teil gebaut, fertige Autos unverändert übernommen
+    r=g.evaluate('''async()=>{const {buildCar,PRESETS,normalize,CATEGORIES}=await import('/games/tischdrift/shared/car.js'),{PAKETE}=await import('/games/tischdrift/shared/pakete.js');const f=[];let n=0;const dop=(l,w)=>l.filter((x,i)=>l.indexOf(x)!==i).forEach(x=>f.push(w+' doppelt: '+x));
+    for(const c of CATEGORIES){dop(c.list.map(x=>x.id),c.key);dop(c.list.map(x=>x.name),c.key);for(const x of c.list){const q=JSON.parse(JSON.stringify(PRESETS[0]));for(const k of c.key==='wheel'?['wheelF','wheelR']:[c.key])q.parts[k].id=x.id;const b=buildCar(q);n++;b.group.traverse(o=>{if(o.isMesh&&o.geometry.attributes.position.array.some(v=>!Number.isFinite(v)))f.push('Form '+x.id)});b.dispose()}}
+    dop(PRESETS.map(p=>p.name),'Auto');for(const a of PAKETE.flatMap(p=>p.autos||[])){const m=normalize(a);for(const k in a)if(k!=='parts'&&JSON.stringify(a[k])!==JSON.stringify(m[k]))f.push(a.name+' '+k);for(const k in a.parts)for(const w in a.parts[k])if(JSON.stringify(a.parts[k][w])!==JSON.stringify(m.parts[k][w]))f.push(a.name+' '+k+' '+w)}return {teile:n,autos:PRESETS.length,fehler:f}}''');print(r);assert not r['fehler']
+go(paketteile)
 
 # Gegenstände bauen, ziehen, speichern
 P=lambda g:g.evaluate('JSON.parse(JSON.stringify(werkstatt.prop))')

@@ -1,6 +1,7 @@
 // Aus einem Bauplan (reines JSON) wird ein fertiges Auto. Spiel und Werkstatt nutzen dieselbe Datei.
 import * as THREE from '../lib/three.module.min.js';
-import * as P from './parts.js?v=0.4';
+import * as P from './parts.js?v=0.5';
+import { PAKETE } from './pakete.js?v=0.5';
 
 export const CATEGORIES = [
   { key: 'front', name: 'Front', list: P.FRONTS, body: true }, { key: 'mid', name: 'Mittelteil', list: P.MIDS, body: true }, { key: 'rear', name: 'Heck', list: P.REARS, body: true },
@@ -149,16 +150,16 @@ export function buildCar(input, { shadows = true } = {}) {
   }
 
   // Auspuff
-  const e = q.exhaust.id, back = S.back;
-  if (e === 'seite') mount('exhaust', P.exhaust(e), (S.axF + S.axR) / 2, .4, S.sec(0).w + .04);
-  else if (e === 'hoch') mount('exhaust', P.exhaust(e), S.xr - .1 - Math.max(0, S.xr - S.gx1) * .0, 1.3, S.sec(S.xr).w * .99);
-  else if (e === 'mitte') mount('exhaust', P.exhaust(e), S.faceX(.6, 0, -1) - .02, .52, 0, { mirror: false });
-  else if (e !== 'kein') mount('exhaust', P.exhaust(e), S.faceX(.62, .9 * S.wideR, -1) - .02, .5, .88 * S.wideR, { mirror: e !== 'einzel' });
+  const id = q.exhaust.id, e = { mitte: 'mitte', einzeln: 'einzel', beidseitig: 'doppel' }[P.extra('exhaust', id)?.platz] || id, back = S.back; // e: Einbauort
+  if (e === 'seite') mount('exhaust', P.exhaust(id), (S.axF + S.axR) / 2, .4, S.sec(0).w + .04);
+  else if (e === 'hoch') mount('exhaust', P.exhaust(id), S.xr - .1 - Math.max(0, S.xr - S.gx1) * .0, 1.3, S.sec(S.xr).w * .99);
+  else if (e === 'mitte') mount('exhaust', P.exhaust(id), S.faceX(.6, 0, -1) - .02, .52, 0, { mirror: false });
+  else if (e !== 'kein') mount('exhaust', P.exhaust(id), S.faceX(.62, .9 * S.wideR, -1) - .02, .5, .88 * S.wideR, { mirror: e !== 'einzel' });
 
   // Spoiler
   const half = S.sec(back + .2).w;
   if (q.spoiler.id === 'dach' && car.parts.mid.id !== 'roadster') { const c = S.cab(1); mount('spoiler', P.spoiler('dach', c.h), c.k - .06, S.yr + .05, 0, { mirror: false }); }
-  else if (q.spoiler.id !== 'kein') { const id = q.spoiler.id === 'dach' ? 'lippe' : q.spoiler.id, x = back + (id === 'lippe' || id === 'buerzel' ? .2 : .42); mount('spoiler', P.spoiler(id, half), x, (S.R.bed ? S.sec(x).belt + .02 : S.castY(x, 0) ?? 1.3) - .03, 0, { mirror: false }); }
+  else if (q.spoiler.id !== 'kein') { const id = q.spoiler.id === 'dach' ? 'lippe' : q.spoiler.id, x = back + (id === 'lippe' || id === 'buerzel' || P.extra('spoiler', id)?.platz === 'kante' ? .2 : .42); mount('spoiler', P.spoiler(id, half), x, (S.R.bed ? S.sec(x).belt + .02 : S.castY(x, 0) ?? 1.3) - .03, 0, { mirror: false }); }
 
   const dims = { length: S.front - S.back, width: 2 * Math.max(...wheels.map(w => Math.abs(w.steer.position.z))) + .5, height: Math.max(S.roofY, 1.6) + S.ride, wheelbase: S.axF - S.axR, front: S.front + S.shift, back: S.back + S.shift };
   return {
@@ -179,6 +180,7 @@ export const PRESETS = [
   mk('Kaffeefahrt', { front: 'bullig', mid: 'limousine', rear: 'pritsche', head: 'eckig', tail: 'hoch', fender: 'offroad', wheel: 'rallye', exhaust: 'hoch', spoiler: 'kein' }, { ride: .22, color: { body: '#2e7d5b', second: '#f3e3c3', rim: '#e0c48a', glass: '#10181f' }, stripe: 'dach', stats: { power: 5, grip: 7, steer: 3, weight: 9, drift: 3 } }),
   mk('Sommerpause', { front: 'gt', mid: 'roadster', rear: 'stufe', head: 'mandel', tail: 'rund', fender: 'lippe', wheel: 'fein', exhaust: 'doppel', spoiler: 'kein' }, { color: { body: '#7fd0d6', second: '#ffffff', rim: '#eef1f4', glass: '#10181f' }, finish: 'metallic', stats: { power: 5, grip: 4, steer: 6, weight: 1, drift: 6 } }),
 ];
+PRESETS.push(...PAKETE.flatMap(p => p.autos || []).map(normalize));
 export function randomCar() {
   const r = a => a[Math.random() * a.length | 0], id = k => r(LISTS[k]).id, w = id('wheelF');
   const bodies = ['#e8432b', '#f2b705', '#1f4fa3', '#2e7d5b', '#f4f2ec', '#22262b', '#7fd0d6', '#f0793a', '#d64f86', '#6b4fb3', '#8fbf3f'];

@@ -1,8 +1,8 @@
 // Gemeinsamer Kern aller Fahrten: Physik-Takt, Auto, Gegenstände, Reifenspuren, Qualm. Die Welt drumherum liefern testfahrt.js und fotofahrt.js.
 import * as THREE from '../lib/three.module.min.js';
-import { buildCar } from '../shared/car.js?v=0.4';
-import * as Phys from '../shared/physics.js?v=0.4';
-import { buildProp, toPhysics } from '../shared/props.js?v=0.4';
+import { buildCar } from '../shared/car.js?v=0.5';
+import * as Phys from '../shared/physics.js?v=0.5';
+import { buildProp, toPhysics } from '../shared/props.js?v=0.5';
 
 export class Fahrt {
   constructor(env) {

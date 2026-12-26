@@ -2,6 +2,7 @@
 // Maße in Zentimetern (Auto rund 7 cm lang), Nase zeigt nach +x, y ist oben, z ist die linke Seite.
 // Front, Mittelteil und Heck treffen sich immer an demselben Querschnitt, darum passt jede Kombination.
 import * as THREE from '../lib/three.module.min.js';
+import { PAKETE } from './pakete.js?v=0.5';
 
 const { sin, cos, PI, max, min, abs, sqrt, sign } = Math;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -76,6 +77,13 @@ export const SPOILERS = [
 export const WHEELS = [
   { id: 'fuenf', name: 'Fünfstern' }, { id: 'fein', name: 'Vielspeiche' }, { id: 'tief', name: 'Tiefbett' }, { id: 'aero', name: 'Aero-Scheibe' }, { id: 'rallye', name: 'Rallye' }, { id: 'stahl', name: 'Chromkappe' },
 ];
+// Teile aus den Paketen (pakete.js) hinten an den Katalog anhängen
+const EXTRA = {};
+for (const pk of PAKETE) {
+  for (const [k, list] of [['front', FRONTS], ['mid', MIDS], ['rear', REARS]]) list.push(...pk.karosserie?.[k] || []);
+  for (const [k, list] of [['head', HEADS], ['tail', TAILS], ['exhaust', EXHAUSTS], ['spoiler', SPOILERS], ['fender', FENDERS], ['wheel', WHEELS]]) for (const x of pk.anbauteile?.[k] || []) { list.push(x); EXTRA[k + ':' + x.id] = x; }
+}
+export const extra = (key, id) => EXTRA[key + ':' + id];
 const by = (list, id) => list.find(p => p.id === id) || list[0];
 
 // ---------- Netz-Baukasten ----------
@@ -327,8 +335,32 @@ export function buildShell(spec) {
   return { b, lay, F, M, R, xf, xr, Lf, Lr, axF, axR, rF, rR, ride, shift, sec, ring, faceX, castY, lift, endX, cab, wideF: fw * mw, wideR: rw * mw, roofY: M.open ? 0 : yr, front: xf + Lf, back: xr - Lr, yr, gx1 };
 }
 
+// ---------- Paketteile: Form aus der Bausteinliste ----------
+function bricks(b, kind, item, half = 1.5) {
+  const form = {
+    box: t => rbox(...t.s, t.rund ?? .03),
+    zyl: t => { const g = cyl(t.r, t.r, t.l, 24); if (t.achse === 'x') g.rotateZ(PI / 2); if (t.achse === 'z') g.rotateX(PI / 2); return g; },
+    kuppel: t => new THREE.SphereGeometry(t.r, 22, 10, 0, 2 * PI, 0, PI / 2).scale(1, t.tief / t.r, 1).rotateZ(kind === 'head' ? -PI / 2 : PI / 2),
+    ring: t => { const g = new THREE.TorusGeometry(t.r, t.dick, 8, 28); if (t.achse === 'x') g.rotateY(PI / 2); if (t.achse === 'y') g.rotateX(PI / 2); return g; },
+    dreh: t => new THREE.LatheGeometry(t.pts.map(q => new THREE.Vector2(...q)), 40).rotateX(PI / 2),
+  };
+  for (const t of item.teile) {
+    let [x, y, z] = t.p || [0, 0, 0]; const [rx, ry, rz] = t.rot || [0, 0, 0];
+    if (kind === 'spoiler' && abs(z) > 1.2) z *= half / 1.5; // Endplatten wandern mit der Autobreite
+    if (t.f === 'fluegel') wing(b, t.m, t.tiefe, t.dick, half * t.breit, y, x, rz);
+    else if (t.f === 'speichen') spokes(b, t.m, t.n, t.w0, t.w1, t.r0, t.r1, t.z, t.th, t.off);
+    else if (t.kreis) for (let i = 0; i < t.kreis.n; i++) { const a = i / t.kreis.n * 2 * PI; b.add(t.m, form[t.f](t), x + cos(a) * t.kreis.r, y + sin(a) * t.kreis.r, z, rx, ry, rz); }
+    else { b.add(t.m, form[t.f](t), x, y, z, rx, ry, rz); if (t.beide) b.add(t.m, form[t.f](t), x, y, -z, -rx, -ry, rz); }
+  }
+  return b;
+}
+function spokes(b, m, n, w0, w1, r0, r1, z, th, off = 0) {
+  for (let i = 0; i < n; i++) { const s = new THREE.Shape(); s.moveTo(r0, -w0).lineTo(r1, -w1).lineTo(r1, w1).lineTo(r0, w0).closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: true, bevelSize: .012, bevelThickness: .02, bevelSegments: 1 }); g.deleteAttribute('uv'); b.add(m, g, 0, 0, z, 0, 0, off + i / n * 2 * PI); }
+}
+
 // ---------- Anbauteile (Blick nach +x, Rückseite steckt im Blech) ----------
 export function headlight(id, S) {
+  if (extra('head', id)) return bricks(new Builder(), 'head', extra('head', id));
   const b = new Builder(), round = (r, y, z, x = 0) => { b.add('chrome', cyl(r, r, .3, 26), x - .1, y, z, 0, 0, PI / 2); b.add('lamp', new THREE.SphereGeometry(r * .84, 22, 10, 0, 2 * PI, 0, PI / 2).scale(1, .42, 1), x + .045, y, z, 0, 0, -PI / 2); };
   if (id === 'rund') round(.24, 0, 0);
   if (id === 'doppel') { round(.17, 0, .19); round(.17, 0, -.21); }
@@ -340,6 +372,7 @@ export function headlight(id, S) {
   return b;
 }
 export function taillight(id, S) {
+  if (extra('tail', id)) return bricks(new Builder(), 'tail', extra('tail', id));
   const b = new Builder(), rnd = (r, y, z) => { b.add('chrome', cyl(r, r, .24, 24), .08, y, z, 0, 0, PI / 2); b.add('red', new THREE.SphereGeometry(r * .82, 20, 8, 0, 2 * PI, 0, PI / 2).scale(1, .35, 1), -.035, y, z, 0, 0, PI / 2); };
   if (id === 'rund') { rnd(.16, 0, .14); rnd(.16, 0, -.24); }
   if (id === 'block') { b.add('red', rbox(.24, .24, .62, .05), .07, 0, 0); b.add('amber', rbox(.24, .24, .14, .03), .065, 0, .24); }
@@ -350,6 +383,7 @@ export function taillight(id, S) {
 }
 // Lichtband quer über das Heck gehört zu „Lichtband"
 export function exhaust(id) {
+  if (extra('exhaust', id)) return bricks(new Builder(), 'exhaust', extra('exhaust', id));
   const b = new Builder(), pipe = (r, x, y, z, L = .5) => { b.add('chrome', cyl(r, r, L, 20, true), x + L / 2 - .12, y, z, 0, 0, PI / 2); b.add('chrome', new THREE.TorusGeometry(r, r * .13, 8, 24), x - .12, y, z, 0, PI / 2); b.add('black', cyl(r * .9, r * .9, .04, 20), x + .02, y, z, 0, 0, PI / 2); };
   if (id === 'doppel') pipe(.13, 0, 0, 0);
   if (id === 'einzel') pipe(.19, 0, 0, 0, .6);
@@ -365,6 +399,7 @@ function wing(b, m, chord, th, half, y, x, tilt) {
   const g = new THREE.ExtrudeGeometry(s, { depth: half * 2, bevelEnabled: false, curveSegments: 8 }); g.translate(0, 0, -half); g.deleteAttribute('uv'); b.add(m, g, x, y, 0, 0, 0, tilt);
 }
 export function spoiler(id, half) {
+  if (extra('spoiler', id)) return bricks(new Builder(), 'spoiler', extra('spoiler', id), half);
   const b = new Builder();
   if (id === 'lippe') wing(b, 'paintSolid', .46, .1, half * .9, .04, .02, .22);
   if (id === 'buerzel') { wing(b, 'paintSolid', .72, .2, half * .86, .04, .06, .36); }
@@ -378,9 +413,9 @@ export function fender(id, r, zIn, sillY, cy, topAt) {
   const b = new Builder(), f = by(FENDERS, id), prof = {
     lippe: [[0, .05], [.05, .05], [.08, 0]], rund: [[0, .1], [.03, .16], [.12, .15], [.22, .08], [.3, 0]],
     breit: [[0, .3], [.09, .3], [.17, .2], [.24, 0]], niet: [[0, .22], [.05, .22], [.09, .05], [.24, .035], [.25, 0]], offroad: [[0, .2], [.13, .2], [.16, .16], [.19, 0]],
-  }[id];
+  }[id] || f.profil;
   if (!prof) return b;
-  const m = id === 'niet' || id === 'offroad' ? 'plastic' : 'paintSolid', a0 = Math.asin(clamp((sillY - cy) / r, -.9, .2)), rows = [], n = 26, pt = (a, q) => { const k = id === 'offroad' ? 1 + .1 * abs(sin(2 * a)) ** 2 : 1; const x = cos(a) * (r + q[0]) * k, y = min(sin(a) * (r + q[0]) * k, topAt(x) - cy - .012 + q[1] * .12); return [x, y, zIn(x, y + cy) + q[1]]; };
+  const m = f.m || (id === 'niet' || id === 'offroad' ? 'plastic' : 'paintSolid'), a0 = Math.asin(clamp((sillY - cy) / r, -.9, .2)), rows = [], n = 26, pt = (a, q) => { const k = id === 'offroad' ? 1 + .1 * abs(sin(2 * a)) ** 2 : 1; const x = cos(a) * (r + q[0]) * k, y = min(sin(a) * (r + q[0]) * k, topAt(x) - cy - .012 + q[1] * .12); return [x, y, zIn(x, y + cy) + q[1]]; };
   for (let i = 0; i <= n; i++) { const a = lerp(a0, PI - a0, i / n); rows.push([[cos(a) * r, sin(a) * r, zIn(cos(a) * r, sin(a) * r + cy) - .3], ...prof.map(q => pt(a, q)), (([x, y, z]) => [x, y, z - .12])(pt(a, prof.at(-1)))]); }
   b.grid(m, rows, 'x', false);
   for (const [row, fl] of [[rows[0], false], [rows[n], true]]) for (let k = 1; k + 1 < row.length; k++) fl ? b.tri(m, row[0], row[k + 1], row[k], 'x') : b.tri(m, row[0], row[k], row[k + 1], 'x');
@@ -395,8 +430,9 @@ export function wheel(id) {
   lathe('rubber', [[.66, -.5], [.86, -.5], [.96, -.44], [1, -.34], [1, -.12], [.985, -.11], [.985, -.07], [1, -.06], [1, .06], [.985, .07], [.985, .11], [1, .12], [1, .34], [.96, .44], [.86, .5], [.68, .5], [.655, .44]]);
   lathe('dark', [[.66, .02], [0, .02]]); lathe('dark', [[0, -.42], [.66, -.5]]);
   const lip = (d, m = 'rim') => lathe(m, [[.7, .5], [.69, .53], [.655, .52], [.63, .45], [.61, d]]);
-  const spoke = (n, w0, w1, r0, r1, z, th, m = 'rim', off = 0) => { for (let i = 0; i < n; i++) { const s = new THREE.Shape(); s.moveTo(r0, -w0).lineTo(r1, -w1).lineTo(r1, w1).lineTo(r0, w0).closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: true, bevelSize: .012, bevelThickness: .02, bevelSegments: 1 }); g.deleteAttribute('uv'); b.add(m, g, 0, 0, z, 0, 0, off + i / n * 2 * PI); } };
+  const spoke = (n, w0, w1, r0, r1, z, th, m = 'rim', off = 0) => spokes(b, m, n, w0, w1, r0, r1, z, th, off);
   const hub = (r, z, h = .08, m = 'rim') => b.add(m, cyl(r * .85, r, h, 24), 0, 0, z, PI / 2);
+  if (extra('wheel', id)) return bricks(b, 'wheel', extra('wheel', id));
   if (id === 'fuenf') { lip(.05); spoke(5, .13, .075, .08, .64, .32, .1); hub(.17, .45); hub(.08, .5, .05, 'chrome'); }
   if (id === 'fein') { lip(.05); spoke(14, .025, .02, .1, .64, .34, .08); hub(.15, .43); hub(.07, .48, .05, 'chrome'); }
   if (id === 'tief') { lathe('chrome', [[.7, .5], [.69, .54], [.65, .53], [.62, .44], [.6, .12], [.44, .06]]); spoke(5, .12, .1, .06, .46, .06, .07); hub(.15, .16); for (let i = 0; i < 10; i++) b.add('trim', cyl(.018, .018, .04, 6), cos(i / 5 * PI) * .52, sin(i / 5 * PI) * .52, .13, PI / 2); }
