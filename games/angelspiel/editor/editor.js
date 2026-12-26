@@ -8,8 +8,9 @@ import { STYLES, STYLE_BY_KEY, PALETTE_NAMES, LOOKS, normalizeStyle, applyStyle,
 import { charPanelHTML, bindCharPanel, normalizeChar } from '../shared/character.js';
 import { hasLen, REGION_OBJECTS } from '../shared/region.js';
 import { loadDesign, saveDesign, designFile, parseDesign, KEYS } from '../shared/config.js';
+import { publish, readFile, testKey, getKey, setKey, hash, KEY_URL, REPO_NAME } from './publish.js';
 
-const VERSION = 'v1.1';
+const VERSION = 'v1.2';
 const STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', CUR = 'angelspiel.editor.current', OWN = 'angelspiel.styles.own';
 const TILE_NAMES = ['', 'grob', 'mittel', 'fein', 'feiner', 'feinst'];
 const $ = id => document.getElementById(id);
@@ -312,7 +313,7 @@ $('undo').onclick = () => { if (!undoStack.length) return; redoStack.push(encode
 $('redo').onclick = () => { if (!redoStack.length) return; undoStack.push(encodeMap(map)); restore(redoStack.pop()); updUndo(); save(); };
 
 let saveT;
-function saveNow() { clearTimeout(saveT); saveT = null; try { localStorage.setItem(cur === 'custom' ? STORE : DRAFT + cur, encodeMap(map)); } catch (e) { } renderWorlds(); }
+function saveNow() { clearTimeout(saveT); saveT = null; try { if (cur !== 'custom' && !hasDraft(cur) && ORIG[cur]) localStorage.setItem(BASE + cur, hash(ORIG[cur])); localStorage.setItem(cur === 'custom' ? STORE : DRAFT + cur, encodeMap(map)); } catch (e) { } renderWorlds(); }
 function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 400); }
 function changed() { save(); }
 function changedSoft() { save(); }
@@ -329,15 +330,16 @@ function download(txt, name) { const a = document.createElement('a'); a.href = U
 $('fileDesign').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = parseDesign(await f.text()); useDesign(d); saveDesign('char', player.char); saveDesign('cam', cam); toast('Gestaltung geladen'); } catch (err) { toast('Das ist keine Gestaltungs-Datei'); } };
 
 /* ---------- Welten: mit einem Klick wechseln, jede hat ihren eigenen Entwurf ---------- */
-let WORLDS = [], cur = 'custom';
+let WORLDS = [], cur = 'custom'; const ORIG = {}, BASE = 'angelspiel.editor.base.', PUB = 'angelspiel.editor.pub.'; // BASE: Stand, auf dem der Entwurf aufbaut; PUB: zuletzt ins Spiel übernommen
 const hasDraft = id => { try { return !!localStorage.getItem(DRAFT + id); } catch (e) { return false; } };
 function renderWorlds() {
-  $('worlds').innerHTML = WORLDS.map(w => `<button data-world="${w.id}" aria-pressed="${w.id === cur}" title="${w.id === 'custom' ? 'Deine eigene Map' : hasDraft(w.id) ? 'Von dir bearbeitet' : 'Original aus dem Spiel'}">${w.name}${w.stars ? `<small>★ ${w.stars}</small>` : ''}${w.id !== 'custom' && hasDraft(w.id) ? '<u></u>' : ''}</button>`).join('') + (cur !== 'custom' && hasDraft(cur) ? '<button class="orig" data-orig title="Deine Änderungen verwerfen und das Original laden">↺ Original</button>' : '');
+  $('worlds').innerHTML = WORLDS.map(w => `<button data-world="${w.id}" aria-pressed="${w.id === cur}" title="${w.id === 'custom' ? 'Deine eigene Map' : hasDraft(w.id) ? (isPub(w.id) ? 'Ins Spiel übernommen' : 'Von dir bearbeitet, noch nicht im Spiel') : 'Original aus dem Spiel'}">${w.name}${w.stars ? `<small>★ ${w.stars}</small>` : ''}${w.id !== 'custom' && hasDraft(w.id) && !isPub(w.id) ? '<u></u>' : ''}</button>`).join('') + (cur !== 'custom' && hasDraft(cur) ? '<button class="orig" data-orig title="Deine Änderungen verwerfen und das Original laden">↺ Original</button>' : '');
+  pubCount();
 }
 async function worldData(w, orig = false) {
   if (w.id === 'custom') { const s = localStorage.getItem(STORE); return s ? decodeMap(s) : createStarterMap(); }
   const d = !orig && localStorage.getItem(DRAFT + w.id); if (d) return decodeMap(d);
-  const m = decodeMap(await (await fetch('../maps/' + w.file, { cache: 'no-cache' })).text()); m.id = w.id; return m;
+  const m = decodeMap(ORIG[w.id] = await (await fetch('../maps/' + w.file, { cache: 'no-cache' })).text()); m.id = w.id; return m;
 }
 async function goWorld(id) {
   const w = WORLDS.find(x => x.id === id); if (!w || id === cur) return;
@@ -346,9 +348,63 @@ async function goWorld(id) {
   catch (e) { toast('Die Welt konnte nicht geladen werden'); }
 }
 $('worlds').onclick = async e => {
-  if (e.target.closest('[data-orig]')) { const w = WORLDS.find(x => x.id === cur); clearTimeout(saveT); saveT = null; const m = await worldData(w, true); pushUndo(); loadMap(m, false); localStorage.removeItem(DRAFT + cur); renderWorlds(); renderPanel(); toast('Original geladen. Mit Rückgängig holst du deine Fassung zurück.'); return; }
+  if (e.target.closest('[data-orig]')) { const w = WORLDS.find(x => x.id === cur); clearTimeout(saveT); saveT = null; const m = await worldData(w, true); pushUndo(); loadMap(m, false); for (const k of [DRAFT, BASE, PUB]) localStorage.removeItem(k + cur); renderWorlds(); renderPanel(); toast('Original geladen. Mit Rückgängig holst du deine Fassung zurück.'); return; }
   const b = e.target.closest('[data-world]'); if (b) goWorld(b.dataset.world);
 };
+/* ---------- Ins Spiel übernehmen ---------- */
+const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, isPub = id => { const p = get(PUB + id); return !!p && p === hash(get(DRAFT + id) || ''); };
+// Die eigene Figur ist erst einmal nur deine; zur Startfigur für alle wird sie nur mit Haken
+const ownDesign = (fig = false) => designFile({ style, char: fig ? player.char : design.shipped.char, cam }), figChanged = () => JSON.stringify(player.char) !== JSON.stringify(design.shipped.char);
+const designChanged = () => { const own = ownDesign(); return own !== designFile(design.shipped) && hash(own) !== get(PUB + 'design'); };
+const openMaps = () => WORLDS.filter(w => w.file && hasDraft(w.id) && !isPub(w.id));
+function pubCount() { const n = openMaps().length + (designChanged() ? 1 : 0); $('pubN').textContent = n || ''; }
+/* Schon auf der Website angekommen? Dann braucht es den Entwurf nicht mehr. */
+async function cleanDrafts() {
+  for (const w of WORLDS) if (w.file && hasDraft(w.id)) { try { const live = await (await fetch('../maps/' + w.file, { cache: 'no-cache' })).text(); if (live === get(DRAFT + w.id)) { for (const k of [DRAFT, BASE, PUB]) localStorage.removeItem(k + w.id); ORIG[w.id] = live; } } catch (e) { } }
+  if (ownDesign() === designFile(design.shipped)) localStorage.removeItem(PUB + 'design');
+  renderWorlds();
+}
+const pubBox = $('pubBox'), closePub = '<button class="btn" data-close>Schließen</button>';
+$('btnPub').onclick = () => { if (saveT) saveNow(); $('modalPub').classList.remove('hidden'); getKey() ? pubList() : pubKey(); };
+function pubKey(err = '') {
+  pubBox.innerHTML = `<h2>Einmal verbinden</h2><p>Damit der Editor in dein Spiel schreiben darf, braucht er einen Schlüssel von GitHub. Er gilt 90 Tage, danach legst du einen neuen an.</p>
+    <ol><li><a href="${KEY_URL}" target="_blank" rel="noopener">Schlüssel bei GitHub anlegen</a> (Name und Rechte sind schon ausgefüllt)</li><li>Bei „Repository access“ wählst du <b>Only select repositories</b> und dann <b>${REPO_NAME}</b></li><li>Ganz unten auf <b>Generate token</b>, dann den Schlüssel kopieren und hier einfügen</li></ol>
+    <form id="keyForm"><input class="key" id="keyIn" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Schlüssel"><label class="keep"><input type="checkbox" id="keyKeep" checked>Auf diesem PC merken. Nur an deinem eigenen PC einschalten.</label>${err ? `<p class="err">${err}</p>` : ''}<div class="acts">${closePub}<button class="btn on" id="keyGo">Verbinden</button></div></form>`;
+  $('keyForm').onsubmit = async e => { e.preventDefault(); const k = $('keyIn').value.trim(), keep = $('keyKeep').checked; if (!k) return; $('keyGo').disabled = true; $('keyGo').textContent = 'Prüfe …'; try { await testKey(k); setKey(k, keep); pubList(); } catch (x) { pubKey(x.message); } };
+}
+function pubList(err = '') {
+  const L = openMaps(), d = designChanged(), fig = figChanged();
+  if (!L.length && !d) { pubBox.innerHTML = `<h2>Alles übernommen</h2><p>Das Spiel hat schon alle deine Änderungen.</p><div class="acts"><button class="lnk" id="pubOff">Verbindung trennen</button>${closePub}</div>`; bindOff(); return; }
+  const noTent = w => { try { return !JSON.parse(get(DRAFT + w.id)).objects.some(o => o.t === 'tent'); } catch (e) { return false; } };
+  pubBox.innerHTML = `<h2>Ins Spiel übernehmen</h2><p>Danach haben alle diese Fassung, auch in der App.</p>${L.map(w => `<label class="li"><input type="checkbox" value="${w.id}" checked><span><b>${w.name}</b>${noTent(w) ? '<small class="w">Hier fehlt noch das Zelt.</small>' : '<small>Karte von dir bearbeitet</small>'}</span></label>`).join('')}${d ? '<label class="li"><input type="checkbox" value="design" checked><span><b>Stil und Kamera</b><small>So sieht das Spiel für alle aus</small></span></label>' : ''}${fig ? '<label class="li"><input type="checkbox" value="char"><span><b>Deine Figur als Startfigur</b><small>Ohne Haken bleibt sie nur bei dir</small></span></label>' : ''}
+    ${err ? `<p class="err">${err}</p>` : ''}<div class="acts"><button class="lnk" id="pubOff">Verbindung trennen</button>${closePub}<button class="btn on" id="pubGo">Übernehmen</button></div>`;
+  bindOff(); $('pubGo').onclick = () => pubRun([...pubBox.querySelectorAll('.li input:checked')].map(i => i.value));
+}
+const bindOff = () => { $('pubOff').onclick = () => { setKey('', false); pubKey(); }; };
+async function pubRun(ids, force = false) {
+  if (!ids.length) return; const go = $('pubGo'); if (go) { go.disabled = true; go.textContent = 'Übernehme …'; }
+  const maps = WORLDS.filter(w => ids.includes(w.id)), txt = Object.fromEntries(maps.map(w => [w.id, get(DRAFT + w.id)])), own = ids.includes('design') || ids.includes('char') ? ownDesign(ids.includes('char')) : null; let clash = [];
+  try {
+    await publish(async sha => {
+      const files = []; clash = []; let idx = maps.length ? await readFile('maps/index.json', sha) : ''; const I = idx ? JSON.parse(idx) : [];
+      for (const w of maps) {
+        const old = await readFile('maps/' + w.file, sha), base = get(BASE + w.id); if (old === txt[w.id]) continue;
+        if (base && base !== hash(old)) clash.push(w.name); files.push({ path: 'maps/' + w.file, text: txt[w.id] });
+        const m = JSON.parse(txt[w.id]), e = I.find(x => x.id === w.id); if (e && m.name) e.name = m.name; if (e && m.waterType) e.waterType = m.waterType;
+      }
+      const neu = JSON.stringify(I, null, 1); if (maps.length && neu !== idx.trim()) files.push({ path: 'maps/index.json', text: neu });
+      if (own) files.push({ path: 'design.json', text: own });
+      if (clash.length && !force) { const x = new Error('clash'); x.code = 'clash'; throw x; }
+      return files;
+    }, 'Map-Editor: ' + [...maps.map(w => w.name), ...(own ? ['Gestaltung'] : [])].join(', '));
+  } catch (e) {
+    if (e.code === 'clash') { pubBox.innerHTML = `<h2>Kurz nachgefragt</h2><p><b>${clash.join(', ')}</b>: Diese Karte wurde im Spiel geändert, seit du mit deiner Fassung angefangen hast. Deine Fassung ersetzt die andere komplett.</p><div class="acts"><button class="btn" id="pubBack">Zurück</button><button class="btn on" id="pubForce">Meine Fassung nehmen</button></div>`; $('pubBack').onclick = () => pubList(); $('pubForce').onclick = () => { $('pubForce').disabled = true; $('pubForce').textContent = 'Übernehme …'; pubRun(ids, true); }; return; }
+    if (!e.code) console.error(e); const t = e.code ? e.message : 'Das hat nicht geklappt. Deine Änderungen sind weiter hier im Editor gespeichert.'; e.code === 'key' || e.code === 'rights' ? (setKey('', false), pubKey(t)) : pubList(t); return;
+  }
+  for (const w of maps) { localStorage.setItem(PUB + w.id, hash(txt[w.id])); localStorage.setItem(BASE + w.id, hash(txt[w.id])); } if (own) localStorage.setItem(PUB + 'design', hash(ownDesign())); renderWorlds();
+  pubBox.innerHTML = `<h2>Übernommen</h2><p id="pubSt">Die Website braucht jetzt etwa ein bis zwei Minuten. Du kannst ruhig weiterbauen.</p><p>Die App holt sich die neue Fassung beim nächsten Start von selbst.</p><div class="acts">${closePub}</div>`;
+  const probe = maps[0]; for (let i = 0; probe && i < 30; i++) { await new Promise(r => setTimeout(r, 10000)); try { if (await (await fetch('../maps/' + probe.file + '?t=' + Date.now(), { cache: 'no-store' })).text() === txt[probe.id]) { const p = $('pubSt'); if (p) { p.textContent = 'Ist auf der Website angekommen.'; p.className = 'ok'; } toast('Deine Karten sind jetzt im Spiel'); break; } } catch (e) { } }
+}
 const stepWorld = d => { const i = WORLDS.findIndex(w => w.id === cur); goWorld(WORLDS[(i + d + WORLDS.length) % WORLDS.length].id); };
 
 function loadMap(m, frame = true) {
@@ -814,7 +870,7 @@ try { cur = localStorage.getItem(CUR) || (localStorage.getItem(STORE) ? 'custom'
 if (!WORLDS.some(w => w.id === cur)) cur = 'custom';
 let startMap; try { startMap = await worldData(WORLDS.find(w => w.id === cur)); } catch (e) { cur = 'custom'; startMap = createStarterMap(); }
 loadMap(startMap);
-resize(); renderWorlds(); renderPanel(); updUndo();
+resize(); renderWorlds(); renderPanel(); updUndo(); cleanDrafts();
 if (fresh) setTimeout(() => toast('Willkommen! Oben wechselst du zwischen den Welten.'), 400);
 requestAnimationFrame(loop);
 window.__editor = { S, player, world, get map() { return map; }, camera, controls, startTest, stopTest, setPreview, renderPanel, pix, goWorld, setTool, get cam() { return cam; }, get style() { return style; } };

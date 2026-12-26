@@ -4,6 +4,7 @@ Dieser Ordner macht aus dem Browser-Spiel (`games/angelspiel/`) eine installierb
 Gebaut wird automatisch auf GitHub – Android Studio braucht man nicht.
 
 Die App enthält das komplette Spiel inklusive three.js und Schrift, läuft also auch **ohne Internet**.
+Mit Internet holt sie beim Start die neuesten Maps und die Gestaltung von der Website.
 Der Map-Editor ist nicht dabei (der ist für den PC gedacht).
 
 ## APK herunterladen

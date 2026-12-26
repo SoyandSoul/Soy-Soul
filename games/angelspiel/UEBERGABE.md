@@ -1,6 +1,6 @@
 # Übergabe Angelspiel
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, Spiel v0.25, Map-Editor v1.1.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, Spiel v0.26, Map-Editor v1.2.
 
 ## Idee und Stil
 Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt Realismus. Feste Third-Person-Kamera, die leicht träge folgt. Fokus Handy, hoch und quer. Der Drill (Balken wie in Stardew Valley) soll fordern, der Fang sich verdient anfühlen. Noah baut Maps am PC im Editor und schreibt selbst keinen Code: Erklärungen kurz und ohne Fachsprache.
@@ -11,6 +11,7 @@ Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt 
 - Nacht: Mut sinkt im Dunkeln, Licht füllt ihn auf. Bei null flieht man ins Zelt und verliert die Hälfte der Fische dieser Nacht, nie Ausrüstung. Das Entspannte soll bleiben, darum steigert sich der Grusel langsam und es gibt „Ruhige Nächte“.
 - Karten in Reihenfolge der Sterne: Waldteich 0, See 7, Fluss 16, Nebelmoor 24, Nordsee 34, Delta 44, Bergsee 54, Ostseebucht 64.
 - Noah passt die Karten selbst im Editor an. Bestehende Dateien in `maps/` deshalb nie ungefragt neu erzeugen.
+- Noah übernimmt Karten, Stil und Kamera mit dem Knopf „Ins Spiel“ selbst ins Repo (Commits „Map-Editor: …“). **Vor jeder Arbeit `git fetch`**, seine Fassung in `maps/` und `design.json` geht vor.
 - Im Editor soll man alles anklicken und löschen können, auch automatisch gestreute Pflanzen und Steine. Am Meer gibt es keine Schwimmblätter und Schwertlilien.
 - Neue Fischbilder erst als Vorschau zeigen, dann einbauen.
 - Bilder: neue Fische nur gemeinfrei, CC0 oder selbst gezeichnet. Wikipedia-Texte nicht übernehmen, Fakten neu formulieren.
@@ -18,16 +19,19 @@ Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt 
 
 ## Aufbau
 Überblick in `README.md`. Fortschritt: `shared/progress.js` (Sterne, Aufträge, Legenden), `shared/gear.js` (Ausrüstung, Preise, alte Spielstände), `shared/shop.js` (Laden), `shared/icons.js`, `shared/night.js` (Mut, Augen, Schatten), `shared/tutorial.js`, `shared/audio.js` (`MUSIC`: Thema je Karte). Schnurriss und Anschlag: `fight.js`, `fishing.js`. `maps/index.json` nennt je Karte Sterne und Fischarten. Höhen stehen in `elev` (10-cm-Stufen), Umgebung in `scene`. Einzeln gelöschte Streupflanzen stehen in `gone` (Stelle auf 5 cm genau), `DECO.BARE` hält eine Zelle frei. Umgebung `baltic` macht Steilhänge zu Kreide. `castWater` erlaubt am Meer Würfe über den Kartenrand. Testmodus hat den eigenen Spielstand `angelspiel.save.admin`.
+Übernehmen: `editor/publish.js` macht aus allen gewählten Karten einen Commit über die GitHub-API. Den Schlüssel (nur dieses Repo, Contents schreiben, 90 Tage) legt Noah selbst an, er liegt in `angelspiel.editor.zugang` in seinem Browser, nie im Code oder Chat. `angelspiel.editor.base.<id>` merkt sich, auf welcher Fassung ein Entwurf beruht (sonst Rückfrage), `angelspiel.editor.pub.<id>` die übernommene Fassung.
+App: `shared/live.js` holt `maps/` und `design.json` beim Start von der Website (3,5 s Frist, dann Zwischenspeicher, dann Fassung der APK). Braucht eine Karte etwas Neues, das ältere Apps nicht kennen (Objekt, Boden, Fischart, Regel): `FORMAT` in `live.js` erhöhen und bei der Karte in `maps/index.json` `"needs"` auf diese Zahl setzen. Unbekannte Objekte, Böden und Arten lässt die App weg.
 Dazu: `shared/admin.js` Testmodus, `shared/region.js` Regionen, `shared/fishmore.js` neue Arten, `shared/fische.png` mit `ATLAS` in `fishdata.js` alle Fischbilder, Bildnachweise in `encyclopedia.js` (`CREDIT`).
 Fisch-KI (`pixelfisch/ki.html`, nur am PC, nicht in der App): `ki/wiki.js` Artikel und Bilder, `ki/frei.js` Lizenzprüfung, `ki/zeichner.js` zeichnet Fische ohne freies Bild, `ki/pixel.js` Freisteller und Pixel-Look. Bei Änderungen die Nummer hinter `?v=` überall erhöhen.
 
 ## Tests und APK
-- Python mit Playwright und Chrome, alle in `tools/tests/`, `helfer.py` startet den Server selbst: `bot-tag.py`, `einfuehrung.py`, `nacht.py`, `ansichten.py`, `editor-winter.py`, `loeschpinsel.py`, `editor-anklicken.py`. Schwierigkeit des Drills: `node tools/sim-fight.mjs`. APK abwarten und prüfen: `apk-pruefen.sh`.
+- Python mit Playwright und Chrome, alle in `tools/tests/`, `helfer.py` startet den Server selbst: `bot-tag.py`, `einfuehrung.py`, `nacht.py`, `ansichten.py`, `editor-winter.py`, `loeschpinsel.py`, `editor-anklicken.py`, `editor-uebernehmen.py` (GitHub nachgestellt). Schwierigkeit des Drills: `node tools/sim-fight.mjs`. APK abwarten und prüfen: `apk-pruefen.sh`.
 - `karten-bauen.py` mit `karten.js` hat Nordsee, Nebelmoor, Bergsee und Ostseebucht erzeugt und überschreibt die genannte Karte beim Ausführen.
 - `node games/angelspiel/tools/tests/fischki-lizenz.mjs` und `python3 games/angelspiel/tools/tests/fischki-ablauf.py` (Playwright, Chrome, aus dem Repo-Ordner)
 - Push auf `main` baut die APK automatisch: Release `angelspiel-latest`, Datei `Angelspiel.apk`. Nach jeder Änderung die neue APK an Noah schicken. `tools/`, `editor/`, `pixelfisch/` und diese Datei kommen nicht in die App.
 
 ## Offen
+- „Ins Spiel“ ist nur mit nachgestelltem GitHub geprüft, der erste echte Klick von Noah steht aus.
 - Freie Ersatzbilder für Bachsaibling und Stör: Vorschau hat Noah gesehen, Freigabe steht aus. Beide gemeinfrei auf Wikimedia Commons: „Denton Brook Trout 1896.png“ und Bloch „Ichthyologie“ Plate 88 (Scan 7064440191, nicht die bearbeitete Fassung). Der Dorsch (Bild B, Bloch Pl. LXIII, BHL47760867) ist seit v0.25 drin.
 - Schwierigkeit, Preise, Länge der Nacht und Vibration sind nur per Simulation und Browser geprüft, Rückmeldung vom Handy steht aus.
 - Bachsaibling (`brooktrout`) und Stör (`sturgeon`) in `fische.png` stehen unter CC BY-SA 4.0. Sie sind korrekt genannt, sollten vor dem Play Store aber durch freie oder gezeichnete Bilder ersetzt werden.

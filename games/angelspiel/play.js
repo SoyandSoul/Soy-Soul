@@ -4,6 +4,7 @@ import { World, PixelPass, createStarterMap, decodeMap } from './shared/world.js
 import { Player, normalizeAdj, ADJ_LIMIT } from './shared/player.js';
 import { STYLES, STYLE_BY_KEY, applyStyle, presetStyle, withLook } from './shared/style.js';
 import { loadDesign, saveDesign } from './shared/config.js';
+import { loadJson, FORMAT } from './shared/live.js';
 import { bindCharPanel } from './shared/character.js';
 import { styleOf, STYLES as FIGHT_STYLES } from './shared/fight.js';
 import { Fishing } from './shared/fishing.js';
@@ -36,7 +37,7 @@ const pix = new PixelPass(renderer, !touch), world = new World(scene); world.bat
 
 /* ---------------- Gewässer (Maps) ---------------- */
 let MAPS = [{ id: 'waldteich', name: 'Waldteich', file: 'waldteich.json', level: 1, waterType: 'pond', desc: 'Ein ruhiger Teich mitten im Wald.' }];
-try { const r = await fetch('maps/index.json', { cache: 'no-cache' }); if (r.ok) MAPS = await r.json(); } catch (e) { }
+try { MAPS = (await loadJson('maps/index.json', x => Array.isArray(x) && x.length > 0)).filter(m => (m.needs || 1) <= FORMAT); for (const m of MAPS) if (m.species) m.species = m.species.filter(id => FISH_BY_ID[id]); } catch (e) { }
 try { if (localStorage.getItem(MAP_STORE)) MAPS.push({ id: 'custom', name: 'Eigene Map', level: 1, custom: true, desc: 'Deine Map aus dem Map-Editor.' }); } catch (e) { }
 const atMap = () => MAPS.find(m => m.id === map.id)?.at || 'an diesem Gewässer';
 async function loadMapData(id) { const m = await loadRaw(id); m.species = MAPS.find(e => e.id === m.id)?.species; return m; }
@@ -45,8 +46,7 @@ async function loadRaw(id) {
   try {
     if (e.custom) { const m = decodeMap(localStorage.getItem(MAP_STORE)); m.id = 'custom'; return m; }
     const dr = localStorage.getItem(DRAFT + e.id); if (dr) { const m = decodeMap(dr); m.id = e.id; return m; } // im Editor bearbeitete Fassung (nur in diesem Browser)
-    const r = await fetch('maps/' + e.file, { cache: 'no-cache' }); if (!r.ok) throw 0;
-    const m = decodeMap(await r.json()); m.id = m.id || e.id; return m;
+    const m = decodeMap(await loadJson('maps/' + e.file, x => x.format === 'angelspiel-map')); m.id = m.id || e.id; return m;
   } catch (err) { const m = createStarterMap(); m.id = 'waldteich'; return m; }
 }
 let savedMapId = 'waldteich';

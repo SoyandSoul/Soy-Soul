@@ -131,7 +131,8 @@ export function decodeMap(json) {
   m.look = normalizeLook(d.look);
   m.ground = unrle(d.ground, d.w * d.h); m.water = unrle(d.water, d.w * d.h); m.deco = unrle(d.deco, d.w * d.h);
   if (d.elev) m.elev = unrle(d.elev, d.w * d.h, Int8Array); if (SCENES[d.scene]) m.scene = d.scene; if (typeof d.gone === 'string' && d.gone) m.gone = new Set(d.gone.split(' '));
-  m.objects = (d.objects || []).map(o => ({ ...o }));
+  for (let i = 0; i < m.ground.length; i++) if (m.ground[i] >= GROUND.length) m.ground[i] = 0; // ältere App, neuere Karte: Unbekanntes weglassen
+  m.objects = (d.objects || []).filter(o => OBJECTS[o.t]).map(o => ({ ...o }));
   return m;
 }
 

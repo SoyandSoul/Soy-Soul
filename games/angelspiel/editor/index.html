@@ -95,6 +95,10 @@ select.sel{flex:1;height:34px;border-radius:10px;border:1px solid var(--line);ba
 .cams button{height:36px;border-radius:10px;background:var(--bg2);font-weight:600;font-size:12.5px}
 .cams button:hover{background:var(--bg3)}
 
+.pub{background:#3f7d3a;color:#fff}.pub:hover{background:#4c9346}.pub em{font-style:normal;font-size:11.5px;font-weight:800;min-width:19px;height:19px;border-radius:10px;background:#ffd166;color:#3a2a00;display:grid;place-items:center;padding:0 5px}.pub em:empty{display:none}
+#pubBox{width:min(520px,calc(100vw - 30px))}#pubBox .li{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;background:var(--bg2);margin-bottom:6px;cursor:pointer}#pubBox .li input{width:18px;height:18px;accent-color:var(--acc);flex:none}#pubBox .li b{display:block}#pubBox .li small{color:var(--mute)}#pubBox .li small.w{color:#ffb45a}
+#pubBox ol{margin:12px 0;padding-left:20px;line-height:1.65;color:var(--ink)}#pubBox ol a{color:#8fd0ff;text-decoration:underline;font-weight:700}#pubBox input.key{width:100%;height:42px;border-radius:10px;border:1px solid var(--line);background:#1b1d25;color:var(--ink);padding:0 12px;font:inherit}#pubBox .err{color:#ff9a8a;font-weight:600}#pubBox .keep{display:flex;gap:9px;align-items:center;margin:10px 0;color:var(--mute);font-size:13px}#pubBox .ok{color:#a6dd6e;font-weight:700}#pubBox .lnk{color:var(--mute);text-decoration:underline;font-size:12.5px}
+@media (max-width:1240px){#btnNew span,#btnOpen span,#btnSave span{display:none}}
 /* Welten-Wechsler */
 .worlds{position:fixed;z-index:9;top:70px;left:376px;border-radius:14px;padding:5px;display:flex;gap:4px;max-width:calc(100% - 388px);flex-wrap:wrap}
 .worlds button{flex:0 0 auto;white-space:nowrap}.worlds small{margin-left:5px;opacity:.7}
@@ -178,6 +182,7 @@ body.testing .ed{display:none!important}
   <button class="bb" id="btnNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Neu</span></button>
   <button class="bb" id="btnOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Öffnen</span></button>
   <button class="bb" id="btnSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Exportieren</span></button>
+  <button class="bb pub" id="btnPub" title="Deine Änderungen für alle ins Spiel und in die App übernehmen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>Ins Spiel</span><em id="pubN"></em></button>
   <button class="bb" id="btnHelp" aria-label="Steuerung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.5M12 17h.01"/></svg></button>
   <div class="sep"></div>
   <button class="bb prim" id="btnTest" title="Testlauf (T)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10-6.5z"/></svg><span>Testlauf</span></button>
@@ -245,9 +250,11 @@ body.testing .ed{display:none!important}
     <span><kbd>Bild↑</kbd> <kbd>Bild↓</kbd></span><span>Zur vorigen / nächsten Welt</span>
     <span><kbd>T</kbd></span><span>Testlauf starten</span>
   </div>
-  <p style="margin:14px 0 0">Deine Map wird automatisch in diesem Browser gespeichert. Bearbeitete Welten siehst du sofort im Browser-Spiel. Für die Android-App brauchst du die Datei aus <b>Exportieren</b>.</p>
+  <p style="margin:14px 0 0">Deine Map wird automatisch in diesem Browser gespeichert. Bearbeitete Welten siehst du sofort im Browser-Spiel. Mit <b>Ins Spiel</b> übernimmst du sie für alle und für die Android-App.</p>
   <div class="acts"><button class="btn on" data-close>Alles klar</button></div>
 </div></div>
+
+<div class="modal hidden" id="modalPub"><div class="dlg glass" id="pubBox"></div></div>
 
 <div class="mobile" id="mobile"><div><h2 style="font-family:var(--display)">Map-Editor am PC öffnen</h2><p style="color:var(--mute)">Der Editor ist für Maus und Tastatur gebaut. Das Spiel selbst bekommt später eine Touch-Steuerung.</p><button class="btn" onclick="this.closest('.mobile').classList.remove('show')">Trotzdem ansehen</button></div></div>
 

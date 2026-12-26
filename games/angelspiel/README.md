@@ -4,7 +4,8 @@ Angelspiel im Pixel-Polygon-Stil: Low-Poly-3D, in niedriger Auflösung gerendert
 
 ## Aufbau
 - `index.html` + `play.js` – spielbare Vorschau (Laufen, Kamera, Licht), mit Touch-Joystick
-- `editor/` – Map-Editor, für Maus und Tastatur
+- `editor/` – Map-Editor, für Maus und Tastatur; `editor/publish.js` schreibt Maps per GitHub-API ins Repo
+- `shared/live.js` – lädt Maps und Gestaltung, in der App zuerst die neueste Fassung von der Website
 - `shared/player.js` – Spielfigur, Spielkamera und Kamera-Panel
 - `shared/fishdata.js` – Fischarten (Länge-Gewicht-Formel), Köder, Pixel-Sprites (weitere Arten in `fishmore.js`)
 - `shared/fishing.js` – Angel-Ablauf in 3D: Auswerfen, Pose, Schnur, Biss, Drill, Fang
