@@ -1,15 +1,15 @@
 // Strecken-Editor: aus einem Foto vom Schreibtisch wird in vier Schritten eine Rennstrecke.
 import * as THREE from '../lib/three.module.min.js';
-import { normalize, PRESETS } from '../shared/car.js?v=0.5';
-import { PROPS, normalizeProp, buildProp, bounds } from '../shared/props.js?v=0.5';
-import * as F from '../shared/foto.js?v=0.5';
-import * as S from '../shared/strecke.js?v=0.5';
-import { makeRenderer, makeShoot } from './buehne.js?v=0.5';
-import { setupDrive } from './fahren.js?v=0.5';
-import { FotoFahrt, rechne } from './fotofahrt.js?v=0.5';
-import { store, foto as holeFoto } from './speicher.js?v=0.5';
-import { legeAb, hole, kennung } from './fotos.js?v=0.5';
-import { setupKonto } from './konto.js?v=0.5';
+import { normalize, PRESETS } from '../shared/car.js?v=0.5.1';
+import { PROPS, normalizeProp, buildProp, bounds } from '../shared/props.js?v=0.5.1';
+import * as F from '../shared/foto.js?v=0.5.1';
+import * as S from '../shared/strecke.js?v=0.5.1';
+import { makeRenderer, makeShoot } from './buehne.js?v=0.5.1';
+import { setupDrive } from './fahren.js?v=0.5.1';
+import { FotoFahrt, rechne } from './fotofahrt.js?v=0.5.1';
+import { store, foto as holeFoto } from './speicher.js?v=0.5.1';
+import { legeAb, hole, kennung } from './fotos.js?v=0.5.1';
+import { setupKonto } from './konto.js?v=0.5.1';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane'), lage = $('lage'), lupe = $('lupe');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), klemme = (v, a, b) => Math.min(b, Math.max(a, v)), rund = (v, n = 1) => Math.round(v * n) / n;
@@ -18,9 +18,11 @@ const MASSE = [['a4', 'A4-Blatt quer', 29.7, 21], ['a4h', 'A4-Blatt hoch', 21, 2
 
 // ---------- Karte ----------
 const punkte = (l, max) => (Array.isArray(l) ? l : []).filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).slice(0, max).map(p => [rund(p[0], 10), rund(p[1], 10)]);
+// Kennung der Strecke. Bis v0.5 fehlte sie beim Speichern, dann entsteht sie aus dem Foto, auf jedem Gerät gleich.
+const ersatzId = o => typeof o.id === 'string' && /^[a-z0-9]{6,12}$/.test(o.id) ? o.id : /^[0-9a-f]{16,64}$/.test(o.foto?.id || '') ? 'f' + o.foto.id.slice(0, 9) : neueId();
 export function normiere(o = {}) {
   const W = zahl(o.foto?.W, 1, 9000, 1600), H = zahl(o.foto?.H, 1, 9000, 1200), vier = (l, d) => { const p = punkte(l, 4); return p.length === 4 ? p : d.map(([u, v]) => [u * W, v * H]); }, fl = punkte(o.flaeche, 16);
-  const k = { v: 1, kind: 'strecke', id: /^[a-z0-9]{6,12}$/.test(o.id) ? o.id : neueId(), name: String(o.name ?? 'Neue Strecke').slice(0, 24) || 'Neue Strecke', foto: { id: /^[0-9a-f]{16,64}$/.test(o.foto?.id) ? o.foto.id : '', W, H, ...(o.foto?.f ? { f: +o.foto.f } : {}) },
+  const k = { v: 1, kind: 'strecke', id: ersatzId(o), name: String(o.name ?? 'Neue Strecke').slice(0, 24) || 'Neue Strecke', foto: { id: /^[0-9a-f]{16,64}$/.test(o.foto?.id) ? o.foto.id : '', W, H, ...(o.foto?.f ? { f: +o.foto.f } : {}) },
     flaeche: fl.length > 2 ? fl : [[.12, .36], [.88, .36], [.97, .92], [.03, .92]].map(([u, v]) => [u * W, v * H]), quad: vier(o.quad, [[.38, .52], [.62, .52], [.655, .68], [.345, .68]]), mass: { art: MASSE.some(m => m[0] === o.mass?.art) ? o.mass.art : 'a4', b: zahl(o.mass?.b, 2, 600, 29.7), t: zahl(o.mass?.t, 2, 600, 21) }, autocm: zahl(o.autocm, 2.5, 12, 5),
     dinge: (Array.isArray(o.dinge) ? o.dinge : []).slice(0, 60).map(d => ({ poly: punkte(d.poly, 120), hoehe: rund(zahl(d.hoehe, .1, 80, 5), 10), art: d.art === 'flach' ? 'flach' : 'fest', glas: !!d.glas, name: String(d.name || 'Gegenstand').slice(0, 20), ...(d.eigen ? { eigen: true } : {}), ...(d.matt ? { matt: true } : {}) })).filter(d => d.poly.length > 2),
     props: (Array.isArray(o.props) ? o.props : []).slice(0, 30).map(p => ({ p: normalizeProp(p.p), u: zahl(p.u, -W, 2 * W, W / 2), v: zahl(p.v, -H, 2 * H, H / 2), yaw: zahl(p.yaw, -7, 7, 0) })),
@@ -139,7 +141,7 @@ const duenn = (p, d) => p.filter((q, i) => !i || i === p.length - 1 || i % Math.
 const trifft = p => { let b = -1, a = 1e12; karte.dinge.forEach((d, i) => { if (!S.inPoly(d.poly, ...p)) return; const f = Math.abs(F.flaeche(d.poly)); if (f < a) { a = f; b = i; } }); return b; };
 
 // ---------- Gegenstände ----------
-let KI = null; const ki = async () => { if (KI) return KI; busy('Erkennung wird geladen', .02); const m = await import('../shared/erkennung.js?v=0.5'); await m.lade(p => busy('Erkennung wird geladen', p)); return KI = m; };
+let KI = null; const ki = async () => { if (KI) return KI; busy('Erkennung wird geladen', .02); const m = await import('../shared/erkennung.js?v=0.5.1'); await m.lade(p => busy('Erkennung wird geladen', p)); return KI = m; };
 const nimm = d => ({ poly: d.poly, hoehe: d.hoehe, art: d.art === 'flach' ? 'flach' : 'fest', glas: !!d.glas, name: d.name || 'Gegenstand', ...(d.bildschirm ? { matt: true } : {}) });
 let sucht = false;
 async function erkenne() {
@@ -235,13 +237,13 @@ addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].f
 const alsLeinwand = async blob => { const b = await createImageBitmap(blob), c = leinwand(b.width, b.height); c.getContext('2d').drawImage(b, 0, 0); return c; };
 // Beispiel: der Testtisch aus der Testfahrt, wie von einer Handykamera aufgenommen
 async function beispiel() {
-  busy('Beispieltisch wird aufgebaut', .4); await new Promise(r => setTimeout(r, 40)); const { Drive } = await import('./testfahrt.js?v=0.5'), d = new Drive(env), W = 2000, H = 1400, cam = new THREE.PerspectiveCamera(50, W / H, 1, 900); d.erMesh.position.set(-3, 0, 2); d.scene.fog = null; cam.position.set(4, 118, 128); cam.lookAt(2, 0, 8); d.sun.position.set(-40, 90, -30); Object.assign(d.sun.shadow.camera, { left: -110, right: 110, top: 90, bottom: -90, far: 260 }); d.sun.shadow.camera.updateProjectionMatrix(); d.sun.shadow.mapSize.set(2048, 2048);
+  busy('Beispieltisch wird aufgebaut', .4); await new Promise(r => setTimeout(r, 40)); const { Drive } = await import('./testfahrt.js?v=0.5.1'), d = new Drive(env), W = 2000, H = 1400, cam = new THREE.PerspectiveCamera(50, W / H, 1, 900); d.erMesh.position.set(-3, 0, 2); d.scene.fog = null; cam.position.set(4, 118, 128); cam.lookAt(2, 0, 8); d.sun.position.set(-40, 90, -30); Object.assign(d.sun.shadow.camera, { left: -110, right: 110, top: 90, bottom: -90, far: 260 }); d.sun.shadow.camera.updateProjectionMatrix(); d.sun.shadow.mapSize.set(2048, 2048);
   const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.render(d.scene, cam); const c = leinwand(W, H); c.getContext('2d').drawImage(renderer.domElement, 0, 0); renderer.setPixelRatio(pr); resize(); const p = (x, z) => { const v = new THREE.Vector3(x, 0, z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, ecken = [[-90, -55], [90, -55], [90, 55], [-90, 55]].map(q => p(...q));
   await neuesBild(c, { name: 'Beispieltisch', foto: { W, H }, flaeche: ecken, quad: ecken, kanten: ['tief', 'tief', 'tief', 'tief'], mass: { art: 'tisch', b: 180, t: 110 }, autocm: 7, umgebung: false, weite: 17 }); wechsel('dinge'); busy(''); toast('Klick auf „Automatisch erkennen“, oder umfahre die Gegenstände selbst.');
 }
 
 // ---------- Sammlung ----------
-const stock = () => { const l = store.get('strecken', []); return Array.isArray(l) ? l : []; }; let mine = stock();
+const stock = () => { const l = store.get('strecken', []); return Array.isArray(l) ? l.map(k => ({ ...k, id: ersatzId(k) })) : []; }; let mine = stock();
 const X = '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>', best = () => store.get('best', {}), bz = k => best()[k.id]?.zeit;
 function sammlung() { mine = stock(); $('mine').innerHTML = `<p class="dh2">Meine Strecken</p>${mine.length ? '' : '<p class="txt2" style="padding:0 18px 12px">Noch nichts gespeichert.</p>'}<div class="cars">${mine.map((c, i) => `<div class="carc"><button data-mine="${i}"><img alt="" src="${esc(c.bild || '')}"><span>${esc(c.name)}</span>${bz(c) ? `<br><small>${bz(c).toFixed(2).replace('.', ',')} s</small>` : ''}</button><button class="del" data-del="${i}" aria-label="${esc(c.name)} löschen">${X}</button></div>`).join('')}</div><div class="code" style="padding-top:4px"><div>${roh ? `<button class="p" data-save>„${esc(karte.name)}“ speichern</button>` : ''}<button data-leer>Neues Foto</button></div></div>`; }
 async function speichern() {

@@ -31,6 +31,7 @@ def ablauf(g):
     g.click('#drive');g.wait_for_timeout(500);foto(g,'5-start');g.evaluate(BOT);r=g.evaluate(SPUL);pruef('Rennen bis ins Ziel',r['phase']=='ziel' and r['rekord'],f"{r['zeit']:.1f} s, Geist {r['geist']} Punkte");g.wait_for_timeout(500);foto(g,'6-ziel')
     v=g.evaluate("""()=>{const f=werkstatt.fahrt,v=f.sicht,[W,H]=f.masse;return v.x>=-1&&v.y>=-1&&v.x+v.w<=W+1&&v.y+v.h<=H+1}""");pruef('Ausschnitt bleibt im Foto',v)
     g.keyboard.press('Escape');g.wait_for_timeout(600);g.click('[data-a=speichern]');g.wait_for_function("document.querySelector('#toast').textContent.includes('gespeichert')",timeout=30000)
+    ids=g.evaluate('()=>{const l=JSON.parse(localStorage["tischdrift.strecken"]);return [l.length,l[0].id,werkstatt.karte.id]}');pruef('Strecke hat eine eigene Kennung',ids[0]==1 and ids[1]==ids[2] and bool(ids[1]),str(ids))
     g.reload();g.wait_for_function('window.werkstatt');g.wait_for_timeout(2000);pruef('Nach dem Neuladen noch da',g.evaluate("werkstatt.karte.name==='Beispieltisch'&&werkstatt.karte.dinge.length===3&&!!werkstatt.welt?.kurve"));foto(g,'7-neu-geladen')
 def geraete():
     from playwright.sync_api import sync_playwright
