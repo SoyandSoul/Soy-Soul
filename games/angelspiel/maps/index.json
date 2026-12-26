@@ -140,7 +140,7 @@
   "name": "Wildes Delta",
   "file": "delta.json",
   "level": 7,
-  "waterType": "river",
+  "waterType": "pond",
   "desc": "Weites, verzweigtes Flussdelta mit vielen Armen und kleinen Inseln. Sanfte Strömung, Lavendelfelder, Pilzwald und ein Boot am Steg. Tipp: Hinter Wasserpflanzen ist es ruhig, dort stehen die Fische.",
   "at": "im Wilden Delta",
   "stars": 44,
