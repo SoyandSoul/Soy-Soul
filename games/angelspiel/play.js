@@ -8,7 +8,7 @@ import { bindCharPanel } from './shared/character.js';
 import { styleOf, STYLES as FIGHT_STYLES } from './shared/fight.js';
 import { Fishing } from './shared/fishing.js';
 import { initAdmin } from './shared/admin.js';
-import { FISH, FISH_BY_ID, BAITS, RODS, levelFromXp, xpForCatch, drawFish } from './shared/fishdata.js';
+import { FISH, FISH_BY_ID, BAITS, RODS, levelFromXp, xpForCatch, drawFish, drawFishProcedural } from './shared/fishdata.js';
 import { GameAudio, DEFAULT_SOUND } from './shared/audio.js';
 import { DayClock, applyEnvironment } from './shared/daynight.js';
 import { unlockAll, initEconomy, coolerFull, addToCooler, useBait, baitCount, renderCooler, renderShop, fishPrice } from './shared/economy.js';
@@ -33,7 +33,8 @@ let MAPS = [{ id: 'waldteich', name: 'Waldteich', file: 'waldteich.json', level:
 try { const r = await fetch('maps/index.json', { cache: 'no-cache' }); if (r.ok) MAPS = await r.json(); } catch (e) { }
 try { if (localStorage.getItem(MAP_STORE)) MAPS.push({ id: 'custom', name: 'Eigene Map', level: 1, custom: true, desc: 'Deine Map aus dem Map-Editor.' }); } catch (e) { }
 const atMap = () => MAPS.find(m => m.id === map.id)?.at || 'an diesem Gewässer';
-async function loadMapData(id) {
+async function loadMapData(id) { const m = await loadRaw(id); m.species = MAPS.find(e => e.id === m.id)?.species; return m; }
+async function loadRaw(id) {
   const e = MAPS.find(m => m.id === id) || MAPS[0];
   try {
     if (e.custom) { const m = decodeMap(localStorage.getItem(MAP_STORE)); m.id = 'custom'; return m; }
@@ -206,7 +207,7 @@ function drawMedal(cv, tier, id) {
     const dx = x - cx, dy = y - cy, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy), R = 17.6 + (Math.cos(a * 12) > 0 ? 1.3 : 0); if (d > R) continue;
     const lit = (-dx - dy) / (d + 0.01); let c = d > R - 1.4 ? T[0] : d > 13.8 ? (lit > 0.3 ? T[2] : lit < -0.7 ? T[0] : T[1]) : d > 12.6 ? T[0] : lit > 0.2 && d > 9 ? T[2] : T[1]; px(x, y, c);
   }
-  const f = document.createElement('canvas'); drawFish(f, id, 1); const s = document.createElement('canvas'); s.width = f.width; s.height = f.height; const q = s.getContext('2d'); q.drawImage(f, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = T[0]; q.fillRect(0, 0, s.width, s.height);
+  const f = document.createElement('canvas'); drawFishProcedural(f, id, 1); const s = document.createElement('canvas'); s.width = f.width; s.height = f.height; const q = s.getContext('2d'); q.drawImage(f, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = T[0]; q.fillRect(0, 0, s.width, s.height);
   g.imageSmoothingEnabled = false; g.drawImage(s, 10, 31, 24, 12); q.fillStyle = T[3]; q.fillRect(0, 0, s.width, s.height); g.drawImage(s, 9, 30, 24, 12);
   px(12, 27, T[3], 3); px(11, 28, T[3], 2);
   for (let i = 0; i <= tier; i++) { const x = 21 + (i - tier / 2) * 6 | 0; px(x, 45, T[3], 2, 2); px(x - 1, 46, T[3], 4); }
@@ -315,7 +316,7 @@ function renderTent() {
   const changed = () => { store(); updLevel(); updateBaitChip(); renderTent(); };
   if (tab === 'cool') renderCooler(body, { save, onChange: changed, drawFish, fmtW, fmtL, waterName: id => (MAPS.find(m => m.id === id) || {}).name || id });
   else if (tab === 'shop') renderShop(body, { save, onChange: changed, onEquip: equip, equipped: { rod: fishing.rod.id, bait: fishing.bait.id } });
-  else if (tab === 'book') import('./shared/encyclopedia.js').then(m => m.renderEncyclopedia(body, { save })).catch(() => { body.innerHTML = '<p class="sum">Die Enzyklopädie konnte nicht geladen werden.</p>'; });
+  else if (tab === 'book') import('./shared/encyclopedia.js').then(m => m.renderEncyclopedia(body, { save, maps: MAPS })).catch(() => { body.innerHTML = '<p class="sum">Die Enzyklopädie konnte nicht geladen werden.</p>'; });
   else if (tab === 'board') renderBoard(body);
   else renderTravel(body);
 }
@@ -329,7 +330,7 @@ function renderBoard(body) {
   body.querySelectorAll('[data-bm]').forEach(b => b.onclick = () => { boardMap = b.dataset.bm; renderTent(); });
 }
 function renderTravel(body) {
-  const L = lvl().level, icon = { pond: ['#3d8db0', 'T'], lake: ['#2f6fa8', 'S'], river: ['#3aa0a0', 'F'], puddle: ['#4a8a6a', 'T'] };
+  const L = lvl().level, icon = { pond: ['#3d8db0', 'T'], lake: ['#2f6fa8', 'S'], river: ['#3aa0a0', 'F'], sea: ['#2a6a9a', 'M'], alpine: ['#5a8ab0', 'B'], puddle: ['#4a8a6a', 'T'] };
   body.innerHTML = '<p class="sum">Mit höherem Level schaltest du neue Gewässer frei. Deine Fische und dein Geld nimmst du mit.</p>' + MAPS.map(m => {
     const locked = m.level > L, here = m.id === map.id, ic = icon[m.waterType] || ['#6a6a6a', '★'];
     return `<button class="trip ${here ? 'on' : ''}" data-trip="${m.id}" ${locked || here ? 'disabled' : ''}><i style="background:${ic[0]}">${ic[1]}</i><span><b>${m.name}</b><small>${here ? 'Du bist hier. ' : locked ? `Ab Level ${m.level}. ` : ''}${m.desc || ''}</small></span></button>`;

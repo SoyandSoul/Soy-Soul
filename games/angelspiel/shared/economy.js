@@ -28,7 +28,9 @@ export const SHOP = {
     lure:     { pack: 15, price: 60 },
     spinner:  { pack: 15, price: 90 },
     boilie:   { pack: 10, price: 70 },
-    deadbait: { pack: 10, price: 80 }
+    deadbait: { pack: 10, price: 80 },
+    lugworm:  { pack: 20, price: 55 },
+    feather:  { pack: 15, price: 70 }
   },
   coolers: [
     { cap: 12, price: 0 },

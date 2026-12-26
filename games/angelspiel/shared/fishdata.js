@@ -1,5 +1,7 @@
 // Angelspiel – Fische, Köder, Ruten, Level und Drill-Logik (ohne three.js, auch in Node testbar)
 
+import { MORE_FISH } from './fishmore.js';
+
 /* Köder: lvl = ab welchem Level freigeschaltet */
 export const BAITS = [
   { id: 'bread',    name: 'Brot',        lvl: 1, desc: 'Weiche Brotflocke am einfachen Haken. Mögen viele Friedfische.', color: '#e9d8b0' },
@@ -10,7 +12,9 @@ export const BAITS = [
   { id: 'lure',     name: 'Gummifisch',  lvl: 6, desc: 'Kunstköder für Raubfische wie Barsch und Hecht.', color: '#7ad36b' },
   { id: 'spinner',  name: 'Spinner',     lvl: 7, desc: 'Blinkendes Metallblatt. Reizt Forelle, Barsch und Döbel.', color: '#d9dde3' },
   { id: 'boilie',   name: 'Boilie',      lvl: 8, desc: 'Harte Kugel für kapitale Karpfen.', color: '#c9733d' },
-  { id: 'deadbait', name: 'Köderfisch',  lvl: 9, desc: 'Ein kleiner Fisch am Grund. Für Hecht, Zander und Wels.', color: '#9fb4c2' }
+  { id: 'deadbait', name: 'Köderfisch',  lvl: 9, desc: 'Ein kleiner Fisch am Grund. Für Hecht, Zander und Wels.', color: '#9fb4c2' },
+  { id: 'lugworm',  name: 'Wattwurm',    lvl: 5, desc: 'Frisch aus dem Watt gegraben. Plattfische können nicht widerstehen.', color: '#8a4a3a' },
+  { id: 'feather',  name: 'Heringsvorfach', lvl: 5, desc: 'Bunte Federn an kleinen Haken. Für Hering und Makrele.', color: '#6ad0d8' }
 ];
 
 /* Ruten: range = maximale Wurfweite (m), strength = wie viel Spannung die Schnur verträgt */
@@ -25,7 +29,7 @@ export const RODS = [
 
 export const PHASES = { dawn: 'Morgendämmerung', day: 'Tag', dusk: 'Abenddämmerung', night: 'Nacht' };
 export const SEASONS = { spring: 'Frühling', summer: 'Sommer', autumn: 'Herbst', winter: 'Winter' };
-export const WATER_NAMES = { puddle: 'Tümpel', pond: 'Teich', lake: 'See', river: 'Fluss' };
+export const WATER_NAMES = { puddle: 'Tümpel', pond: 'Teich', lake: 'See', river: 'Fluss', sea: 'Meer', alpine: 'Bergsee' };
 
 /* Fischarten. len in cm (fangbare Spanne), Gewicht in g = a * L^b (Längen-Gewichts-Beziehung)
    rare: Grundhäufigkeit, fight: Kampfkraft, xp: Erfahrung, value: Münzen pro kg
@@ -429,7 +433,9 @@ export const FISH = [
       laichzeit: 'November bis Dezember, über Kies oder im Freiwasser.',
       verbreitung: 'Alpenvorland, Norddeutschland, Skandinavien und Baltikum.',
       tipp: 'Kleine Made tief im See, morgens – im Winter sehr gut unter Eis.',
-      fakten: ['Es gibt viele kaum unterscheidbare Formen, manche nur in einem einzigen See.', 'Geräuchert besonders beliebt.'] } }
+      fakten: ['Es gibt viele kaum unterscheidbare Formen, manche nur in einem einzigen See.', 'Geräuchert besonders beliebt.'] } },
+
+  ...MORE_FISH
 ];
 export const FISH_BY_ID = Object.fromEntries(FISH.map(f => [f.id, f]));
 
@@ -459,16 +465,17 @@ function norm(ctx) {
 
 /* Welche Art beißt? ctx = { bait, waterType, depth (1 = Ufer .. 6), nearReeds, phase, season, weather, iced, current }
    Rückgabe: [[fish, gewicht], ...] */
+// ctx.species: feste Artenliste einer Karte, sonst zählt der Gewässertyp
 export function speciesWeights(ctx) {
   const c = norm(ctx), out = [];
   for (const f of FISH) {
-    if (!f.waters.includes(c.waterType)) continue;
+    if (ctx.species ? !ctx.species.includes(f.id) : !f.waters.includes(c.waterType)) continue;
     if (c.iced && !f.ice) continue;
     const bp = f.bait[c.bait] || 0; if (!bp) continue;
     let w = f.rare * bp * f.times[c.phase] * f.seasons[c.season];
     if (f.habitat === 'shallow') w *= c.depth <= 2 ? 1.4 : 0.5;
     if (f.habitat === 'deep') w *= c.depth >= 3 ? 1.5 : c.depth === 2 ? 0.8 : 0.35;
-    if (f.habitat === 'current') w *= c.current ? 1.8 : 0.3;
+    if (f.habitat === 'current') w *= c.current ? 1.8 : ctx.species ? 0.8 : 0.3;
     if (c.nearReeds) w *= f.reeds;
     if (w > 0) out.push([f, w]);
   }
@@ -619,15 +626,21 @@ try {
   const all = raw ? JSON.parse(raw) : {};
   for (const id in all) if (FISH_BY_ID[id] && all[id] && all[id].data && typeof Image !== 'undefined') { const img = new Image(); img.src = all[id].data; SPRITES[id] = img; }
 } catch (e) { }
-function blitSprite(canvas, img, px) {
-  const W = 40 * px, H = 20 * px; canvas.width = W; canvas.height = H;
-  const g = canvas.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H);
-  const s = Math.min(W / img.naturalWidth, H / img.naturalHeight), w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
-  g.drawImage(img, Math.round((W - w) / 2), Math.round((H - h) / 2), w, h);
+/* Fischbilder: ein großes Bild mit allen Arten (nach alten Zeichentafeln, Köpfe rechts) */
+export const ATLAS = {"crucian":[0,0,138,99],"plaice":[139,0,138,86],"turbot":[278,0,138,86],"silverbream":[417,0,138,83],"bream":[556,0,138,79],"gibel":[695,0,138,79],"flounder":[834,0,138,78],"garfish":[0,100,138,78],"rudd":[139,100,138,76],"tench":[278,100,138,72],"asp":[417,100,138,71],"roach":[556,100,138,71],"carp":[695,100,138,71],"perch":[834,100,138,69],"ruffe":[0,179,138,67],"vimba":[139,179,138,66],"dace":[278,179,138,66],"ide":[417,179,137,64],"brooktrout":[555,179,138,63],"barbel":[694,179,138,62],"grayling":[833,179,138,62],"whitefish":[0,247,138,61],"chub":[139,247,138,59],"nase":[278,247,138,59],"wels":[417,247,135,59],"smelt":[553,247,138,58],"rainbowtrout":[692,247,138,58],"stickleback":[831,247,138,57],"zander":[0,309,138,57],"gudgeon":[139,309,138,55],"seabass":[278,309,138,55],"bleak":[417,309,138,52],"herring":[556,309,138,52],"whiting":[695,309,138,52],"salmon":[834,309,138,51],"eel":[0,367,138,49],"browntrout":[139,367,138,48],"mackerel":[278,367,138,46],"char":[417,367,138,45],"pike":[556,367,137,42],"seatrout":[694,367,138,41],"sturgeon":[833,367,137,40],"loach":[0,417,138,40],"saithe":[139,417,138,40],"burbot":[278,417,138,26]};
+let atlas = null; const waiting = new Set();
+if (typeof Image !== 'undefined') { atlas = new Image(); atlas.onload = () => { for (const f of waiting) f(); waiting.clear(); }; atlas.src = new URL('./fische.png', import.meta.url).href; }
+export const spritesReady = () => !atlas || (atlas.complete && atlas.naturalWidth > 0);
+export function whenSprites(f) { spritesReady() ? f() : waiting.add(f); }
+function blitSprite(canvas, img, r) {
+  const W = Math.max(r[2], r[3] * 2), H = W >> 1; canvas.width = W; canvas.height = H;
+  const g = canvas.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); g.drawImage(img, r[0], r[1], r[2], r[3], (W - r[2]) >> 1, (H - r[3]) >> 1, r[2], r[3]);
 }
-export function drawFish(canvas, id, px = 4) {
-  const img = SPRITES[id];
-  if (img && img.complete && img.naturalWidth) return blitSprite(canvas, img, px);
-  drawFishProcedural(canvas, id, px);
-  if (img && !img.complete) img.addEventListener('load', () => blitSprite(canvas, img, px), { once: true });
+/* Fisch in seiner echten Pixelgröße zeichnen (Seitenverhältnis 2:1). Eigene Bilder aus der Werkstatt gehen vor. */
+export function drawFish(canvas, id) {
+  const own = SPRITES[id], go = i => blitSprite(canvas, i, [0, 0, i.naturalWidth, i.naturalHeight]);
+  if (own) { if (own.complete && own.naturalWidth) return go(own); own.addEventListener('load', () => go(own), { once: true }); canvas.width = 140; canvas.height = 70; return; }
+  if (!atlas || !ATLAS[id]) return drawFishProcedural(canvas, id, 4);
+  if (spritesReady()) return blitSprite(canvas, atlas, ATLAS[id]);
+  canvas.width = 140; canvas.height = 70; waiting.add(() => blitSprite(canvas, atlas, ATLAS[id]));
 }

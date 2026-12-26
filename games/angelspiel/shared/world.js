@@ -51,7 +51,7 @@ export const DOCK_Y = 0.42;
 
 export const WATER_TYPES = [
   { key: 'puddle', name: 'Tümpel' }, { key: 'pond', name: 'Teich' }, { key: 'lake', name: 'See' },
-  { key: 'river', name: 'Fluss' }, { key: 'sea', name: 'Meer' }
+  { key: 'river', name: 'Fluss' }, { key: 'sea', name: 'Meer' }, { key: 'alpine', name: 'Bergsee' }
 ];
 
 /* Umgebung hinter dem Rand; fog: Faktor für den Nebel */

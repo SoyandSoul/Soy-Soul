@@ -49,7 +49,7 @@ function ensureCss() { if (cssDone) return; cssDone = true; const s = document.c
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const BAIT_NAME = Object.fromEntries(BAITS.map(b => [b.id, b]));
 const HAB = { shallow: 'Flachwasser, nahe am Ufer', deep: 'Tiefes Wasser', current: 'Strömung', any: 'Überall' };
-const FILTERS = [['all', 'Alle'], ['got', 'Gefangen'], ['pond', 'Teich'], ['lake', 'See'], ['river', 'Fluss'], ['ice', 'Unter Eis']];
+const FILTERS = [['all', 'Alle'], ['got', 'Gefangen'], ['pond', 'Teich'], ['lake', 'See'], ['river', 'Fluss'], ['sea', 'Meer'], ['alpine', 'Bergsee'], ['ice', 'Unter Eis']];
 
 const medalSvg = md => `<svg class="encm" viewBox="0 0 10 13" shape-rendering="crispEdges"><path d="M2 0h2l1 4h-2zM8 0H6L5 4h2z" fill="#b8402f"/><path d="M3 4h4v1h1v1h1v4H8v1H7v1H3v-1H2v-1H1V6h1V5h1z" fill="#1c120a"/><path d="M3 5h4v1h1v4H7v1H3v-1H2V6h1z" fill="${['#c07a45', '#c3cdd8', '#ffcf5a'][md]}"/><path d="M3 6h2v1H4v1H3z" fill="#fff"/></svg>`;
 function sprite(id, px) { const c = document.createElement('canvas'); try { drawFish(c, id, px); } catch (e) { } return c; }
@@ -60,7 +60,11 @@ function when(obj, names) {
 }
 const num = (v, d = 1) => (+v).toLocaleString('de-DE', { maximumFractionDigits: d }), kg = g => g >= 1000 ? num(g / 1000, 2) + ' kg' : Math.round(g) + ' g';
 
-export function renderEncyclopedia(root, { save = {} } = {}) {
+/* Zeichnungen unter CC BY-SA 4.0, alle anderen sind gemeinfrei */
+const CREDIT = { brooktrout: ['Rawpixel', 'https://commons.wikimedia.org/wiki/File:Vintage_illustrations_by_Denton_from_Game_Birds_and_Fishes_of_North_America_digitally_enhanced_by_rawpixel_18.jpg'],
+  sturgeon: ['B kimmel', 'https://commons.wikimedia.org/wiki/File:Ichthyologie;_ou,_Histoire_naturelle_des_poissons_(Plate_88)_(7064440191)edited.png'] };
+const credit = id => { const c = CREDIT[id]; return `<p class="enc-sum" style="margin-top:16px">${c ? `Bild nach <a href="${c[1]}" target="_blank" rel="noopener" style="text-decoration:underline">${c[0]}</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener" style="text-decoration:underline">CC BY-SA 4.0</a>, verkleinert und verpixelt.` : 'Bild nach einer alten Zeichentafel, gemeinfrei.'}</p>`; };
+export function renderEncyclopedia(root, { save = {}, maps = [] } = {}) {
   ensureCss();
   const counts = save.counts || {}, records = save.records || {};
   const st = { filter: 'all', q: '' };
@@ -76,7 +80,7 @@ export function renderEncyclopedia(root, { save = {} } = {}) {
     const q = st.q.trim().toLowerCase();
     for (const f of FISH) {
       if (st.filter === 'got' && !counts[f.id]) continue;
-      if (['pond', 'lake', 'river'].includes(st.filter) && !f.waters.includes(st.filter)) continue;
+      if (['pond', 'lake', 'river', 'sea', 'alpine'].includes(st.filter) && !f.waters.includes(st.filter)) continue;
       if (st.filter === 'ice' && !f.ice) continue;
       if (q && !(f.name.toLowerCase().includes(q) || (f.latin || '').toLowerCase().includes(q))) continue;
       const b = document.createElement('button');
@@ -105,10 +109,10 @@ export function renderEncyclopedia(root, { save = {} } = {}) {
         <div class="enc-lab">Köder</div><div class="enc-baits">${baits.map(([b, v], i) => { const bb = BAIT_NAME[b] || { name: b, color: '#ccc' }; return `<span class="${i ? '' : 'best'}"><i style="background:${bb.color}"></i>${esc(bb.name)}${i ? '' : ' <small>am besten</small>'}</span>`; }).join('')}</div>
         <div class="enc-lab">Tageszeit</div>${when(f.times || {}, SHORT)}
         <div class="enc-lab">Jahreszeit</div>${when(f.seasons || {}, SEASONS)}
-        <div class="enc-lab">Ort</div>${facts([['Gewässer', f.waters.map(w => WATER_NAMES[w] || w).join(', ') + (f.ice ? ', auch unter Eis' : '')], ['Standort', (HAB[f.habitat] || '–') + (f.reeds > 1.2 ? ', gern am Schilf' : '')]])}
+        <div class="enc-lab">Ort</div>${facts([['Karten', maps.filter(m => m.species && m.species.includes(id)).map(m => m.name).join(', ')], ['Gewässer', f.waters.map(w => WATER_NAMES[w] || w).join(', ') + (f.ice ? ', auch unter Eis' : '')], ['Standort', (HAB[f.habitat] || '–') + (f.reeds > 1.2 ? ', gern am Schilf' : '')]])}
         <div class="enc-sec">Über den Fisch</div><p class="enc-txt">${esc(e.text || f.info || '')}</p>
-        ${facts([['Größe im Spiel', `${f.len[0]}–${f.len[1]} cm`], ['In der Natur', f.maxCm && `bis etwa ${f.maxCm} cm${f.recordKg ? `, Rekord um ${num(f.recordKg)} kg` : ''}`], ['Lebensraum', esc(e.lebensraum)], ['Nahrung', esc(e.nahrung)], ['Laichzeit', esc(e.laichzeit)], ['Verbreitung', esc(e.verbreitung)], ['Marktwert', `${f.value || 4} Münzen pro kg`]])}
-        ${(e.fakten || []).length ? `<div class="enc-sec">Wusstest du?</div><ul class="enc-list">${e.fakten.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`;
+        ${facts([['Größe im Spiel', `${f.len[0]}–${f.len[1]} cm`], ['In der Natur', f.maxCm && `bis etwa ${f.maxCm} cm${f.recordKg ? `, Rekord um ${num(f.recordKg)} kg` : ''}`], ['Lebensraum', esc(e.lebensraum)], ['Nahrung', esc(e.nahrung)], ['Laichzeit', esc(e.laichzeit)], ['Verbreitung', esc(e.verbreitung)], ['Marktwert', f.protect ? 'Geschützt, wird nicht verkauft' : `${f.value || 4} Münzen pro kg`]])}
+        ${(e.fakten || []).length ? `<div class="enc-sec">Wusstest du?</div><ul class="enc-list">${e.fakten.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${credit(id)}</div></div>`;
     root.querySelector('.enc-pic').prepend(sprite(id, 5));
     root.querySelector('.enc-back').onclick = list;
     const sc = root.closest('.sh-body'); if (sc) sc.scrollTop = 0;

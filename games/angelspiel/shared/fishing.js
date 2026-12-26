@@ -112,7 +112,7 @@ export class Fishing {
     let nearReeds = false;
     for (let dz = -2; dz <= 2 && !nearReeds; dz++) for (let dx = -2; dx <= 2; dx++) if (w.decoAt(cx + dx, cz + dz) & DECO.REEDS) { nearReeds = true; break; }
     const env = this.getEnv() || {};
-    return { bait: this.bait.id, waterType: m.waterType || 'pond', depth: Math.min(6, Math.round(depth)), nearReeds, light: env.light || m.light, phase: env.phase, season: env.season, weather: env.weather, current: (m.waterType === 'river'), iced: !!env.iced || this.ice };
+    return { species: m.species, bait: this.bait.id, waterType: m.waterType || 'pond', depth: Math.min(6, Math.round(depth)), nearReeds, light: env.light || m.light, phase: env.phase, season: env.season, weather: env.weather, current: (m.waterType === 'river'), iced: !!env.iced || this.ice };
   }
   splash(pos, size = 1) {
     const r = this.rings.find(x => x.t >= 1) || this.rings[0];
@@ -217,7 +217,7 @@ export class Fishing {
 
   /* ---------- Fangmoment: Fisch springt in die Hände, Strahlen, Funken ---------- */
   _initShow(scene) {
-    const cv = document.createElement('canvas'); cv.width = 40; cv.height = 20; this.fishCv = cv;
+    const cv = document.createElement('canvas'); cv.width = 140; cv.height = 70; this.fishCv = cv;
     const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace; this.fishTex = tex;
     this.fishM = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide })); this.fishM.visible = false; scene.add(this.fishM);
     this.rayM = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uA: { value: 0 }, uC: { value: new THREE.Color('#ffd76a') } },
@@ -235,7 +235,7 @@ export class Fishing {
   // show: { full, color } setzt das Spiel beim Ereignis "caught"
   _startShow() {
     const s = this.show = this.show || { full: true, color: '#ffd76a' }; this.showT = 0; this.landedT = 0; this.presented = false;
-    drawFish(this.fishCv, this.fish.id, 1); this.fishTex.needsUpdate = true;
+    const pic = document.createElement('canvas'), fg = this.fishCv.getContext('2d'); drawFish(pic, this.fish.id); fg.imageSmoothingEnabled = false; fg.clearRect(0, 0, 140, 70); fg.drawImage(pic, 0, 0, 140, 70); this.fishTex.needsUpdate = true;
     this.vis = Math.max(0.55, Math.min(1.75, 0.35 + this.fish.len / 100 * 1.35)); this.fishM.scale.set(this.vis, this.vis, 1); this.fishM.visible = true;
     this.fishM.material.color.setScalar(0.9 + 0.1 * Math.min(1, this.world.daylight ?? 1)); this.rayM.material.uniforms.uC.value.set(s.color); this.player.mode = 'show';
     this._burst(this.from.x, 0.1, this.from.z, 34, ['#ffffff', '#cfeaf5', '#9fd2ea'], 1.6, 3);
