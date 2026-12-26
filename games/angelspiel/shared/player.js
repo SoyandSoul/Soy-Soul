@@ -70,7 +70,7 @@ export class Player {
   circles() {
     const out = []; for (const o of this.world.map.objects) {
       const r0 = OBJECTS[o.t].radius * (o.s || 1); if (!r0) continue; const dx = o.x - this.x, dz = o.z - this.z; if (dx * dx + dz * dz > 9) continue;
-      const hard = o.t === 'tent' || o.t === 'oak' || o.t === 'pine' || o.t === 'rock'; if (this.ghost > 0 && !hard) continue;
+      const hard = o.t === 'tent' || o.t === 'oak' || o.t === 'pine' || o.t === 'rock' || !!OBJECTS[o.t].hard; if (this.ghost > 0 && !hard) continue;
       out.push({ o, hard, R: r0 * (hard ? 0.88 : 0.72) + 0.17 });
     } return out;
   }
@@ -110,9 +110,11 @@ export class Player {
     if (speed > 0.5 && real < speed * 0.3 && C.some(c => !c.hard && Math.hypot(c.o.x - this.x, c.o.z - this.z) < c.R + 0.3)) { this.stuck += dt; if (this.stuck > 0.28) { this.ghost = 0.9; this.stuck = 0; } } else this.stuck = Math.max(0, this.stuck - dt * 2);
     return Math.min(sp, real + 0.4);
   }
+  // Bergauf wird es langsamer
+  uphill(D) { const w = this.world; if (w.onDock(this.x, this.z)) return 1; const s = (w.heightAt(this.x + D[0] * 0.5, this.z + D[1] * 0.5) - w.heightAt(this.x, this.z)) / 0.5; return 1 - clamp(s * 0.55, -0.08, 0.5); }
   // Höhe beim Übersteigen eines Gegenstands
   stepOver() {
-    if (this.ghost <= 0) return 0; let h = 0; for (const o of this.world.map.objects) { const r = OBJECTS[o.t].radius * (o.s || 1); if (!r || OBJECTS[o.t].natural && r > 0.55) continue; const d = Math.hypot(o.x - this.x, o.z - this.z); if (d < r + 0.12) { this.ghost = Math.max(this.ghost, 0.25); h = Math.max(h, (STEP[o.t] ?? 0.3) * (o.s || 1) * clamp((r + 0.12 - d) / 0.2, 0, 1)); } } return h;
+    if (this.ghost <= 0) return 0; let h = 0; for (const o of this.world.map.objects) { const r = OBJECTS[o.t].radius * (o.s || 1); if (!r || OBJECTS[o.t].hard || OBJECTS[o.t].natural && r > 0.55) continue; const d = Math.hypot(o.x - this.x, o.z - this.z); if (d < r + 0.12) { this.ghost = Math.max(this.ghost, 0.25); h = Math.max(h, (STEP[o.t] ?? 0.3) * (o.s || 1) * clamp((r + 0.12 - d) / 0.2, 0, 1)); } } return h;
   }
   ripple(s) { const r = this.ripples.find(q => q.t >= 1) || this.ripples[0]; r.t = 0; r.s = s; r.m.position.set(this.x, WATER_Y + 0.022, this.z); r.m.visible = true; }
   update(dt, camera, cam) {
@@ -126,7 +128,7 @@ export class Player {
       if (this.speed > 0.02 && this.dir) { const nx = this.x + D[0] * this.speed * dt, nz = this.z + D[1] * this.speed * dt; if (this.boatMove(nx, this.z)) this.x = nx; if (this.boatMove(this.x, nz)) this.z = nz; if (moving) this.rot += Math.atan2(Math.sin(Math.atan2(D[0], D[1]) - this.rot), Math.cos(Math.atan2(D[0], D[1]) - this.rot)) * Math.min(1, dt * 3); }
     } else {
       const dep = this.world.wadeDepth(this.x, this.z); this.wade += (dep - this.wade) * Math.min(1, dt * 8);
-      const target = moving ? (this.input.run ? 4.2 : 2.05) * Math.min(1, l) * (1 - 0.55 * clamp(this.wade / 0.5, 0, 1)) : 0;
+      const target = moving ? (this.input.run ? 4.2 : 2.05) * Math.min(1, l) * (1 - 0.55 * clamp(this.wade / 0.5, 0, 1)) * this.uphill(D) : 0;
       const real = this.walkMove(dt, D[0], D[1], target); this.speed += (real - this.speed) * Math.min(1, dt * 12);
       const v = Math.hypot(this.vx, this.vz); if (moving && v > 0.15) { let d = Math.atan2(this.vx, this.vz) - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); const q = d * (1 - Math.exp(-dt * 9)); this.rot += q; this.turnV = (this.turnV || 0) + (q / dt - (this.turnV || 0)) * Math.min(1, dt * 6); } else this.turnV = (this.turnV || 0) * Math.max(0, 1 - dt * 6);
     }
@@ -193,7 +195,10 @@ export class Player {
     this.camT.x += (f.x - this.camT.x) * ease(tau); this.camT.z += (f.z - this.camT.z) * ease(tau); this.camT.y += (f.y - this.camT.y) * ease(Math.max(0.18, tau));
     const y = v.yaw * D, tx = this.camT.x + Math.cos(y) * v.side, tz = this.camT.z - Math.sin(y) * v.side; this.lookAt = this.lookAt || new THREE.Vector3(); this.lookAt.set(tx, this.camT.y, tz);
     gameCamPos(this.lookAt, v, camera.position);
-    const gh = Math.max(W.heightAt(camera.position.x, camera.position.z) || 0, WATER_Y) + 0.55; if (camera.position.y < gh) camera.position.y = gh;
+    // Hügel zwischen Kamera und Figur: erst anheben, dann heranholen
+    let lift = 0; for (let i = 3; i <= 10; i++) { const k = i / 10, x = tx + (camera.position.x - tx) * k, z = tz + (camera.position.z - tz) * k, need = Math.max(W.heightAt(x, z) || 0, WATER_Y) + 0.3 + k * 0.25 - (this.camT.y + (camera.position.y - this.camT.y) * k); if (need > 0) lift = Math.max(lift, need / k); }
+    lift = Math.min(lift, 9); this.lift = (this.lift || 0) + (lift - (this.lift || 0)) * (snap ? 1 : 1 - Math.exp(-dt / (lift > (this.lift || 0) ? 0.12 : 0.6))); camera.position.y += this.lift;
+    const gh = Math.max(W.heightAt(camera.position.x, camera.position.z) || 0, WATER_Y) + 0.4; if (camera.position.y < gh) camera.position.y = gh;
     camera.lookAt(this.lookAt);
     if (Math.abs(camera.fov - v.fov) > 0.02) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
   }

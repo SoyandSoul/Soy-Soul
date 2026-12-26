@@ -1,12 +1,14 @@
 // Angelspiel – Welt-Look „Klassisch“ (Stand v0.12): Low-Poly-Modelle mit glatten Flächen, Bodenkacheln, ruhiges Wasser.
 // Nur das Aussehen steckt hier. Aufbau, Regeln und Verhalten der Welt kommen aus world.js und gelten für beide Looks.
 import * as THREE from 'three';
-import { G, GRASSY, DOCK_Y, hash, vnoise, waterPlants } from './world.js';
+import { LAYER_OF } from './groundtex.js';
+import { G, GRASSY, SANDY, DOCK_Y, hash, vnoise, waterPlants } from './world.js';
 import { LAYERS } from './classicground.js';
 import { addSize, neverHide } from './geo.js';
-const COLORS = ['#5c9a45', '#78a94a', '#9b7752', '#d8c38c', '#3e6b35', '#355e2f', '#2d5131', '#a39e92', '#84ad4c'];
+const COLORS = ['#5c9a45', '#78a94a', '#9b7752', '#d8c38c', '#3e6b35', '#355e2f', '#2d5131', '#a39e92', '#84ad4c', '#92948f', '#dccb96', '#6b673d', '#7d7850', '#e2eaf0'];
 const VARIANTS = [['#8fae4e', '#3f8a48', '#7a9a3e'], ['#a9b24c', '#4f9348', '#98a83f'], ['#b08a5c', '#7d5c3e', '#8c7a4c'], ['#e6d6a4', '#c4ab74', '#d9b98a'], ['#54803a', '#2c5a3a', '#5f7a34'],
-  ['#5a6a30', '#284f34', '#6a5a32'], ['#4a5a34', '#234838', '#5a4c30'], ['#b8b2a2', '#87867f', '#a5987f'], ['#a3b850', '#5f9a48', '#b0a848']].map(v => v.map(c => new THREE.Color(c)));
+  ['#5a6a30', '#284f34', '#6a5a32'], ['#4a5a34', '#234838', '#5a4c30'], ['#b8b2a2', '#87867f', '#a5987f'], ['#a3b850', '#5f9a48', '#b0a848'],
+  ['#a9aaa4', '#777b80', '#908b7d'], ['#ead9a6', '#c4b07a', '#cbb984'], ['#807a44', '#465236', '#6e5438'], ['#94795a', '#5f6b42', '#94648a'], ['#f2f6f9', '#c9d6e0', '#dde6ec']].map(v => v.map(c => new THREE.Color(c)));
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 function mat(p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) {
@@ -307,7 +309,7 @@ export function classicWaterMaterial(uniforms) {
       void main(){
         float t = uTime;
         vec4 wd = texture2D(uWData, (vW.xz + 0.5) / uWSize);
-        float shore = wd.r, mask = wd.g, depth = wd.b * 4.0 - 0.5;
+        float shore = wd.r, mask = wd.g, depth = wd.b * 4.0 - 0.5; if (mask < 0.004) discard;
         float sG = 1.0 - step(0.5, abs(uStyle - 1.0)), sK = step(1.5, uStyle);
         float fl = length(uFlow), flowK = clamp(fl * 1.5, 0.0, 1.0);
         vec2 p = vW.xz - uFlowOff;   // Muster treibt mit der Strömung
@@ -436,11 +438,12 @@ export function classicTerrain(W0, { SUB, st, GW, GH, vw, vh, sd, M }) {
         const va = VARIANTS[g], n1 = vnoise(wx * 0.13, wz * 0.13, sd + 61), n2 = vnoise(wx * 0.31 + 9, wz * 0.31, sd + 62);
         if (n1 > 0.52) c.lerp(va[0], Math.min(1, (n1 - 0.52) * 3.4) * 0.62); else if (n1 < 0.44) c.lerp(va[1], Math.min(1, (0.44 - n1) * 3.4) * 0.62);
         if (n2 > 0.66) c.lerp(va[2], Math.min(1, (n2 - 0.66) * 4) * 0.5);
+        const wetC = hm < -0.03 && W0.nearWaterCell(Math.floor(wx), Math.floor(wz)), stp = Math.max(Math.abs(h10 - h00), Math.abs(h01 - h00), Math.abs(h11 - h10), Math.abs(h11 - h01)) / st, cliff = hm > 0.3 && stp > 0.85 && g !== G.SAND && g !== G.DUNE && g !== G.FIRN; if (cliff) c.set('#85888a').multiplyScalar(0.9 + hash(gx, gz, 8, sd) * 0.2);
         const snowy = W0.season === 'winter' && hm >= -0.03 && g !== G.PATH && g !== G.GRAVEL && g !== G.SAND;
-        gid.fill(hm < -0.03 ? (g === G.SAND || g === G.GRAVEL ? LAYERS.SANDBED : LAYERS.MUD) : snowy ? LAYERS.SNOW : g, p / 3, p / 3 + 6);
-        if (hm >= -0.03) W0._seasonTint(c, g, hm);
-        if (hm < -0.03) c.lerp(g === G.SAND ? base[G.SAND] : n2 > 0.55 ? bedB : mud, 0.8).lerp(deep, Math.min(0.92, Math.max(0, (-hm - 0.15) / 1.1))).multiplyScalar(0.8);
-        else if (hm < 0.13 && GRASSY.has(g)) c.lerp(shore, 0.5 * (1 - hm / 0.13));
+        gid.fill(wetC ? (SANDY.has(g) ? LAYERS.SANDBED : LAYERS.MUD) : cliff ? LAYERS.ROCK : snowy ? LAYERS.SNOW : LAYER_OF[g], p / 3, p / 3 + 6);
+        if (!wetC && !cliff) W0._seasonTint(c, g, hm);
+        if (wetC) c.lerp(SANDY.has(g) ? base[G.SAND] : n2 > 0.55 ? bedB : mud, 0.8).lerp(deep, Math.min(0.92, Math.max(0, (-hm - 0.15) / 1.1))).multiplyScalar(0.8);
+        else if (hm < 0.13 && hm > -0.03 && GRASSY.has(g)) c.lerp(shore, 0.5 * (1 - hm / 0.13));
         const v = 1 + (hash(gx, gz, 7, sd) - 0.5) * (SUB === 1 ? 0.09 : 0.06) + (vnoise(wx * 0.35, wz * 0.35, sd + 30) - 0.5) * 0.08;
         const X0 = x0, X1 = x0 + st, Z0 = z0, Z1 = z0 + st;
         const tris = ((gx + gz) & 1)

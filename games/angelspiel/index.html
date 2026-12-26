@@ -123,6 +123,7 @@ body:not(.touch) .big{display:none}
   <div class="clock glass" id="clock"><span id="clockT">05:00</span><i id="clockW"></i></div>
   <div class="ttl" id="ttl">Angelspiel</div>
   <div class="sp"></div>
+  <button class="ib glass adm hidden" id="bAdmin">Test</button>
 
   <button class="ib glass" id="bSet" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Einstellungen</span></button>
 </div>
@@ -153,9 +154,12 @@ body:not(.touch) .big{display:none}
   <p class="n" style="margin:4px 0 0">Auto: alle drei Spieltage wechselt die Jahreszeit.</p>
   <h3 style="margin-top:14px">Wasser</h3>
   <div class="seg" id="wstyle"><button data-w="0">Ruhig</button><button data-w="1">Glitzer</button><button data-w="2">Klassisch</button></div>
+  <h3 style="margin-top:14px">Zum Testen</h3>
+  <div class="srow"><span>Testmodus (Admin)<small>Alles freigeschaltet, eigener Spielstand. Das Spiel lädt dafür neu.</small></span><label class="sw"><input type="checkbox" id="sAdmin"><span></span></label></div>
   <a class="edlink" href="editor/">Map-Editor öffnen (für den PC)</a>
   <a class="edlink" href="pixelfisch/" style="margin-top:6px">Pixel-Fisch-Werkstatt (eigene Fischbilder)</a>
 </div>
+<div class="panel glass hidden pad" id="pAdmin"></div>
 <div class="prompt glass hidden" id="prompt"></div>
 <div class="fight hidden" id="fight"><div class="f-tag" id="fTag"></div><div class="f-track" id="fTrack"><div class="f-bar" id="fBar"></div><div id="fFish"></div></div><div class="f-side"><i id="fProg"></i></div></div>
 <div class="meter glass hidden" id="meter"></div>

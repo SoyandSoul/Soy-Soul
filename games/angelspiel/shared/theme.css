@@ -217,3 +217,11 @@ body:not(.touch) .fight{right:40px;bottom:90px}
 .pbtn{font-family:var(--display);letter-spacing:.02em;border:3px solid var(--wood-d)!important;transition:transform .06s,box-shadow .06s}.pbtn:active{transform:translateY(3px);box-shadow:inset 0 -2px 0 var(--acc-d),0 1px 0 var(--wood-d)}
 body[data-st=landed] .toast{display:none}
 @media (orientation:portrait) and (max-height:740px){.card.catch{padding:10px 14px 12px}.card.catch h2{font-size:26px}.cxp{margin-top:6px;padding:3px 10px;font-size:13px}.cmed canvas{width:62px!important;height:79px}.cmed{width:62px}.cmed b{font-size:13px}.stamped .cmed::before{top:52px}.stamped .cmed::after{inset:26px 6px 20px}.cnum{margin-top:4px}.cnum div{padding:7px 4px 6px}.cnum b{font-size:18px}.cscale{margin:9px 2px 10px}.cs-l{display:none}.card.catch .badges{margin-bottom:9px}.card.catch .badges span{font-size:12px;padding:3px 10px}.card.catch .pbtn{height:46px}.ban{font-size:26px;top:calc(var(--st) + 10px);padding:8px 20px 10px}}
+
+/* Testmodus */
+.adm{color:#ffcf5a}.pad h3{margin:14px 0 6px;font-size:14px}.ad-h{display:flex;justify-content:space-between;align-items:center}.ad-h b{font-family:var(--display);font-size:17px}.pad .seg5{grid-template-columns:repeat(3,1fr)}
+.ad-m{display:flex;flex-wrap:wrap;gap:6px}.ad-m button{height:36px;padding:0 12px;border-radius:10px;background:var(--bg2);font-weight:600;font-size:12.5px}.ad-m button.on{background:var(--acc)}
+.pad select{width:100%;height:40px;border-radius:10px;background:#2b1c12;color:var(--ink);border:1px solid var(--line);padding:0 10px;font:inherit}
+body.admin .lvl .xb{display:none}@media (max-width:520px){body.admin .lvl,body.admin .clock{padding:0 9px}body.admin .top{gap:6px}.adm{padding:0 8px}}
+.ib.adm span{display:inline}
+@media (max-width:400px){body.admin #lvlT{display:none}}

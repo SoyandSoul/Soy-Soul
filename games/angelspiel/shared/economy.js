@@ -59,6 +59,11 @@ const BAIT_FALLBACK = {
   deadbait: { name: 'Köderfisch', color: '#9fb3bf', desc: 'Kleiner Fisch am Haken. Für große Räuber.' }
 };
 
+/* Testmodus: alles im Besitz, volle Vorräte */
+export function unlockAll(save, force = false) {
+  save.rodsOwned = Object.keys(SHOP.rods); save.coolerLevel = SHOP.coolers.length - 1; if (force || !(save.money > 0)) save.money = Math.max(save.money || 0, 99999);
+  for (const k in SHOP.baits) if (k !== 'bread' && (force || !(save.baits[k] > 0))) save.baits[k] = 99; return save;
+}
 export function rodInfo(id) {
   const r = RODS.find(x => x.id === id) || {}, fb = ROD_FALLBACK[id] || {};
   return { id, name: r.name || fb.name || id, range: num(r.range, fb.range ?? 10), strength: num(r.strength, fb.strength ?? 1), desc: r.desc || fb.desc || '' };

@@ -44,6 +44,8 @@ function pickTarget(f, rnd) {
   }
 }
 
+/* Testmodus: leichter Drill */
+export function easeFight(f) { f.D = 0.05; f.len = 0.6; f.runCd = 1e9; f.style = 'calm'; return f; }
 /* Ein Schritt. hold: Knopf gedrückt. Rückgabe: null | 'caught' | 'escaped' */
 export function fightStep(f, hold, dt, rnd = Math.random) {
   f.t += dt; const D = f.D;

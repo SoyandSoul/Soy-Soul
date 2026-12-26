@@ -7,13 +7,16 @@ import { loadDesign, saveDesign } from './shared/config.js';
 import { bindCharPanel } from './shared/character.js';
 import { styleOf, STYLES as FIGHT_STYLES } from './shared/fight.js';
 import { Fishing } from './shared/fishing.js';
-import { FISH_BY_ID, BAITS, RODS, levelFromXp, xpForCatch, drawFish } from './shared/fishdata.js';
+import { initAdmin } from './shared/admin.js';
+import { FISH, FISH_BY_ID, BAITS, RODS, levelFromXp, xpForCatch, drawFish } from './shared/fishdata.js';
 import { GameAudio, DEFAULT_SOUND } from './shared/audio.js';
 import { DayClock, applyEnvironment } from './shared/daynight.js';
-import { initEconomy, coolerFull, addToCooler, useBait, baitCount, renderCooler, renderShop, fishPrice } from './shared/economy.js';
+import { unlockAll, initEconomy, coolerFull, addToCooler, useBait, baitCount, renderCooler, renderShop, fishPrice } from './shared/economy.js';
 
 const $ = id => document.getElementById(id);
-const MAP_STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', SAVE_STORE = 'angelspiel.save', SET_STORE = 'angelspiel.settings';
+const MAP_STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', SET_STORE = 'angelspiel.settings';
+const ADMIN = (() => { try { return !!JSON.parse(localStorage.getItem(SET_STORE) || '{}').admin; } catch (e) { return false; } })();
+const SAVE_STORE = ADMIN ? 'angelspiel.save.admin' : 'angelspiel.save';
 const touch = matchMedia('(pointer:coarse)').matches; if (touch) document.body.classList.add('touch');
 const design = await loadDesign();
 
@@ -111,14 +114,14 @@ $('pSet').addEventListener('input', e => {
 /* ---------------- Spielstand ---------------- */
 let save = { v: 2, xp: 0, rod: 'bamboo', bait: 'bread', fish: [], records: {}, counts: {}, board: {}, medals: {}, mapId: map.id };
 try { const s = localStorage.getItem(SAVE_STORE); if (s) save = { ...save, ...JSON.parse(s) }; } catch (e) { }
-initEconomy(save); save.board = save.board || {}; save.medals = save.medals || {};
+initEconomy(save); if (ADMIN) unlockAll(save); save.board = save.board || {}; save.medals = save.medals || {};
 const clock = new DayClock(save.clock || {});
 const WEATHER_DE = { sun: 'sonnig', cloud: 'bewölkt', rain: 'Schauer', fog: 'neblig', wind: 'windig' };
 const SEASON_DE = { spring: 'Frühling', summer: 'Sommer', autumn: 'Herbst', winter: 'Winter' };
 const currentSeason = () => settings.seasonMode && settings.seasonMode !== 'auto' ? settings.seasonMode : (clock.season || 'summer');
 world.setSeason(currentSeason());
-const store = () => { save.clock = clock.serialize(); try { localStorage.setItem(SAVE_STORE, JSON.stringify(save)); } catch (e) { } };
-const lvl = () => levelFromXp(save.xp);
+const store = () => { if (save.v === 0) return; save.clock = clock.serialize(); try { localStorage.setItem(SAVE_STORE, JSON.stringify(save)); } catch (e) { } };
+const lvl = () => ADMIN ? { level: 12, into: 0, next: 0 } : levelFromXp(save.xp);
 function updLevel() { const L = lvl(); $('lvlT').textContent = 'Lv ' + L.level; $('lvlB').style.width = (L.next ? L.into / L.next * 100 : 100) + '%'; $('money').textContent = (save.money || 0).toLocaleString('de-DE'); }
 updLevel();
 
@@ -369,6 +372,16 @@ document.querySelectorAll('.modal').forEach(m => { let own = false; m.addEventLi
 /* ---------------- Einstellungen ---------------- */
 $('bSet').onclick = () => { const open = $('pSet').classList.toggle('hidden') === false; $('bSet').classList.toggle('on', open); };
 
+/* ---------------- Testmodus ---------------- */
+$('sAdmin').checked = ADMIN;
+$('sAdmin').onchange = e => { store(); settings.admin = e.target.checked; storeSettings(); location.reload(); };
+if (ADMIN) {
+  document.body.classList.add('admin'); $('bAdmin').classList.remove('hidden');
+  initAdmin({ clock, weather: { sun: 'Sonne', cloud: 'Wolken', rain: 'Regen', fog: 'Nebel', wind: 'Wind' }, seasons: SEASON_DE, season: () => settings.seasonMode || 'auto', setSeason: s => { settings.seasonMode = s; storeSettings(); syncQual(); }, maps: () => MAPS, mapId: () => map.id, fish: [...FISH].sort((a, b) => a.name.localeCompare(b.name, 'de')), travel: travelTo, fishing, box: $('pAdmin'), button: $('bAdmin'),
+    actions: [['money', '+10.000 Münzen'], ['fill', 'Vorräte auffüllen'], ['empty', 'Kühlbox leeren'], ['reset', 'Testspielstand neu']],
+    onAction: k => { if (k === 'money') save.money += 10000; if (k === 'fill') unlockAll(save, true); if (k === 'empty') save.cooler = []; if (k === 'reset') { try { localStorage.removeItem(SAVE_STORE); } catch (e) { } save.v = 0; location.reload(); return; } store(); updLevel(); updateBaitChip(); toast('Erledigt', 1200); } });
+}
+
 /* ---------------- Tastatur ---------------- */
 const keys = {};
 const modalOpen = () => [...document.querySelectorAll('.modal')].some(m => !m.classList.contains('hidden'));
@@ -402,6 +415,7 @@ function joyEnd() { joy.id = null; joy.x = joy.z = joy.m = 0; knob.style.transfo
 canvas.addEventListener('pointerdown', e => {
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
   if (!$('pSet').classList.contains('hidden')) { $('pSet').classList.add('hidden'); $('bSet').classList.remove('on'); }
+  if (!$('pAdmin').classList.contains('hidden')) $('bAdmin').click();
   const st = fishing.state, mouse = e.pointerType === 'mouse';
   if (st === 'bite' || st === 'fight' || (mouse && e.button === 0 && (st === 'ready' || st === 'wait'))) { presses.add(e.pointerId); fishing.press(); return; }
   const now = e.timeStamp, near = (x, y, k = 0.62) => Math.hypot(e.clientX - x, e.clientY - y) < Math.min(innerWidth, innerHeight) * k;

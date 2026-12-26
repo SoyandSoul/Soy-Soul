@@ -1,8 +1,8 @@
 // Angelspiel – Angel-Ablauf in 3D: Auswerfen, Warten, Biss, Drill, Fang
 import * as THREE from 'three';
 import { DECO, WATER_Y } from './world.js';
-import { RODS, BAITS, biteDelay, pickFish, drawFish } from './fishdata.js';
-import { newFight, fightStep } from './fight.js';
+import { RODS, BAITS, biteDelay, pickFish, makeFish, drawFish } from './fishdata.js';
+import { newFight, fightStep, easeFight } from './fight.js';
 import { School } from './school.js';
 
 const V = () => new THREE.Vector3();
@@ -91,7 +91,7 @@ export class Fishing {
   }
   retrieve(msg) { if (msg) this.emit('msg', msg); this.from.copy(this.bobPos); this.setState('retrieve'); this._letGo(!!msg); }
   strike() {
-    this.fight = newFight(this.fish, this.rod, Math.max(3.5, this.castDist)); if (this.mark) this.mark.state = 'hooked';
+    this.fight = newFight(this.fish, this.rod, Math.max(3.5, this.castDist)); if (this.force?.easy) easeFight(this.fight); if (this.mark) this.mark.state = 'hooked';
     this.fightBase = this.dir.clone(); this.setState('fight'); this.splash(this.bobPos, 1.2);
     this.emit('fightStart', this.fish);
   }
@@ -103,6 +103,7 @@ export class Fishing {
     const f = this.school.choose(this.to, this.ctx);
     if (f) { this.mark = f; this.school.come(f, this.to); const d = Math.hypot(f.x - this.to.x, f.z - this.to.z); this.biteT = 1.4 + d / 1.15 + Math.random() * 2.6; }
     else if (isFinite(this.biteT)) this.comeAt = Math.max(0.5, this.biteT - 4.5);
+    if (this.force?.quick || this.force?.id && !isFinite(this.biteT)) this.biteT = 1.5;
     this.nibbles = [this.biteT - 1.1 - Math.random() * 0.4, this.biteT - 0.45].filter(x => x > 0.8);
   }
   context() {
@@ -157,7 +158,7 @@ export class Fishing {
       for (let i = this.nibbles.length - 1; i >= 0; i--) if (this.t > this.nibbles[i]) { const d = this.t - this.nibbles[i]; if (d < 0.35) this.bobPos.y -= Math.sin(d / 0.35 * Math.PI) * 0.07; else { this.splash(this.bobPos, 0.35); this.emit('nibble'); this.nibbles.splice(i, 1); } }
       if (!this.mark && this.comeAt && this.t > this.comeAt) { this.comeAt = 0; const d = pickFish(this.ctx), f = d && this.school.arrive(this.to, d); if (f) { this.mark = f; this.school.come(f, this.to); } }
       if (this.t > this.biteT) {
-        this.fish = this.mark ? this.mark.data : pickFish(this.ctx);
+        this.fish = this.force?.id ? makeFish(this.force.id) : this.mark ? this.mark.data : pickFish(this.ctx);
         if (this.fish) { this.window = 0.85 + (1 - Math.min(1, this.fish.power)) * 0.35; this.setState('bite'); this.splash(this.bobPos, 0.9); this.emit('bite'); }
       }
       if (!isFinite(this.biteT) && this.t > 18 && !this.hinted) { this.hinted = true; this.emit('msg', 'Hier beißt mit ' + this.bait.name + ' nichts. Probier einen anderen Köder.'); }

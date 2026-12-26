@@ -2,7 +2,7 @@
 // Alpha 255: RGB ist ein Faktor (128 = unverändert) auf die Grundfarbe; Alpha 0: RGB ist eine feste Farbe (Blüten, Laub, Steinchen).
 import * as THREE from 'three';
 const N = 128;
-export const LAYERS = { MUD: 9, SANDBED: 10, SNOW: 11 };
+export const LAYERS = { MUD: 9, SANDBED: 10, SNOW: 11, ROCK: 12, MOOR: 13, HEATH: 14 };
 function rng(s) { return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const W = v => ((v % N) + N) % N;
 
@@ -37,7 +37,10 @@ const MAKE = [
   L => { patches(L, 7, 0.3, [1.4, 1, 0.6]); blades(L, 620, 1.12, 1.5, 4); blades(L, 480, 0.62, 0.86, 4); L.times(130, (x, y) => { const c = L.pick(['#f0c93f', '#f4f1ea', '#e85a48', '#7d9af0', '#c58ad8', '#ff9a5a']); L.set(x, y, c); L.set(x + 1, y, c); if (L.R() < 0.4) L.set(x, y - 1, c); L.mul(x, y + 1, 0.7); }); L.grain(0.12); },
   L => { patches(L, 6, 0.42, [0.8, 1, 0.9]); patches(L, 17, 0.26); L.times(120, (x, y) => { const v = 0.5 + L.R() * 0.55, w = L.R(); L.stone(x, y, 0.8 + L.R() * L.R() * 4, [v, 0.95 + w * 0.1, 1, 0.86 - w * 0.1]); }); L.times(110, (x, y) => L.stroke(x, y, (L.R() - 0.5) * 0.8, -1, 3 + L.R() * 4, (i, j) => L.mul(i, j, 0.75, 1.3, 0.75))); L.times(26, (x, y) => { const c = L.pick(['#6a5a34', '#7d6a3c']); L.set(x, y, c); L.set(x + 1, y, c); }); L.grain(0.16); },
   L => { const n = L.noise(5); L.each((x, y) => { const s = Math.sin((y + n(x, y) * 34) * Math.PI * 2 / 10.6667); L.mul(x, y, 1 + (s > 0.4 ? 0.16 : s < -0.5 ? -0.18 : 0)); }); L.times(56, (x, y) => { const v = 0.6 + L.R() * 0.6; L.stone(x, y, 0.8 + L.R() * L.R() * 3, [v, 1, 0.96, 0.86]); }); L.times(18, (x, y) => { L.set(x, y, '#f7e9d2'); L.set(x + 1, y, '#e7b59c'); }); L.grain(0.12); },
-  L => { patches(L, 6, 0.1, [1.3, 1, 0.6]); const n = L.noise(4); L.each((x, y) => { const s = Math.sin((x * 0.5 + y + n(x, y) * 40) * Math.PI * 2 / 16); if (s > 0.8) L.mul(x, y, 0.9, 0.95, 1.02); }); L.times(70, (x, y) => L.set(x, y, '#ffffff')); L.times(16, (x, y) => L.stroke(x, y, 0.3, -1, 3, (i, j) => L.set(i, j, '#a89a6a'))); L.grain(0.04); }
+  L => { patches(L, 6, 0.1, [1.3, 1, 0.6]); const n = L.noise(4); L.each((x, y) => { const s = Math.sin((x * 0.5 + y + n(x, y) * 40) * Math.PI * 2 / 16); if (s > 0.8) L.mul(x, y, 0.9, 0.95, 1.02); }); L.times(70, (x, y) => L.set(x, y, '#ffffff')); L.times(16, (x, y) => L.stroke(x, y, 0.3, -1, 3, (i, j) => L.set(i, j, '#a89a6a'))); L.grain(0.04); },
+  L => { patches(L, 5, 0.3); patches(L, 13, 0.22, [1.1, 1, 0.9]); L.times(9, (x, y) => { let a = L.R() * 6.28; for (let k = 0; k < 3 + L.R() * 4; k++) { const l = 4 + L.R() * 11, dx = Math.cos(a), dy = Math.sin(a); L.stroke(x, y, dx, dy, l, (i, j) => { L.mul(i, j, 0.62, 0.64, 0.7); L.mul(i, j + 1, 1.13, 1.12, 1.08); }); x += dx * l; y += dy * l; a += (L.R() - 0.5) * 2.2; } }); L.grain(0.1); },
+  L => { patches(L, 6, 0.46, [1.2, 1, 0.7]); patches(L, 17, 0.26); blades(L, 420, 1.12, 1.6, 4); blades(L, 380, 0.5, 0.78, 4); L.times(20, (x, y) => L.blob(x, y, 1.4 + L.R() * 2, (i, j) => L.mul(i, j, 0.58, 0.58, 0.64))); L.grain(0.14); },
+  L => { patches(L, 7, 0.36, [1.4, 0.9, 1.2]); blades(L, 380, 1.1, 1.5, 3); blades(L, 380, 0.52, 0.8, 3); L.times(190, (x, y) => { const c = L.pick(['#a8609a', '#8a4c86', '#c07ab0', '#7a4a70']); L.set(x, y, c); L.mul(x, y + 1, 0.72); }); L.grain(0.12); }
 ];
 
 let cached = null;
@@ -68,8 +71,8 @@ export function patchClassicTerrain(mat, U) {
         vec4 tx = texture(uGT, vec3(vGp.xz / 8.0, floor(vG + 0.5)));
         vec3 modu = diffuseColor.rgb * mix(vec3(1.0), pow(tx.rgb * 1.992, vec3(1.35)), min(fd, 1.0));
         diffuseColor.rgb = mix(pow(tx.rgb, vec3(2.2)), modu, mix(1.0, tx.a, min(fd * 1.1, 1.0)));
-        if (vGp.y < 0.0) { float dp = -vGp.y; diffuseColor.rgb *= 1.0 + caus(vGp.xz, uTime) * uCaus * smoothstep(0.02, 0.25, dp) * (1.0 - smoothstep(0.7, 2.4, dp)) * 1.5; }
-        else if (vGp.y < 0.09) diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 0.09, vGp.y));
+        if (vGp.y < 0.0 && vG > 8.5 && vG < 10.5) { float dp = -vGp.y; diffuseColor.rgb *= 1.0 + caus(vGp.xz, uTime) * uCaus * smoothstep(0.02, 0.25, dp) * (1.0 - smoothstep(0.7, 2.4, dp)) * 1.5; }
+        else if (vGp.y < 0.09 && vGp.y > -0.04) diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 0.09, vGp.y));
       }`);
   };
 }

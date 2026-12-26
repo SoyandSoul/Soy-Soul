@@ -490,6 +490,11 @@ export function pickFish(ctx, rnd = Math.random) {
   const size = (len - f.len[0]) / (f.len[1] - f.len[0]);
   return { id: f.id, len: Math.round(len * 10) / 10, weight: Math.round(weight), size, power: f.fight * (0.55 + 0.6 * size) };
 }
+/* Bestimmten Fisch erzeugen; t = 0..1 über die Größenspanne der Art */
+export function makeFish(id, t = Math.pow(Math.random(), 1.9)) {
+  const f = FISH_BY_ID[id], len = f.len[0] + (f.len[1] - f.len[0]) * t;
+  return { id, len: Math.round(len * 10) / 10, weight: Math.round(f.a * Math.pow(len, f.b) * (0.9 + Math.random() * 0.2)), size: t, power: f.fight * (0.55 + 0.6 * t) };
+}
 export function xpForCatch(c, firstOfSpecies, record) {
   const f = FISH_BY_ID[c.id];
   return Math.round(f.xp * (0.7 + c.size * 0.9)) + (firstOfSpecies ? 25 : 0) + (record ? 10 : 0);

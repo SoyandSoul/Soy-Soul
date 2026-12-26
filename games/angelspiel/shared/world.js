@@ -7,6 +7,7 @@ import { surfaceTexture, patchSurface, S } from './surface.js';
 import { neverHide, part, merge, Cyl, Tube, Cone, Box, Ico, Dode, Oct, leafBlob, pineTiers, crossCards, boulder } from './geo.js';
 import { classicDecoModels, classicPropGeometry, classicWaterMaterial, classicTerrain } from './classic.js';
 import { classicGroundTexture, patchClassicTerrain } from './classicground.js';
+import { regionDeco, regionProp, REGION_OBJECTS, regionExtras, updateRegion, isDeck } from './region.js';
 
 // Weiche Schattenkanten mit 4 statt 17 Abfragen je Bildpunkt; zum Rand der Schattenkarte hin blenden Schatten aus, statt abzureißen
 { const C = THREE.ShaderChunk, s = C.shadowmap_pars_fragment, i = s.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), j = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', i);
@@ -19,9 +20,10 @@ import { classicGroundTexture, patchClassicTerrain } from './classicground.js';
 /* ------------------------------------------------------------------ */
 /* Datenmodell                                                         */
 /* ------------------------------------------------------------------ */
-export const G = { LAWN: 0, MEADOW: 1, PATH: 2, SAND: 3, THICKET: 4, FOREST: 5, PINES: 6, GRAVEL: 7, BEES: 8 };
+export const G = { LAWN: 0, MEADOW: 1, PATH: 2, SAND: 3, THICKET: 4, FOREST: 5, PINES: 6, GRAVEL: 7, BEES: 8, ROCK: 9, DUNE: 10, MOOR: 11, HEATH: 12, FIRN: 13 };
 export const BLOCKING = new Set([4, 5, 6]);
-export const GRASSY = new Set([0, 1, 8]);
+export const GRASSY = new Set([0, 1, 8, 11, 12]);
+export const SANDY = new Set([3, 7, 9, 10]); // heller Grund unter Wasser, keine Uferböschung
 export const GROUND = [
   { id: 0, key: 'lawn',    name: 'Rasen',     color: '#4d8840', walk: true },
   { id: 1, key: 'meadow',  name: 'Wiese',     color: '#6c943f', walk: true },
@@ -31,11 +33,17 @@ export const GROUND = [
   { id: 5, key: 'forest',  name: 'Laubwald',  color: '#2f5630', walk: false },
   { id: 6, key: 'pines',   name: 'Nadelwald', color: '#2d5131', walk: false },
   { id: 7, key: 'gravel',  name: 'Kies',      color: '#a39e92', walk: true },
-  { id: 8, key: 'bees',    name: 'Bienenwiese', color: '#769a41', walk: true }
+  { id: 8, key: 'bees',    name: 'Bienenwiese', color: '#769a41', walk: true },
+  { id: 9, key: 'rock',    name: 'Fels',      color: '#8b8d8c', walk: true },
+  { id: 10, key: 'dune',   name: 'Dünengras', color: '#d9c790', walk: true },
+  { id: 11, key: 'moor',   name: 'Moorboden', color: '#5d5a35', walk: true },
+  { id: 12, key: 'heath',  name: 'Heide',     color: '#6f6b45', walk: true },
+  { id: 13, key: 'firn',   name: 'Schneefeld', color: '#b9c6d2', walk: true }
 ];
 // je Untergrund: trocken/hell, satt/dunkel, Flecken
 const VARIANTS = [['#7f9a42', '#347a4c', '#8a8f3a'], ['#99993e', '#3f8248', '#a08f38'], ['#b08a5c', '#7d5c3e', '#8c7a4c'], ['#e6d6a4', '#c4ab74', '#d9b98a'], ['#54803a', '#2c5a3a', '#5f7a34'],
-  ['#5a6a30', '#284f34', '#6a5a32'], ['#4a5a34', '#234838', '#5a4c30'], ['#b8b2a2', '#87867f', '#a5987f'], ['#96a045', '#4a8848', '#a3953e']].map(v => v.map(c => new THREE.Color(c)));
+  ['#5a6a30', '#284f34', '#6a5a32'], ['#4a5a34', '#234838', '#5a4c30'], ['#b8b2a2', '#87867f', '#a5987f'], ['#96a045', '#4a8848', '#a3953e'],
+  ['#a3a49e', '#6f7378', '#8a8577'], ['#ead9a6', '#c2ae78', '#cbb984'], ['#77703c', '#3e4a30', '#6a4f32'], ['#8a7050', '#54603a', '#8a5a78'], ['#d3dde6', '#9fb1c4', '#c4cfd8']].map(v => v.map(c => new THREE.Color(c)));
 export const DECO = { REEDS: 1, LILIES: 2 };
 export const MARGIN = 9;          // Wald-Rand außerhalb der Map, nicht editierbar
 export const WATER_Y = 0;
@@ -43,8 +51,12 @@ export const DOCK_Y = 0.42;
 
 export const WATER_TYPES = [
   { key: 'puddle', name: 'Tümpel' }, { key: 'pond', name: 'Teich' }, { key: 'lake', name: 'See' },
-  { key: 'river', name: 'Fluss' }, { key: 'sea', name: 'Meer (später)' }
+  { key: 'river', name: 'Fluss' }, { key: 'sea', name: 'Meer' }
 ];
+
+/* Umgebung hinter dem Rand; fog: Faktor für den Nebel */
+export const SCENES = { forest: { name: 'Wald', fog: 1 }, coast: { name: 'Küste', fog: 0.6 }, mountain: { name: 'Berge', fog: 0.62 }, moor: { name: 'Moor', fog: 1.55 } };
+export const ELEV = 0.1, ELEV_MIN = -60, ELEV_MAX = 120, STEEP = 1.02; // ab dieser Steigung (rund 45°) kommt die Figur nicht mehr hoch
 
 export function createMap(w = 48, h = 48) {
   return {
@@ -52,6 +64,8 @@ export function createMap(w = 48, h = 48) {
     flow: { x: 0, z: 0 }, // Strömung in m/s, nur bei waterType 'river'
     w, h, seed: (Math.random() * 1e9) | 0,
     ground: new Uint8Array(w * h).fill(G.LAWN), water: new Uint8Array(w * h), deco: new Uint8Array(w * h),
+    elev: new Int8Array(w * h), // Höhe je Zelle in 10 cm: an Land hoch oder runter, im Wasser flacher oder tiefer
+    scene: 'forest', // Umgebung hinter dem Kartenrand: forest | coast | mountain | moor
     objects: [], light: 'noon',
     camera: { yaw: 35, pitch: 46, dist: 17, fov: 35 },
     look: { ...DEFAULT_LOOK }
@@ -86,8 +100,8 @@ function rle(arr) {
   for (let i = 0; i < arr.length; i++) { if (arr[i] === v) n++; else { out.push(v + 'x' + n); v = arr[i]; n = 1; } }
   out.push(v + 'x' + n); return out.join(',');
 }
-function unrle(str, len) {
-  const a = new Uint8Array(len); let p = 0;
+function unrle(str, len, T = Uint8Array) {
+  const a = new T(len); let p = 0;
   for (const part of str.split(',')) { const [v, n] = part.split('x').map(Number); a.fill(v, p, p + n); p += n; }
   return a;
 }
@@ -97,6 +111,7 @@ export function encodeMap(m) {
     flow: { x: +(+(m.flow?.x) || 0).toFixed(3), z: +(+(m.flow?.z) || 0).toFixed(3) },
     w: m.w, h: m.h, seed: m.seed, light: m.light, camera: m.camera, look: m.look,
     ground: rle(m.ground), water: rle(m.water), deco: rle(m.deco),
+    ...(m.elev && m.elev.some(v => v) ? { elev: rle(m.elev) } : {}), ...(m.scene && m.scene !== 'forest' ? { scene: m.scene } : {}),
     objects: m.objects.map(o => { const c = { ...o }; for (const k of ['x', 'z', 'r', 's']) if (typeof c[k] === 'number') c[k] = +c[k].toFixed(3); return c; })
   });
 }
@@ -109,6 +124,7 @@ export function decodeMap(json) {
   m.camera = { ...m.camera, ...(d.camera || {}) };
   m.look = normalizeLook(d.look);
   m.ground = unrle(d.ground, d.w * d.h); m.water = unrle(d.water, d.w * d.h); m.deco = unrle(d.deco, d.w * d.h);
+  if (d.elev) m.elev = unrle(d.elev, d.w * d.h, Int8Array); if (SCENES[d.scene]) m.scene = d.scene;
   m.objects = (d.objects || []).map(o => ({ ...o }));
   return m;
 }
@@ -186,8 +202,8 @@ export function waterDistance(m) {
     const i = z * w + x; if (!m.water[i]) continue;
     let edge = false;
     for (let dz = -1; dz <= 1 && !edge; dz++) for (let dx = -1; dx <= 1; dx++) {
-      const nx = x + dx, nz = z + dz;
-      if (nx < 0 || nz < 0 || nx >= w || nz >= h || !m.water[nz * w + nx]) { edge = true; break; }
+      const nx = x + dx, nz = z + dz, out = nx < 0 || nz < 0 || nx >= w || nz >= h;
+      if (out ? m.waterType !== 'sea' : !m.water[nz * w + nx]) { edge = true; break; }
     }
     if (edge) { d[i] = 1; q.push(i); } else d[i] = 0;
   }
@@ -335,7 +351,8 @@ export const OBJECTS = {
   bench:    { name: 'Holzbank',      group: 'camp', radius: 0.7 },
   barrel:   { name: 'Fass',          group: 'camp', radius: 0.35 },
   sign:     { name: 'Wegweiser',     group: 'camp', radius: 0.2 },
-  pot:      { name: 'Kochtopf',      group: 'camp', radius: 0.25 }
+  pot:      { name: 'Kochtopf',      group: 'camp', radius: 0.25 },
+  ...REGION_OBJECTS
 };
 
 const _propGeoCache = {};
@@ -510,7 +527,7 @@ function makeWaterMaterial() {
       void main(){
         float t = uTime;
         vec4 wd = texture2D(uWData, (vW.xz + 0.5) / uWSize);
-        float shore = wd.r, mask = wd.g, depth = wd.b * 4.0 - 0.5;
+        float shore = wd.r, mask = wd.g, depth = wd.b * 4.0 - 0.5; if (mask < 0.004) discard;
         float sG = 1.0 - step(0.5, abs(uStyle - 1.0)), sK = step(1.5, uStyle);
         float fl = length(uFlow), flowK = clamp(fl * 1.5, 0.0, 1.0);
         vec2 p = vW.xz - uFlowOff;   // Muster treibt mit der Strömung
@@ -719,7 +736,7 @@ export class PixelPass {
 /* ------------------------------------------------------------------ */
 const DEPTHS = [0.46, 0.92, 1.6, 2.2, 2.7, 3.0]; // Wassertiefe je Kachel Abstand zum Ufer: erst flach, dann steil
 export const WADE = 0.6; // so tief darf die Figur hinein (Hüfthöhe)
-const MAX_FIRE = 4, BATCH = new Set(['lavender', 'mushrooms', 'fern', 'bush', 'rock', 'waterrock', 'pine', 'oak', 'stump', 'log', 'sunflower', 'raspberry', 'blueberry']);
+const MAX_FIRE = 4, BATCH = new Set(['strandhafer', 'treibholz', 'findling', 'steinmann', 'latsche', 'enzian', 'toterbaum', 'birke', 'wollgras', 'wurzel', 'lavender', 'mushrooms', 'fern', 'bush', 'rock', 'waterrock', 'pine', 'oak', 'stump', 'log', 'sunflower', 'raspberry', 'blueberry']);
 export class World {
   constructor(scene) {
     this.scene = scene; this.time = 0; this.uTime = { value: 0 }; this.uWind = { value: 1 };
@@ -727,7 +744,7 @@ export class World {
     const blankTex = () => { const x = new THREE.DataTexture(new Uint8Array([0, 128, 128, 255]), 1, 1); x.needsUpdate = true; return x; }, cols = n => Array.from({ length: n }, () => new THREE.Color());
     this.matTerrain = new THREE.MeshToonMaterial({ gradientMap: this.grad });
     this.uGround = { uGT: { value: groundTexture() }, uDet: { value: 0.8 }, uTime: this.uTime, uCaus: { value: 0.8 }, uTx: { value: 32 }, uDap: { value: 0.5 }, uGid: { value: blankTex() }, uTone: { value: blankTex() }, uGSize: { value: new THREE.Vector3(1, 1, MARGIN) },
-      uBase: { value: cols(9) }, uVarA: { value: cols(9) }, uVarB: { value: cols(9) }, uVarC: { value: cols(9) }, uSnow: { value: 0 }, uShoreC: { value: new THREE.Color('#6e4c30') } };
+      uBase: { value: cols(GROUND.length) }, uVarA: { value: cols(GROUND.length) }, uVarB: { value: cols(GROUND.length) }, uVarC: { value: cols(GROUND.length) }, uSnow: { value: 0 }, uShoreC: { value: new THREE.Color('#6e4c30') } };
     patchTerrain(this.matTerrain, this.uGround); this.fogMul = 1;
     this.uSurface = { uST: { value: surfaceTexture() }, uSurf: { value: 0.85 } };
     this.matProp = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
@@ -839,7 +856,7 @@ export class World {
     }
   }
   setModelQuality(q) { if (q === this.modelQ) return; this.modelQ = q; if (this.classic) return; this._models(q); this._clearInst(); if (this.map) { this.rebuildDeco(); this.rebuildProps(); } }
-  _models(q) { if (this.classic) { this.decoModels = this._classicModels = this._classicModels || Object.assign(classicDecoModels(), waterPlantModels()); this.decoLod = [this.decoModels, this.decoModels]; return; } [this.decoModels, ...this.decoLod] = [q, Math.min(0.55, q * 0.8), 0.24].map(v => Object.assign(buildDecoModels(v), waterPlantModels())); }
+  _models(q) { if (this.classic) { this.decoModels = this._classicModels = this._classicModels || Object.assign(classicDecoModels(), waterPlantModels(), regionDeco()); this.decoLod = [this.decoModels, this.decoModels]; return; } [this.decoModels, ...this.decoLod] = [q, Math.min(0.55, q * 0.8), 0.24].map(v => Object.assign(buildDecoModels(v), waterPlantModels(), regionDeco())); }
   setShadows(on) { this.sun.castShadow = on; }
   setTile(n) { const ch = n !== this.tile; this.tile = n; if (this.classic && ch && this.map) this.rebuildTerrain(); this.uGround.uTx.value = [0, 16, 24, 32, 40, 48][n] || 32; return true; } // Feinheit der Bodentextur in Pixeln pro Meter
   setDecoDensity(d) { if (d === this.decoDensity) return false; this.decoDensity = d; if (this.map) this.rebuildDeco(); return true; }
@@ -848,25 +865,32 @@ export class World {
   setMap(m) { this.map = m; this.rebuildAll(); }
   rebuildAll() { this._beesPlaced = this._fliesPlaced = this._lifePlaced = false; this.rebuildTerrain(); this.rebuildDeco(); this.rebuildProps(); this._buildIce(); this.applyLight(this.map.light); }
 
+  _in(x, z) { const m = this.map; return x >= 0 && z >= 0 && x < m.w && z < m.h; }
+  _clamp(x, z) { const m = this.map; return Math.max(0, Math.min(m.h - 1, z)) * m.w + Math.max(0, Math.min(m.w - 1, x)); }
   groundAt(x, z) {
     const m = this.map;
-    if (x < 0 || z < 0 || x >= m.w || z >= m.h) return vnoise(x * 0.1, z * 0.1, m.seed + 5) > 0.5 ? G.PINES : G.FOREST;
+    if (!this._in(x, z)) { if (m.scene !== 'forest') return m.ground[this._clamp(x, z)]; return vnoise(x * 0.1, z * 0.1, m.seed + 5) > 0.5 ? G.PINES : G.FOREST; }
     return m.ground[z * m.w + x];
   }
-  waterAt(x, z) { const m = this.map; return x >= 0 && z >= 0 && x < m.w && z < m.h && m.water[z * m.w + x] === 1; }
-  decoAt(x, z) { const m = this.map; return x >= 0 && z >= 0 && x < m.w && z < m.h ? m.deco[z * m.w + x] : 0; }
+  // Das Meer geht hinter dem Kartenrand weiter, andere Gewässer enden dort
+  waterAt(x, z) { const m = this.map; return this._in(x, z) ? m.water[z * m.w + x] === 1 : m.waterType === 'sea' && m.water[this._clamp(x, z)] === 1; }
+  decoAt(x, z) { const m = this.map; return this._in(x, z) ? m.deco[z * m.w + x] : 0; }
   nearWaterCell(x, z) { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (this.waterAt(x + dx, z + dz)) return true; return false; }
 
   cellHeight(x, z) {
-    const m = this.map, s = m.seed;
-    if (this.waterAt(x, z)) { const d = this.dist[z * m.w + x]; const k = Math.max(0, Math.min(DEPTHS.length - 1.001, d - 1)), i = Math.floor(k); return -(DEPTHS[i] + (DEPTHS[i + 1] - DEPTHS[i]) * (k - i)); }
+    const m = this.map, s = m.seed, ci = this._clamp(x, z), e = (m.elev ? m.elev[ci] : 0) * ELEV;
+    if (this.waterAt(x, z)) { const out = this._in(x, z) ? 0 : Math.max(-x, x - m.w + 1, -z, z - m.h + 1), d = this.dist[ci] + out, k = Math.max(0, Math.min(DEPTHS.length - 1.001, d - 1)), i = Math.floor(k); return Math.max(-9, Math.min(-0.16, -(DEPTHS[i] + (DEPTHS[i + 1] - DEPTHS[i]) * (k - i)) + e)); }
     const g = this.groundAt(x, z);
     let h = 0.2 + vnoise(x * 0.17, z * 0.17, s + 2) * 0.16;
     if (g === G.SAND) h = 0.1 + vnoise(x * 0.3, z * 0.3, s) * 0.05;
     if (g === G.PATH) h -= 0.04;
     if (g === G.GRAVEL) h -= 0.03;
+    if (g === G.DUNE) h = 0.14 + vnoise(x * 0.35, z * 0.35, s + 6) * 0.3;
+    if (g === G.ROCK) h += (vnoise(x * 0.55, z * 0.55, s + 7) - 0.4) * 0.35;
+    if (g === G.MOOR) h = 0.12 + vnoise(x * 0.5, z * 0.5, s + 8) * 0.22;
     if (BLOCKING.has(g)) h += 0.1 + vnoise(x * 0.25, z * 0.25, s + 4) * 0.25;
-    return h;
+    if (!e) return h;
+    return e > 0 ? h + e : this.nearWaterCell(x, z) ? Math.max(0.1, h + e) : Math.max(-4, h + e); // Mulden bleiben trocken, am Ufer bleibt ein Rand
   }
 
   rebuildTerrain() {
@@ -911,30 +935,47 @@ export class World {
       this.terrain = new THREE.Group(); this.group.add(this.terrain);
       this.terrainPick = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
       this.terrainPick.visible = false; this.group.add(this.terrainPick);
-      const skirtMat = new THREE.MeshToonMaterial({ color: '#2b4a2c', gradientMap: this.grad });
-      this.skirt = new THREE.Group(); this.group.add(this.skirt);
-      for (let i = 0; i < 4; i++) { const sk = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), skirtMat); sk.rotation.x = -Math.PI / 2; this.skirt.add(sk); }
+      this.outer = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad, side: THREE.DoubleSide })); this.outer.frustumCulled = false; this.group.add(this.outer);
     }
     for (const ch of [...this.terrain.children]) { ch.geometry.dispose(); this.terrain.remove(ch); }
     for (const geo of geos) { const mesh = new THREE.Mesh(geo, this.classic ? this.matTerrainC : this.matTerrain); mesh.receiveShadow = true; this.terrain.add(mesh); }
     const pg = this.terrainPick.geometry; pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.computeBoundingSphere(); pg.computeBoundingBox();
     // Wasser & Außenflächen
-    this.water.scale.set(W, H, 1); this.water.position.set(m.w / 2, WATER_Y, m.h / 2);
-    const big = 400, sk = this.skirt.children, y = 0.3;
-    sk[0].scale.set(big, big, 1); sk[0].position.set(m.w / 2, y, -M - big / 2);
-    sk[1].scale.set(big, big, 1); sk[1].position.set(m.w / 2, y, m.h + M + big / 2);
-    sk[2].scale.set(big, H, 1); sk[2].position.set(-M - big / 2, y, m.h / 2);
-    sk[3].scale.set(big, H, 1); sk[3].position.set(m.w + M + big / 2, y, m.h / 2);
+const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + sea, 1); this.water.position.set(m.w / 2, WATER_Y, m.h / 2);
+    this._buildOuter(W, H, cw, ch);
     const sc = this.sun.shadow.camera, r = Math.max(W, H) * 0.75;
     sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = 200; sc.updateProjectionMatrix();
     this._updateWaterData();
+  }
+
+  /* Umland: Ringe rund um die Karte, die ihre Randhöhe übernehmen. In den Bergen wachsen dort Gipfel, am Meer geht der Grund weiter. */
+  _buildOuter(W, H, cw, ch) {
+    const m = this.map, M = MARGIN, sc = m.scene || 'forest', P = [], pos = [], col = [], idx = [], c = new THREE.Color();
+    const add = (ix, iz, dx, dz) => { const x = ix - M, z = iz - M, cx = Math.min(m.w + M - 1, Math.max(-M, x)), cz = Math.min(m.h + M - 1, Math.max(-M, z)); P.push([x, z, ch[iz * cw + ix], dx, dz, this.waterAt(cx, cz), this.groundAt(cx, cz)]); };
+    const fan = (ix, iz, a0) => { for (let i = 0; i <= 6; i++) { const a = a0 + i / 6 * Math.PI / 2; add(ix, iz, Math.cos(a), Math.sin(a)); } };
+    fan(0, 0, Math.PI); for (let x = 0; x <= W; x += 2) add(Math.min(W, x), 0, 0, -1); fan(W, 0, -Math.PI / 2); for (let z = 0; z <= H; z += 2) add(W, Math.min(H, z), 1, 0);
+    fan(W, H, 0); for (let x = W; x >= 0; x -= 2) add(Math.max(0, x), H, 0, 1); fan(0, H, Math.PI / 2); for (let z = H; z >= 0; z -= 2) add(0, Math.max(0, z), -1, 0);
+    const R = [0, 9, 22, 42, 75, 230], up = { mountain: [0, 2.5, 9, 24, 38, 26], coast: [0, 0.7, 1, 0.7, 0.4, 0.4] }[sc] || [0, 0, 0, 0, 0, 0], n = P.length;
+    for (let k = 0; k < R.length; k++) for (const [x, z, h, dx, dz, wet, g] of P) {
+      const X = x + dx * R[k], Z = z + dz * R[k], q = vnoise(X * 0.045, Z * 0.045, m.seed + 90), q2 = vnoise(X * 0.13, Z * 0.13, m.seed + 91), f = 1 - k / (R.length - 1);
+      const y = wet ? Math.min(h, -2.2) : k ? h * f + 0.3 * (1 - f) + up[k] * (0.35 + q * 1.05 + (q2 - 0.5) * 0.5) : h; pos.push(X, y, Z);
+      if (sc === 'forest') c.set('#2b4a2c'); else if (wet) c.set('#2c4a48'); else {
+        c.set(sc === 'mountain' ? (q2 > 0.55 ? '#4c7038' : '#3f6434') : sc === 'moor' ? '#4a4a30' : g === G.SAND || g === G.DUNE ? '#b9a873' : '#5f7a3c').multiplyScalar(k ? 0.85 + q2 * 0.25 : 0.9);
+        if (sc === 'mountain' && k > 1) c.lerp(_tmpC.set(y > 27 + q2 * 10 ? '#dfe7ee' : q2 > 0.5 ? '#6f7478' : '#5b6266'), k === 2 ? 0.45 + q2 * 0.3 : 0.95);
+      }
+      if (this.season === 'winter' && !wet) c.lerp(_tmpC.set('#c3ced8'), sc === 'coast' ? 0.4 : 0.7);
+      col.push(c.r, c.g, c.b);
+    }
+    for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < n; i++) { const a = k * n + i, b = k * n + (i + 1) % n; idx.push(a, a + n, b, b, a + n, b + n); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); const flat = geo.toNonIndexed(); flat.computeVertexNormals(); geo.dispose();
+    this.outer.geometry.dispose(); this.outer.geometry = flat;
   }
 
   /* ---------- Boden: Datentexturen für den Shader ----------
      uGid: Untergrund je Zelle (scharf), uTone: großflächige Farbnuancen je Eckpunkt (weich) */
   _updateGroundData() {
     const m = this.map, M = MARGIN, W = m.w + 2 * M, H = m.h + 2 * M, sd = m.seed, U = this.uGround, id = new Uint8Array(W * H * 4), tn = this._tone = new Uint8Array(W * H * 4);
-    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const o = (z * W + x) * 4, wx = x - M, wz = z - M; id[o] = this.groundAt(wx, wz); id[o + 3] = 255; tn[o] = vnoise(wx * 0.13, wz * 0.13, sd + 61) * 255; tn[o + 1] = vnoise(wx * 0.31 + 9, wz * 0.31, sd + 62) * 255; tn[o + 3] = 255; }
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const o = (z * W + x) * 4, wx = x - M, wz = z - M; id[o] = this.groundAt(wx, wz); id[o + 1] = this.nearWaterCell(wx, wz) ? 255 : 0; id[o + 3] = 255; tn[o] = vnoise(wx * 0.13, wz * 0.13, sd + 61) * 255; tn[o + 1] = vnoise(wx * 0.31 + 9, wz * 0.31, sd + 62) * 255; tn[o + 3] = 255; }
     const mk = (old, d, f) => { if (old && old.image.width === W && old.image.height === H) { old.image.data.set(d); old.needsUpdate = true; return old; } if (old) old.dispose(); const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = f; t.needsUpdate = true; return t; };
     U.uGid.value = mk(U.uGid.value, id, THREE.NearestFilter); U.uTone.value = mk(U.uTone.value, tn, THREE.LinearFilter); U.uGSize.value.set(W, H, M);
     U.uSnow.value = this.season === 'winter' ? 1 : 0;
@@ -964,8 +1005,8 @@ export class World {
       let sd = 0, wn = 0;
       for (let k = 0; k < 4; k++) {
         const cx = x - 1 + (k & 1), cz = z - 1 + (k >> 1);
-        if (cx < 0 || cz < 0 || cx >= m.w || cz >= m.h) continue;
-        const i = cz * m.w + cx; if (m.water[i]) { wn++; sd += dist[i]; }
+        if (!this._in(cx, cz) && m.waterType !== 'sea') continue;
+        const i = this._clamp(cx, cz); if (m.water[i]) { wn++; sd += dist[i]; }
       }
       const h = this.corner[(z + M) * cw + x + M], o = (z * tw + x) * 4;
       a[o] = Math.round(Math.min(1, sd / 4 / 6) * 255);
@@ -1026,7 +1067,7 @@ export class World {
     if (!im || im.instanceMatrix.count < n) {
       if (im) { this.group.remove(im); im.dispose(); }
       im = new THREE.InstancedMesh(this.decoModels[model], mat, Math.max(8, Math.ceil(n * 1.3)));
-      im.frustumCulled = true; im.castShadow = shadow; im.receiveShadow = true; im.customDepthMaterial = this.matDepth; im.userData.model = model; im.userData.cast = shadow; im.userData.tiny = ['tuft', 'flower', 'stem', 'bloom', 'gravel', 'pebble', 'clover', 'daisy', 'mush', 'twig', 'leaves', 'shell', 'weed', 'fernD'].includes(model);
+      im.frustumCulled = true; im.castShadow = shadow; im.receiveShadow = true; im.customDepthMaterial = this.matDepth; im.userData.model = model; im.userData.cast = shadow; im.userData.tiny = ['tuft', 'flower', 'stem', 'bloom', 'gravel', 'pebble', 'clover', 'daisy', 'mush', 'twig', 'leaves', 'shell', 'weed', 'fernD', 'cotton', 'alpine'].includes(model);
       im.setColorAt(0, new THREE.Color(1, 1, 1));
       this.inst[key] = im; this.group.add(im);
     }
@@ -1043,7 +1084,7 @@ export class World {
       if (tent && (k === 'gravel' || k === 'pebble' || k === 'tuft' || k === 'tall') && Math.hypot(x - tent.x, z - tent.z) < 1.3 * (tent.s || 1)) return; // Zeltboden bleibt frei
       if (k === 'foam') for (let i = 0; i < 6; i++) { const a = i * 1.047; if (this.heightAt(x + Math.cos(a) * sc, z + Math.sin(a) * sc) > -0.03) return; } // Ringe nur in offenem Wasser
       if (SE === 'winter') {
-        if (k === 'flower' || k === 'wleaf' || k === 'wup' || k === 'bloom' || k === 'stem' || k === 'lily' || k === 'lotus' || k === 'mush' || k === 'fernD' || k === 'clover' || k === 'daisy' || k === 'leaves') return;
+        if (k === 'flower' || k === 'wleaf' || k === 'wup' || k === 'bloom' || k === 'stem' || k === 'lily' || k === 'lotus' || k === 'mush' || k === 'fernD' || k === 'clover' || k === 'daisy' || k === 'leaves' || k === 'cotton' || k === 'alpine') return;
         if (k === 'oak') k = 'oakBare'; else if (k === 'bush') { k = 'bushSnow'; col = null; } else if (k === 'pine') k = 'pineSnow';
         else if (k === 'tuft' || k === 'tall') { if (hash(Math.floor(x * 7), Math.floor(z * 7), 3, s) < 0.75) return; col = K ? [1.1, 0.9, 0.62] : [0.42, 0.33, 0.17]; }
         else if (k === 'reeds') col = [1.2, 0.95, 0.65];
@@ -1073,8 +1114,8 @@ export class World {
         }
         if (dc & DECO.REEDS) for (let i = 0; i < 3; i++) { const x = cx + 0.1 + r(50 + i) * 0.8, z = cz + 0.1 + r(60 + i) * 0.8; if (this.onDock(x, z)) continue; add('reeds', x, z, Math.max(hy(x, z), -0.35), r(70 + i) * 6.28, 0.9 + r(80 + i) * 0.6); if (hy(x, z) < -0.08) add('foam', x, z, 0.014, r(75 + i) * 6.28, 0.42 + r(85 + i) * 0.16); }
         // Gewässergrund: Wasserpflanzen in Feldern, Steine, versunkene Äste, Muscheln
-        if (!(SE === 'winter' && m.waterType !== 'river')) {
-          const d = this.dist[cz * m.w + cx], D = this.decoDensity, sandy = g === G.SAND || g === G.GRAVEL, bed = vnoise(cx * 0.22, cz * 0.22, s + 71);
+        if (!(SE === 'winter' && m.waterType !== 'river' && m.waterType !== 'sea')) {
+          const d = this.dist[cz * m.w + cx], D = this.decoDensity, sandy = SANDY.has(g), bed = vnoise(cx * 0.22, cz * 0.22, s + 71);
           if (!sandy && bed > 0.5 && d <= 5) { const n = Math.floor((bed - 0.5) * 9 * D + r(500)); for (let i = 0; i < Math.min(3, n); i++) { const x = cx + r(501 + i), z = cz + r(511 + i), y = hy(x, z); add('weed', x, z, y, r(531 + i) * 6.28, Math.min(1.25, Math.max(0.35, -y * 0.8)) * (0.75 + r(541 + i) * 0.4), r(521 + i) < 0.6 ? null : [1.7, 0.8, 0.8]); } }
           if (d <= 2.5 && !(dc & DECO.REEDS)) { // Flachwasser: Schwimmblätter und Schwertlilien statt Steinen
             const pl = (i, k, sc) => { const x = cx + r(i), z = cz + r(i + 1); if (hy(x, z) < -0.1 && !this.onDock(x, z) && !this.onDock(x + 0.5, z) && !this.onDock(x - 0.5, z)) add(k, x, z, WATER_Y, r(i + 2) * 6.28, sc); };
@@ -1095,9 +1136,9 @@ export class World {
       if (r(400) < 0.9 && !(dc & DECO.REEDS)) {
         let shore = false; for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.waterAt(cx + ox, cz + oz)) { shore = true; break; }
         if (shore) {
-          if (g !== G.PATH && r(401) < 0.32 * D) { const x = cx + r(402), z = cz + r(403); if (hy(x, z) > 0.07) add('shoreRock', x, z, hy(x, z) - 0.03, r(404) * 6.28, 0.6 + r(405) * 0.7); }
+          if (g !== G.PATH && r(401) < (g === G.SAND || g === G.DUNE ? 0.05 : 0.32) * D) { const x = cx + r(402), z = cz + r(403); if (hy(x, z) > 0.07) add('shoreRock', x, z, hy(x, z) - 0.03, r(404) * 6.28, 0.6 + r(405) * 0.7); }
           if (GRASSY.has(g) || g === G.THICKET) tufts(K ? 2 : 3, 410, 0.3);
-          if ((g === G.SAND || g === G.GRAVEL) && r(406) < 0.06) { const x = cx + r(407), z = cz + r(408); add('drift', x, z, hy(x, z), r(409) * 6.28, 0.7 + r(411) * 0.5); }
+          if ((g === G.SAND || g === G.GRAVEL || g === G.DUNE) && r(406) < 0.06) { const x = cx + r(407), z = cz + r(408); add('drift', x, z, hy(x, z), r(409) * 6.28, 0.7 + r(411) * 0.5); }
         }
       }
       if (g === G.FOREST || g === G.PINES || g === G.THICKET) {
@@ -1118,6 +1159,11 @@ export class World {
         case G.PATH: if (r(1) < 0.08) { const x = cx + r(2), z = cz + r(3); add('pebble', x, z, hy(x, z), r(4) * 6, 0.8 + r(5)); } break;
         case G.GRAVEL: { const n = dn(5, 200); for (let i = 0; i < n; i++) { const x = cx + r(210 + i), z = cz + r(220 + i), v = K ? 0.42 + r(230 + i) * 0.38 : 0.3 + r(230 + i) * 0.3; add('gravel', x, z, hy(x, z), r(240 + i) * 6.28, 0.5 + r(250 + i) * 0.6, K ? [v, v * 0.97, v * 0.9] : [v * 0.62, v * 0.6, v * 0.55]); } if (r(1) < 0.1) { const x = cx + r(2), z = cz + r(3); add('pebble', x, z, hy(x, z), r(4) * 6, 0.7 + r(5) * 0.6); } break; }
         case G.BEES: { tufts(K ? 3 : 3.5, 100, 0.25); const n = dn(7, 300); for (let i = 0; i < n; i++) { const x = cx + r(310 + i), z = cz + r(320 + i), y = hy(x, z), sc = 0.85 + r(330 + i) * 0.65, rot = r(340 + i) * 6.28; add('stem', x, z, y, rot, sc); add('bloom', x, z, y, rot, sc, BEE[(r(350 + i) * BEE.length) | 0]); } break; }
+        case G.DUNE: { const n = K ? 3 : 4; for (let i = 0; i < dn(n, 260); i++) { const x = cx + r(261 + i), z = cz + r(271 + i), v = 0.85 + r(291 + i) * 0.3; add('dunegrass', x, z, hy(x, z) - 0.03, r(281 + i) * 6.28, 0.75 + r(296 + i) * 0.6, [v, v, v]); } if (r(1) < 0.05) { const x = cx + r(2), z = cz + r(3); add('shell', x, z, hy(x, z), r(4) * 6, 0.8); } break; }
+        case G.MOOR: tufts(K ? 2 : 2.6, 100, 0.5); if (r(1) < 0.22 * D) { const x = cx + r(2), z = cz + r(3); add('cotton', x, z, hy(x, z), r(4) * 6.28, 0.8 + r(5) * 0.5); } if (r(6) < 0.05) { const x = cx + r(7), z = cz + r(9); add('twig', x, z, hy(x, z), r(10) * 6.28, 0.8); } break;
+        case G.HEATH: { tufts(1.6, 100, 0.2); const n = dn(2.2, 260); for (let i = 0; i < n; i++) { const x = cx + r(261 + i), z = cz + r(271 + i); add('heather', x, z, hy(x, z) - 0.02, r(281 + i) * 6.28, 0.7 + r(291 + i) * 0.6); } break; }
+        case G.ROCK: if (r(1) < 0.16) { const x = cx + r(2), z = cz + r(3); add('shoreRock', x, z, hy(x, z) - 0.04, r(4) * 6.28, 0.5 + r(5) * 0.9); } if (r(6) < 0.12 * D) { const x = cx + r(7), z = cz + r(9); add('alpine', x, z, hy(x, z), r(10) * 6.28, 0.8 + r(11) * 0.4); } break;
+        case G.FIRN: break;
         case G.SAND: if (r(1) < 0.05) { const x = cx + r(2), z = cz + r(3); add('pebble', x, z, hy(x, z), r(4) * 6, 0.6 + r(5) * 0.6); } break;
         case G.THICKET: {
           const n = 1 + (r(1) < 0.5 ? 1 : 0);
@@ -1134,7 +1180,7 @@ export class World {
         }
       }
     }
-    if (!(SE === 'winter' && m.waterType !== 'river')) for (const o of m.objects) { // Schaumringe an Pfosten und Felsen
+    if (!(SE === 'winter' && m.waterType !== 'river' && m.waterType !== 'sea')) for (const o of m.objects) { // Schaumringe an Pfosten und Felsen
       const c = Math.cos(o.r || 0), q = Math.sin(o.r || 0), ring = (lx, lz, sc) => { const x = o.x + lx * c + lz * q, z = o.z - lx * q + lz * c; if (this.waterAt(Math.floor(x), Math.floor(z))) add('foam', x, z, 0.014, x * 7 + z, sc); };
       if (o.t === 'dock') { const len = o.len || 4; for (let z = 0.2; z <= len; z += 1.6) for (const x of [-0.72, 0.72]) ring(x, Math.min(z, len - 0.15), 0.36); }
     }
@@ -1161,7 +1207,7 @@ export class World {
   }
 
   propGeo(o) {
-    const geo = (this.classic ? classicPropGeometry : propGeometry)(o.t, o); if (geo) return geo;
+    const geo = regionProp(o.t, o) || (this.classic ? classicPropGeometry : propGeometry)(o.t, o); if (geo) return geo;
     const SE = this.season, sk = o.t === 'oak' ? ({ autumn: 'oakAut', winter: 'oakBare' }[SE] || 'oak') : o.t === 'bush' ? ({ autumn: 'bushAut', winter: 'bushSnow' }[SE] || 'bush') : o.t === 'pine' && SE === 'winter' ? 'pineSnow' : o.t;
     return this.decoModels[sk];
   }
@@ -1179,17 +1225,18 @@ export class World {
       const gl = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.2, 0.13), this.matGlow); gl.position.y = 0.16; g.add(gl);
       this.fireLights.push({ g, y: 0.4, color: '#ffd27a', range: 6, decay: 1.5, base: 2.5, ph: o.x * 3 });
     }
+    regionExtras(o, g, this);
     this.placeProp(g, o);
     g.userData.prop = o; return g;
   }
   placeProp(g, o) {
-    const y = o.t === 'dock' ? 0 : (o.t === 'boat' || o.t === 'waterrock') ? WATER_Y : this.heightAt(o.x, o.z) - 0.02;
+    const y = isDeck(o.t) || o.t === 'buhne' ? 0 : o.t === 'wasserfall' ? Math.max(WATER_Y - 0.1, this.heightAt(o.x, o.z) - 0.1) : (o.t === 'boat' || o.t === 'waterrock' || o.t === 'boje') ? WATER_Y : this.heightAt(o.x, o.z) - 0.02;
     g.position.set(o.x, o.t === 'boat' ? WATER_Y - 0.08 : y, o.z); g.rotation.y = o.r || 0;
     const s = o.s || 1; g.scale.set(s, s, s);
   }
   rebuildProps() {
     for (const c of [...this.propGroup.children]) { this.propGroup.remove(c); if (c.isInstancedMesh) c.dispose(); }
-    this.flames = []; this.fireLights = []; this.smokeSrc = [];
+    this.flames = []; this.fireLights = []; this.smokeSrc = []; this.falls = []; this.beams = [];
     // Im Spiel werden gleiche Pflanzen und Steine blockweise gebündelt (ein Zeichenaufruf je Sorte und Block). Der Editor braucht sie einzeln zum Anfassen.
     const packs = new Map();
     for (const o of this.map.objects) {
@@ -1214,8 +1261,10 @@ export class World {
     const h = (a * (1 - fx) + b * fx) * (1 - fz) + (d * (1 - fx) + e * fx) * fz;
     return h > 0.05 ? h + (vnoise(x * 1.7, z * 1.7, this.map.seed + 40) - 0.5) * 0.06 * Math.min(1, (h - 0.05) * 10) : h;
   }
+  // Steigung an dieser Stelle (1 = 45 Grad)
+  slopeAt(x, z) { const e = 0.45; return Math.hypot(this.heightAt(x + e, z) - this.heightAt(x - e, z), this.heightAt(x, z + e) - this.heightAt(x, z - e)) / (2 * e); }
   onDock(x, z) {
-    for (const o of this.map.objects) if (o.t === 'dock') {
+    for (const o of this.map.objects) if (isDeck(o.t)) {
       const dx = x - o.x, dz = z - o.z, c = Math.cos(o.r || 0), s = Math.sin(o.r || 0);
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
       if (Math.abs(lx) <= 0.62 && lz >= -0.3 && lz <= (o.len || 4)) return true;
@@ -1229,18 +1278,18 @@ export class World {
     if (this.onDock(x, z)) return true;
     const cx = Math.floor(x), cz = Math.floor(z), m = this.map; if (cx < 0 || cz < 0 || cx >= m.w || cz >= m.h) return false;
     if (m.water[cz * m.w + cx] && !this.frozen) return this.heightAt(x, z) > -WADE;
-    return GROUND[m.ground[cz * m.w + cx]].walk;
+    return GROUND[m.ground[cz * m.w + cx]].walk && this.slopeAt(x, z) < STEEP;
   }
   walkable(x, z) {
     if (this.onDock(x, z)) return true;
     const cx = Math.floor(x), cz = Math.floor(z), m = this.map;
     if (cx < 0 || cz < 0 || cx >= m.w || cz >= m.h) return false;
     if (m.water[cz * m.w + cx] && !this.frozen) return this.heightAt(x, z) > -WADE;
-    if (!GROUND[m.ground[cz * m.w + cx]].walk) return false;
+    if (!GROUND[m.ground[cz * m.w + cx]].walk || this.slopeAt(x, z) >= STEEP) return false;
     for (const o of m.objects) { const r = OBJECTS[o.t].radius * (o.s || 1); if (r && (x - o.x) ** 2 + (z - o.z) ** 2 < r * r) return false; }
     return true;
   }
-  isWaterPoint(x, z) { return !this.frozen && this.waterAt(Math.floor(x), Math.floor(z)) && !this.onDock(x, z); }
+  isWaterPoint(x, z) { const cx = Math.floor(x), cz = Math.floor(z); return !this.frozen && this._in(cx, cz) && this.waterAt(cx, cz) && !this.onDock(x, z); }
   isIcePoint(x, z) { return this.frozen && this.waterAt(Math.floor(x), Math.floor(z)) && !this.onDock(x, z); }
 
   /* ---------- Licht ---------- */
@@ -1378,7 +1427,7 @@ export class World {
     if (SE === 'winter') { const k = g === G.PATH ? 0.55 : g === G.GRAVEL ? 0.5 : g === G.SAND ? 0.65 : 0.86; c.lerp(_cSnow, k); if (k > 0.8) { if (this.classic) { c.r *= 0.8; c.g *= 0.85; c.b *= 0.92; } else { c.r *= 0.6; c.g *= 0.66; c.b *= 0.76; } } }
   }
   _buildIce() {
-    const m = this.map, freeze = this.season === 'winter' && m.waterType !== 'river';
+    const m = this.map, freeze = this.season === 'winter' && m.waterType !== 'river' && m.waterType !== 'sea';
     this.frozen = freeze;
     if (this.ice) { this.ice.geometry.dispose(); this.scene.remove(this.ice); this.ice = null; }
     this.water.visible = !freeze;
@@ -1446,11 +1495,11 @@ export class World {
     if (this.shadowFocus && this.sunDir) {
       // Schattenkarte folgt der Figur nur in ganzen Bildpunkten der Karte, sonst flimmern alle Schattenkanten beim Laufen
       const D = this.sunDir, ax = Math.round(camTarget.x / 24) * 24, az = Math.round(camTarget.z / 24) * 24, tx = 2 * this.shadowR / this.sun.shadow.mapSize.x;
-      _shR.set(D.z, 0, -D.x).normalize(); _shU.crossVectors(D, _shR).normalize(); _shT.set(camTarget.x - ax, 0, camTarget.z - az);
+      _shR.set(D.z, 0, -D.x).normalize(); _shU.crossVectors(D, _shR).normalize(); _shT.set(camTarget.x - ax, camTarget.y, camTarget.z - az);
       const a = Math.round(_shT.dot(_shR) / tx) * tx, b = Math.round(_shT.dot(_shU) / tx) * tx, c = Math.round(_shT.dot(D)); _shT.set(ax, 0, az).addScaledVector(_shR, a).addScaledVector(_shU, b).addScaledVector(D, c);
       this.sun.target.position.copy(_shT); this.sun.target.updateMatrixWorld(); this.sun.position.copy(_shT).addScaledVector(D, 80);
     }
-    if (camera && this.light) { const d = camera.position.distanceTo(camTarget); this.uGround.uCaus.value = Math.max(0.08, this.daylight ?? 0.85) * 0.75; this.scene.fog.density = Math.min(0.055, this.light.fogD * this.fogMul) * Math.max(0.12, Math.min(1, 16 / d)); }
+    if (camera && this.light) { const d = camera.position.distanceTo(camTarget); this.uGround.uCaus.value = Math.max(0.08, this.daylight ?? 0.85) * 0.75; this.scene.fog.density = Math.min(0.055, this.light.fogD * this.fogMul * (SCENES[this.map.scene] || SCENES.forest).fog) * Math.max(0.12, Math.min(1, 16 / d)); }
     if (this.matEddy) this.matEddy.uniforms.uFg.value = this.scene.fog.density;
     this.water.material.uniforms.uTime.value = t; this.matFoam.color.set('#dff4f2').multiply(this.water.material.uniforms.uLight.value);
     for (let i = 0; i < this.flames.length; i++) { const f = this.flames[i], k = 0.8 + Math.sin(t * 13 + i * 2) * 0.12 + Math.sin(t * 7.3 + i) * 0.1; f.scale.set(1, k, 1); f.rotation.y = t * 2 + i; }
@@ -1458,15 +1507,15 @@ export class World {
     if (this.rain.visible) {
       const p = this.rain.geometry.attributes.position, a = p.array, cx = camTarget.x, cz = camTarget.z;
       for (let i = 0; i < this.rainN; i++) {
-        const o = i * 6; let y = a[o + 1] - dt * 18;
+        const o = i * 6, by = Math.max(0, camTarget.y - 1.3); let y = a[o + 1] - dt * 18;
         let x = a[o], z = a[o + 2];
-        if (y < -0.2 || Math.abs(x - cx) > 20 || Math.abs(z - cz) > 20) { y = 10 + Math.random() * 6; x = cx + Math.random() * 40 - 20; z = cz + Math.random() * 40 - 20; }
+        if (y < by - 1.2 || y > by + 18 || Math.abs(x - cx) > 20 || Math.abs(z - cz) > 20) { y = by + 10 + Math.random() * 6; x = cx + Math.random() * 40 - 20; z = cz + Math.random() * 40 - 20; }
         a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = x + 0.06; a[o + 4] = y + 0.45; a[o + 5] = z + 0.03;
       }
       p.needsUpdate = true;
     }
     this._lodT = (this._lodT || 0) - dt; if (camera && this._lodT <= 0) { this._lodT = 0.3; this._updateLod(camera.position.x, camera.position.z); }
-    this._updateSeasonFx(dt, camTarget);
+    this._updateSeasonFx(dt, camTarget); updateRegion(this, dt);
     this._updateLife(dt, camTarget);
     if (this.beeLight && this.season !== 'winter') {
       if (!this._beesPlaced) this.placeBees();

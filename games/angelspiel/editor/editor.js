@@ -1,14 +1,15 @@
 // Angelspiel – Map-Editor
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
-import { World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, DOCK_Y, WATER_Y,
+import { World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, SCENES, ELEV, ELEV_MIN, ELEV_MAX, DOCK_Y, WATER_Y,
   createMap, createStarterMap, encodeMap, decodeMap, vnoise } from '../shared/world.js';
 import { Player, cameraPanelHTML, bindCameraPanel, normalizeCam } from '../shared/player.js';
 import { STYLES, STYLE_BY_KEY, PALETTE_NAMES, LOOKS, normalizeStyle, applyStyle, presetStyle, withLook } from '../shared/style.js';
 import { charPanelHTML, bindCharPanel, normalizeChar } from '../shared/character.js';
+import { hasLen, REGION_OBJECTS } from '../shared/region.js';
 import { loadDesign, saveDesign, designFile, parseDesign, KEYS } from '../shared/config.js';
 
-const VERSION = 'v0.9';
+const VERSION = 'v1.0';
 const STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', CUR = 'angelspiel.editor.current', OWN = 'angelspiel.styles.own';
 const TILE_NAMES = ['', 'grob', 'mittel', 'fein', 'feiner', 'feinst'];
 const $ = id => document.getElementById(id);
@@ -25,14 +26,15 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
 const pix = new PixelPass(renderer);
 const world = new World(scene);
 const controls = new OrbitControls(camera, canvas);
-controls.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
+controls.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: -1 }; // rechts löscht, die Mitte dreht (mit Shift verschieben), Alt + links dreht auch
+addEventListener('pointerdown', e => { controls.mouseButtons.LEFT = e.altKey ? THREE.MOUSE.ROTATE : -1; }, true);
 controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpacePanning = false;
 controls.maxPolarAngle = 1.52; controls.minDistance = 3; controls.maxDistance = 120;
 
 const design = await loadDesign('../');
 let map, style = design.style, cam = design.cam, ownStyles = [];
 try { ownStyles = (JSON.parse(localStorage.getItem(OWN)) || []).map(o => ({ name: String(o.name || 'Eigener Stil'), style: normalizeStyle(o.style) })); } catch (e) { }
-const S = { tool: 'ground', brush: { ground: 'meadow', water: 'water', camp: 'tent', select: 'pick' }, size: 3, soft: true,
+const S = { tool: 'ground', brush: { ground: 'meadow', water: 'water', height: 'up', camp: 'tent', region: 'strandkorb', select: 'pick' }, size: 3, esize: 3, eforest: true, force: 5, objLen: 6, regionTab: 'coast', soft: true,
   ghostRot: 0, ghostScale: 1, dockLen: 4, scatter: false, scatterDens: 0.5, preview: '', testing: false, selected: null };
 
 /* ------------------------------------------------------------------ */
@@ -48,6 +50,11 @@ const PAINT = {
   pines:    { name: 'Nadelwald', tool: 'ground', icon: sw('#2d5131', '<path d="M17 4l9 16H8z" fill="#3b7646"/><path d="M17 10l10 16H7z" fill="#2d5c39"/>') },
   bees:     { name: 'Bienenwiese', tool: 'ground', icon: sw('#84ad4c', '<circle cx="9" cy="11" r="3" fill="#e8402e"/><circle cx="20" cy="9" r="3" fill="#4f7de0"/><circle cx="26" cy="19" r="3" fill="#f5c542"/><circle cx="13" cy="22" r="3" fill="#f4f1ea"/><circle cx="22" cy="27" r="3" fill="#b680e6"/><circle cx="28" cy="8" r="1.6" fill="#ffd23f"/>') },
   gravel:   { name: 'Kies', tool: 'ground', icon: sw('#a39e92', '<circle cx="8" cy="9" r="2.5" fill="#d3cfc4"/><circle cx="20" cy="7" r="2" fill="#7f7b71"/><circle cx="26" cy="17" r="2.6" fill="#c4bfb3"/><circle cx="12" cy="20" r="2.2" fill="#8d897e"/><circle cx="21" cy="27" r="2.4" fill="#e0dcd2"/><circle cx="7" cy="28" r="1.8" fill="#77736a"/>') },
+  rock:     { name: 'Fels', tool: 'ground', icon: sw('#8b8d8c', '<path d="M4 28l7-13 6 5 6-12 8 20z" fill="#a5a8a7"/><path d="M11 15l3 13M23 8l-3 20" stroke="#6b6f70" stroke-width="1.6"/>') },
+  dune:     { name: 'Dünengras', tool: 'ground', icon: sw('#d9c790', '<path d="M8 28q0-10-4-14M9 28q1-11 6-16M20 29q0-9-4-13M21 29q1-11 7-15" stroke="#8a9250" stroke-width="2" fill="none"/>') },
+  moor:     { name: 'Moorboden', tool: 'ground', icon: sw('#5d5a35', '<ellipse cx="12" cy="13" rx="7" ry="3.5" fill="#2f3324"/><ellipse cx="23" cy="24" rx="7" ry="3" fill="#2f3324"/><circle cx="24" cy="9" r="2.4" fill="#f1ede0"/><circle cx="8" cy="25" r="2.4" fill="#f1ede0"/>') },
+  heath:    { name: 'Heide', tool: 'ground', icon: sw('#6f6b45', '<path d="M7 28v-9M13 28V14M20 28V17M27 28v-8" stroke="#5f7a3c" stroke-width="2"/><g fill="#b765a4"><circle cx="7" cy="17" r="3"/><circle cx="13" cy="12" r="3.4"/><circle cx="20" cy="15" r="3.2"/><circle cx="27" cy="18" r="3"/></g>') },
+  firn:     { name: 'Schneefeld', tool: 'ground', icon: sw('#dfe8ef', '<path d="M0 24q9-7 17-2t17-3v15H0z" fill="#fff"/><circle cx="9" cy="10" r="1.6" fill="#9fb6c8"/><circle cx="24" cy="8" r="1.6" fill="#9fb6c8"/>') },
   water:    { name: 'Wasser',    tool: 'water', icon: sw('#3d8db0', '<path d="M4 14q4-3 8 0t8 0 8 0M4 22q4-3 8 0t8 0 8 0" stroke="#9fd6ee" stroke-width="2" fill="none"/>') },
   land:     { name: 'Land',      tool: 'water', icon: sw('#5c9a45', '<path d="M0 22q8-6 17 0t17 0V34H0z" fill="#3d8db0"/>') },
   sand:     { name: 'Strand',    tool: 'water', icon: sw('#d8c38c', '<path d="M0 24q8-5 17 0t17 0V34H0z" fill="#3d8db0"/>') },
@@ -87,9 +94,16 @@ const OBJ_ICON = {
   sunflower: sw('#2e3440', '<path d="M17 30V16" stroke="#4f8a36" stroke-width="2.4"/><circle cx="17" cy="12" r="8" fill="#f5c21b"/><circle cx="17" cy="12" r="4" fill="#5a3a1a"/>'),
   woodpile: sw('#2e3440', '<circle cx="11" cy="24" r="4.5" fill="#c49a68"/><circle cx="21" cy="24" r="4.5" fill="#c49a68"/><circle cx="16" cy="16" r="4.5" fill="#c49a68"/>')
 };
+const H_BRUSH = {
+  up:     { name: 'Anheben', icon: sw('#5c9a45', '<path d="M0 30q9 0 17-16 8 16 17 16v4H0z" fill="#3f6f33"/><path d="M17 3v9M13 7l4-4 4 4" stroke="#fff" stroke-width="2.2" fill="none"/>') },
+  down:   { name: 'Absenken', icon: sw('#5c9a45', '<path d="M0 16q9 0 17 13 8-13 17-13v18H0z" fill="#3f6f33"/><path d="M17 4v9M13 9l4 4 4-4" stroke="#fff" stroke-width="2.2" fill="none"/>') },
+  smooth: { name: 'Glätten', icon: sw('#5c9a45', '<path d="M0 24q8-7 17-3t17-3v16H0z" fill="#3f6f33"/><path d="M5 11q6-5 12 0t12 0" stroke="#fff" stroke-width="2.2" fill="none"/>') },
+  flat:   { name: 'Einebnen', icon: sw('#5c9a45', '<path d="M0 34V24h9l3-8h10l3 8h9v10z" fill="#3f6f33"/><path d="M9 11h16" stroke="#fff" stroke-width="2.4"/>') },
+  zero:   { name: 'Zurücksetzen', icon: sw('#5c9a45', '<path d="M0 24h34v10H0z" fill="#3f6f33"/><path d="M11 8l12 10M23 8 11 18" stroke="#fff" stroke-width="2.4"/>') }
+};
 const PLANTS = ['raspberry', 'blueberry', 'lavender', 'fern', 'mushrooms', 'sunflower'];
-const TOOL_OBJS = { ground: ['oak', 'pine', 'bush', 'rock', 'stump', 'log', ...PLANTS], water: ['dock', 'boat', 'waterrock'], camp: ['tent', 'chair', 'campfire', 'lantern', 'cooler', 'rodstand', 'woodpile', 'bucket', 'tackle', 'crate', 'net', 'bench', 'barrel', 'sign', 'pot'] };
-const TOOL_PAINT = { ground: ['meadow', 'lawn', 'bees', 'path', 'gravel', 'thicket', 'forest', 'pines'], water: ['water', 'land', 'sand', 'reeds', 'lilies', 'cleardeco'] };
+const TOOL_OBJS = { ground: ['oak', 'pine', 'bush', 'rock', 'stump', 'log', ...PLANTS], water: ['dock', 'boat', 'waterrock'], region: Object.keys(REGION_OBJECTS), camp: ['tent', 'chair', 'campfire', 'lantern', 'cooler', 'rodstand', 'woodpile', 'bucket', 'tackle', 'crate', 'net', 'bench', 'barrel', 'sign', 'pot'] };
+const TOOL_PAINT = { ground: ['meadow', 'lawn', 'bees', 'path', 'gravel', 'rock', 'dune', 'moor', 'heath', 'firn', 'thicket', 'forest', 'pines'], water: ['water', 'land', 'sand', 'reeds', 'lilies', 'cleardeco'] };
 const isPaint = b => !!PAINT[b];
 const isObj = b => !!OBJECTS[b];
 
@@ -108,6 +122,10 @@ function brushRows() {
   return `<div class="row"><label for="bsize">Pinselgröße</label><input type="range" id="bsize" min="1" max="12" step="1" value="${S.size}"><output id="bsizeO">${S.size}</output></div>
     <div class="chk"><span>Natürliche Kanten<br><small style="color:var(--mute)">Ränder werden unregelmäßig</small></span><label class="sw"><input type="checkbox" id="soft" ${S.soft ? 'checked' : ''}><span></span></label></div>`;
 }
+function scatterRows() {
+  return `<h3>Platzieren</h3><div class="btns"><button class="btn ${S.scatter ? '' : 'on'}" data-scatter="0">Einzeln</button><button class="btn ${S.scatter ? 'on' : ''}" data-scatter="1">Verstreuen</button></div>
+        ${S.scatter ? `<div class="row"><label for="bsize">Pinselgröße</label><input type="range" id="bsize" min="1" max="12" step="1" value="${S.size}"><output id="bsizeO">${S.size}</output></div><div class="row"><label for="sdens">Dichte</label><input type="range" id="sdens" min="10" max="100" step="10" value="${Math.round(S.scatterDens * 100)}"><output id="sdensO">${Math.round(S.scatterDens * 100)} %</output></div><p class="note">Mit gedrückter Maustaste über die Fläche ziehen. Drehung und Größe werden zufällig gewählt.</p>` : ''}`;
+}
 function renderPanel() {
   const t = S.tool, b = S.brush[t];
   let h = '';
@@ -116,16 +134,29 @@ function renderPanel() {
       <h3>Magischer Pinsel</h3><div class="grid">${TOOL_PAINT.ground.map(k => tile(k, PAINT[k].name, PAINT[k].icon, b === k)).join('')}</div>${brushRows()}
       <h3>Bunte Pflanzen</h3><div class="grid">${PLANTS.map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>
       <h3>Bäume & Steine</h3><div class="grid">${TOOL_OBJS.ground.filter(k => !PLANTS.includes(k)).map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>
-      ${OBJECTS[b]?.natural ? `<h3>Platzieren</h3><div class="btns"><button class="btn ${S.scatter ? '' : 'on'}" data-scatter="0">Einzeln</button><button class="btn ${S.scatter ? 'on' : ''}" data-scatter="1">Verstreuen</button></div>
-        ${S.scatter ? `<div class="row"><label for="bsize">Pinselgröße</label><input type="range" id="bsize" min="1" max="12" step="1" value="${S.size}"><output id="bsizeO">${S.size}</output></div><div class="row"><label for="sdens">Dichte</label><input type="range" id="sdens" min="10" max="100" step="10" value="${Math.round(S.scatterDens * 100)}"><output id="sdensO">${Math.round(S.scatterDens * 100)} %</output></div><p class="note">Mit gedrückter Maustaste über die Fläche ziehen. Drehung und Größe werden zufällig gewählt.</p>` : ''}` : ''}`;
+      ${OBJECTS[b]?.natural ? scatterRows() : ''}`;
   } else if (t === 'water') {
     h = `<h2>Wasser</h2><p class="lead">Mal ein Gewässer, die Tiefe und das Ufer entstehen automatisch. Danach Schilf, Seerosen und einen Steg setzen.</p>
       <h3>Magischer Pinsel</h3><div class="grid">${TOOL_PAINT.water.map(k => tile(k, PAINT[k].name, PAINT[k].icon, b === k)).join('')}</div>${brushRows()}
       <h3>Objekte</h3><div class="grid">${TOOL_OBJS.water.map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>
       <div class="row ${b === 'dock' ? '' : 'hidden'}" id="dockRow"><label for="dlen">Steglänge</label><input type="range" id="dlen" min="2" max="12" step="1" value="${S.dockLen}"><output id="dlenO">${S.dockLen} m</output></div>
-      <h3>Gewässertyp</h3><div class="row"><select class="sel" id="wtype">${WATER_TYPES.map(w => `<option value="${w.key}" ${map.waterType === w.key ? 'selected' : ''} ${w.key === 'sea' ? 'disabled' : ''}>${w.name}</option>`).join('')}</select></div>
+      <h3>Gewässertyp</h3><div class="row"><select class="sel" id="wtype">${WATER_TYPES.map(w => `<option value="${w.key}" ${map.waterType === w.key ? 'selected' : ''}>${w.name}</option>`).join('')}</select></div>
       ${map.waterType === 'river' ? flowRows() : ''}
-      <p class="note">Der Typ bestimmt, welche Fische hier beißen.${map.waterType === 'river' ? ' Beim Fluss legst du zusätzlich fest, wohin und wie schnell das Wasser fließt.' : ''} Das Meer kommt in einer späteren Version.</p>`;
+      <p class="note">Der Typ bestimmt, welche Fische hier beißen.${map.waterType === 'river' ? ' Beim Fluss legst du zusätzlich fest, wohin und wie schnell das Wasser fließt.' : ''}${map.waterType === 'sea' ? ' Das Meer geht hinter dem Kartenrand bis zum Horizont weiter.' : ''}</p>`;
+  } else if (t === 'height') {
+    h = `<h2>Höhe</h2><p class="lead">Form Hügel, Dünen, Felswände und Mulden. Im Wasser machst du die Stelle damit tiefer oder flacher.</p>
+      <h3>Pinsel</h3><div class="grid">${Object.entries(H_BRUSH).map(([k, v]) => tile(k, v.name, v.icon, b === k)).join('')}</div>
+      <div class="row"><label for="bsize">Pinselgröße</label><input type="range" id="bsize" min="1" max="20" step="1" value="${S.size}"><output id="bsizeO">${S.size}</output></div>
+      <div class="row"><label for="force">Stärke</label><input type="range" id="force" min="1" max="10" step="1" value="${S.force}"><output id="forceO">${S.force}</output></div>
+      <p class="note">Maustaste gedrückt halten, solange es sich verändern soll. <b>Sehr steile Hänge</b> werden zu Fels, dort kommt die Figur nicht hoch. Am Ufer bleibt immer ein schmaler Rand stehen.</p>
+      <h3>Umgebung</h3><div class="row"><select class="sel" id="scene2">${Object.entries(SCENES).map(([k, v]) => `<option value="${k}" ${map.scene === k ? 'selected' : ''}>${v.name}</option>`).join('')}</select></div><p class="note">Das siehst du hinter dem Kartenrand: Wald, Berge, Küste oder Moor.</p>`;
+  } else if (t === 'region') {
+    const tabs = { coast: 'Küste', mountain: 'Berge', moor: 'Moor' }, L = Object.keys(REGION_OBJECTS).filter(k => REGION_OBJECTS[k].group === S.regionTab), info = OBJECTS[b];
+    h = `<h2>Regionen</h2><p class="lead">Objekte für Nordsee, Berge und Moor. Passende Böden findest du unter Untergrund.</p>
+      <div class="btns">${Object.entries(tabs).map(([k, n]) => `<button class="btn ${S.regionTab === k ? 'on' : ''}" data-region="${k}">${n}</button>`).join('')}</div>
+      <div class="grid" style="margin-top:10px">${L.map(k => tile(k, OBJECTS[k].name, thumb(k), b === k)).join('')}</div>
+      ${info?.len ? `<div class="row"><label for="olen">${info.unit}</label><input type="range" id="olen" min="${info.len[0]}" max="${info.len[1]}" step="1" value="${Math.max(info.len[0], Math.min(info.len[1], S.objLen))}"><output id="olenO">${S.objLen} m</output></div>` : ''}
+      ${info?.natural ? scatterRows() : ''}`;
   } else if (t === 'camp') {
     const hasTent = map.objects.some(o => o.t === 'tent');
     h = `<h2>Camp</h2><p class="lead">Das Zelt ist dein Home Point. Dort startet der Spieler und öffnet Inventar, Kühlbox und Upgrades.</p>
@@ -133,12 +164,10 @@ function renderPanel() {
       <p class="note">${hasTent ? '<b>Zelt gesetzt.</b> Ein neues Zelt ersetzt das alte, es gibt nur einen Home Point.' : '<b>Noch kein Zelt.</b> Ohne Zelt startet der Testlauf in der Kartenmitte.'}</p>`;
   } else if (t === 'select') {
     const o = S.selected;
-    h = `<h2>Auswahl</h2><p class="lead">Objekt anklicken, dann ziehen zum Verschieben. Mit dem Radierer löschst du alle Objekte unter dem Pinsel.</p>
-      <div class="btns"><button class="btn ${b === 'pick' ? 'on' : ''}" data-b="pick">Auswählen</button><button class="btn ${b === 'erase' ? 'on' : ''}" data-b="erase">Radierer</button></div>
-      ${b === 'erase' ? `<div class="row"><label for="bsize">Pinselgröße</label><input type="range" id="bsize" min="1" max="12" step="1" value="${S.size}"><output id="bsizeO">${S.size}</output></div>` : ''}
+    h = `<h2>Auswahl</h2><p class="lead">Objekt anklicken, dann ziehen zum Verschieben. Zum Löschen hältst du überall einfach die <b>rechte Maustaste</b>.</p>
       ${o ? `<h3>${OBJECTS[o.t].name}</h3>
         <div class="btns"><button class="btn" data-act="rotL">↺ Drehen</button><button class="btn" data-act="rotR">↻ Drehen</button>
-        ${o.t === 'dock' ? '<button class="btn" data-act="lenM">Kürzer</button><button class="btn" data-act="lenP">Länger</button>' : '<button class="btn" data-act="scM">Kleiner</button><button class="btn" data-act="scP">Größer</button>'}
+        ${hasLen(o.t) ? '<button class="btn" data-act="lenM">Kürzer</button><button class="btn" data-act="lenP">Länger</button>' : '<button class="btn" data-act="scM">Kleiner</button><button class="btn" data-act="scP">Größer</button>'}
         <button class="btn danger" data-act="del">Löschen</button></div>` : (b === 'pick' ? '<p class="note">Noch nichts ausgewählt.</p>' : '')}`;
   } else if (t === 'light') {
     h = `<h2>Licht</h2><p class="lead">Die Stimmung der Map. Nachts leuchten Lagerfeuer und Laternen, abends tanzen Glühwürmchen.</p>
@@ -199,6 +228,8 @@ function flowRows() {
 panel.addEventListener('click', e => {
   const sc = e.target.closest('[data-scatter]');
   if (sc) { S.scatter = sc.dataset.scatter === '1'; renderPanel(); return; }
+  const rg = e.target.closest('[data-region]');
+  if (rg) { S.regionTab = rg.dataset.region; S.brush.region = Object.keys(REGION_OBJECTS).find(k => REGION_OBJECTS[k].group === S.regionTab); renderPanel(); return; }
   const tb = e.target.closest('[data-b]');
   if (tb) { S.brush[S.tool] = tb.dataset.b; S.ghostRot = 0; S.ghostScale = 1; if (OBJECTS[tb.dataset.b]?.natural) randomizeGhost(); renderPanel(); return; }
   const lb = e.target.closest('[data-light]');
@@ -224,6 +255,9 @@ panel.addEventListener('input', e => {
   const id = e.target.id, v = +e.target.value;
   if (id === 'bsize') { S.size = v; $('bsizeO').textContent = v; }
   if (id === 'soft') S.soft = e.target.checked;
+  if (id === 'force') { S.force = v; $('forceO').textContent = v; }
+  if (id === 'olen') { S.objLen = v; $('olenO').textContent = v + ' m'; updateGhost(); }
+  if (id === 'scene2') setScene(e.target.value);
   if (id === 'sdens') { S.scatterDens = v / 100; $('sdensO').textContent = v + ' %'; }
   if (id === 'dlen') { S.dockLen = v; $('dlenO').textContent = v + ' m'; updateGhost(); }
   if (id === 'wtype') {
@@ -239,6 +273,13 @@ panel.addEventListener('input', e => {
   if (sk) { const val = e.target.type === 'range' ? v : e.target.value; setStyle({ ...style, [sk]: val, key: 'eigen' }); const o = $('s_' + sk + 'O'); if (o) o.textContent = styleOut(sk, val); panel.querySelectorAll('.stc').forEach(b => b.setAttribute('aria-pressed', 'false')); }
   if (id === 's_soft') setStyle({ ...style, soft: e.target.checked, key: 'eigen' });
 });
+/* Löschpinsel (rechte Maustaste) und Zurück: immer sichtbar */
+$('esize').oninput = e => { S.esize = +e.target.value; $('esizeO').textContent = S.esize; };
+$('eforest').onchange = e => { S.eforest = e.target.checked; };
+$('undo2').onclick = () => $('undo').click();
+function setScene(k) { if (!SCENES[k] || map.scene === k) return; pushUndo(); map.scene = k; $('mapScene').value = k; rebuildWorld(true); save(); renderPanel(); }
+$('mapScene').innerHTML = Object.entries(SCENES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join(''); $('mapScene').onchange = e => { setScene(e.target.value); e.target.blur(); };
+
 $('rail').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); });
 function setTool(t) { if (t === 'char') setPreview('char'); else if (S.preview && (S.preview === 'char' || (t !== 'camera' && t !== 'look'))) setPreview(''); S.tool = t; if (t !== 'select') select(null); renderPanel(); }
 
@@ -246,14 +287,15 @@ function updateHints() {
   const b = S.brush[S.tool]; let h = '';
   if (S.preview === 'char') h = '<b>Figur anpassen</b> · auf der Fläche ziehen dreht die Figur';
   else if (S.preview) h = '<b>Vorschau im Spielblick</b> · <kbd>Mausrad</kbd> näher oder weiter weg · ziehen neigt und dreht · <kbd>Esc</kbd> beenden';
-  else if (S.tool === 'light') h = '<b>Licht wählen</b> · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
+  else if (S.tool === 'light') h = '<b>Licht wählen</b> · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
   else if (S.tool === 'camera') h = '<b>Spielkamera einstellen</b> · Vorschau starten, dann <kbd>Mausrad</kbd> für näher oder weiter weg';
-  else if (S.tool === 'look') h = '<b>Stil einstellen</b> · Regler ziehen, bis es dir gefällt · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
-  else if (S.tool === 'select') h = b === 'erase' ? '<b>Radierer</b> · Linke Maus löscht Objekte · <kbd>[</kbd> <kbd>]</kbd> Größe' : '<b>Klicken</b> auswählen · ziehen verschieben · <kbd>Q</kbd>/<kbd>E</kbd> drehen · <kbd>Entf</kbd> löschen';
-  else if (isPaint(b)) h = `<b>${PAINT[b].name}</b> · Linke Maus malen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Rechte Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen`;
+  else if (S.tool === 'look') h = '<b>Stil einstellen</b> · Regler ziehen, bis es dir gefällt · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
+  else if (S.tool === 'height') h = `<b>${H_BRUSH[b].name}</b> · gedrückt halten · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Mittlere Maus</kbd> drehen <span id="hAt"></span>`;
+  else if (S.tool === 'select') h = '<b>Klicken</b> auswählen · ziehen verschieben · <kbd>Q</kbd>/<kbd>E</kbd> drehen · <kbd>Entf</kbd> löschen';
+  else if (isPaint(b)) h = `<b>${PAINT[b].name}</b> · Linke Maus malen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen`;
   else if (isObj(b) && S.scatter && OBJECTS[b].natural) h = `<b>${OBJECTS[b].name} verstreuen</b> · Linke Maus ziehen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße`;
-  else if (isObj(b)) h = `<b>${OBJECTS[b].name}</b> · Klicken platzieren · <kbd>Q</kbd>/<kbd>E</kbd> drehen` + (b === 'dock' ? ' · <kbd>+</kbd>/<kbd>−</kbd> Länge' : ' · <kbd>+</kbd>/<kbd>−</kbd> Größe');
-  $('hints').innerHTML = h;
+  else if (isObj(b)) h = `<b>${OBJECTS[b].name}</b> · Klicken platzieren · <kbd>Q</kbd>/<kbd>E</kbd> drehen` + (hasLen(b) ? ' · <kbd>+</kbd>/<kbd>−</kbd> ' + (OBJECTS[b].unit || 'Länge') : ' · <kbd>+</kbd>/<kbd>−</kbd> Größe');
+  $('hints').innerHTML = h + (S.preview || ['light', 'camera', 'look', 'char'].includes(S.tool) ? '' : ' · <kbd>Rechte Maus</kbd> löschen');
 }
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.classList.add('hidden'), 300); }, 1800); }
@@ -263,7 +305,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.rem
 /* ------------------------------------------------------------------ */
 const undoStack = [], redoStack = [];
 function pushUndo() { undoStack.push(encodeMap(map)); if (undoStack.length > 60) undoStack.shift(); redoStack.length = 0; updUndo(); }
-function updUndo() { $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length; }
+function updUndo() { $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length; $('undo2').disabled = !undoStack.length; }
 function restore(str) { const keepTool = S.tool; loadMap(decodeMap(str), false); S.tool = keepTool; renderPanel(); }
 $('undo').onclick = () => { if (!undoStack.length) return; redoStack.push(encodeMap(map)); restore(undoStack.pop()); updUndo(); save(); };
 $('redo').onclick = () => { if (!redoStack.length) return; undoStack.push(encodeMap(map)); restore(redoStack.pop()); updUndo(); save(); };
@@ -289,7 +331,7 @@ $('fileDesign').onchange = async e => { const f = e.target.files[0]; e.target.va
 let WORLDS = [], cur = 'custom';
 const hasDraft = id => { try { return !!localStorage.getItem(DRAFT + id); } catch (e) { return false; } };
 function renderWorlds() {
-  $('worlds').innerHTML = WORLDS.map(w => `<button data-world="${w.id}" aria-pressed="${w.id === cur}" title="${w.id === 'custom' ? 'Deine eigene Map' : hasDraft(w.id) ? 'Von dir bearbeitet' : 'Original aus dem Spiel'}">${w.name}${w.level ? `<small>Lv ${w.level}</small>` : ''}${w.id !== 'custom' && hasDraft(w.id) ? '<u></u>' : ''}</button>`).join('') + (cur !== 'custom' && hasDraft(cur) ? '<button class="orig" data-orig title="Deine Änderungen verwerfen und das Original laden">↺ Original</button>' : '');
+  $('worlds').innerHTML = WORLDS.map(w => `<button data-world="${w.id}" aria-pressed="${w.id === cur}" title="${w.id === 'custom' ? 'Deine eigene Map' : hasDraft(w.id) ? 'Von dir bearbeitet' : 'Original aus dem Spiel'}">${w.name}${w.stars ? `<small>★ ${w.stars}</small>` : ''}${w.id !== 'custom' && hasDraft(w.id) ? '<u></u>' : ''}</button>`).join('') + (cur !== 'custom' && hasDraft(cur) ? '<button class="orig" data-orig title="Deine Änderungen verwerfen und das Original laden">↺ Original</button>' : '');
 }
 async function worldData(w, orig = false) {
   if (w.id === 'custom') { const s = localStorage.getItem(STORE); return s ? decodeMap(s) : createStarterMap(); }
@@ -310,7 +352,7 @@ const stepWorld = d => { const i = WORLDS.findIndex(w => w.id === cur); goWorld(
 
 function loadMap(m, frame = true) {
   map = m; select(null); world.setLook(style.look); world.decoDensity = style.deco; world.tile = style.tile; world.setMap(map); useStyle();
-  $('mapName').value = map.name; $('mapLevel').value = map.level;
+  $('mapName').value = map.name; $('mapScene').value = map.scene;
   if (frame) frameCamera();
 }
 function frameCamera() {
@@ -321,9 +363,6 @@ function frameCamera() {
 }
 
 $('mapName').addEventListener('input', e => { map.name = e.target.value || 'Ohne Namen'; save(); });
-$('mapLevel').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}">Level ${n}</option>`).join('');
-$('mapLevel').addEventListener('change', e => { map.level = +e.target.value; save(); });
-
 $('btnSave').onclick = () => {
   download(encodeMap(map), (map.name || 'map').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json'); toast('Map exportiert');
 };
@@ -368,12 +407,15 @@ function pick(e) {
   ray.setFromCamera(ndc, camera);
   const hs = ray.intersectObject(world.terrainPick, false);
   let p = hs.length ? hs[0].point.clone() : null;
-  if (!p || p.y < WATER_Y) { if (ray.ray.intersectPlane(plane, tmp)) p = tmp.clone(); }
+  if (!p || (p.y < WATER_Y && world.waterAt(Math.floor(p.x), Math.floor(p.z)))) { if (ray.ray.intersectPlane(plane, tmp)) p = tmp.clone(); }
   return p;
 }
 
-const cursor = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthTest: false }));
-cursor.rotation.x = -Math.PI / 2; cursor.renderOrder = 10; cursor.visible = false; scene.add(cursor);
+// Pinselring, der sich an das Gelände anlegt
+const RN = 56, cursor = new THREE.LineLoop(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(RN * 3), 3)), new THREE.LineBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true, opacity: 0.95 }));
+cursor.renderOrder = 10; cursor.visible = false; cursor.frustumCulled = false; scene.add(cursor);
+const cursor2 = new THREE.LineLoop(cursor.geometry, new THREE.LineBasicMaterial({ color: '#10131a', depthTest: false, transparent: true, opacity: 0.6 })); cursor2.position.y = -0.035; cursor2.renderOrder = 9; cursor2.frustumCulled = false; cursor.add(cursor2);
+function placeRing(p, R, col) { const a = cursor.geometry.attributes.position; for (let i = 0; i < RN; i++) { const w = i / RN * 6.2832, x = p.x + Math.cos(w) * R, z = p.z + Math.sin(w) * R; a.setXYZ(i, x, Math.max(world.heightAt(x, z), world.waterAt(Math.floor(x), Math.floor(z)) ? WATER_Y : -9) + 0.07, z); } a.needsUpdate = true; cursor.material.color.set(col); }
 const ghostMat = new THREE.MeshToonMaterial({ vertexColors: true, transparent: true, opacity: 0.62, gradientMap: world.grad, depthWrite: false });
 let ghost = null;
 const selBox = new THREE.BoxHelper(undefined, '#ffd166'); selBox.visible = false; scene.add(selBox);
@@ -385,9 +427,10 @@ function updateGhost() {
   if (ghost) { scene.remove(ghost); ghost = null; }
   const b = S.brush[S.tool];
   if (!isObj(b) || S.testing || S.preview || !(S.tool in TOOL_OBJS)) return;
-  ghost = world.makeProp({ t: b, x: 0, z: 0, r: S.ghostRot, s: S.ghostScale, len: S.dockLen }, ghostMat);
+  ghost = world.makeProp({ t: b, x: 0, z: 0, r: S.ghostRot, s: S.ghostScale, len: ghostLen(b) }, ghostMat);
   ghost.visible = false; scene.add(ghost);
 }
+const ghostLen = t => t === 'dock' ? S.dockLen : OBJECTS[t]?.len ? Math.max(OBJECTS[t].len[0], Math.min(OBJECTS[t].len[1], S.objLen)) : undefined;
 function objValid(t, x, z) {
   if (x < 0 || z < 0 || x >= map.w || z >= map.h) return false;
   const wet = world.waterAt(Math.floor(x), Math.floor(z)), info = OBJECTS[t];
@@ -412,10 +455,10 @@ function nearLand(x, z, r) { for (let dz = -r; dz <= r; dz++) for (let dx = -r; 
 function paintCell(x, z, b) {
   const i = z * map.w + x;
   switch (b) {
-    case 'lawn': case 'meadow': case 'path': case 'thicket': case 'forest': case 'pines': case 'bees': case 'gravel':
-      if (map.water[i]) return; map.ground[i] = G[{ lawn: 'LAWN', meadow: 'MEADOW', path: 'PATH', thicket: 'THICKET', forest: 'FOREST', pines: 'PINES', bees: 'BEES', gravel: 'GRAVEL' }[b]];
+    case 'lawn': case 'meadow': case 'path': case 'thicket': case 'forest': case 'pines': case 'bees': case 'gravel': case 'rock': case 'dune': case 'moor': case 'heath': case 'firn':
+      if (map.water[i]) return; map.ground[i] = G[{ lawn: 'LAWN', meadow: 'MEADOW', path: 'PATH', thicket: 'THICKET', forest: 'FOREST', pines: 'PINES', bees: 'BEES', gravel: 'GRAVEL', rock: 'ROCK', dune: 'DUNE', moor: 'MOOR', heath: 'HEATH', firn: 'FIRN' }[b]];
       if (b === 'path' || b === 'gravel') map.deco[i] &= ~DECO.REEDS; break;
-    case 'water': map.water[i] = 1; if (map.ground[i] !== G.LAWN && map.ground[i] !== G.SAND && map.ground[i] !== G.MEADOW) map.ground[i] = G.LAWN; break;
+    case 'water': map.water[i] = 1; if (map.ground[i] !== G.LAWN && map.ground[i] !== G.SAND && map.ground[i] !== G.MEADOW && map.ground[i] !== G.ROCK && map.ground[i] !== G.MOOR) map.ground[i] = map.ground[i] === G.DUNE ? G.SAND : G.LAWN; if (map.elev[i] > 0) map.elev[i] = 0; break;
     case 'land': map.water[i] = 0; map.deco[i] &= ~DECO.LILIES; break;
     case 'sand': map.ground[i] = G.SAND; map.deco[i] &= ~DECO.REEDS; break;
     case 'reeds': if (map.water[i] ? nearLand(x, z, 2) : world.nearWaterCell(x, z)) map.deco[i] |= DECO.REEDS; break;
@@ -423,16 +466,54 @@ function paintCell(x, z, b) {
     case 'cleardeco': map.deco[i] = 0; break;
   }
 }
-function eraseObjectsAt(p) {
-  const R = brushRadius(), n = map.objects.length;
-  map.objects = map.objects.filter(o => Math.hypot(o.x - p.x, o.z - p.z) > R);
-  if (map.objects.length !== n) { world.rebuildProps(); }
+/* Löschpinsel: Objekte, Schilf und Seerosen, auf Wunsch auch gemalten Wald */
+let erasing = null;
+function eraseAt(p, R = S.esize * 0.5 + 0.25) {
+  const gone = new Set(map.objects.filter(o => Math.hypot(o.x - p.x, o.z - p.z) <= R + Math.min(0.9, (OBJECTS[o.t].radius || 0.2) * 0.5)));
+  if (gone.size) { map.objects = map.objects.filter(o => !gone.has(o)); if (gone.has(S.selected)) select(null); for (const g of [...world.propGroup.children]) if (gone.has(g.userData.prop)) world.propGroup.remove(g); if (erasing) erasing.n += gone.size; }
+  for (let z = Math.max(0, Math.floor(p.z - R)); z <= Math.min(map.h - 1, Math.floor(p.z + R)); z++) for (let x = Math.max(0, Math.floor(p.x - R)); x <= Math.min(map.w - 1, Math.floor(p.x + R)); x++) {
+    if (Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > R) continue; const i = z * map.w + x, g = map.ground[i];
+    if (map.deco[i]) { map.deco[i] = 0; dirty = true; if (erasing) erasing.n++; }
+    if (S.eforest && (g === G.THICKET || g === G.FOREST || g === G.PINES)) { map.ground[i] = G.MEADOW; dirty = true; if (erasing) erasing.n++; }
+  }
+}
+function eraseTo(p) { const L = erasing.last, d = Math.hypot(p.x - L.x, p.z - L.z), st = Math.max(0.4, S.esize * 0.3); for (let s = st; s < d; s += st) eraseAt({ x: L.x + (p.x - L.x) * s / d, z: L.z + (p.z - L.z) * s / d }); eraseAt(p); erasing.last = p; }
+
+/* Höhen: arbeitet mit Kommazahlen, gespeichert wird in 10-cm-Stufen */
+let sculpt = null;
+function sculptStart(p) { sculpt = { f: Float32Array.from(map.elev), p, target: 0, t: 0 }; const x = Math.max(0, Math.min(map.w - 1, Math.floor(p.x))), z = Math.max(0, Math.min(map.h - 1, Math.floor(p.z))); sculpt.target = map.elev[z * map.w + x]; sculptStep(0.05); }
+function sculptStep(dt) {
+  const b = S.brush.height, { f, p } = sculpt, R = Math.max(0.9, S.size * 0.5 + 0.4), k = S.force * dt * 5.5, w = map.w, src = b === 'smooth' ? f.slice() : f;
+  for (let z = Math.max(0, Math.floor(p.z - R)); z <= Math.min(map.h - 1, Math.floor(p.z + R)); z++) for (let x = Math.max(0, Math.floor(p.x - R)); x <= Math.min(w - 1, Math.floor(p.x + R)); x++) {
+    const d = Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) / R; if (d >= 1) continue; const e = 1 - d * d, q = e * e, i = z * w + x;
+    if (b === 'up') f[i] += k * q; else if (b === 'down') f[i] -= k * q;
+    else if (b === 'flat') f[i] += (sculpt.target - f[i]) * Math.min(1, k * 0.35 * Math.min(1, e * 1.6)); else if (b === 'zero') f[i] += -f[i] * Math.min(1, k * 0.5 * Math.min(1, e * 1.6));
+    else { let s = 0, n = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Z = z + dz; if (X < 0 || Z < 0 || X >= w || Z >= map.h) continue; s += src[Z * w + X]; n++; } f[i] += (s / n - f[i]) * Math.min(1, k * 0.5 * q); }
+    f[i] = Math.max(ELEV_MIN, Math.min(ELEV_MAX, f[i])); map.elev[i] = Math.round(f[i]);
+  }
+  dirty = true;
+}
+
+/* Vorschaubilder der Regionen-Objekte: einmal aus dem echten Modell gerendert */
+const thumbs = {}; let thumbEnv = null;
+function thumb(t) {
+  if (thumbs[t]) return thumbs[t];
+  try {
+    const N = 96, E = thumbEnv || (thumbEnv = { s: new THREE.Scene(), c: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100), rt: new THREE.WebGLRenderTarget(N, N) });
+    if (!E.s.children.length) { E.s.add(new THREE.HemisphereLight('#ffffff', '#99a488', 3)); const l = new THREE.DirectionalLight('#fff4dc', 3.6); l.position.set(3, 6, 5); E.s.add(l); }
+    const g = world.makeProp({ t, x: 0, z: 0, r: 0, s: 1, len: OBJECTS[t].len ? Math.round((OBJECTS[t].len[0] + 6) / 2) : undefined }); g.position.set(0, 0, 0); g.rotation.y = -0.5; for (const c of [...g.children]) if (!c.isMesh || c.material.blending === THREE.AdditiveBlending) g.remove(c); E.s.add(g);
+    const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), R = box.getSize(new THREE.Vector3()).length() * 0.385; E.c.left = E.c.bottom = -R; E.c.right = E.c.top = R; E.c.updateProjectionMatrix(); E.c.position.set(c.x + 6, c.y + 7, c.z + 16); E.c.lookAt(c);
+    const old = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; world.uOcc.value = 0; renderer.setRenderTarget(E.rt); renderer.setClearColor('#000', 0); renderer.clear(); renderer.render(E.s, E.c);
+    const d = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(E.rt, 0, 0, N, N, d); renderer.setRenderTarget(old); renderer.setClearColor(cc, ca); renderer.shadowMap.autoUpdate = sh; E.s.remove(g);
+    const cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'), I = x.createImageData(N, N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = ((N - 1 - j) * N + i) * 4, o = (j * N + i) * 4; for (let k = 0; k < 3; k++) I.data[o + k] = Math.min(255, 255 * Math.pow(d[a + k] / 255, 1 / 2.2)); I.data[o + 3] = d[a + 3] ? 255 : 0; } x.putImageData(I, 0, 0);
+    return thumbs[t] = `<img alt="" src="${cv.toDataURL()}" style="width:100%;height:100%;display:block;background:#2e3440">`;
+  } catch (e) { return thumbs[t] = sw('#2e3440'); }
 }
 
 let rebuildCost = 20;
 function rebuildWorld(final) {
   const t0 = performance.now();
-  world.rebuildTerrain(); world.rebuildDeco();
+  world.rebuildTerrain(); if (final || !sculpt) world.rebuildDeco(); // beim Formen erst am Ende neu bepflanzen
   for (const g of world.propGroup.children) world.placeProp(g, g.userData.prop);
   if (final) { world._fliesPlaced = false; world._beesPlaced = false; }
   lastRebuild = performance.now(); rebuildCost = lastRebuild - t0; dirty = false;
@@ -440,11 +521,13 @@ function rebuildWorld(final) {
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
-  if (e.button !== 0 || S.testing || S.preview) return;
+  if (S.testing || S.preview || e.altKey) return;
+  if (e.button === 2) { const p = pick(e); if (!p || painting || dragging || scattering || sculpt) return; pushUndo(); erasing = { last: p, n: 0 }; hit = p; eraseAt(p); canvas.setPointerCapture(e.pointerId); return; }
+  if (e.button !== 0 || erasing) return;
   const p = pick(e); if (!p) return;
+  if (S.tool === 'height') { pushUndo(); sculptStart(p); canvas.setPointerCapture(e.pointerId); return; }
   const b = S.brush[S.tool];
   if (S.tool === 'select') {
-    if (b === 'erase') { pushUndo(); painting = true; eraseObjectsAt(p); canvas.setPointerCapture(e.pointerId); return; }
     const o = pickObject(e);
     select(o); if (o) { pushUndo(); dragging = { dx: o.x - p.x, dz: o.z - p.z, moved: false }; canvas.setPointerCapture(e.pointerId); }
     renderPanel(); return;
@@ -468,9 +551,10 @@ function scatterAt(t, p) {
 canvas.addEventListener('pointermove', e => {
   if (S.testing) return;
   hit = pick(e);
+  if (erasing) { if (hit) eraseTo(hit); return; }
+  if (sculpt) { if (hit) sculpt.p = hit; return; }
   if (scattering && hit) { if (Math.hypot(hit.x - scattering.last.x, hit.z - scattering.last.z) > brushRadius() * 0.9) { scatterAt(S.brush[S.tool], hit); scattering.last = hit; } }
   if (painting && hit) {
-    if (S.tool === 'select') { eraseObjectsAt(hit); return; }
     const d = Math.hypot(hit.x - lastCell.x, hit.z - lastCell.z), step = Math.max(0.4, brushRadius() * 0.5);
     for (let s = step; s < d; s += step) { const t = s / d; paintAt({ x: lastCell.x + (hit.x - lastCell.x) * t, z: lastCell.z + (hit.z - lastCell.z) * t }); }
     paintAt(hit); lastCell = hit;
@@ -481,8 +565,10 @@ canvas.addEventListener('pointermove', e => {
   }
 });
 const endStroke = () => {
+  if (erasing) { const n = erasing.n; erasing = null; if (!n) { undoStack.pop(); updUndo(); } else { if (dirty) rebuildWorld(true); world.rebuildProps(); save(); if (S.tool === 'camp') renderPanel(); } }
+  if (sculpt) { sculpt = null; rebuildWorld(true); save(); }
   if (scattering) { scattering = null; save(); }
-  if (painting) { painting = false; if (S.tool !== 'select') rebuildWorld(true); save(); }
+  if (painting) { painting = false; rebuildWorld(true); save(); }
   if (dragging) { if (!dragging.moved) undoStack.pop(), updUndo(); dragging = null; save(); }
 };
 canvas.addEventListener('pointerup', endStroke);
@@ -494,7 +580,7 @@ function placeObject(t, p) {
   pushUndo();
   if (OBJECTS[t].unique) map.objects = map.objects.filter(o => o.t !== t);
   const o = { t, x: p.x, z: p.z, r: S.ghostRot, s: S.ghostScale };
-  if (t === 'dock') o.len = S.dockLen;
+  if (hasLen(t)) o.len = ghostLen(t);
   map.objects.push(o); world.rebuildProps(); save();
   if (OBJECTS[t].natural) { randomizeGhost(); updateGhost(); }
   if (t === 'tent') renderPanel();
@@ -518,8 +604,9 @@ function selAction(a) {
   if (a === 'rotR') o.r = (o.r || 0) - Math.PI / 12;
   if (a === 'scP') o.s = Math.min(2.5, (o.s || 1) * 1.1);
   if (a === 'scM') o.s = Math.max(0.4, (o.s || 1) / 1.1);
-  if (a === 'lenP') o.len = Math.min(12, (o.len || 4) + 1);
-  if (a === 'lenM') o.len = Math.max(2, (o.len || 4) - 1);
+  const LL = OBJECTS[o.t].len || [2, 12];
+  if (a === 'lenP') o.len = Math.min(LL[1], (o.len || 4) + 1);
+  if (a === 'lenM') o.len = Math.max(LL[0], (o.len || 4) - 1);
   if (a === 'lenP' || a === 'lenM') world.rebuildProps();
   else { const g = world.propGroup.children.find(c => c.userData.prop === o); if (g) world.placeProp(g, o); }
   select(o); save();
@@ -537,10 +624,10 @@ addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('redo').click(); return; }
   if (e.ctrlKey || e.metaKey) return;
   if (k === 'escape') { if (S.preview) { if (S.tool === 'char') setTool('ground'); else { setPreview(''); renderPanel(); } } else { select(null); renderPanel(); } document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); }
-  if ('12345678'.includes(k) && k.length === 1) setTool(['ground', 'water', 'camp', 'select', 'light', 'camera', 'look', 'char'][+k - 1]);
+  if ('1234567890'.includes(k) && k.length === 1) setTool(['ground', 'water', 'height', 'region', 'camp', 'select', 'light', 'camera', 'look', 'char'][(+k + 9) % 10]);
   if (k === 'pagedown' || k === 'pageup') { e.preventDefault(); stepWorld(k === 'pagedown' ? 1 : -1); }
   if (k === 't') startTest();
-  if (k === '[' || k === ']') { S.size = Math.max(1, Math.min(12, S.size + (k === ']' ? 1 : -1))); const r = $('bsize'); if (r) { r.value = S.size; $('bsizeO').textContent = S.size; } }
+  if (k === '[' || k === ']') { S.size = Math.max(1, Math.min(S.tool === 'height' ? 20 : 12, S.size + (k === ']' ? 1 : -1))); const r = $('bsize'); if (r) { r.value = S.size; $('bsizeO').textContent = S.size; } }
   const b = S.brush[S.tool];
   if (k === 'q' || k === 'e') {
     const d = (k === 'q' ? 1 : -1) * Math.PI / 12;
@@ -549,8 +636,9 @@ addEventListener('keydown', e => {
   }
   if (k === '+' || k === '=' || k === '-' || k === '_') {
     const up = k === '+' || k === '=';
-    if (S.tool === 'select' && S.selected) selAction(S.selected.t === 'dock' ? (up ? 'lenP' : 'lenM') : (up ? 'scP' : 'scM'));
+    if (S.tool === 'select' && S.selected) selAction(hasLen(S.selected.t) ? (up ? 'lenP' : 'lenM') : (up ? 'scP' : 'scM'));
     else if (b === 'dock') { S.dockLen = Math.max(2, Math.min(12, S.dockLen + (up ? 1 : -1))); const r = $('dlen'); if (r) { r.value = S.dockLen; $('dlenO').textContent = S.dockLen + ' m'; } updateGhost(); }
+    else if (OBJECTS[b]?.len) { S.objLen = Math.max(OBJECTS[b].len[0], Math.min(OBJECTS[b].len[1], S.objLen + (up ? 1 : -1))); renderPanel(); }
     else if (isObj(b)) { S.ghostScale = Math.max(0.4, Math.min(2.5, S.ghostScale * (up ? 1.1 : 1 / 1.1))); updateGhost(); }
   }
   if ((k === 'delete' || k === 'backspace') && S.selected) selAction('del');
@@ -655,6 +743,7 @@ let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (sculpt) sculptStep(dt);
   if (dirty && now - lastRebuild > Math.max(60, rebuildCost * 2)) rebuildWorld(false);
   if (S.testing) updateTest(dt);
   else if (S.preview) {
@@ -668,14 +757,17 @@ function loop(now) {
       const vx = (mx * Math.cos(yaw) + mz * Math.sin(yaw)) * sp, vz = (-mx * Math.sin(yaw) + mz * Math.cos(yaw)) * sp;
       camera.position.x += vx; camera.position.z += vz; controls.target.x += vx; controls.target.z += vz;
     }
+    const ar = (keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0), at = (keys.arrowdown ? 1 : 0) - (keys.arrowup ? 1 : 0);
+    if (ar || at) { const sp = new THREE.Spherical().setFromVector3(new THREE.Vector3().subVectors(camera.position, controls.target)); sp.theta += ar * dt * 1.6; sp.phi = Math.max(0.08, Math.min(1.5, sp.phi + at * dt)); camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sp)); }
     controls.update();
     // Cursor & Geist
     const b = S.brush[S.tool];
-    const showRing = hit && ((S.tool in TOOL_OBJS && isPaint(b)) || (S.tool === 'select' && b === 'erase') || (S.scatter && OBJECTS[b]?.natural));
+    const showRing = hit && (erasing || (S.tool in TOOL_OBJS && isPaint(b)) || S.tool === 'height' || (S.scatter && OBJECTS[b]?.natural));
     cursor.visible = !!showRing;
-    if (showRing) { const R = brushRadius(); cursor.scale.set(R, R, R); cursor.position.set(hit.x, Math.max(world.heightAt(hit.x, hit.z), WATER_Y) + 0.06, hit.z); }
+    if (showRing) placeRing(hit, erasing ? S.esize * 0.5 + 0.25 : S.tool === 'height' ? Math.max(0.9, S.size * 0.5 + 0.4) : brushRadius(), erasing ? '#ff5d4d' : S.tool === 'height' ? '#ffd166' : '#ffffff');
+    if (S.tool === 'height' && hit && $('hAt')) { const y = world.heightAt(hit.x, hit.z); $('hAt').textContent = ' · ' + (y < -0.1 && world.waterAt(Math.floor(hit.x), Math.floor(hit.z)) ? 'Tiefe ' : 'Höhe ') + Math.abs(y).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' m'; }
     if (ghost) {
-      ghost.visible = !!hit && !(S.scatter && OBJECTS[b]?.natural);
+      ghost.visible = !!hit && !erasing && !(S.scatter && OBJECTS[b]?.natural);
       if (hit) {
         const o = { t: b, x: hit.x, z: hit.z, r: S.ghostRot, s: S.ghostScale }; world.placeProp(ghost, o);
         const ok = objValid(b, hit.x, hit.z); ghostMat.color.set(ok ? '#ffffff' : '#ff5d5d');
