@@ -1,15 +1,16 @@
 // Autowerkstatt: Baukasten-Editor mit Garage und Testfahrt.
 import * as THREE from '../lib/three.module.min.js';
 import { TransformControls } from '../lib/TransformControls.js';
-import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS } from '../shared/car.js?v=0.2';
-import { deriveParams } from '../shared/physics.js?v=0.2';
-import { PROPS } from '../shared/props.js?v=0.2';
-import { makeStage } from './buehne.js?v=0.2';
-import { setupDrive } from './fahren.js?v=0.2';
+import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS } from '../shared/car.js?v=0.3';
+import { deriveParams } from '../shared/physics.js?v=0.3';
+import { PROPS } from '../shared/props.js?v=0.3';
+import { makeStage } from './buehne.js?v=0.3';
+import { setupDrive } from './fahren.js?v=0.3';
+import { store } from './speicher.js?v=0.3';
+import { setupKonto } from './konto.js?v=0.3';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('tischdrift.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('tischdrift.' + k, JSON.stringify(v)); return true; } catch { return false; } } };
 const clone = o => JSON.parse(JSON.stringify(o));
 
 // ---------- Zustand ----------
@@ -169,9 +170,10 @@ $('dice').onclick = () => { const s = car.stats; car = randomCar(); car.stats = 
 let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2400); };
 
 // ---------- Garage ----------
-let mine = store.get('garage', []); if (!Array.isArray(mine)) mine = [];
+const stock = () => { const l = store.get('garage', []); return Array.isArray(l) ? l : []; }; let mine = stock();
 const X = '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 function garage() {
+  mine = stock();
   $('mine').innerHTML = `<p class="dh2">Meine Autos</p><div class="cars">${mine.map((c, i) => `<div class="carc"><button data-mine="${i}"><canvas></canvas><span>${esc(c.name)}</span></button><button class="del" data-del="${i}" aria-label="${esc(c.name)} löschen">${X}</button></div>`).join('')}</div><div class="code" style="padding-top:4px"><div><button class="p" data-save>„${esc(car.name)}“ speichern</button></div></div>`;
   $('pre').innerHTML = PRESETS.map((c, i) => `<div class="carc"><button data-pre="${i}"><canvas></canvas><span>${esc(c.name)}</span></button></div>`).join(''); $('code').value = encode(car);
   jobs.length = 0; $('mine').querySelectorAll('canvas').forEach((c, i) => jobs.push([c, mine[i], 'all'])); $('pre').querySelectorAll('canvas').forEach((c, i) => jobs.push([c, PRESETS[i], 'all']));
@@ -181,8 +183,8 @@ $('garage').onclick = () => { garage(); $('dlg').showModal(); $('dlg').scrollTop
 $('dlg').addEventListener('click', e => {
   if (e.target === $('dlg')) return $('dlg').close(); const b = e.target.closest('button'), d = b?.dataset; if (!d) return;
   if (d.mine) load(mine[d.mine]); if (d.pre) load(PRESETS[d.pre]);
-  if (d.del) { const [gone] = mine.splice(+d.del, 1); store.set('garage', mine); garage(); toast(`„${gone.name}“ gelöscht`); }
-  if ('save' in d) { const i = mine.findIndex(c => c.name === car.name); i < 0 ? mine.unshift(clone(car)) : mine[i] = clone(car); const ok = store.set('garage', mine); garage(); toast(ok ? `„${car.name}“ gespeichert` : 'Speichern geht in diesem Browser nicht. Nimm den Autocode.'); }
+  if (d.del) { const gone = mine[+d.del]; mine = stock().filter(c => c.name !== gone.name); store.set('garage', mine); garage(); toast(`„${gone.name}“ gelöscht`); }
+  if ('save' in d) { mine = stock(); const i = mine.findIndex(c => c.name === car.name); i < 0 ? mine.unshift(clone(car)) : mine[i] = clone(car); const ok = store.set('garage', mine); garage(); toast(ok ? `„${car.name}“ gespeichert` : 'Speichern geht in diesem Browser nicht. Nimm den Autocode.'); }
 });
 $('copy').onclick = async () => { const t = $('code'); t.value = encode(car); try { await navigator.clipboard.writeText(t.value); toast('Autocode kopiert'); } catch { t.focus(); t.select(); toast('Code ist markiert, bitte kopieren'); } };
 $('paste').onclick = () => { const c = decode($('code').value); c ? (load(c), toast(`„${c.name}“ geladen`)) : toast('Das ist kein gültiger Autocode'); };
@@ -208,4 +210,10 @@ function frame(t) {
 resize(); { const f = stage.clientWidth / stage.clientHeight < 1.1 ? 15.5 : 16.5; cam.position.set(Math.sin(.78) * Math.cos(.4) * f, Math.sin(.4) * f + .8, Math.cos(.78) * Math.cos(.4) * f); }
 btns(); refresh(); requestAnimationFrame(frame);
 document.fonts?.load('800 40px Bricolage').then(() => car.number && rebuild()).catch(() => {});
+// ---------- Online-Speicher ----------
+store.listen(what => {
+  if (what.has('garage')) { mine = stock(); if ($('dlg').open) garage(); }
+  if (what.has('entwurf') && !run.active && !gizmo.dragging) { const n = normalize(store.get('entwurf', car)); if (JSON.stringify(n) !== mark) { past.push(mark); car = n; mark = JSON.stringify(car); btns(); refresh(); } }
+});
+setupKonto({ toast, open: () => $('garage').click() });
 window.werkstatt = { get car() { return car; }, get model() { return model; }, get drive() { return run.drive; }, inp: run.inp, gizmo, cam };

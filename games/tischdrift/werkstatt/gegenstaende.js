@@ -1,14 +1,15 @@
 // Gegenstände-Editor: Rampen, Banden, Boostfelder und mehr aus Bausteinen bauen und sofort überfahren.
 import * as THREE from '../lib/three.module.min.js';
 import { TransformControls } from '../lib/TransformControls.js';
-import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.2';
-import { SHAPES, PATTERNS, FINISHES, ACTS, PROPS, LIMIT, block, normalizeProp, encodeProp, decodeProp, buildProp, bounds, steepest } from '../shared/props.js?v=0.2';
-import { makeStage } from './buehne.js?v=0.2';
-import { setupDrive } from './fahren.js?v=0.2';
+import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.3';
+import { SHAPES, PATTERNS, FINISHES, ACTS, PROPS, LIMIT, block, normalizeProp, encodeProp, decodeProp, buildProp, bounds, steepest } from '../shared/props.js?v=0.3';
+import { makeStage } from './buehne.js?v=0.3';
+import { setupDrive } from './fahren.js?v=0.3';
+import { store } from './speicher.js?v=0.3';
+import { setupKonto } from './konto.js?v=0.3';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), clone = o => JSON.parse(JSON.stringify(o));
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('tischdrift.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('tischdrift.' + k, JSON.stringify(v)); return true; } catch { return false; } } };
 
 // ---------- Zustand ----------
 let prop = normalizeProp(store.get('gegenstand', PROPS[0])), sel = 0, tab = 'bau', tool = 'move', snap = true, ghost = true, past = [], future = [], mark = JSON.stringify(prop);
@@ -113,9 +114,10 @@ addEventListener('keydown', e => {
 let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2600); };
 
 // ---------- Regal ----------
-let mine = store.get('regal', []); if (!Array.isArray(mine)) mine = [];
+const stock = () => { const l = store.get('regal', []); return Array.isArray(l) ? l : []; }; let mine = stock();
 const X = '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 function shelf() {
+  mine = stock();
   $('mine').innerHTML = `<p class="dh2">Meine Gegenstände</p><div class="cars">${mine.map((c, i) => `<div class="carc"><button data-mine="${i}"><canvas></canvas><span>${esc(c.name)}</span></button><button class="del" data-del="${i}" aria-label="${esc(c.name)} löschen">${X}</button></div>`).join('')}</div><div class="code" style="padding-top:4px"><div><button class="p" data-save>„${esc(prop.name)}“ speichern</button></div></div>`;
   $('pre').innerHTML = PROPS.map((c, i) => `<div class="carc"><button data-pre="${i}"><canvas></canvas><span>${esc(c.name)}</span></button></div>`).join(''); $('code').value = encodeProp(prop);
   jobs.length = 0; $('mine').querySelectorAll('canvas').forEach((c, i) => jobs.push([c, normalizeProp(mine[i])])); $('pre').querySelectorAll('canvas').forEach((c, i) => jobs.push([c, PROPS[i]]));
@@ -124,8 +126,8 @@ const load = p => { prop = normalizeProp(p); sel = 0; tab = 'teil'; refresh(); v
 $('garage').onclick = () => { shelf(); $('dlg').showModal(); $('dlg').scrollTop = 0; }; $('dclose').onclick = () => $('dlg').close(); $('dlg').addEventListener('close', () => { if (tab === 'bau') render(); });
 $('dlg').addEventListener('click', e => {
   if (e.target === $('dlg')) return $('dlg').close(); const d = e.target.closest('button')?.dataset; if (!d) return; if (d.mine) load(mine[d.mine]); if (d.pre) load(PROPS[d.pre]);
-  if (d.del) { const [g] = mine.splice(+d.del, 1); store.set('regal', mine); shelf(); toast(`„${g.name}“ gelöscht`); }
-  if ('save' in d) { const i = mine.findIndex(c => c.name === prop.name); i < 0 ? mine.unshift(clone(prop)) : mine[i] = clone(prop); const ok = store.set('regal', mine); shelf(); toast(ok ? `„${prop.name}“ gespeichert` : 'Speichern geht in diesem Browser nicht. Nimm den Code.'); }
+  if (d.del) { const g = mine[+d.del]; mine = stock().filter(c => c.name !== g.name); store.set('regal', mine); shelf(); toast(`„${g.name}“ gelöscht`); }
+  if ('save' in d) { mine = stock(); const i = mine.findIndex(c => c.name === prop.name); i < 0 ? mine.unshift(clone(prop)) : mine[i] = clone(prop); const ok = store.set('regal', mine); shelf(); toast(ok ? `„${prop.name}“ gespeichert` : 'Speichern geht in diesem Browser nicht. Nimm den Code.'); }
 });
 $('copy').onclick = async () => { const t = $('code'); t.value = encodeProp(prop); try { await navigator.clipboard.writeText(t.value); toast('Code kopiert'); } catch { t.focus(); t.select(); toast('Code ist markiert, bitte kopieren'); } };
 $('paste').onclick = () => { const p = decodeProp($('code').value); p ? (load(p), toast(`„${p.name}“ geladen`)) : toast('Das ist kein gültiger Gegenstandscode'); };
@@ -145,4 +147,11 @@ function frame(t) {
   orbit.update(); if (need) { need = false; renderer.render(scene, cam); }
 }
 resize(); btns(); refresh(); view(); requestAnimationFrame(frame);
+// ---------- Online-Speicher ----------
+store.listen(what => {
+  if (what.has('regal')) { mine = stock(); if ($('dlg').open) shelf(); }
+  if (what.has('gegenstand') && !run.active && !gizmo.dragging) { const n = normalizeProp(store.get('gegenstand', prop)); if (JSON.stringify(n) !== mark) { past.push(mark); prop = n; mark = JSON.stringify(prop); btns(); refresh(); view(); } }
+  if (what.has('entwurf') && car) { car.dispose(); car = null; placeCar(); dirty(); }
+});
+setupKonto({ toast, open: () => $('garage').click() });
 window.werkstatt = { get prop() { return prop; }, get model() { return model; }, get drive() { return run.drive; }, inp: run.inp, gizmo, cam };

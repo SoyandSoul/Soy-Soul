@@ -1,8 +1,8 @@
 // Testfahrt: ein Schreibtisch mit ein paar Gegenständen, um Werte sofort zu spüren.
 import * as THREE from '../lib/three.module.min.js';
-import { buildCar } from '../shared/car.js?v=0.2';
-import * as Phys from '../shared/physics.js?v=0.2';
-import { buildProp, toPhysics } from '../shared/props.js?v=0.2';
+import { buildCar } from '../shared/car.js?v=0.3';
+import * as Phys from '../shared/physics.js?v=0.3';
+import { buildProp, toPhysics } from '../shared/props.js?v=0.3';
 
 const TABLE = { x: 90, z: 55 }, START = [-60, 32, 0]; // größer als ein echter Tisch, damit man Platz zum Üben hat
 
