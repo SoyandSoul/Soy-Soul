@@ -76,6 +76,7 @@ public class TrackService extends Service {
     private Location last, anchor;
     private long anchorT;
     private int savedPts = 0;
+    private boolean fresh = false;
     private boolean uploading = false;
     private long lastNote = 0;
     private String noteText = "";
@@ -235,8 +236,12 @@ public class TrackService extends Service {
             st = engine.status;
         }
         if (mode.equals("wait") && !st.equals("weak")) { mode = "move"; }
-        if (!st.equals("ok") && !st.equals("break")) { changed(); return; }
-        saveTrail(ring != null || st.equals("break"));
+        if (!st.equals("ok") && !st.equals("break") && !st.equals("back")) { changed(); return; }
+        // Nach einem GPS-Sprung die gesicherte Spur erst überschreiben, wenn die neue Spur Bestand hat
+        if (st.equals("break")) { Log.i(TAG, "GPS-Sprung, neue Spur begonnen"); fresh = true; }
+        if (st.equals("back")) { Log.i(TAG, "GPS-Sprung vorbei, alte Spur geht weiter"); fresh = false; }
+        if (fresh && engine.pts.size() >= 5) { fresh = false; saveTrail(true); }
+        else if (!fresh) saveTrail(ring != null || st.equals("back"));
         if (ring != null) enqueue(ring, now);
         updateNote();
         changed();

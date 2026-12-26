@@ -14,13 +14,15 @@ export const DEFAULTS = {
   minWidth: 9,       // m – mittlere Breite, filtert Hin-und-zurück-Wege
   maxKmh: 300,       // schneller zählt nicht (Flugzeug, GPS-Sprünge)
   maxGapM: 3000,     // m – größere Lücke (z. B. Handy aus) beendet die Spur
+  glitchMs: 180000,  // springt das GPS kürzer als das woandershin und zurück, geht die alte Spur weiter
   maxAgeMs: 86400000 // so lange kann eine Runde offen bleiben
 };
 const M = 111320;
 
 export class LoopEngine {
   constructor(opts = {}) { this.o = { ...DEFAULTS, ...opts }; this.reset(); }
-  reset() { this.pts = []; this.claimIdx = 0; this.contact = false; this.bad = 0; this.kx = 0; }
+  reset() { this.stash = null; this._clear(); }
+  _clear() { this.pts = []; this.claimIdx = 0; this.contact = false; this.bad = 0; this.kx = 0; }
 
   _push(lat, lon, t) {
     if (!this.pts.length) this.kx = M * Math.cos(lat * Math.PI / 180);
@@ -44,16 +46,25 @@ export class LoopEngine {
     const d = Math.hypot(lon * this.kx - q.x, lat * M - q.y);
     if (d < Math.max(o.minStep, Math.min(acc, 30) * 0.6)) return { s: "still", loop: null };
     const kmh = d / Math.max((t - q.t) / 1000, 0.5) * 3.6;
-    if (kmh > o.maxKmh) {
-      if (++this.bad < 4) return { s: "jump", loop: null };
-      this.reset(); this._push(lat, lon, t); return { s: "break", loop: null };
+    if (kmh > o.maxKmh || d > o.maxGapM) {
+      if (this._resume(lat, lon, t)) { const r = this.add(lat, lon, acc, t); return { s: "back", loop: r.loop }; }
+      if (kmh > o.maxKmh && ++this.bad < 4) return { s: "jump", loop: null };
+      if (!this.stash || pts.length >= 5) this.stash = { pts, claimIdx: this.claimIdx, contact: this.contact, kx: this.kx };
+      this._clear(); this._push(lat, lon, t); return { s: "break", loop: null };
     }
     this.bad = 0;
-    if (d > o.maxGapM) { this.reset(); this._push(lat, lon, t); return { s: "break", loop: null }; }
     this._expire(t);
     if (!this.pts.length) { this.reset(); this._push(lat, lon, t); return { s: "break", loop: null }; }
     this._push(lat, lon, t);
     return { s: "ok", loop: this._detect() };
+  }
+
+  // Passt der Punkt wieder ans Ende der Spur von vor dem Sprung? Dann dort weitermachen.
+  _resume(lat, lon, t) {
+    const z = this.stash; if (!z) return false;
+    const q = z.pts[z.pts.length - 1], d = Math.hypot(lon * z.kx - q.x, lat * M - q.y);
+    if (t - q.t > this.o.glitchMs || d > this.o.maxGapM || d / Math.max((t - q.t) / 1000, 0.5) * 3.6 > this.o.maxKmh) return false;
+    this.pts = z.pts; this.claimIdx = z.claimIdx; this.contact = z.contact; this.kx = z.kx; this.bad = 0; this.stash = null; return true;
   }
 
   _expire(t) {

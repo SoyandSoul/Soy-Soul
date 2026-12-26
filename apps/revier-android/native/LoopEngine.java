@@ -11,7 +11,7 @@ import java.util.List;
 public class LoopEngine {
 
     public double maxAcc = 35, minStep = 8, closeR = 25, leaveR = 45, minLoop = 150, minArea = 500, minWidth = 9, maxKmh = 300, maxGapM = 3000;
-    public long maxAgeMs = 86400000L;
+    public long maxAgeMs = 86400000L, glitchMs = 180000L;
 
     static final double M = 111320;
 
@@ -24,12 +24,21 @@ public class LoopEngine {
     public int claimIdx = 0;
     public boolean contact = false;
     int bad = 0;
+
+    /** Spur von vor einem GPS-Sprung */
+    static class Stash { ArrayList<Pt> pts; int claimIdx; boolean contact; double kx; }
+    Stash stash = null;
     double kx = 0;
 
-    /** Ergebnis der letzten add()-Runde: ok, weak, still, jump, break */
+    /** Ergebnis der letzten add()-Runde: ok, weak, still, jump, break, back */
     public String status = "ok";
 
     public void reset() {
+        stash = null;
+        clear();
+    }
+
+    private void clear() {
         pts = new ArrayList<>();
         claimIdx = 0;
         contact = false;
@@ -57,17 +66,28 @@ public class LoopEngine {
         double d = hyp(lon * kx - q.x, lat * M - q.y);
         if (d < Math.max(minStep, Math.min(acc, 30) * 0.6)) { status = "still"; return null; }
         double kmh = d / Math.max((t - q.t) / 1000.0, 0.5) * 3.6;
-        if (kmh > maxKmh) {
-            if (++bad < 4) { status = "jump"; return null; }
-            reset(); push(lat, lon, t); status = "break"; return null;
+        if (kmh > maxKmh || d > maxGapM) {
+            if (resume(lat, lon, t)) { List<double[]> r = add(lat, lon, acc, t); status = "back"; return r; }
+            if (kmh > maxKmh && ++bad < 4) { status = "jump"; return null; }
+            if (stash == null || pts.size() >= 5) { stash = new Stash(); stash.pts = pts; stash.claimIdx = claimIdx; stash.contact = contact; stash.kx = kx; }
+            clear(); push(lat, lon, t); status = "break"; return null;
         }
         bad = 0;
-        if (d > maxGapM) { reset(); push(lat, lon, t); status = "break"; return null; }
         expire(t);
         if (pts.isEmpty()) { reset(); push(lat, lon, t); status = "break"; return null; }
         push(lat, lon, t);
         status = "ok";
         return detect();
+    }
+
+    /** Passt der Punkt wieder ans Ende der Spur von vor dem Sprung? Dann dort weitermachen. */
+    private boolean resume(double lat, double lon, long t) {
+        if (stash == null) return false;
+        Pt q = stash.pts.get(stash.pts.size() - 1);
+        double d = hyp(lon * stash.kx - q.x, lat * M - q.y);
+        if (t - q.t > glitchMs || d > maxGapM || d / Math.max((t - q.t) / 1000.0, 0.5) * 3.6 > maxKmh) return false;
+        pts = stash.pts; claimIdx = stash.claimIdx; contact = stash.contact; kx = stash.kx; bad = 0; stash = null;
+        return true;
     }
 
     private void expire(long t) {

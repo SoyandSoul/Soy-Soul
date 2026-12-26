@@ -10,6 +10,7 @@ for (let k = 0; k < 60; k++) {
   const legs = [ROUTES[k % ROUTES.length].pts, ROUTES[(k * 7 + 3) % ROUTES.length].pts, ROUTES[k % ROUTES.length].pts]; const v = [1.4, 5, 14][k % 3];
   for (const p of legs) for (let i = 1; i < p.length; i++) { const L = Math.hypot((p[i][0] - p[i - 1][0]) * kx, (p[i][1] - p[i - 1][1]) * M), n = Math.max(1, Math.round(L / v / 4));
     for (let q = 1; q <= n; q++) { t += Math.round(L / v / n * 1000) + (rnd() < .002 ? 9e6 : 0); const lat = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * q / n + (rnd() - .5) * 12 / M, lon = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * q / n + (rnd() - .5) * 12 / kx, acc = rnd() * 40;
+      if (rnd() < .004) { const far = rnd() < .5 ? .4 : .06, m = 1 + Math.floor(rnd() * 9); for (let g = 0; g < m; g++) { const a = lat + far + rnd() * 1e-3, b = lon - far, u = t - 100 + g; lines.push([a, b, 9, u].join(" ")); const r = e.add(a, b, 9, u); if (r.loop) out.push("glitch"); } }
       lines.push([lat, lon, acc, t].join(" ")); const r = e.add(lat, lon, acc, t); if (r.loop) out.push(r.loop.map(a => a.map(x => x.toFixed(5)).join(",")).join(" ")); } }
   js.push("R " + out.length, ...out);
 }
