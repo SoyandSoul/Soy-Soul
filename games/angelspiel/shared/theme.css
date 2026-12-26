@@ -115,6 +115,11 @@ kbd{font-family:var(--display);background:var(--wood-l);box-shadow:0 2px 0 var(-
 .stick.aim{background:linear-gradient(90deg,transparent,rgba(28,18,10,.35) 20% 80%,transparent);height:64px;margin-top:-32px;border-radius:32px}
 .stick.aim::before,.stick.aim::after{content:"";position:absolute;top:50%;margin-top:-8px;border:8px solid transparent}
 .stick.aim::before{left:4px;border-right-color:var(--ink);border-left:0}.stick.aim::after{right:4px;border-left-color:var(--ink);border-right:0}
+/* Kamera-Stick rechts: beim Laufen sitzt der Aktionsknopf darüber, beim Angeln wieder unten am Daumen */
+.stick.r{left:calc(100% - var(--sr) - 88px)}.stick.r i{width:46px;height:46px;margin:-23px 0 0 -23px;background:radial-gradient(circle at 40% 35%,#e4f3f7,#9cc6d4 55%,#5b8a9c)}
+body:not(.camstick) .stick.r{display:none}
+body.camstick:not(.fishing) .big{bottom:calc(var(--sb) + 214px);right:calc(var(--sr) + 14px);width:90px;height:90px}
+body.camstick:not(.fishing) #bExit{bottom:calc(var(--sb) + 232px);right:calc(var(--sr) + 118px)}
 body:not(.touch) .stick,body:not(.touch) .big,body:not(.touch) .sml{display:none!important}
 body:not(.touch) .sml:not(.hidden){display:flex!important}body:not(.touch) .s1{bottom:20px}body:not(.touch) .s2{right:auto;left:20px;bottom:20px}
 body.showing .stick,body.showing .top,body.showing .big,body.showing .sml,body.showing .keys,body[data-st=landed] .top,body[data-st=landed] .keys,body.charing .top,body.charing .keys,body.charing .prompt{opacity:0;pointer-events:none;transition:opacity .25s}
@@ -190,6 +195,7 @@ body:not(.touch) .fight{right:40px;bottom:90px}
   .big{bottom:calc(var(--sb) + 18px);right:calc(var(--sr) + 22px);width:96px;height:96px}.big svg{width:36px;height:36px}
   .s1{bottom:calc(var(--sb) + 128px)}.s2{right:calc(var(--sr) + 132px);bottom:calc(var(--sb) + 18px)}
   .stick{left:calc(var(--sl) + 92px);top:calc(100% - 84px)}
+  .stick.r{left:calc(100% - var(--sr) - 92px)}body.camstick:not(.fishing) .big{bottom:calc(var(--sb) + 172px);width:84px;height:84px}body.camstick:not(.fishing) #bExit{bottom:calc(var(--sb) + 182px)}
   .fight{right:calc(var(--sr) + 142px);bottom:12px;height:calc(100% - 72px)}
   .meter{bottom:16px}.prompt{bottom:auto;top:58px}
   .panel{top:50px;right:calc(var(--sr) + 10px);max-height:calc(100% - 60px)}.toast{top:54px}

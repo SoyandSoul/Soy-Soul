@@ -148,12 +148,18 @@ export class Player {
     this.updateCam(dt, camera, cam, moving ? this.input.x : 0);
     return this.prompt(this.texts);
   }
-  /* Umsehen: dYaw/dPitch in Grad. Seitlich dreht die Kamera nur kurz (sie folgt weiter der Figur), Neigung und Zoom bleiben. */
+  /* Umsehen: dYaw/dPitch in Grad. Beim Laufen ist die Neigung nur vorübergehend (tilt) und geht von selbst zurück,
+     die feste Neigung kommt aus den Einstellungen (adj.walk.pitch). Nach dem Umsehen wartet das Mitdrehen kurz. */
   orbit(dYaw, dPitch) {
     const fish = this.mode === 'fish', A = fish ? this.adj.fish : this.adj.walk, c = this._cam; if (!c || (!fish && this.mode !== 'walk')) return;
-    if (fish) { const y = clamp(A.yaw + dYaw, -110, 110); this.view.yaw += y - A.yaw; A.yaw = y; } else this.look += dYaw;
+    if (fish) { const y = clamp(A.yaw + dYaw, -110, 110); this.view.yaw += y - A.yaw; A.yaw = y; }
+    else { this.look += dYaw; this.hold(); const b = c.pitch + A.pitch + this.tuneP(), t = this.tilt || 0, n = clamp(b + t + dPitch, 3, 78) - b; this.view.pitch += n - t; this.tilt = n; return; }
     const base = fish ? c.fishPitch : c.pitch, np = clamp(base + A.pitch + dPitch, 3, 78) - base; this.view.pitch += np - A.pitch; A.pitch = np;
   }
+  /* Solange der Spieler selbst steuert, dreht nichts von allein. recenter: Kamera zügig hinter die Figur */
+  hold() { this.manual = 2.5; this.auto = 0; this.center = 0; }
+  recenter() { if (this.mode === 'walk') { this.center = 0.9; this.manual = 0; this.look = 0; } }
+  tuneP() { return this.tall ? 5 : 0; }
   zoomBy(f) {
     const fish = this.mode === 'fish', A = fish ? this.adj.fish : this.adj.walk, c = this._cam; if (!c || (!fish && this.mode !== 'walk')) return;
     const base = fish ? c.fishDist : c.dist, z = clamp(A.zoom * f, Math.max(ADJ_LIMIT.zoom[0], 2 / base), Math.min(ADJ_LIMIT.zoom[1], 22 / base)); this.view.dist *= z / A.zoom; A.zoom = z;
@@ -162,10 +168,10 @@ export class Player {
   updateCam(dt, camera, c, turnIn) {
     const dark = 1 - Math.min(1, this.world.daylight ?? 1), want = dark * (this.mode === 'show' ? 0.85 : this.mode === 'free' ? 0.8 : 0.1);
     this.fill = (this.fill || 0) + (want - (this.fill || 0)) * (this.snapCam ? 1 : 1 - Math.exp(-dt / 0.35)); charFill.value.setRGB(this.fill, this.fill * 0.86, this.fill * 0.68);
-    this._cam = c; const v = this.view, W = this.world, A = this.adj, snap = this.snapCam, portrait = camera.aspect < 1, D = Math.PI / 180; this.snapCam = false;
+    this._cam = c; const v = this.view, W = this.world, A = this.adj, snap = this.snapCam, portrait = this.tall = camera.aspect < 1, D = Math.PI / 180; this.snapCam = false;
     const ease = tau => snap ? 1 : 1 - Math.exp(-dt / Math.max(0.001, tau));
-    if (snap) { v.yaw = this.rot / D + 180; v.vYaw = 0; }
-    let pitch = clamp(c.pitch + A.walk.pitch, 3, 78), dist = c.dist * A.walk.zoom, fov = c.fov, side = c.side, tau = 0.03 + c.lag * 0.42;
+    if (snap) { v.yaw = this.rot / D + 180; v.vYaw = 0; this.tilt = this.center = this.manual = 0; }
+    let pitch = clamp(c.pitch + A.walk.pitch + this.tuneP() + (this.tilt || 0), 3, 78), dist = c.dist * A.walk.zoom, fov = c.fov, side = c.side, tau = 0.03 + c.lag * 0.42;
     const f = this.focus.set(this.x, this.y + c.height, this.z);
     if (this.mode === 'show' || this.mode === 'free') {
       const sh = this.mode === 'show'; pitch = sh ? 7 : 9; fov = 42; side = 0; tau = 0.22; dist = portrait ? (sh ? 5.4 : 4.6) : sh ? 5.2 : 4.4; f.y = this.y + (portrait ? (sh ? 0.62 : 0.1) : sh ? 1.32 : 1.05);
@@ -184,7 +190,12 @@ export class Player {
       // Mitdrehen: nur so stark, wie seitlich gelaufen wird. Geradeaus und rückwärts bleibt der Blick ruhig.
       const k = Math.min(1, this.speed / 2.4), d = wrap(this.rot / D + 180 - v.yaw);
       let rate = this.speed > 0.25 ? -Math.sin(-d * D) * c.turn * 150 * k * (this.boat ? 0.7 : 1) : 0;
-      if (this.look) { v.yaw += this.look; this.look = 0; rate = 0; this.manual = 0.8; } this.manual = Math.max(0, (this.manual || 0) - dt); if (this.manual > 0) rate = 0;
+      if (this.look) { v.yaw += this.look; this.look = 0; v.vYaw = 0; this.hold(); }
+      // Danach setzt das Mitdrehen sanft wieder ein, und die Neigung geht beim Laufen in die Grundstellung zurück
+      this.manual = Math.max(0, (this.manual || 0) - dt); this.auto = this.manual > 0 ? 0 : Math.min(1, (this.auto ?? 1) + dt / 1.5); rate *= this.auto;
+      if (this.center > 0) { this.center -= dt; rate = 0; v.vYaw = 0; v.yaw += d * ease(0.13); this.tilt = (this.tilt || 0) * (1 - ease(0.13)); if (Math.abs(d) < 0.5 || this.center <= 0) this.center = this.tilt = 0; }
+      else if (this.tilt && this.speed > 0.5) this.tilt *= 1 - ease(1.8) * this.auto;
+      if (portrait) { dist *= 1.22; fov += 5; side *= 0.5; } // hochkant ist das Bild seitlich sehr schmal: weiter weg, etwas höher
       v.vYaw += (rate - v.vYaw) * ease(0.08 + c.lag * 0.35); v.yaw += v.vYaw * dt;
       const ld = c.lead * k; f.x += Math.sin(this.rot) * ld; f.z += Math.cos(this.rot) * ld;
       if (this.speed > 3.4) { dist += 0.5; fov += 3; }

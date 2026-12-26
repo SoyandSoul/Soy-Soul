@@ -5,7 +5,7 @@ export class Tutorial {
     Object.assign(this, { el, player, fishing, world, get, set, done, shown: -1, t: 0 });
     const b = t => `<b>${t}</b>`, key = (a, k) => touch ? b(a) : `<kbd>${k}</kbd>`;
     this.steps = [
-      [`Willkommen! Lauf ${touch ? 'mit dem linken Daumen' : `mit ${key('', 'W A S D')}`} zum gelben Pfeil am Wasser.`, () => player.context === 'fish'],
+      [`Willkommen! Lauf ${touch ? 'mit dem linken Daumen' : `mit ${key('', 'W A S D')}`} zum gelben Pfeil am Wasser.${touch ? ' Mit dem rechten drehst du die Kamera.' : ''}`, () => player.context === 'fish'],
       [`Hier ist ein guter Platz. ${touch ? 'Tippe auf ' : 'Drück '}${key('Angeln', 'F')}.`, () => fishing.state === 'ready'],
       [`Halte ${key('den großen Knopf', 'Leertaste')} gedrückt und lass los. Je länger du hältst, desto weiter fliegt der Köder.`, () => fishing.state === 'wait'],
       [`Jetzt Geduld. Kleine Zupfer sind nur Knabbern. Erst wenn die Pose ${b('ganz abtaucht')}, schlägst du an: ${touch ? 'tippen!' : 'Leertaste!'}`, () => fishing.state === 'fight', () => fishing.state === 'ready' ? 2 : null],

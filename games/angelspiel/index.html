@@ -18,7 +18,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 a{color:inherit;text-decoration:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .fps{position:fixed;z-index:9;left:10px;bottom:calc(env(safe-area-inset-bottom) + 172px);font:600 12px/1 ui-monospace,monospace;background:rgba(0,0,0,.55);color:#9f9;padding:5px 7px;border-radius:6px;pointer-events:none}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 2px}.seg5{grid-template-columns:repeat(5,1fr)}.seg4{grid-template-columns:repeat(4,1fr)}.seg5 button{font-size:11px;padding:0 2px}.seg button{height:36px;border-radius:10px;background:var(--bg2);font-size:12.5px;font-weight:600}.seg button.on{background:var(--acc)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 2px}.seg5{grid-template-columns:repeat(5,1fr)}.seg4{grid-template-columns:repeat(4,1fr)}.seg2{grid-template-columns:1fr 1fr}body:not(.touch) .tch{display:none}.seg5 button{font-size:11px;padding:0 2px}.seg button{height:36px;border-radius:10px;background:var(--bg2);font-size:12.5px;font-weight:600}.seg button.on{background:var(--acc)}
 .glass{background:var(--bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line)}
 .hidden{display:none!important}
 .top{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;display:flex;gap:8px;align-items:center}
@@ -137,9 +137,11 @@ body:not(.touch) .big{display:none}
   <div class="srow"><span>Vibration<small>Beim Biss und im Drill</small></span><label class="sw"><input type="checkbox" id="sVib"><span></span></label></div>
   <div class="srow"><span>Ruhige Nächte<small>Kein Grusel, dein Mut geht nie ganz aus</small></span><label class="sw"><input type="checkbox" id="sCalm"><span></span></label></div>
   <h3 style="margin-top:14px">Kamera</h3>
+  <div class="seg seg2 tch" id="camSeg"><button data-c="stick">Joystick</button><button data-c="wipe">Wischen</button></div>
+  <div class="cr"><label for="vSpd">Tempo</label><input type="range" id="vSpd" min="40" max="200" step="5"><output id="vSpdO"></output></div>
   <div class="cr"><label for="vZoom">Abstand</label><input type="range" id="vZoom" step="1"><output id="vZoomO"></output></div>
   <div class="cr"><label for="vTilt">Neigung</label><input type="range" id="vTilt" min="-14" max="50" step="1"><output id="vTiltO"></output></div>
-  <p class="n camn">Im Spiel: rechts wischen dreht und neigt die Kamera, zwei Finger (oder das Mausrad) zoomen.<button id="vReset">Zurücksetzen</button></p>
+  <p class="n camn"><span id="camNote"></span><button id="vReset">Zurücksetzen</button></p>
   <h3 style="margin-top:14px">Grafik</h3>
   <div class="seg" id="qual"><button data-q="low">Flüssig</button><button data-q="mid">Ausgewogen</button><button data-q="high">Schön</button></div>
   <p class="n" id="qualNote" style="margin:4px 0 0"></p>
@@ -184,6 +186,7 @@ body:not(.touch) .big{display:none}
 <div class="modal hidden" id="mBait"><div class="picker glass"><h3>Köder wählen</h3><div class="eq" id="baitList"></div></div></div>
 <div class="sleep hidden" id="sleep"><div><b id="sleepT">Gute Nacht …</b><span id="sleepS"></span></div></div>
 <div class="stick" id="stick"><i></i></div>
+<div class="stick r" id="stickR"><i></i></div>
 <div class="keys glass" id="keys"></div>
 <script type="module" src="play.js"></script>
 </body>

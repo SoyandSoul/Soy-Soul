@@ -74,7 +74,7 @@ const setFlow = () => { const f = map.flow || { x: 0, z: 0 }; if (world.setWater
 setFlow();
 
 /* ---------------- Klang & Einstellungen ---------------- */
-let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, seasonMode: 'auto', style: 'auto', look: 'auto', view: null };
+let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, seasonMode: 'auto', style: 'auto', look: 'auto', view: null, camCtl: 'stick', camSpeed: 1 };
 try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
 const cam = design.cam;
 if (world.setWaterStyle) world.setWaterStyle(settings.water || 0);
@@ -289,6 +289,7 @@ function updateControls() {
     : st === 'wait' ? 'Warten, bis die Pose abtaucht · <kbd>Leertaste</kbd> einholen · <kbd>F</kbd> Angel einpacken'
     : '<kbd>A</kbd>/<kbd>D</kbd> zielen · <kbd>Leertaste</kbd> halten und loslassen: auswerfen · <kbd>B</kbd> Köder · <kbd>F</kbd> Angel einpacken';
   $('stick').classList.toggle('hidden', (on && st !== 'ready') || ch); $('stick').classList.toggle('aim', st === 'ready');
+  $('stickR').classList.toggle('hidden', on || ch); if (on || ch) lookEnd();
 }
 function packUp() { fishing.stop(); updateControls(); }
 function interact() {
@@ -482,8 +483,10 @@ addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false;
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; fishing.release(); });
 
 /* ---------------- Steuerung auf der Spielfläche ----------------
-   Linke Hälfte: Joystick, erscheint unter dem Daumen (ganz außen = rennen). Rechte Hälfte: umsehen (seitlich und hoch/runter).
-   Zwei Finger: zoomen. Mausrad: zoomen.
+   Linke Hälfte: Joystick, erscheint unter dem Daumen (ganz außen = rennen).
+   Rechte Hälfte: umsehen, wahlweise mit einem zweiten Joystick (Standard) oder durch Wischen (Einstellungen → Kamera).
+   Der Kamera-Stick liegt nur im Daumenbereich unten. Darüber wird gewischt und mit zwei Fingern gezoomt, damit zwei
+   Daumen, die gleichzeitig aufsetzen, nie als Zoom gelten. Doppeltipp rechts: Kamera hinter die Figur. Mausrad: zoomen.
    Beim Anhieb und im Drill zählt der ganze Bildschirm als Knopf. */
 const stick = $('stick'), knob = stick.querySelector('i'), joy = { id: null, x: 0, z: 0, cx: 0, cy: 0 }, looks = new Map(), presses = new Set();
 const joyR = 52;
@@ -494,6 +497,26 @@ function joyMove(e) {
   knob.style.transform = `translate(${dx * c}px,${dy * c}px)`; joy.x = n ? dx / n * g : 0; joy.z = n ? dy / n * g : 0; joy.m = n / joyR; stick.classList.toggle('run', joy.m > 1.12 && fishing.state === 'off');
 }
 function joyEnd() { joy.id = null; joy.x = joy.z = joy.m = 0; knob.style.transform = ''; stick.classList.remove('live', 'run'); stick.style.left = stick.style.top = ''; }
+/* Kamera-Stick */
+const stickR = $('stickR'), knobR = stickR.querySelector('i'), lk = { id: null, x: 0, y: 0, sx: 0, sy: 0 };
+const camStick = () => touch && settings.camCtl !== 'wipe', camSpeed = () => settings.camSpeed || 1;
+const thumbZone = y => y > innerHeight * (innerHeight > innerWidth ? 0.5 : 0.3);
+function lookMove(e) {
+  const dx = e.clientX - lk.cx, dy = e.clientY - lk.cy, n = Math.hypot(dx, dy), c = Math.min(1, joyR / (n || 1)), m = Math.min(1, n / joyR), dead = 0.12, g = m < dead ? 0 : (m - dead) / (1 - dead);
+  knobR.style.transform = `translate(${dx * c}px,${dy * c}px)`; lk.far = Math.max(lk.far, n); lk.x = n ? dx / n * g : 0; lk.y = n ? dy / n * g : 0;
+}
+function lookEnd() { lk.id = null; lk.x = lk.y = 0; knobR.style.transform = ''; stickR.classList.remove('live'); stickR.style.left = stickR.style.top = ''; }
+function lookStep(dt) { // Weiche Kurve: wenig Ausschlag dreht fein, ganz außen schnell. Hoch/runter schwächer und erst bei deutlichem Ausschlag
+  const k = 1 - Math.exp(-dt / 0.06), off = modalOpen() || player.mode !== 'walk'; lk.sx += ((off ? 0 : lk.x) - lk.sx) * k; lk.sy += ((off ? 0 : lk.y) - lk.sy) * k;
+  if (lk.id !== null) player.hold(); else if (Math.abs(lk.sx) + Math.abs(lk.sy) < 0.01) { lk.sx = lk.sy = 0; return; }
+  const ay = Math.max(0, Math.abs(lk.sy) - 0.25) / 0.75, vx = Math.sign(lk.sx) * Math.abs(lk.sx) ** 1.7 * 190, vy = Math.sign(lk.sy) * ay ** 1.5 * 50;
+  if (vx || vy) player.orbit(-vx * camSpeed() * dt, vy * camSpeed() * dt);
+}
+let tapT = -1e9, tapX = 0, tapY = 0;
+function tapEnd(e, t0, moved) { // Doppeltipp auf der rechten Hälfte
+  if (e.type !== 'pointerup' || e.pointerType === 'mouse' || fishing.state !== 'off' || moved > 14 || e.timeStamp - t0 > 260 || e.clientX < innerWidth * 0.5) return;
+  if (t0 - tapT < 300 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 60) { tapT = -1e9; lk.sx = lk.sy = 0; player.recenter(); vib(10); } else { tapT = e.timeStamp; tapX = e.clientX; tapY = e.clientY; }
+}
 canvas.addEventListener('pointerdown', e => {
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
   if (!$('pSet').classList.contains('hidden')) { $('pSet').classList.add('hidden'); $('bSet').classList.remove('on'); }
@@ -502,28 +525,35 @@ canvas.addEventListener('pointerdown', e => {
   if (st === 'bite' || st === 'fight' || (mouse && e.button === 0 && (st === 'ready' || st === 'wait'))) { presses.add(e.pointerId); fishing.press(); return; }
   const now = e.timeStamp, near = (x, y, k = 0.62) => Math.hypot(e.clientX - x, e.clientY - y) < Math.min(innerWidth, innerHeight) * k;
   if (!mouse) { // Zwei Finger fast gleichzeitig und dicht beieinander sind eine Zoom-Geste, auch wenn einer links aufsetzt
-    if (joy.id !== null && near(joy.lx, joy.ly) && ((now - joy.t0 < 350 && joy.m < 0.45) || (now - joy.t0 < 900 && joy.m < 0.12 && near(joy.lx, joy.ly, 0.4)))) { const id = joy.id, x = joy.lx, y = joy.ly; joyEnd(); looks.set(id, { x, y, t: now }); looks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now }); return; }
+    const thumbs = camStick() && st === 'off' && player.mode === 'walk';
+    if (thumbs && lk.id === null && e.clientX >= innerWidth * 0.5 && thumbZone(e.clientY) && !looks.size) {
+      lk.id = e.pointerId; lk.t0 = now; lk.far = 0; lk.cx = e.clientX; lk.cy = e.clientY; stickR.style.left = lk.cx + 'px'; stickR.style.top = lk.cy + 'px'; stickR.classList.add('live'); lookMove(e); return;
+    }
+    if (joy.id !== null && !(thumbs && thumbZone(joy.ly)) && near(joy.lx, joy.ly) && ((now - joy.t0 < 350 && joy.m < 0.45) || (now - joy.t0 < 900 && joy.m < 0.12 && near(joy.lx, joy.ly, 0.4)))) { const id = joy.id, x = joy.lx, y = joy.ly; joyEnd(); looks.set(id, { x, y, t: now }); looks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now }); return; }
     const o = looks.size === 1 && [...looks.values()][0];
     if (joy.id === null && e.clientX < innerWidth * 0.5 && (st === 'off' || st === 'ready') && player.mode !== 'free' && !(looks.size > 1) && !(o && now - o.t < 350 && near(o.x, o.y))) {
       joy.id = e.pointerId; joy.t0 = now; joy.cx = e.clientX; joy.cy = e.clientY; stick.style.left = joy.cx + 'px'; stick.style.top = joy.cy + 'px'; stick.classList.add('live'); joyMove(e); return;
     }
   }
-  looks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now });
+  looks.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now, x0: e.clientX, y0: e.clientY, tap: !looks.size });
 });
 let viewT;
 function saveView() { clearTimeout(viewT); viewT = setTimeout(() => { settings.view = player.adj; storeSettings(); syncView(); }, 400); }
 canvas.addEventListener('pointermove', e => {
   if (e.pointerId === joy.id) { joyMove(e); return; }
+  if (e.pointerId === lk.id) { lookMove(e); return; }
   const l = looks.get(e.pointerId); if (!l) return; const dx = e.clientX - l.x, dy = e.clientY - l.y;
   if (looks.size > 1) { // Zoomen mit zwei Fingern
     const o = [...looks].find(([id]) => id !== e.pointerId)[1], a = Math.hypot(l.x - o.x, l.y - o.y), b = Math.hypot(e.clientX - o.x, e.clientY - o.y); l.x = e.clientX; l.y = e.clientY;
     if (a > 12 && b > 12) { player.zoomBy(a / b); saveView(); } return;
   }
   l.x = e.clientX; l.y = e.clientY;
-  if (player.mode === 'free') player.freeYaw = (player.freeYaw || 0) - dx * 0.6; else { player.orbit(-dx * 0.32, dy * 0.2); if (dy) saveView(); }
+  if (player.mode === 'free') player.freeYaw = (player.freeYaw || 0) - dx * 0.6; else { const s = camSpeed() * (touch ? 1.35 : 1); player.orbit(-dx * 0.32 * s, dy * 0.2 * s); if (dy && player.mode === 'fish') saveView(); }
 });
 canvas.addEventListener('wheel', e => { e.preventDefault(); player.zoomBy(Math.exp(Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.0011)); saveView(); }, { passive: false });
-const ptrEnd = e => { if (e.pointerId === joy.id) joyEnd(); looks.delete(e.pointerId); if (presses.delete(e.pointerId)) fishing.release(); };
+const ptrEnd = e => { if (e.pointerId === joy.id) joyEnd(); if (e.pointerId === lk.id) { const t0 = lk.t0, far = lk.far; lookEnd(); tapEnd(e, t0, far); }
+  const l = looks.get(e.pointerId); if (l && l.tap && looks.size === 1) tapEnd(e, l.t, Math.hypot(e.clientX - l.x0, e.clientY - l.y0));
+  looks.delete(e.pointerId); if (presses.delete(e.pointerId)) fishing.release(); };
 canvas.addEventListener('pointerup', ptrEnd); canvas.addEventListener('pointercancel', ptrEnd);
 /* Dasselbe als Regler in den Einstellungen */
 player.adj = normalizeAdj(settings.view);
@@ -531,9 +561,16 @@ function syncView() { const A = player.adj.walk; $('vZoom').value = Math.round(M
 $('vZoom').min = Math.ceil(Math.log2(ADJ_LIMIT.zoom[0]) * 100); $('vZoom').max = Math.floor(Math.log2(ADJ_LIMIT.zoom[1]) * 100);
 $('vZoom').oninput = e => { player.adj.walk.zoom = player.adj.fish.zoom = 2 ** (e.target.value / 100); syncView(); saveView(); };
 $('vTilt').oninput = e => { player.adj.walk.pitch = +e.target.value; syncView(); saveView(); };
-$('vReset').onclick = () => { player.adj = normalizeAdj(null); syncView(); saveView(); };
-syncView();
-addEventListener('blur', joyEnd);
+$('vReset').onclick = () => { player.adj = normalizeAdj(null); player.tilt = 0; settings.camSpeed = 1; syncView(); syncCam(); saveView(); };
+function syncCam() {
+  const s = settings.camCtl !== 'wipe'; document.body.classList.toggle('camstick', camStick()); if (!s) lookEnd();
+  document.querySelectorAll('#camSeg [data-c]').forEach(b => b.classList.toggle('on', (b.dataset.c === 'stick') === s)); $('vSpd').value = Math.round(camSpeed() * 100); $('vSpdO').textContent = Math.round(camSpeed() * 100) + ' %';
+  $('camNote').textContent = !touch ? 'Maus ziehen dreht die Kamera, das Mausrad zoomt.' : (s ? 'Rechter Daumen: Joystick für die Kamera. Zoomen mit zwei Fingern in der oberen Bildhälfte.' : 'Rechts wischen dreht die Kamera, zwei Finger zoomen.') + ' Doppeltipp rechts: Kamera hinter die Figur.';
+}
+$('camSeg').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; settings.camCtl = b.dataset.c; storeSettings(); syncCam(); };
+$('vSpd').oninput = e => { settings.camSpeed = e.target.value / 100; storeSettings(); syncCam(); };
+syncView(); syncCam();
+addEventListener('blur', () => { joyEnd(); lookEnd(); });
 
 /* ---------------- Anzeige für Wurf und Drill ---------------- */
 let meterMode = '';
@@ -595,6 +632,7 @@ function loop(now) {
   if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1; if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
   if (fishing.state === 'off' && (keys.q || keys.e)) player.look += (keys.q ? 1 : -1) * 90 * dt;
   if (fishing.state === 'ready') { const a = joy.id !== null ? joy.x : ix; fishing.turn(-a * Math.abs(a) * dt * 1.15); }
+  lookStep(dt);
   player.input.x = ix; player.input.z = iz; player.input.run = !!keys.shift || joy.m > 1.12;
   const msg = player.update(dt, camera, cam);
   if (msg !== lastPrompt) { lastPrompt = msg; $('prompt').innerHTML = msg; $('prompt').classList.toggle('hidden', !msg || touch); }
