@@ -6,7 +6,10 @@ Am Monatsende gewinnt, wer am meisten hält.
 - **Spiel:** `games/revier/` (Browser) und Android-App (`Revier.apk`, siehe `apps/revier-android/`)
 - **Admin:** `games/revier/admin/`
 
-Ohne Datenbank läuft alles im **Demo-Modus** mit simulierten Mitspielern, nur im eigenen Browser.
+Das Spiel ist mit dem Supabase-Projekt „Revier“ (Frankfurt) verbunden. Ohne Eintrag in `shared/config.js` läuft alles im
+**Demo-Modus** mit simulierten Mitspielern, nur im eigenen Browser.
+
+**Gruppencode und Admin-Schlüssel nachschauen:** Supabase, Projekt „Revier“, Table Editor, Tabelle `revier_config`, Spalten `invite` und `admin_key`.
 
 ## Online schalten (einmalig, kostenlos)
 

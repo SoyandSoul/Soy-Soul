@@ -2,7 +2,7 @@
 // Einrichtung: README.md. Der "anon"/"publishable" Schlüssel darf öffentlich sein,
 // der Zugriff ist in server/revier.sql über Token und Admin-Schlüssel geregelt.
 // NIEMALS den "service_role"/"secret" Schlüssel hier eintragen.
-export const SERVER = { url: "", key: "" };
+export const SERVER = { url: "https://vzryzaledqvpdicboaga.supabase.co", key: "sb_publishable_3sIMzPsL9RTzKVGi5uRW9Q_GIAq47QH" };
 export const VERSION = "0.2";
 export const APK_REPO = "SoyandSoul/Soy-Soul";
 export const APK_TAG = "revier-latest";
