@@ -72,10 +72,10 @@ export async function sync(first = false) {
   } catch (e) { state(e.message === 'auth' ? 'abgelaufen' : e.message === 'data' || /td_sync 4/.test(e.message) ? 'fehler' : 'offline'); if (konto.state !== 'abgelaufen') { clearTimeout(timer); timer = setTimeout(() => sync(), 30000); } }
   finally { busy = false; if (again) { again = false; later(400); } }
 }
-const TEXT = { name: 'Der Name braucht 2 bis 20 Zeichen.', pin: 'Die PIN braucht 4 bis 8 Ziffern.', wrong: 'Name und PIN passen nicht zusammen.', locked: 'Zu viele Versuche. Warte bitte 10 Minuten.', taken: 'Den Namen gibt es schon. Nimm einen anderen.', full: 'Gerade sind keine neuen Konten möglich.' };
+const TEXT = { name: 'Der Name braucht 2 bis 20 Zeichen.', pin: 'Die PIN braucht 4 bis 8 Ziffern.', wrong: 'Name und PIN passen nicht zusammen.', locked: 'Zu viele Versuche. Warte bitte 10 Minuten.', taken: 'Dieses Konto gibt es schon. Klick auf „Anmelden“.', full: 'Gerade sind keine neuen Konten möglich.' };
 /** → { ok } | { unknown: true } | { text } */
 export async function anmelden(name, pin, create) {
-  try { const r = await rpc('td_join', { p_name: name, p_pin: pin, p_create: !!create }); if (r.err === 'unknown') return { unknown: true }; if (!r.ok) return { text: TEXT[r.err] || 'Das hat nicht geklappt.' }; write('konto', { name: r.name, token: r.token }); state('lädt'); await sync(true); return { ok: true }; } catch { return { text: 'Der Speicher ist gerade nicht erreichbar. Versuch es gleich noch einmal.' }; }
+  try { const r = await rpc('td_join', { p_name: name, p_pin: pin, p_create: !!create }); if (r.err === 'unknown') return { unknown: true }; if (!r.ok) return { text: create && r.err === 'wrong' ? 'Diesen Namen gibt es schon, und die PIN passt nicht dazu. Nimm einen anderen Namen.' : TEXT[r.err] || 'Das hat nicht geklappt.' }; write('konto', { name: r.name, token: r.token }); state('lädt'); await sync(true); return { ok: true }; } catch { return { text: 'Der Speicher ist gerade nicht erreichbar. Versuch es gleich noch einmal.' }; }
 }
 export async function abmelden(wipe) {
   const tk = token(); if (wipe && dirtyItems().length) { await sync(); if (dirtyItems().length) return false; }

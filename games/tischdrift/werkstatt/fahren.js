@@ -1,5 +1,5 @@
 // Testfahrt mit Bedienung für Tastatur und Touch. Beide Editoren nutzen dieselbe.
-import { Drive } from './testfahrt.js?v=0.3';
+import { Drive } from './testfahrt.js?v=0.3.1';
 
 const HUD = `<button class="end" id="end">Fertig</button><button class="end tune" id="tune" hidden>Werte</button>
 <div class="meter"><div><i style="--k:#8fd0ff"></i><i style="--k:#ffc04a"></i><i style="--k:#ff6a3d"></i></div><span id="deg"></span></div><div class="live" id="live" hidden></div>

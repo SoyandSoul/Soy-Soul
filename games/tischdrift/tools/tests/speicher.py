@@ -19,7 +19,7 @@ def chip(g): return g.inner_text('.cloud')
 def bis(g,t,ms=15000): g.wait_for_function("t=>document.querySelector('.cloud').textContent===t",arg=t,timeout=ms)
 def login(g,pin,neu=False):
     g.click('.cloud');g.fill('#kname',NAME);g.fill('#kpin',pin);g.click('#konto .p')
-    if neu: g.wait_for_selector('#konto [data-new]');g.screenshot(path='/tmp/s2.png');g.click('#konto [data-new]')
+    if neu: g.wait_for_selector('#konto .err');g.screenshot(path='/tmp/s2.png');g.click('#konto [data-new]')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'])
     # Arbeits-PC mit Bestand aus v0.2 (ohne Abgleich-Zettel)
