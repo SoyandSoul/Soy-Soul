@@ -60,7 +60,7 @@ export class Fishing {
     this.input.hold = true;
     if (this.state === 'ready' && this.ice) { if (this.canCast()) this.dropIce(); }
     else if (this.state === 'ready') { this.charging = true; this.power = 0; this.powerDir = 1; }
-    else if (this.state === 'wait') this.retrieve('');
+    else if (this.state === 'wait') { if (this.nibN && !this.ice) this.tooEarly(); else this.retrieve(''); }
     else if (this.state === 'bite') this.strike();
   }
   release() {
@@ -90,21 +90,27 @@ export class Fishing {
     this.setState('wait');
   }
   retrieve(msg) { if (msg) this.emit('msg', msg); this.from.copy(this.bobPos); this.setState('retrieve'); this._letGo(!!msg); }
+  /* Schon beim Knabbern gezogen: der Fisch ist weg */
+  tooEarly() { this.emit('early'); this.retrieve('Zu früh! Warte, bis die Pose ganz untertaucht.'); }
   strike() {
-    this.fight = newFight(this.fish, this.rod, Math.max(3.5, this.castDist)); if (this.force?.easy) easeFight(this.fight); if (this.mark) this.mark.state = 'hooked';
+    const k = this.t / this.window; this.perfect = k < 0.42; this.fight = newFight(this.fish, this.rod, Math.max(3.5, this.castDist), Math.random, { easy: this.easy, start: this.perfect ? 0.46 : k < 0.75 ? 0.36 : 0.28 }); this.emit('strike', this.perfect);
+    if (this.force?.easy) easeFight(this.fight); if (this.mark) this.mark.state = 'hooked';
     this.fightBase = this.dir.clone(); this.setState('fight'); this.splash(this.bobPos, 1.2);
     this.emit('fightStart', this.fish);
   }
   // Köder liegt im Wasser: Welcher Fisch kommt?
   _lure() {
-    this.mark = null; this.comeAt = 0;
+    this.mark = null; this.comeAt = 0; this.nibN = 0; if (this.rate) this.biteT *= this.rate();
+    this.next = this.force?.id ? null : this.special?.(this.ctx) || null;
     if (this.ice) return;
     if (this.school.scare(this.to, 0.75)) this.emit('scared');
-    const f = this.school.choose(this.to, this.ctx);
+    const f = this.next ? null : this.school.choose(this.to, this.ctx); if (this.next) this.biteT = 6 + Math.random() * 4;
     if (f) { this.mark = f; this.school.come(f, this.to); const d = Math.hypot(f.x - this.to.x, f.z - this.to.z); this.biteT = 1.4 + d / 1.15 + Math.random() * 2.6; }
     else if (isFinite(this.biteT)) this.comeAt = Math.max(0.5, this.biteT - 4.5);
     if (this.force?.quick || this.force?.id && !isFinite(this.biteT)) this.biteT = 1.5;
-    this.nibbles = [this.biteT - 1.1 - Math.random() * 0.4, this.biteT - 0.45].filter(x => x > 0.8);
+    // Knabbern: ein bis vier kleine Zupfer in unregelmäßigem Abstand, erst danach taucht die Pose richtig ab
+    const n = this.easy ? 1 : 1 + (Math.random() * 3.4 | 0), gap = 0.55 + Math.random() * 0.5; this.biteT = Math.max(this.biteT, 1.2 + n * gap); this.nibbles = [];
+    for (let i = 1; i <= n; i++) this.nibbles.push(this.biteT - i * gap - Math.random() * 0.25);
   }
   context() {
     const w = this.world, m = w.map, cx = Math.floor(this.to.x), cz = Math.floor(this.to.z);
@@ -155,11 +161,11 @@ export class Fishing {
     }
     if (this.state === 'wait') {
       this.bobPos.copy(this.to); this.bobPos.y = (this.ice ? 0.06 : WATER_Y) + Math.sin(this.t * 2.2) * 0.015;
-      for (let i = this.nibbles.length - 1; i >= 0; i--) if (this.t > this.nibbles[i]) { const d = this.t - this.nibbles[i]; if (d < 0.35) this.bobPos.y -= Math.sin(d / 0.35 * Math.PI) * 0.07; else { this.splash(this.bobPos, 0.35); this.emit('nibble'); this.nibbles.splice(i, 1); } }
-      if (!this.mark && this.comeAt && this.t > this.comeAt) { this.comeAt = 0; const d = pickFish(this.ctx), f = d && this.school.arrive(this.to, d); if (f) { this.mark = f; this.school.come(f, this.to); } }
+      for (let i = this.nibbles.length - 1; i >= 0; i--) if (this.t > this.nibbles[i]) { const d = this.t - this.nibbles[i]; if (d < 0.35) this.bobPos.y -= Math.sin(d / 0.35 * Math.PI) * 0.07; else { this.splash(this.bobPos, 0.35); this.nibN++; this.emit('nibble'); this.nibbles.splice(i, 1); } }
+      if (!this.mark && this.comeAt && this.t > this.comeAt) { this.comeAt = 0; const d = this.next || pickFish(this.ctx), f = d && this.school.arrive(this.to, d); if (f) { this.mark = f; this.school.come(f, this.to); } }
       if (this.t > this.biteT) {
-        this.fish = this.force?.id ? makeFish(this.force.id) : this.mark ? this.mark.data : pickFish(this.ctx);
-        if (this.fish) { this.window = 0.85 + (1 - Math.min(1, this.fish.power)) * 0.35; this.setState('bite'); this.splash(this.bobPos, 0.9); this.emit('bite'); }
+        this.fish = this.force?.id ? makeFish(this.force.id) : this.next || (this.mark ? this.mark.data : pickFish(this.ctx)); this.next = null;
+        if (this.fish) { this.window = this.easy ? 1.9 : 0.72 + (1 - Math.min(1, this.fish.power)) * 0.38; this.setState('bite'); this.splash(this.bobPos, 0.9); this.emit('bite'); }
       }
       if (!isFinite(this.biteT) && this.t > 18 && !this.hinted) { this.hinted = true; this.emit('msg', 'Hier beißt mit ' + this.bait.name + ' nichts. Probier einen anderen Köder.'); }
       hud.wait = this.t;
@@ -167,7 +173,7 @@ export class Fishing {
     if (S === 'bite') {
       this.bobPos.copy(this.to); this.bobPos.y = WATER_Y - 0.13 - Math.sin(this.t * 18) * 0.03;
       rodAng = 0.95 + Math.sin(this.t * 30) * 0.03;
-      if (this.t > this.window) { this.fish = null; this.retrieve('Zu spät, der Fisch hat den Köder geklaut.'); }
+      if (this.t > this.window) { this.emit('late'); this.fish = null; this.retrieve('Zu spät, der Fisch hat den Köder geklaut.'); }
     }
     if (S === 'fight') {
       const f = this.fight, res = fightStep(f, this.input.hold, dt);
@@ -184,6 +190,7 @@ export class Fishing {
       const bend = 0.25 + f.tension * 0.75; rodAng = 0.98 - bend * 0.62 + (f.run > 0 ? Math.sin(this.t * 34) * 0.05 : 0); rodZ = -f.angle * 0.5; arm = -0.95 + bend * 0.22;
       hud.fight = f;
       if (res === 'caught') { this.school.remove(this.mark); this.mark = null; this.from.copy(this.bobPos); this.setState('landed'); this.splash(this.bobPos, 2.2); this.show = null; this.emit('caught', this.fish); this._startShow(); }
+      else if (res === 'snapped') { this.emit('snapped', this.fish); this.school.remove(this.mark); this.mark = null; this.bob.visible = false; this.setState('snapped'); }
       else if (res) { this.emit('lost', res); this.retrieve('Entwischt! Halte den Balken am Fisch, sonst reißt er sich los.'); }
     }
     if (S === 'snapped') { this.line.visible = this.t < 0.15; if (this.t > 0.8) this.setState('ready'); }

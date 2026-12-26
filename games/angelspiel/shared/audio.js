@@ -6,8 +6,20 @@ export const DEFAULT_SOUND = { music: true, musicVol: 0.45, amb: true, ambVol: 0
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
+const clampI = (v, m) => Math.max(0, Math.min(m, v));
+/* Themen: chords [Bass, Akkord], per = Achtel je Akkord, scale = Töne der Melodie, night = [Grundton, einzelne Töne] */
+const MUSIC = {
+  waldteich: { bpm: 64, per: 16, even: 0.3, odd: 0.12, scale: [60, 62, 64, 67, 69, 72, 74, 76, 79], chords: [[41, [53, 57, 60, 64, 67]], [40, [52, 55, 59, 62, 67]], [38, [53, 57, 60, 62, 64]], [36, [52, 55, 59, 62, 64]]], night: [33, 69, 72, 75, 76, 81] },
+  see: { bpm: 72, per: 12, even: 0.3, odd: 0.1, arp: [0, null, 2, null, 3, null, 1, null, 3, null, 2, null], scale: [62, 64, 67, 69, 71, 74, 76, 79, 81], chords: [[43, [55, 59, 62, 66]], [40, [52, 55, 59, 62]], [36, [55, 60, 64, 67]], [38, [54, 57, 62, 66]]], night: [31, 67, 70, 74, 75, 79] },
+  fluss: { bpm: 88, per: 16, even: 0.26, odd: 0.16, arp: [0, 2, 1, 3, 0, 2, 1, 3, 0, 2, 1, 3, 0, 2, 4, 3], scale: [57, 60, 62, 64, 67, 69, 72, 74, 76], chords: [[45, [57, 60, 64, 67, 69]], [38, [57, 62, 66, 69, 74]], [43, [55, 59, 62, 67, 71]], [41, [53, 57, 60, 64, 69]]], night: [33, 64, 69, 70, 76, 77] },
+  delta: { bpm: 96, per: 16, even: 0.32, odd: 0.2, cut: 900, arp: [0, null, 1, 2, null, 1, 3, null, 0, null, 1, 2, null, 3, 1, null], scale: [59, 61, 64, 66, 68, 71, 73, 76, 78], chords: [[40, [56, 59, 64, 66]], [38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [40, [56, 59, 62, 68]]], night: [28, 64, 65, 71, 76, 77] },
+  nebelmoor: { bpm: 50, per: 16, even: 0.17, odd: 0.05, lead: 'bell', cut: 760, scale: [62, 65, 67, 69, 72, 74, 77, 81], chords: [[38, [53, 57, 62, 64]], [34, [53, 58, 62, 65]], [36, [52, 55, 60, 67]], [33, [52, 57, 61, 64]]], night: [26, 62, 65, 68, 69, 73, 74] },
+  nordsee: { bpm: 80, per: 12, even: 0.36, odd: 0.1, lead: 'reed', arp: [0, null, 1, null, 2, null, 0, null, 1, null, 2, null], scale: [62, 64, 66, 69, 71, 74, 76, 78], chords: [[38, [54, 57, 62]], [43, [55, 59, 62]], [35, [54, 59, 62]], [45, [52, 57, 61]]], night: [26, 57, 62, 63, 69, 70] },
+  bergsee: { bpm: 58, per: 16, even: 0.27, odd: 0.07, lead: 'bell', cut: 1500, scale: [64, 69, 71, 73, 75, 76, 80, 81, 83], chords: [[45, [57, 64, 69, 71]], [47, [59, 63, 66, 71]], [42, [57, 61, 64, 68]], [40, [56, 59, 64, 71]]], night: [33, 64, 69, 75, 76, 81] }
+};
+
 export class GameAudio {
-  constructor(settings) { this.s = { ...DEFAULT_SOUND, ...settings }; this.ctx = null; this.light = 'noon'; this.duck = 0; }
+  constructor(settings) { this.s = { ...DEFAULT_SOUND, ...settings }; this.ctx = null; this.light = 'noon'; this.duck = 0; this.place = 'waldteich'; this.fear = 0; }
 
   /* Muss nach einer Nutzeraktion aufgerufen werden (Autoplay-Regeln der Browser) */
   unlock() {
@@ -78,8 +90,13 @@ export class GameAudio {
     af.type = 'lowpass'; af.frequency.value = 380; ag.gain.value = 0.05;
     an.connect(af).connect(ag).connect(this.ambBus); an.start(c.currentTime + 2.1);
     this.water = { g: ag };
-    this.nextBird = c.currentTime + 2; this.nextCricket = c.currentTime + 1; this.nextFrog = c.currentTime + 4;
+    // Brandung am Meer, Wasserfall am Bergsee
+    const sn = this._noiseSrc(true), sf = c.createBiquadFilter(), sg = c.createGain(); sf.type = 'lowpass'; sf.frequency.value = 600; sg.gain.value = 0; sn.connect(sf).connect(sg).connect(this.ambBus); sn.start(c.currentTime + 0.4); this.sea = { g: sg, f: sf, next: 0 };
+    this.nextGull = c.currentTime + 5; this.nextBird = c.currentTime + 2; this.nextCricket = c.currentTime + 1; this.nextFrog = c.currentTime + 4;
   }
+  /* Karte wechseln: eigene Musik und eigene Geräusche */
+  setPlace(id) { this.place = MUSIC[id] ? id : 'waldteich'; this.mStep = 0; if (this.ctx) this.setLight(this.light); }
+  setFear(k) { this.fear = k; }
   setLight(key, weather) {
     this.light = key; if (weather) this.weather = weather; if (!this.ctx) return;
     const t = this.ctx.currentTime;
@@ -87,7 +104,9 @@ export class GameAudio {
     if (this.weather === 'wind') this.windBase = 0.2; else if (this.weather === 'fog') this.windBase = 0.03;
     this.rain.g.gain.setTargetAtTime(key === 'rain' ? 0.22 : 0, t, 1.5);
     this.birdRate = { morning: 1, noon: 0.45, sunset: 0.55, night: 0, overcast: 0.3, rain: 0.05 }[key] ?? 0.4;
-    this.cricketOn = key === 'night' || key === 'sunset';
+    if (this.place === 'nordsee') this.birdRate *= 0.12; if (this.place === 'nebelmoor') this.birdRate *= 0.3; if (this.place === 'bergsee') this.birdRate *= 0.45;
+    this.sea.g.gain.setTargetAtTime(this.place === 'bergsee' ? 0.035 : 0, t, 1);
+    this.cricketOn = (key === 'night' || key === 'sunset') && this.place !== 'nordsee' && this.place !== 'bergsee';
     this.frogRate = key === 'night' ? 0.8 : key === 'sunset' ? 0.4 : key === 'rain' ? 0.3 : 0;
   }
   _ambUpdate() {
@@ -101,7 +120,11 @@ export class GameAudio {
     }
     if (this.birdRate > 0 && t > this.nextBird) { this._bird(t + 0.05); this.nextBird = t + rnd(1.2, 5.5) / this.birdRate; }
     if (this.cricketOn && t > this.nextCricket) { this._cricket(t + 0.02); this.nextCricket = t + rnd(0.5, 1.1); }
-    if (this.frogRate > 0 && t > this.nextFrog) { this._frog(t + 0.02); this.nextFrog = t + rnd(3, 9) / this.frogRate; }
+    if (this.place === 'nordsee') {
+      if (t > this.sea.next) { const up = rnd(1.6, 2.6), down = rnd(3, 4.6), a = rnd(0.09, 0.17), G = this.sea.g.gain, F = this.sea.f.frequency; G.setTargetAtTime(a, t, up / 2.4); F.setTargetAtTime(rnd(900, 1500), t, up / 2.4); G.setTargetAtTime(0.03, t + up, down / 2.6); F.setTargetAtTime(380, t + up, down / 2.2); this.sea.next = t + up + down * 0.8; }
+      if (this.birdRate > 0 && t > this.nextGull) { this._gull(t + 0.05); this.nextGull = t + rnd(6, 17); }
+    }
+    if (this.frogRate > 0 && this.place !== 'nordsee' && this.place !== 'bergsee' && t > this.nextFrog) { this._frog(t + 0.02); this.nextFrog = t + rnd(3, 9) / this.frogRate; }
   }
   _bird(t) {
     const c = this.ctx, pan = c.createStereoPanner(), g = c.createGain(); pan.pan.value = rnd(-0.85, 0.85); g.gain.value = rnd(0.025, 0.06);
@@ -117,6 +140,19 @@ export class GameAudio {
     else if (kind < 0.7) { chirp(t, base * 0.8, base * 0.78, 0.18); chirp(t + 0.24, base * 1.05, base * 1.02, 0.22); }
     else { const n = 8 + (Math.random() * 8 | 0); for (let i = 0; i < n; i++) chirp(t + i * 0.045, base * 1.2, base * 0.95, 0.035, 0.7); }
   }
+  _gull(t) { const pan = rnd(-0.8, 0.8), n = 2 + (Math.random() * 4 | 0), b = rnd(900, 1150); for (let i = 0; i < n; i++) this._cry(t + i * 0.36, b * rnd(1.25, 1.4), b * 0.8, 0.28, 0.022, pan, 'sawtooth', 2600); }
+  _cry(t, f0, f1, dur, amp, pan = 0, type = 'sine', cut = 1800, bus = this.ambBus) { // Tierlaute mit Hall
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(), v = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0 * 0.85, t); o.frequency.linearRampToValueAtTime(f0, t + dur * 0.25); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    f.type = 'lowpass'; f.frequency.value = cut; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + dur * 0.2); g.gain.linearRampToValueAtTime(0, t + dur); p.pan.value = pan; v.gain.value = 0.7; o.connect(f).connect(g).connect(p).connect(bus); g.connect(v).connect(this.verb); o.start(t); o.stop(t + dur + 0.05);
+  }
+  /* Nachtgeräusche: pan -1 links bis 1 rechts */
+  rustle(pan = 0, size = 0.7) { if (!this.ok || !this.s.amb) return; const t = this.ctx.currentTime, n = 4 + (Math.random() * 5 | 0); for (let i = 0; i < n; i++) this._burst(t + i * rnd(0.07, 0.15), { type: 'bandpass', f0: rnd(1700, 3600), f1: rnd(1100, 2000), q: 0.8, dur: rnd(0.09, 0.2), amp: 0.045 * size * rnd(0.5, 1.2), attack: 0.03, pan }); }
+  twig(pan = 0) { if (!this.ok || !this.s.amb) return; const t = this.ctx.currentTime; for (const d of [0, 0.05]) this._burst(t + d, { type: 'bandpass', f0: rnd(1200, 2200), q: 3, dur: 0.05, amp: 0.13, attack: 0.001, pan }); }
+  owl(pan = 0) { if (!this.ok || !this.s.amb) return; const t = this.ctx.currentTime + 0.05, f = rnd(330, 390); this._cry(t, f, f * 0.92, 0.42, 0.035, pan); this._cry(t + 0.75, f, f * 0.94, 0.2, 0.03, pan); this._cry(t + 1.05, f * 1.02, f * 0.86, 0.75, 0.04, pan); }
+  growl(pan = 0) { if (!this.ok || !this.s.amb) return; const t = this.ctx.currentTime + 0.02; this._cry(t, rnd(62, 78), 44, 1.5, 0.09, pan, 'sawtooth', 260); this._burst(t, { f0: 300, f1: 140, dur: 1.3, amp: 0.06, attack: 0.3, pan }); }
+  heart(k = 0.5) { if (!this.ok) return; const t = this.ctx.currentTime; for (const [d, a] of [[0, 1], [0.17, 0.7]]) this._tone(t + d, { f0: 74, f1: 38, dur: 0.17, amp: (0.12 + k * 0.16) * a }); }
+  coin() { if (!this.ok) return; const t = this.ctx.currentTime; this._tone(t, { type: 'square', f0: 988, dur: 0.07, amp: 0.03 }); this._tone(t + 0.07, { type: 'square', f0: 1319, dur: 0.22, amp: 0.03 }); }
+  star(n = 1) { if (!this.ok) return; const t = this.ctx.currentTime; for (let i = 0; i < n; i++) [79, 84, 91].forEach((m, j) => this._tone(t + i * 0.22 + j * 0.06, { type: 'triangle', f0: mtof(m + i * 2), dur: 0.4, amp: 0.05 })); }
   _cricket(t) {
     const c = this.ctx, o = c.createOscillator(), e = c.createGain(), pan = c.createStereoPanner();
     o.type = 'sine'; o.frequency.value = rnd(4300, 4700); pan.pan.value = rnd(-0.7, 0.7);
@@ -134,31 +170,37 @@ export class GameAudio {
   }
 
   /* ---------------- Musik ---------------- */
-  _startMusic() {
-    this.beat = 60 / 64; this.mStep = 0; this.nextNote = this.ctx.currentTime + 1.5; this.mel = 2;
-    // Fmaj9 – Em7 – Dm9 – Cmaj9 (sanft absteigend), dazu C-Dur-Pentatonik
-    this.chords = [[41, [53, 57, 60, 64, 67]], [40, [52, 55, 59, 62, 67]], [38, [53, 57, 60, 62, 64]], [36, [52, 55, 59, 62, 64]]];
-    this.penta = [60, 62, 64, 67, 69, 72, 74, 76, 79];
-  }
+  _startMusic() { this.mStep = 0; this.nextNote = this.ctx.currentTime + 1.5; this.mel = 3; }
+  /* Jede Karte hat eigene Akkorde, Tonleiter, Tempo und Klang. Am Abend wird es langsamer und dunkler, nachts bleibt fast nur ein tiefer Ton. */
   _musicUpdate() {
     const c = this.ctx, ahead = c.currentTime + 0.35;
     while (this.nextNote < ahead) {
-      const t = this.nextNote, s = this.mStep, bar = Math.floor(s / 8), chordIdx = Math.floor(bar / 2) % 4, [root, notes] = this.chords[chordIdx];
-      if (s % 16 === 0) { for (const n of notes) this._pad(t, mtof(n), this.beat * 8.2); this._bass(t, mtof(root), this.beat * 3.6); }
-      if (s % 16 === 8) this._bass(t, mtof(root + 7), this.beat * 3.4);
-      // Melodie: zufälliger, aber ruhiger Spaziergang auf der Pentatonik
-      const p = s % 2 === 0 ? 0.3 : 0.12;
-      if (Math.random() < p) {
-        this.mel = Math.max(0, Math.min(this.penta.length - 1, this.mel + [-2, -1, -1, 0, 1, 1, 2][Math.random() * 7 | 0]));
-        this._pluck(t, mtof(this.penta[this.mel]), rnd(0.05, 0.09));
-        if (Math.random() < 0.15) this._pluck(t + this.beat / 4, mtof(this.penta[Math.max(0, this.mel - 2)]), 0.04);
+      const M = MUSIC[this.place] || MUSIC.waldteich, eve = this.light === 'sunset', night = this.light === 'night' || (this.light === 'rain' && this.fear > 0.05), t = this.nextNote, s = this.mStep;
+      if (night) this._nightStep(t, s, M);
+      else {
+        const beat = 60 / (M.bpm * (eve ? 0.84 : 1)), per = M.per, bar = Math.floor(s / per), n = bar % M.chords.length, [root, notes] = M.chords[n], q = s % per, tr = eve ? -2 : 0, soft = eve ? 0.8 : 1;
+        if (q === 0) { for (const x of notes) this._pad(t, mtof(x + tr), beat * per / 2 * 1.04, eve ? 800 : M.cut || 1100); this._bass(t, mtof(root + tr), beat * per / 4.4); }
+        if (q === per / 2) this._bass(t, mtof(root + 7 + tr), beat * per / 4.6);
+        if (M.arp && M.arp[q] != null && Math.random() < (eve ? 0.45 : 0.85)) this._pluck(t, mtof(notes[M.arp[q] % notes.length] + 12 + tr), 0.032 * soft, this.musicBus, false);
+        if (Math.random() < (q % 2 ? M.odd : M.even) * (eve ? 0.7 : 1)) { this.mel = clampI(this.mel + [-2, -1, -1, 0, 1, 1, 2][Math.random() * 7 | 0], M.scale.length - 1); const f = mtof(M.scale[this.mel] + tr), a = rnd(0.05, 0.09) * soft; M.lead === 'reed' ? this._reed(t, f, beat * rnd(0.7, 1.3), a * 0.42) : M.lead === 'bell' ? this._bell(t, f, a * 0.62) : this._pluck(t, f, a); if (Math.random() < 0.15) this._pluck(t + beat / 4, mtof(M.scale[Math.max(0, this.mel - 2)] + tr), 0.035); }
+        this.nextNote += beat / 2;
       }
-      this.nextNote += this.beat / 2; this.mStep++;
+      this.mStep++;
     }
   }
-  _pad(t, f, dur) {
+  _nightStep(t, s, M) {
+    const beat = 1.25, fear = this.fear, r = M.night[0], q = s % 16;
+    if (q === 0) { this._drone(t, mtof(r), beat * 8.6, 0.05 + fear * 0.035); this._pad(t, mtof(r + 12), beat * 8.2, 520); this._pad(t, mtof(r + [15, 13, 15, 18][(s / 16 | 0) % 4]), beat * 8.2, 480 + fear * 300); if (fear > 0.45) this._pad(t + beat, mtof(r + 25), beat * 6, 700); }
+    if (Math.random() < 0.13 + fear * 0.05) this._bell(t, mtof(M.night[1 + (Math.random() * (M.night.length - 1) | 0)]), rnd(0.012, 0.028));
+    if (fear > 0.55 && q % 8 === 6 && Math.random() < 0.5) this._drone(t, mtof(r + 6), beat * 2.5, 0.05 * fear);
+    this.nextNote += beat / 2;
+  }
+  _drone(t, f, dur, amp) { const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(130, t); lp.frequency.linearRampToValueAtTime(260 + this.fear * 260, t + dur / 2); lp.frequency.linearRampToValueAtTime(120, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + dur * 0.3); g.gain.linearRampToValueAtTime(0, t + dur); for (const d of [-9, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + dur + 0.05); } lp.connect(g).connect(this.musicBus); }
+  _reed(t, f, dur, amp) { const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(), v = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1500; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + 0.07); g.gain.setValueAtTime(amp, t + dur * 0.7); g.gain.linearRampToValueAtTime(0, t + dur); for (const d of [-7, 7]) { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + dur + 0.05); } lp.connect(g).connect(this.musicBus); v.gain.value = 0.5; g.connect(v).connect(this.verb); }
+  _bell(t, f, amp) { const c = this.ctx, g = c.createGain(), v = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + 3); for (const [k, a] of [[1, 1], [2.76, 0.28], [5.4, 0.1]]) { const o = c.createOscillator(), e = c.createGain(); o.frequency.value = f * k; e.gain.value = a; o.connect(e).connect(g); o.start(t); o.stop(t + 3.1); } g.connect(this.musicBus); g.connect(this.delay); v.gain.value = 0.7; g.connect(v).connect(this.verb); }
+  _pad(t, f, dur, cut = 1100) {
     const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 0.3;
+    lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = 0.3;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.022, t + 1.8); g.gain.setValueAtTime(0.022, t + dur - 2); g.gain.linearRampToValueAtTime(0, t + dur);
     for (const [type, det] of [['triangle', -6], ['sine', 5]]) { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + dur + 0.05); }
     lp.connect(g); g.connect(this.musicBus); const v = c.createGain(); v.gain.value = 0.6; g.connect(v).connect(this.verb);

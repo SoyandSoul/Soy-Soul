@@ -1,4 +1,6 @@
 // Angelspiel – Fischlexikon im Zelt (Reiter "Fischbuch")
+import { starsOf, bigLen, hugeLen } from './progress.js';
+import { starRow } from './icons.js';
 import { FISH, FISH_BY_ID, BAITS, PHASES, SEASONS, WATER_NAMES, levelFromXp, drawFish } from './fishdata.js';
 
 const CSS = `
@@ -49,9 +51,7 @@ function ensureCss() { if (cssDone) return; cssDone = true; const s = document.c
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const BAIT_NAME = Object.fromEntries(BAITS.map(b => [b.id, b]));
 const HAB = { shallow: 'Flachwasser, nahe am Ufer', deep: 'Tiefes Wasser', current: 'Strömung', any: 'Überall' };
-const FILTERS = [['all', 'Alle'], ['got', 'Gefangen'], ['pond', 'Teich'], ['lake', 'See'], ['river', 'Fluss'], ['sea', 'Meer'], ['alpine', 'Bergsee'], ['ice', 'Unter Eis']];
 
-const medalSvg = md => `<svg class="encm" viewBox="0 0 10 13" shape-rendering="crispEdges"><path d="M2 0h2l1 4h-2zM8 0H6L5 4h2z" fill="#b8402f"/><path d="M3 4h4v1h1v1h1v4H8v1H7v1H3v-1H2v-1H1V6h1V5h1z" fill="#1c120a"/><path d="M3 5h4v1h1v4H7v1H3v-1H2V6h1z" fill="${['#c07a45', '#c3cdd8', '#ffcf5a'][md]}"/><path d="M3 6h2v1H4v1H3z" fill="#fff"/></svg>`;
 function sprite(id, px) { const c = document.createElement('canvas'); try { drawFish(c, id, px); } catch (e) { } return c; }
 /* Vier Felder mit bis zu drei Punkten statt langer Balken: auf einen Blick zu lesen */
 const RATE = ['kaum', 'mäßig', 'gut', 'sehr gut'], SHORT = { dawn: 'Morgen', day: 'Tag', dusk: 'Abend', night: 'Nacht' };
@@ -64,9 +64,9 @@ const num = (v, d = 1) => (+v).toLocaleString('de-DE', { maximumFractionDigits: 
 const CREDIT = { brooktrout: ['Rawpixel', 'https://commons.wikimedia.org/wiki/File:Vintage_illustrations_by_Denton_from_Game_Birds_and_Fishes_of_North_America_digitally_enhanced_by_rawpixel_18.jpg'],
   sturgeon: ['B kimmel', 'https://commons.wikimedia.org/wiki/File:Ichthyologie;_ou,_Histoire_naturelle_des_poissons_(Plate_88)_(7064440191)edited.png'] };
 const credit = id => { const c = CREDIT[id]; return `<p class="enc-sum" style="margin-top:16px">${c ? `Bild nach <a href="${c[1]}" target="_blank" rel="noopener" style="text-decoration:underline">${c[0]}</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener" style="text-decoration:underline">CC BY-SA 4.0</a>, verkleinert und verpixelt.` : 'Bild nach einer alten Zeichentafel, gemeinfrei.'}</p>`; };
-export function renderEncyclopedia(root, { save = {}, maps = [] } = {}) {
+export function renderEncyclopedia(root, { save = {}, maps = [], here = '' } = {}) {
   ensureCss();
-  const counts = save.counts || {}, records = save.records || {};
+  const counts = save.counts || {}, records = save.records || {}, FILTERS = [['all', 'Alle'], ['got', 'Gefangen'], ...(here ? [['here', 'Hier']] : []), ...maps.filter(m => m.species).map(m => [m.id, m.name]), ['ice', 'Unter Eis']];
   const st = { filter: 'all', q: '' };
   list();
 
@@ -80,14 +80,13 @@ export function renderEncyclopedia(root, { save = {}, maps = [] } = {}) {
     const q = st.q.trim().toLowerCase();
     for (const f of FISH) {
       if (st.filter === 'got' && !counts[f.id]) continue;
-      if (['pond', 'lake', 'river', 'sea', 'alpine'].includes(st.filter) && !f.waters.includes(st.filter)) continue;
+      const mp = maps.find(m => m.id === (st.filter === 'here' ? here : st.filter)); if (mp && !mp.species?.includes(f.id)) continue;
       if (st.filter === 'ice' && !f.ice) continue;
       if (q && !(f.name.toLowerCase().includes(q) || (f.latin || '').toLowerCase().includes(q))) continue;
       const b = document.createElement('button');
       b.className = 'enc-card' + (counts[f.id] ? '' : ' new');
       b.appendChild(sprite(f.id, 3));
-      const md = save.medals && save.medals[f.id]; if (md != null) b.insertAdjacentHTML('beforeend', medalSvg(md));
-      b.insertAdjacentHTML('beforeend', `<b>${esc(f.name)}</b><small>${counts[f.id] ? `${counts[f.id]}× gefangen` : 'noch nicht gefangen'}</small>`);
+      b.insertAdjacentHTML('beforeend', `<b>${esc(f.name)}</b><small>${counts[f.id] ? starRow(starsOf(save, f.id)) : 'noch nicht gefangen'}</small>`);
       b.onclick = () => detail(f.id);
       grid.appendChild(b);
     }
@@ -98,13 +97,13 @@ export function renderEncyclopedia(root, { save = {}, maps = [] } = {}) {
   }
 
   function detail(id) {
-    const f = FISH_BY_ID[id], e = f.enc || {}, rec = records[id], n = counts[id] || 0, md = save.medals && save.medals[id];
+    const f = FISH_BY_ID[id], e = f.enc || {}, rec = records[id], n = counts[id] || 0;
     const baits = Object.entries(f.bait || {}).filter(([, v]) => v >= 0.3).sort((a, b) => b[1] - a[1]).slice(0, 4);
     const facts = rows => `<dl class="enc-facts">${rows.filter(r => r[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
     root.innerHTML = `<button class="enc-back">‹ Alle Fische</button><div class="enc-d">
-      <div class="enc-l"><div class="enc-pic">${md != null ? medalSvg(md) : ''}</div><h3>${esc(f.name)}</h3><p class="enc-sub"><i>${esc(f.latin || '')}</i><br>${esc(f.family || '')}</p>
+      <div class="enc-l"><div class="enc-pic"></div><h3>${esc(f.name)}</h3><p class="enc-sub"><i>${esc(f.latin || '')}</i><br>${esc(f.family || '')}</p>
         ${n ? `<div class="enc-tiles"><div><b>${n}×</b><span>gefangen</span></div><div><b>${rec ? num(rec.len) + ' cm' : '–'}</b><span>Rekord</span></div><div><b>${rec ? kg(rec.weight) : '–'}</b><span>Gewicht</span></div></div>` : '<p class="enc-none">Noch nicht gefangen</p>'}</div>
-      <div class="enc-r"><div class="enc-sec">So fängst du ihn</div>
+      <div class="enc-r"><div class="enc-stars">${[['Fangen', 1], [`ab ${bigLen(f)} cm`, 2], [`ab ${hugeLen(f)} cm`, 3]].map(([t, k]) => `<div class="${starsOf(save, id) >= k ? 'on' : ''}">${starRow(k, k)}<small>${t}</small></div>`).join('')}</div><div class="enc-sec">So fängst du ihn</div>
         ${e.tipp ? `<p class="enc-tip">${esc(e.tipp)}</p>` : ''}
         <div class="enc-lab">Köder</div><div class="enc-baits">${baits.map(([b, v], i) => { const bb = BAIT_NAME[b] || { name: b, color: '#ccc' }; return `<span class="${i ? '' : 'best'}"><i style="background:${bb.color}"></i>${esc(bb.name)}${i ? '' : ' <small>am besten</small>'}</span>`; }).join('')}</div>
         <div class="enc-lab">Tageszeit</div>${when(f.times || {}, SHORT)}

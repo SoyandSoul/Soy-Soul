@@ -61,11 +61,6 @@ const BAIT_FALLBACK = {
   deadbait: { name: 'Köderfisch', color: '#9fb3bf', desc: 'Kleiner Fisch am Haken. Für große Räuber.' }
 };
 
-/* Testmodus: alles im Besitz, volle Vorräte */
-export function unlockAll(save, force = false) {
-  save.rodsOwned = Object.keys(SHOP.rods); save.coolerLevel = SHOP.coolers.length - 1; if (force || !(save.money > 0)) save.money = Math.max(save.money || 0, 99999);
-  for (const k in SHOP.baits) if (k !== 'bread' && (force || !(save.baits[k] > 0))) save.baits[k] = 99; return save;
-}
 export function rodInfo(id) {
   const r = RODS.find(x => x.id === id) || {}, fb = ROD_FALLBACK[id] || {};
   return { id, name: r.name || fb.name || id, range: num(r.range, fb.range ?? 10), strength: num(r.strength, fb.strength ?? 1), desc: r.desc || fb.desc || '' };
@@ -96,7 +91,7 @@ export function fishPrice(entry) {
   const kg = Math.max(0, num(entry.weight, 0)) / 1000;
   const base = num(f.xp, 0) > 0 ? 1 + f.xp / 8 : 2;
   const size = sizeOf(entry);
-  const p = (base + kg * value) * (1 + 0.6 * size) * (isTrophy(entry) ? 1.5 : 1);
+  const p = (base + kg * value) * (1 + 0.6 * size) * (isTrophy(entry) ? 1.5 : 1) * (1 + num(entry.bonus, 0)) * (entry.smoked ? 1.3 : 1);
   return Math.max(1, Math.round(p));
 }
 
@@ -133,7 +128,7 @@ export function initEconomy(save) {
 }
 function cleanEntry(f) {
   if (!f || typeof f.id !== 'string') return null;
-  return { id: f.id, len: num(f.len, 0), weight: Math.max(0, Math.round(num(f.weight, 0))), t: num(f.t, Date.now()), water: String(f.water || f.map || '') };
+  return { id: f.id, len: num(f.len, 0), weight: Math.max(0, Math.round(num(f.weight, 0))), t: num(f.t, Date.now()), water: String(f.water || f.map || ''), ...(f.bonus ? { bonus: Math.min(1, num(f.bonus, 0)) } : {}), ...(f.smoked ? { smoked: 1 } : {}), ...(f.night ? { night: f.night } : {}) };
 }
 
 export function coolerCap(save) { return (SHOP.coolers[clamp(save.coolerLevel | 0, 0, SHOP.coolers.length - 1)] || SHOP.coolers[0]).cap; }
@@ -297,7 +292,7 @@ const CSS = `
 .eco-badge{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .eco-badge .eco-coin{width:13px;height:13px}
 `;
-function ensureCss() {
+export function ensureCss() {
   if (typeof document === 'undefined' || document.getElementById('eco-css')) return;
   const s = document.createElement('style'); s.id = 'eco-css'; s.textContent = CSS; document.head.appendChild(s);
 }
@@ -346,7 +341,7 @@ export function renderCooler(root, opts, state) {
     save.cooler.forEach((f, i) => {
       const tro = isTrophy(f), p = fishPrice(f);
       h += `<div class="eco-fish${tro ? ' trophy' : ''}"><canvas data-eco-sprite="${esc(f.id)}" width="160" height="80"></canvas>
-        <div class="eco-fi"><b>${esc(fishName(f.id))}${tro ? ' <em class="eco-tro">Trophäe</em>' : ''}</b><span>${fL(f.len)} · ${fW(f.weight)}</span>${f.water ? `<span>${esc((opts.waterName || (x => x))(f.water))}</span>` : ''}</div>
+        <div class="eco-fi"><b>${esc(fishName(f.id))}${tro ? ' <em class="eco-tro">Trophäe</em>' : ''}${f.smoked ? ' <em class="eco-tro smk">Geräuchert</em>' : ''}</b><span>${fL(f.len)} · ${fW(f.weight)}</span>${f.water ? `<span>${esc((opts.waterName || (x => x))(f.water))}</span>` : ''}</div>
         <div class="eco-price">${COIN}${fmtN(p)}</div>
         <div class="eco-acts"><button class="eco-btn pri" data-eco="sell" data-i="${i}"><span class="eco-l">Verkaufen</span></button><button class="eco-btn ghost" data-eco="free" data-i="${i}"><span class="eco-l">Freilassen</span></button></div></div>`;
     });

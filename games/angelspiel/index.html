@@ -119,7 +119,7 @@ body:not(.touch) .big{display:none}
 <canvas id="c"></canvas>
 <div class="top">
   <a class="ib glass" href="../../#games" aria-label="Zurück zu Soy &amp; Soul"><svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(20 20)"><ellipse rx="9.5" ry="6" transform="rotate(-45) translate(0 -8.5)" fill="#ff6a3d"/><ellipse rx="9.5" ry="6" transform="rotate(45) translate(0 -8.5)" fill="#2f7bff"/><ellipse rx="9.5" ry="6" transform="rotate(135) translate(0 -8.5)" fill="#22b06b"/><ellipse rx="9.5" ry="6" transform="rotate(225) translate(0 -8.5)" fill="#8b5cf6"/></g></svg></a>
-  <button class="lvl glass" id="lvl" aria-label="Level, Geld und Zelt"><b id="lvlT">Lv 1</b><span class="xb"><i id="lvlB"></i></span><span class="coins" id="money">0</span></button>
+  <button class="lvl glass" id="lvl" aria-label="Sterne, Geld und Karten"><b id="lvlT">★ 0</b><span class="xb"><i id="lvlB"></i></span><span class="coins" id="money">0</span></button>
   <div class="clock glass" id="clock"><span id="clockT">05:00</span><i id="clockW"></i></div>
   <div class="ttl" id="ttl">Angelspiel</div>
   <div class="sp"></div>
@@ -134,7 +134,8 @@ body:not(.touch) .big{display:none}
   <div class="cr"><label for="vAmb">Lautstärke</label><input type="range" id="vAmb" min="0" max="100"><output id="vAmbO"></output></div>
   <div class="srow"><span>Effekte<small>Schritte, Wurf, Rolle, Platschen</small></span><label class="sw"><input type="checkbox" id="sSfx"><span></span></label></div>
   <div class="cr"><label for="vSfx">Lautstärke</label><input type="range" id="vSfx" min="0" max="100"><output id="vSfxO"></output></div>
-  <div class="srow"><span>Vibration<small>Beim Biss und Anschlag</small></span><label class="sw"><input type="checkbox" id="sVib"><span></span></label></div>
+  <div class="srow"><span>Vibration<small>Beim Biss und im Drill</small></span><label class="sw"><input type="checkbox" id="sVib"><span></span></label></div>
+  <div class="srow"><span>Ruhige Nächte<small>Kein Grusel, dein Mut geht nie ganz aus</small></span><label class="sw"><input type="checkbox" id="sCalm"><span></span></label></div>
   <h3 style="margin-top:14px">Kamera</h3>
   <div class="cr"><label for="vZoom">Abstand</label><input type="range" id="vZoom" step="1"><output id="vZoomO"></output></div>
   <div class="cr"><label for="vTilt">Neigung</label><input type="range" id="vTilt" min="-14" max="50" step="1"><output id="vTiltO"></output></div>
@@ -160,8 +161,14 @@ body:not(.touch) .big{display:none}
   <a class="edlink" href="pixelfisch/" style="margin-top:6px">Pixel-Fisch-Werkstatt (eigene Fischbilder)</a>
 </div>
 <div class="panel glass hidden pad" id="pAdmin"></div>
+<button class="tk hidden" id="tk" aria-label="Aufträge ein- oder ausklappen"></button>
+<div class="mut hidden" id="mut"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M2 1h3v1h2V1h3v1h1v4h-1v1H9v1H8v1H7v1H5V9H4V8H3V7H2V6H1V2h1z" fill="#1c120a"/><path d="M2 2h3v1h2V2h3v4H9v1H8v1H7v1H5V8H4V7H3V6H2z" fill="#e2503f"/><path d="M3 3h1v1H3z" fill="#ffd0c4"/></svg><div><i></i></div><b>Mut</b></div>
+<div class="dark" id="dark"></div>
+<div class="tut glass hidden" id="tut"></div>
+<div class="finder glass hidden" id="finder"></div>
+<div class="perf hidden" id="perf">Perfekt!</div>
 <div class="prompt glass hidden" id="prompt"></div>
-<div class="fight hidden" id="fight"><div class="f-tag" id="fTag"></div><div class="f-track" id="fTrack"><div class="f-bar" id="fBar"></div><div id="fFish"></div></div><div class="f-side"><i id="fProg"></i></div></div>
+<div class="fight hidden" id="fight"><div class="f-line hidden" id="fLine"><i></i><b>Schnur</b></div><div class="f-tag" id="fTag"></div><div class="f-track" id="fTrack"><div class="f-bar" id="fBar"></div><div id="fFish"></div></div><div class="f-side"><i id="fProg"></i></div></div>
 <div class="meter glass hidden" id="meter"></div>
 <button class="big hidden" id="big"></button>
 <button class="sml s1 hidden" id="bBait" aria-label="Köder wählen"></button>
@@ -172,7 +179,8 @@ body:not(.touch) .big{display:none}
 <div class="biteFx hidden" id="biteFx">!</div>
 <div class="modal mcatch hidden" id="mCard"><div class="ban" id="ban"></div><div class="card glass" id="card"></div></div>
 <div class="pchar glass hidden" id="pChar"><div class="pc-h"><b>Deine Figur</b><button class="pbtn" id="charOk">Fertig</button></div><div class="pc-b" id="charBody"></div></div>
-<div class="modal hidden" id="mTent"><div class="sheet glass"><div class="sh-head"><h2>Zelt</h2><button class="ib glass sleepb" id="sleepBtn">Schlafen</button><button class="ib glass" id="closeTent" aria-label="Schließen">✕</button></div><div class="xp" id="xpBox"></div><div class="tabs" id="tabs"><button data-tab="cool" class="on">Kühlbox</button><button data-tab="shop">Laden</button><button data-tab="book">Fischbuch</button><button data-tab="board">Rekorde</button><button data-tab="travel">Reisen</button><button data-tab="char">Figur</button></div><div class="sh-body" id="tentBody"></div></div></div>
+<div class="modal hidden" id="mTent"><div class="sheet glass"><div class="sh-head"><h2>Zelt</h2><button class="ib glass sleepb" id="sleepBtn">Schlafen</button><button class="ib glass" id="closeTent" aria-label="Schließen">✕</button></div><div class="xp" id="xpBox"></div><div class="tabs" id="tabs"><button data-tab="tasks" class="on">Aufträge</button><button data-tab="cool">Kühlbox</button><button data-tab="shop">Laden</button><button data-tab="book">Fischbuch</button><button data-tab="travel">Reisen</button><button data-tab="char">Figur</button></div><div class="sh-body" id="tentBody"></div></div></div>
+<div class="modal hidden" id="mAsk"><div class="card glass"></div></div>
 <div class="modal hidden" id="mBait"><div class="picker glass"><h3>Köder wählen</h3><div class="eq" id="baitList"></div></div></div>
 <div class="sleep hidden" id="sleep"><div><b id="sleepT">Gute Nacht …</b><span id="sleepS"></span></div></div>
 <div class="stick" id="stick"><i></i></div>
