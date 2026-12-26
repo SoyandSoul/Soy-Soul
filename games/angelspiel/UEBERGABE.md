@@ -1,6 +1,6 @@
 # Übergabe Angelspiel
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, Spiel v0.24, Map-Editor v1.1.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, Spiel v0.25, Map-Editor v1.1.
 
 ## Idee und Stil
 Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt Realismus. Feste Third-Person-Kamera, die leicht träge folgt. Fokus Handy, hoch und quer. Der Drill (Balken wie in Stardew Valley) soll fordern, der Fang sich verdient anfühlen. Noah baut Maps am PC im Editor und schreibt selbst keinen Code: Erklärungen kurz und ohne Fachsprache.
@@ -28,7 +28,7 @@ Fisch-KI (`pixelfisch/ki.html`, nur am PC, nicht in der App): `ki/wiki.js` Artik
 - Push auf `main` baut die APK automatisch: Release `angelspiel-latest`, Datei `Angelspiel.apk`. Nach jeder Änderung die neue APK an Noah schicken. `tools/`, `editor/`, `pixelfisch/` und diese Datei kommen nicht in die App.
 
 ## Offen
-- Dorsch für Ostseebucht und Nordsee, dazu freie Ersatzbilder für Bachsaibling und Stör: Vorschau ist bei Noah, Freigabe steht aus. Quellen auf Wikimedia Commons, alle gemeinfrei: Dorsch A = Bloch „Ichthyologie“ Plate 63, Dorsch B = Bloch Pl. (BHL), Bachsaibling = „Denton Brook Trout 1896.png“, Stör = Bloch Plate 88 (Scan 7064440191, nicht die bearbeitete Fassung).
+- Freie Ersatzbilder für Bachsaibling und Stör: Vorschau hat Noah gesehen, Freigabe steht aus. Beide gemeinfrei auf Wikimedia Commons: „Denton Brook Trout 1896.png“ und Bloch „Ichthyologie“ Plate 88 (Scan 7064440191, nicht die bearbeitete Fassung). Der Dorsch (Bild B, Bloch Pl. LXIII, BHL47760867) ist seit v0.25 drin.
 - Schwierigkeit, Preise, Länge der Nacht und Vibration sind nur per Simulation und Browser geprüft, Rückmeldung vom Handy steht aus.
 - Bachsaibling (`brooktrout`) und Stör (`sturgeon`) in `fische.png` stehen unter CC BY-SA 4.0. Sie sind korrekt genannt, sollten vor dem Play Store aber durch freie oder gezeichnete Bilder ersetzt werden.
 - Die Prüfung in `frei.js` ist mit nachgestellten Antworten getestet, ein Lauf gegen das echte Wikimedia Commons steht aus (Zugriff war gebremst, Fehler 429).

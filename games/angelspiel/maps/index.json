@@ -118,6 +118,7 @@
   "at": "an der Nordseeküste",
   "stars": 34,
   "species": [
+   "cod",
    "herring",
    "mackerel",
    "whiting",
@@ -197,6 +198,7 @@
   "at": "an der Ostseebucht",
   "stars": 64,
   "species": [
+   "cod",
    "herring",
    "garfish",
    "flounder",

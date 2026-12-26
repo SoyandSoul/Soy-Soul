@@ -15,7 +15,7 @@ const STYLE_OF = {
   carp: 'heavy', tench: 'heavy', bream: 'heavy', barbel: 'heavy', wels: 'heavy', gibel: 'heavy',
   pike: 'runner', zander: 'runner', chub: 'runner', ide: 'runner',
   eel: 'wriggle', burbot: 'wriggle',
-  asp: 'runner', vimba: 'calm', loach: 'dart', stickleback: 'dart', smelt: 'dart', sturgeon: 'heavy', brooktrout: 'dart', char: 'runner', mackerel: 'dart', herring: 'calm', flounder: 'heavy', plaice: 'heavy', turbot: 'heavy', garfish: 'runner', seabass: 'runner', whiting: 'calm', saithe: 'heavy', seatrout: 'runner', salmon: 'runner'
+  asp: 'runner', vimba: 'calm', loach: 'dart', stickleback: 'dart', smelt: 'dart', sturgeon: 'heavy', brooktrout: 'dart', char: 'runner', mackerel: 'dart', herring: 'calm', flounder: 'heavy', plaice: 'heavy', turbot: 'heavy', garfish: 'runner', seabass: 'runner', whiting: 'calm', saithe: 'heavy', cod: 'heavy', seatrout: 'runner', salmon: 'runner'
 };
 export const styleOf = id => STYLE_OF[id] || 'calm';
 
