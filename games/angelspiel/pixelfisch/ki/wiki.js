@@ -1,5 +1,6 @@
 // Fisch-KI, Teil 2: holt Artikel und Bilder von Wikipedia/Wikimedia und liest daraus Steckbrief, Verhalten und Spielwerte.
 // Die Texte werden aus den gefundenen Fakten neu formuliert, nicht abgeschrieben. Jede Angabe behält den Satz, aus dem sie stammt.
+import { isFree } from './frei.js?v=6';
 const WP = 'https://de.wikipedia.org/w/api.php', CO = 'https://commons.wikimedia.org/w/api.php', WD = 'https://query.wikidata.org/sparql';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let last = 0; export const net = { onWait: () => { }, gap: 350 };
@@ -42,7 +43,7 @@ export async function articles(names) { // deutsche oder lateinische Namen → A
 /* ---------- Bilder ---------- */
 const GOOD = [[/(Ichtyolog|Ichthyolog).*(Plate|Pl\.) /i, 11], [/D\. Marcus Elieser/i, -3], [/white background|weißer Hintergrund/i, 7], [/Gervais|Denton|Iduns/i, 6], [/La Pêche et les poissons|Unsere Süßwasserf/i, 5], [/illustration|drawing|zeichnung|plate|tafel/i, 3], [/cropped|museum/i, 1.5]];
 const BAD = /skelet|anatom|\bhead\b|kopf|\bmap\b|distrib|verbreit|scale|schupp|\begg|dish|cook|food|recipe|stamp|coin|wappen|larva|juvenil|jungfisch|tooth|teeth|graph|parasit|otolith|fishing|angler|market|filet|smok|swarm|school|spawn|\bFMIB\b|brain|\.(gif|svg|tiff?|pdf|webm|og[gv])$/i;
-export async function pictures(list, limit = 8) { // [{latin, cat, imgs}] → je Fisch eine Liste guter Bilder; gebündelt, damit Wikipedia wenig Anfragen bekommt
+export async function pictures(list, limit = 8, pool = 30) { // [{latin, cat, imgs}] → je Fisch eine Liste guter und freier Bilder (nur gemeinfrei oder CC0, siehe frei.js); gebündelt, damit Wikipedia wenig Anfragen bekommt
   const cats = f => [...new Set([f.cat, f.latin].filter(Boolean))].flatMap(c => [c, `${c} (illustrations)`, `${c} illustrations`, `Illustrations of ${c}`]), files = new Map();
   for (let i = 0; i < list.length; i += 6) {
     const all = [...new Set(list.slice(i, i + 6).flatMap(cats))];
@@ -53,12 +54,12 @@ export async function pictures(list, limit = 8) { // [{latin, cat, imgs}] → je
   const tops = list.map(f => {
     const S = new Map(); for (const x of f.imgs || []) S.set(x, 4);
     for (const c of cats(f)) for (const x of files.get(c) || []) { if (BAD.test(x)) continue; let s = /llustration/.test(c) ? 2 : 0; for (const [r, p] of GOOD) if (r.test(x)) s += p; if (seen[x] > 1) s -= 8; S.set(x, S.has(x) ? Math.max(S.get(x), s) : s); }
-    return [...S].sort((a, b) => b[1] - a[1]).slice(0, limit);
+    return [...S].sort((a, b) => b[1] - a[1]).slice(0, pool);
   });
   const by = {}, ask = [...new Set(tops.flat().map(t => 'File:' + t[0]))];
-  for (let i = 0; i < ask.length; i += 50) for (const p of (await get(CO + '?origin=*', new URLSearchParams({ format: 'json', formatversion: 2, action: 'query', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: 1280, iiextmetadatafilter: 'LicenseShortName|Artist', titles: ask.slice(i, i + 50).join('|') }))).query?.pages || []) if (p.imageinfo) by[p.title.slice(5).replace(/_/g, ' ')] = p.imageinfo[0];
+  for (let i = 0; i < ask.length; i += 50) for (const p of (await get(CO + '?origin=*', new URLSearchParams({ format: 'json', formatversion: 2, action: 'query', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: 1280, iiextmetadatafilter: 'LicenseShortName|License|Copyrighted|Categories|Artist', titles: ask.slice(i, i + 50).join('|') }))).query?.pages || []) if (p.imageinfo) by[p.title.slice(5).replace(/_/g, ' ')] = p.imageinfo[0];
   const txt = h => { const d = new DOMParser().parseFromString(h || '', 'text/html'); return d.body.textContent.trim().replace(/\s+/g, ' ').slice(0, 90); };
-  return tops.map(top => top.map(([f, s]) => { const p = by[f.replace(/_/g, ' ')]; return p && p.width >= 500 ? { file: f, rank: s, url: p.width > 1280 ? p.thumburl : p.url, page: p.descriptionurl, license: p.extmetadata?.LicenseShortName?.value || 'siehe Seite', author: txt(p.extmetadata?.Artist?.value) } : null; }).filter(Boolean));
+  return tops.map(top => top.map(([f, s]) => { const p = by[f.replace(/_/g, ' ')]; return p && p.width >= 500 && isFree(p.extmetadata) ? { file: f, rank: s, url: p.width > 1280 ? p.thumburl : p.url, page: p.descriptionurl, license: /^cc/i.test(p.extmetadata.LicenseShortName.value) ? 'CC0' : 'Gemeinfrei', author: txt(p.extmetadata?.Artist?.value) } : null; }).filter(Boolean).slice(0, limit));
 }
 export async function itemInfo(qids) { // Kategorie und Hauptbilder je Art in einer Anfrage
   const j = await get(WD + '?format=json&query=' + encodeURIComponent(`SELECT ?i ?img ?cat WHERE { VALUES ?i {${qids.map(x => 'wd:' + x).join(' ')}} OPTIONAL{?i wdt:P18 ?img} OPTIONAL{?i wdt:P373 ?cat} }`)), o = {};

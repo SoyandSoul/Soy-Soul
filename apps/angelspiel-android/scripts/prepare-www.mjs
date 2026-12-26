@@ -14,7 +14,7 @@ const WWW = join(APP, 'www');
 
 // Ordner im Spiel, die nicht in die App gehören (Map-Editor ist fürs PC, tools/ sind Hilfsskripte)
 const SKIP_DIRS = new Set(['editor', 'tools', 'pixelfisch']);
-const SKIP_FILES = new Set(['README.md', '.DS_Store']);
+const SKIP_FILES = new Set(['README.md', 'UEBERGABE.md', '.DS_Store']);
 // Schrift, die index.html über ../../assets/fonts/ lädt, plus Lizenz
 const FONT_FILES = ['bricolage-latin.woff2', 'LICENSE-bricolage-grotesque.txt'];
 

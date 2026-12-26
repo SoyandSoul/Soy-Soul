@@ -25,7 +25,7 @@ textarea{width:100%;min-height:112px;background:#22262e;border:1px solid var(--l
 .pic{position:relative;display:grid;place-items:center;height:188px;background:linear-gradient(#4c93ad,#2b647f 60%,#1d4a62)}.pic canvas.s{image-rendering:pixelated;max-width:94%;max-height:86%}.pic .o{position:absolute;left:8px;bottom:8px;width:74px;border-radius:7px;border:2px solid rgba(255,255,255,.75);background:#fff;display:block}
 .pic .w{font-size:14px;color:#dff0f6}
 .b{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}.b h3{font-family:var(--display);font-size:19px;margin:0;line-height:1.15}.b em{color:var(--mute);font-size:13.5px}.b .t{font-size:14px;margin:0}
-.b .miss{font-size:13px;color:#ffc98a;margin:0}.act{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}.act button{padding:7px 11px;font-size:13.5px}
+.b .lz{display:block;font-size:12.5px;color:#a9d58b;margin-top:3px}.b .miss{font-size:13px;color:#ffc98a;margin:0}.act{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}.act button{padding:7px 11px;font-size:13.5px}
 details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--mute)}dl{margin:8px 0 0;display:grid;grid-template-columns:92px 1fr;gap:5px 10px;font-size:13.5px}dt{color:var(--mute)}dd{margin:0}dd small{display:block;color:var(--mute);font-size:12px;border-left:2px solid var(--line);padding-left:7px;margin-top:3px}
 .vals{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.vals label{font-size:12.5px;color:var(--mute)}.vals input{width:100%;background:#22262e;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--ink)}
 body.bild header,body.bild .ctl:not(.st),body.bild .act,body.bild details,body.bild .miss,body.bild .t{display:none}body.bild .st{padding:6px 12px}body.bild .st .top{display:block}body.bild .st .top>div:first-child,body.bild .st h2,body.bild .st p,body.bild .st .row,body.bild .bar{display:none}body.bild main{max-width:none;padding:8px}body.bild .grid{grid-template-columns:repeat(4,1fr);gap:8px}body.bild .pic{height:200px}body.bild .b{padding:6px 12px 9px;gap:0}
@@ -38,7 +38,7 @@ body.bild header,body.bild .ctl:not(.st),body.bild .act,body.bild details,body.b
     <div><h2>1 · Welche Fische?</h2><p class="n">Schreib Namen, einen pro Zeile. Deutsch oder lateinisch, beides geht.</p>
       <textarea id="names" placeholder="Bachsaibling&#10;Makrele&#10;Europäischer Stör"></textarea>
       <div class="row" id="lists"></div></div>
-    <div><h2>2 · Los geht’s</h2><p class="n">Die Fisch-KI sucht Artikel und Bilder auf Wikipedia, liest Steckbrief und Verhalten heraus, schneidet den Fisch mit einem neuronalen Netz aus und macht daraus ein Pixel-Bild. Pro Bild dauert das am PC etwa 15 Sekunden, beim ersten Mal lädt sie zusätzlich 60 MB.</p>
+    <div><h2>2 · Los geht’s</h2><p class="n">Die Fisch-KI sucht Artikel und Bilder auf Wikipedia, nimmt dabei nur gemeinfreie und CC0-Bilder, liest Steckbrief und Verhalten heraus, schneidet den Fisch mit einem neuronalen Netz aus und macht daraus ein Pixel-Bild. Gibt es kein freies Bild, zeichnet sie den Fisch selbst. Pro Bild dauert das am PC etwa 15 Sekunden, beim ersten Mal lädt sie zusätzlich 60 MB.</p>
       <div class="row"><span>Pixel-Look:</span><span id="lev" class="row" style="margin:0"></span></div>
       <div class="row"><button class="p" id="go">Fische holen</button><button id="stop" disabled>Anhalten</button></div>
       <div class="bar"><i id="bar"></i></div><div id="stat" role="status"></div></div>
@@ -47,6 +47,6 @@ body.bild header,body.bild .ctl:not(.st),body.bild .act,body.bild details,body.b
     <div class="row"><button class="p" id="save">Paket speichern</button><button id="allyes">Alle gefallen mir</button><button id="clear">Liste leeren</button><span id="cnt" class="n" style="margin:0"></span></div></section>
   <section class="grid" id="grid"></section>
 </main>
-<script type="module" src="ki.js?v=5"></script>
+<script type="module" src="ki.js?v=6"></script>
 </body>
 </html>
