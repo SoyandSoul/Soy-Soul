@@ -73,7 +73,7 @@ export function deriveParams(stats = {}) {
   for (const k of STAT_KEYS) s[k] = Number.isFinite(stats[k]) ? klemme(stats[k], 0, 10) : 5;
   const { power, grip, steer, weight, drift } = s;
 
-  const vMax = regler(power, 59, 75, 92) * regler(weight, 0.96, 1, 1.04);
+  const vMax = regler(power, 53, 64, 77) * regler(weight, 0.96, 1, 1.04);
   const t80 = regler(power, 1.22, 0.9, 0.64) * regler(weight, 0.84, 1, 1.22);
   const p = {
     // Maße
@@ -86,32 +86,33 @@ export function deriveParams(stats = {}) {
     vMax,                                         // Tempo, bei dem dem Motor die Luft ausgeht
     engine: 1.0986 * vMax / t80,                  // Schub (cm/s²)
     engineBrake: 45,                              // Ausrollen ohne Gas
-    brake: regler(grip, 52, 71, 100) * regler(weight, 1.08, 1, 0.9),
+    brake: regler(grip, 46, 62, 86) * regler(weight, 1.08, 1, 0.9),
     reverseSpeed: 24, reverseAccel: 60,           // Bremse im Stand = langsam rückwärts
     // Reifen (Kräfte als Beschleunigung in cm/s²)
-    grip: regler(grip, 180, 245, 335) * regler(weight, 1.05, 1, 0.94),
-    rearGrip: regler(drift, 1.17, 1.08, 0.9),     // Heck gegenüber Front: < 1 bricht von selbst aus
+    grip: regler(grip, 152, 200, 268) * regler(weight, 1.05, 1, 0.94),
+    rearGrip: regler(drift, 1.11, 1.04, 0.9),     // Heck gegenüber Front: < 1 bricht von selbst aus
     slideF: 0.92,                                 // Resthalt vorne beim Rutschen
     slideR: regler(drift, 0.76, 0.71, 0.66),      // Resthalt hinten beim Rutschen
     peakF: 8.5 * GRAD, peakR: 8 * GRAD,           // Schräglauf mit dem meisten Halt
     transfer: regler(drift, 0.08, 0.2, 0.26),     // Lastwechsel: Gas weg/Bremse macht das Heck leicht
-    handbrakeGrip: regler(drift, 0.42, 0.36, 0.28),
+    handbrakeGrip: regler(drift, 0.36, 0.34, 0.28),
     handbrakeDrag: 75,
     // Lenkung
     steerMax: regler(steer, 0.33, 0.45, 0.6),     // größter Radeinschlag (rad)
     steerRate: regler(steer, 5, 9, 14),           // wie schnell die Lenkung der Eingabe folgt (1/s)
     // Drift
-    slipHold: regler(drift, 17, 33, 50) * GRAD,   // Winkel, den volles Lenken hält
+    slipHold: regler(drift, 21, 37, 52) * GRAD,   // Winkel, den volles Lenken hält
     // Beifahrer: wie zügig er den Winkel ansteuert (1/s), höchstens (rad/s) und mit wie viel Drehkraft
     assistK: 11 * regler(weight, 1.1, 1, 0.75),
     assistRate: regler(steer, 4.2, 5.5, 7.5) * regler(weight, 1.15, 1, 0.8) * regler(drift, 0.85, 1, 1.35),
     assistForce: 62 * 7 / regler(weight, 5.2, 7, 10.5),
     slideRear: 0.65,                              // so stark zieht das rutschende Heck das Auto gerade
     slideDrag: 0,                                 // so viel der Rutschkraft bremst wirklich (unten)
+    driftWide: 0.78,                             // gehaltene Drift-Taste ohne Lenken: so viel weiter wird der Bogen
     slideTurn: 1.45,                              // Kurvenkraft-Zugabe: Driften zieht enger als Rollen
     // Boost
     stages: [0.6, 1.3, 2.2],                      // Ladestufen (s im Drift)
-    boostGain: [0, 0.25, 0.35, 0.45],
+    boostGain: [0, 0.18, 0.27, 0.36],
     boostTime: [0, 0.6, 0.85, 1.15],
     boostAccel: 260,
     // Stöße
@@ -188,8 +189,6 @@ export function step(car, input, p, dt = DT, surface = NORMAL) {
     car.setz = Math.max(0, car.setz - dt);
   }
   const halt = p.grip * sGrip;
-  // Die Hinterräder brauchen nach dem Loslassen kurz, bis sie wieder rollen: hilft kurzen Tippern
-  const hand = car.lock = Math.max(zug, car.lock - dt / 0.12);
 
   // Tempo im Auto-System: u = nach vorn, w = nach links
   const co = cos(car.yaw), si = sin(car.yaw);
@@ -200,6 +199,14 @@ export function step(car, input, p, dt = DT, surface = NORMAL) {
   const slip = v > 3 ? atan2(-w, u) : 0;
   const heck = atan((p.b * r - w) / uR);        // Schräglauf hinten
   const imDrift = u > 0 ? weich(Math.abs(heck), 9 * GRAD, 17 * GRAD) * weich(v, 9, 20) * weich(u, 0, 4) : 0;
+
+  // Drift-Taste: Erst ein kurzer Ruck an der Handbremse, der das Heck löst. Bleibt sie gedrückt, blockieren die Räder nicht weiter,
+  // sondern das Auto bleibt quer, und die Lenkung bestimmt die Kurve: ohne Lenken rutscht es in weitem Bogen, hineinlenken zieht ihn eng
+  // und stellt das Auto steiler, leicht gegenlenken
+  // lässt es fast geradeaus rutschen, voll gegenlenken legt es um.
+  const ruck = zug * (1 - 0.95 * weich(car.handTime, 0.22, 0.5) * weich(v, 0.3 * p.vMax, 0.42 * p.vMax));
+  // Die Hinterräder brauchen nach dem Loslassen kurz, bis sie wieder rollen: hilft kurzen Tippern
+  const hand = car.lock = Math.max(ruck, car.lock - dt / 0.12), seite = slip < 0 ? -1 : 1;
 
   // --- Lenkung ---
   // Digitale Eingaben (-1/0/1) werden geglättet; zurück zur Mitte und Umlenken geht schneller.
@@ -214,12 +221,14 @@ export function step(car, input, p, dt = DT, surface = NORMAL) {
   // Drift: Beifahrer. Er kennt den Winkel, den der Spieler will, und die Drehrate, die dorthin führt.
   // Räder in Fahrtrichtung + so viel Einschlag, wie zu dieser Drehrate fehlt.
   const slipRate = r - car.path;
-  const hinein = einschlag * slip > 0 ? Math.abs(einschlag) : 0;        // lenkt der Spieler in den Drift?
+  const mit = einschlag * seite, haelt = zug * (mit >= 0 ? 0.62 + 0.38 * mit : mit > -0.5 ? 0.62 + 0.4 * mit : 0.42 + 2.84 * (mit + 0.5));   // gehaltener Winkel als Anteil von slipHold
+  const wunsch = einschlag * (1 - zug) + seite * haelt;                 // was der Beifahrer ansteuert, -1..1
+  const hinein = wunsch * slip > 0 ? Math.abs(wunsch) : 0;              // will der Spieler in den Drift?
   let hilfe = 0;
   if (imDrift > 0) {
-    const ziel = einschlag * p.slipHold;
-    const fehlt = car.path + klemme(p.assistK * (0.65 + 0.35 * Math.abs(einschlag)) * (ziel - slip), -p.assistRate, p.assistRate) - r;
-    let korrektur = klemme(0.03 * fehlt + 0.4 * p.peakF * einschlag, -p.peakF, p.peakF);
+    const ziel = wunsch * p.slipHold;
+    const fehlt = car.path + klemme(p.assistK * (0.65 + 0.35 * Math.abs(wunsch)) * (ziel - slip), -p.assistRate, p.assistRate) - r;
+    let korrektur = klemme(0.03 * fehlt + 0.4 * p.peakF * wunsch, -p.peakF, p.peakF);
     if (korrektur * slip < 0) korrektur *= 1 - 0.7 * hinein;
     rad += (atan2(w + p.a * r, Math.max(u, 1)) + korrektur - rad) * imDrift;
     hilfe = klemme(2 * fehlt, -1, 1) * p.assistForce * sGrip * imDrift;
@@ -257,7 +266,7 @@ export function step(car, input, p, dt = DT, surface = NORMAL) {
   const haltR = 0.5 * (1 + 2 * last) * p.rearGrip * Math.sqrt(1 - 0.5 * zugR * zugR) * (1 - (1 - p.handbrakeGrip) * hand);
   const Ff = halt * 0.5 * (1 - 2 * last) * reifen(sF, p.slideF);
   // Solange der Spieler in den Drift lenkt, bleibt das Heck am Rutschen und beißt nicht plötzlich zu
-  const deckel = car.drifting ? 1 - (1 - p.slideR) * Math.abs(einschlag) : 1;
+  const deckel = car.drifting ? 1 - (1 - p.slideR) * Math.max(Math.abs(einschlag), zug) : 1;
   const Fr = halt * haltR * klemme(reifen(sR, p.slideR), -deckel, deckel);
 
   // --- Kräfte zusammenzählen (Auto-System) ---
@@ -268,7 +277,7 @@ export function step(car, input, p, dt = DT, surface = NORMAL) {
     const eu = u / v, ew = w / v;
     const gegen = Math.min(0, -Ff * ss * eu + quer * ew);
     const dreh = -Ff * ss * -ew + quer * eu;
-    const weg = -gegen * (1 - p.slideDrag), mehr = dreh * (p.slideTurn - 1) * imDrift * hinein;
+    const weg = -gegen * (1 - p.slideDrag), mehr = dreh * imDrift * ((p.slideTurn - 1) * hinein - p.driftWide * zug * (1 - Math.max(-0.5, mit)));
     fu += weg * eu - mehr * ew;
     fw += weg * ew + mehr * eu;
     const luft = p.engine * Math.max(0, (v / p.vMax) * (v / p.vMax) - 1);   // bremst nur über vMax (Boost-Ende)
@@ -350,11 +359,13 @@ export function step(car, input, p, dt = DT, surface = NORMAL) {
   car.slip = slip;
   const rutscht = weich(v, 6, 25);
   car.skidF += (weich(Math.abs(sF), 1.1, 2.4) * rutscht - car.skidF) * k8;
-  const blockiert = hand * weich(v, 4, 15), durchdrehen = klemme(spin / 60, 0, 1);
+  // Beim Anfahren drehen die Hinterräder sichtbar durch, starke Autos mit wenig Grip am meisten (nur Bild und Ton, kostet keine Zeit)
+  const anfahren = (1 - bremse) * gas * (1 - weich(v, 0.12 * p.vMax, 0.42 * p.vMax)) * klemme(2.1 * p.engine / p.grip, 0.3, 1);
+  const blockiert = hand * weich(v, 4, 15), durchdrehen = Math.max(klemme(spin / 60, 0, 1), anfahren);
   car.skidR += (Math.max(weich(Math.abs(sR), 1.1, 2.6) * rutscht, blockiert, durchdrehen) - car.skidR) * k8;
   car.roll += (klemme(car.ay / 2000, -0.14, 0.14) - car.roll) * dt / (dt + 0.07);
   car.pitch += (klemme(car.ax / 2000, -0.09, 0.09) - car.pitch) * dt / (dt + 0.07);
-  car.wheelSpin = winkel(car.wheelSpin + u / p.r * dt);
+  car.wheelSpin = winkel(car.wheelSpin + (u + 35 * anfahren) / p.r * dt);
   car.hit = 0;      // collide()/collideCars() tragen danach die Stärke dieses Schritts ein
   return car;
 }
@@ -679,7 +690,7 @@ function aufsetzen(car, s, hang, p, y0) {
   const v = laenge(car.vx, car.vz);
   // Sauber gelandet: kleiner Schub. Quer gelandet: Reifen fassen erst nach und nach.
   car.setz = 0.35 * weich(Math.abs(car.slip), 12 * GRAD, 50 * GRAD) * weich(car.airTime, 0.04, 0.12);
-  if (car.airTime > 0.25 && Math.abs(car.slip) < 12 * GRAD && v > 0.4 * p.vMax) schubGeben(car, 1, 0.5);
+  if (car.airTime > 0.2 && Math.abs(car.slip) < 12 * GRAD && v > 0.4 * p.vMax) schubGeben(car, 1, 0.5);
   car.airTime = 0;
 }
 

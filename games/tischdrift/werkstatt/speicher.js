@@ -1,6 +1,6 @@
 // Speicher der Werkstatt: liegt immer im Browser und, sobald man angemeldet ist, zusätzlich online (Supabase, td_*).
 // Bei zwei Fassungen gewinnt die neuere. Ohne Anmeldung oder Netz läuft alles wie gewohnt im Browser weiter.
-import { hole, legeAb, alsText, ausText } from './fotos.js?v=0.7.1';
+import { hole, legeAb, alsText, ausText } from './fotos.js?v=0.8';
 export const SERVER = { url: 'https://vzryzaledqvpdicboaga.supabase.co', key: 'sb_publishable_3sIMzPsL9RTzKVGi5uRW9Q_GIAq47QH' };
 const PRE = 'tischdrift.', LISTS = { garage: 'auto', regal: 'ding', strecken: 'strecke' }, DRAFTS = { entwurf: 'entwurf-auto', gegenstand: 'entwurf-ding' };
 const SLOT = Object.fromEntries([...Object.entries(LISTS), ...Object.entries(DRAFTS)].map(([a, b]) => [b, a]));

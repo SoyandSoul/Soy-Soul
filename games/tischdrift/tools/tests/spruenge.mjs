@@ -38,8 +38,8 @@ const hub = c => STEP + (Math.abs(c.steig) + Math.abs(c.kipp)) * tempo(c) * DT +
 // ---------------------------------------------------------------- Ohne Höhe unverändert
 titel('Ohne Rampen bleibt alles, wie es war');
 {
-  // Zwei Autos zwischen Hindernissen, wilde Eingaben. Die Zahl stammt aus der Fahrphysik vor den Sprüngen
-  // (Werkstatt v0.1). Wer die Fahrphysik absichtlich ändert, trägt hier die neue Zahl ein.
+  // Zwei Autos zwischen Hindernissen, wilde Eingaben. Die Zahl stammt aus der Fahrphysik von
+  // Tischdrift v0.8. Wer die Fahrphysik absichtlich ändert, trägt hier die neue Zahl ein.
   const lauf = hoehe => {
     const w = wuerfel(11), p = deriveParams({ power: 6, grip: 4, steer: 5, weight: 7, drift: 6 }), f = new Float64Array(1), b = new Uint32Array(f.buffer);
     const a = createCar(-20, 3, 1), c = createCar(10, 0, -2), rad = { type: 'box', x: 20, z: -10, hx: 3, hz: 1, yaw: 0.4, mass: 0.4 };
@@ -54,8 +54,8 @@ titel('Ohne Rampen bleibt alles, wie es war');
     }
     return summe >>> 0;
   };
-  const alt = 2108497509, l = [0, 1, 2].map(lauf);
-  pruefe('40 s bitgleich mit der Fahrphysik davor', l[0] === alt, l[0], alt);
+  const alt = 2900031674, l = [0, 1, 2].map(lauf);
+  pruefe('40 s bitgleich mit der festgehaltenen Fahrphysik', l[0] === alt, l[0], alt);
   pruefe('gleich mit leerem terrain und mit Rampe weit weg', l[1] === alt && l[2] === alt, `${l[1]} / ${l[2]}`);
   const q = resetCar({ ...start(0, 50), y: 3, air: true, oel: 1 }, 3, 4, 1);
   pruefe('resetCar = createCar', JSON.stringify(q) === JSON.stringify(createCar(3, 4, 1)) && q.y === 0 && q.surf === null, 'ja');
@@ -99,13 +99,13 @@ function sprung(p, l, h, v) {
   return e;
 }
 {
-  const a = sprung(P5, 9, 2.2, 75), b = sprung(P5, 9, 2.2, 40);
-  pruefe('9 × 2,2 cm bei 75 cm/s: Weite', drin(a.weite, 14, 20) && drin(a.ab, 14, 20), `${von(a.weite)} cm, Scheitel ${von(a.hoehe)} cm`, '14–20 cm');
-  pruefe('9 × 2,2 cm bei 75 cm/s: Flugzeit', drin(a.luft, 0.25, 0.4), `${von(a.luft, 3)} s`, '0,25–0,4 s');
+  const a = sprung(P5, 9, 2.2, 64), b = sprung(P5, 9, 2.2, 40);
+  pruefe('9 × 2,2 cm bei 64 cm/s: Weite', drin(a.weite, 14, 20) && drin(a.ab, 14, 20), `${von(a.weite)} cm, Scheitel ${von(a.hoehe)} cm`, '14–20 cm');
+  pruefe('9 × 2,2 cm bei 64 cm/s: Flugzeit', drin(a.luft, 0.2, 0.35), `${von(a.luft, 3)} s`, '0,2–0,35 s');
   pruefe('9 × 2,2 cm bei 40 cm/s: Weite', drin(b.weite, 5, 7) && drin(b.ab, 5, 7), `${von(b.weite, 2)} cm in ${von(b.luft, 3)} s`, '5–7 cm', drin(b.weite, 5, 7.1) ? 'nur je nach Anlauf bis 0,05 cm drüber' : '');
-  for (const [l, v] of [[9, 100], [12, 100], [15, 100], [15, 108]]) {
+  for (const [l, v] of [[9, 85], [12, 85], [15, 85], [15, 87]]) {
     const s = sprung(P5, l, 4.5, v);
-    pruefe(`${l} × 4,5 cm mit Boost (${v} cm/s)`, drin(s.weite, 35, 45), `${von(s.weite)} cm in ${von(s.luft, 2)} s, Scheitel ${von(s.hoehe)} cm`, '35–45 cm');
+    pruefe(`${l} × 4,5 cm mit Boost (${v} cm/s)`, drin(s.weite, 30, 40), `${von(s.weite)} cm in ${von(s.luft, 2)} s, Scheitel ${von(s.hoehe)} cm`, '30–40 cm');
   }
   pruefe('nach der Landung kein Hüpfen', a.huepfer < 0.1 && b.huepfer < 0.1 && a.tauchen < 0.2, `höchstens ${n(Math.max(a.huepfer, b.huepfer), 2)} cm`, 'unter 0,1 cm');
   pruefe('Wucht der Landung wird gemeldet', drin(a.land, 0.3, 1), von(a.land, 2));
@@ -113,16 +113,16 @@ function sprung(p, l, h, v) {
   const c = start(-6, 40), T = schanze(9, 2.2); let v = 0; for (let i = 0; i < 40 && !c.air; i++) { takt(c, ein(1), P5, T); } v = c.speed;
   const flach = start(-6, 40); while (flach.x < c.x) step(flach, ein(1), P5);
   pruefe('bergauf kostet etwas Tempo', v < flach.speed - 0.5 && v > flach.speed - 8, `${n(v)} statt ${n(flach.speed)} cm/s`, 'mild');
-  const weiten = [20, 30, 40, 50, 60, 75].map(q => sprung(P5, 9, 2.2, q).weite.reduce((x, y) => x + y) / 30);
+  const weiten = [20, 30, 40, 50, 60, 64].map(q => sprung(P5, 9, 2.2, q).weite.reduce((x, y) => x + y) / 30);
   pruefe('schneller = weiter', weiten.every((q, i) => !i || q > weiten[i - 1]), weiten.map(q => n(q)).join(' → ') + ' cm');
 }
 {
   const T = [ramp(7.5, 0, 7.5, 5, 0, 0, 3), ramp(26, 0, 11, 5, 0, 3, 3), ramp(44.5, 0, 7.5, 5, PI, 0, 3)];
   const eine = (v, k) => { const c = start(-8 - k * 0.07, v); let luft = 0, hoch = 0, vmin = 999, dy = 0, y = 0, treffer = 0; while (c.x < 60) { takt(c, halte(c, v), P5, T); luft += c.air ? DT : 0; hoch = Math.max(hoch, c.y - 3); vmin = Math.min(vmin, c.speed); dy = Math.max(dy, Math.abs(c.y - y)); y = c.y; treffer = Math.max(treffer, c.hit); } return { luft, hoch, vmin, dy, treffer }; };
   const fahrt = v => { const a = Array.from({ length: 12 }, (_, k) => eine(v, k)), m = {}; for (const f of ['luft', 'hoch', 'dy', 'treffer']) m[f] = Math.max(...a.map(q => q[f])); m.vmin = Math.min(...a.map(q => q.vmin)); m.flach = Math.min(...a.map(q => q.hoch)); return m; };
-  const l = [5, 10, 20, 30, 40].map(fahrt), s = fahrt(75), b = fahrt(100);
+  const l = [5, 10, 20, 30, 40].map(fahrt), s = fahrt(64), b = fahrt(85);
   pruefe('Bücherbrücke 5–40 cm/s: glatt, ohne Hüpfer', l.every(q => q.luft === 0 && q.treffer === 0 && q.vmin > 3), `Luftzeit ${n(Math.max(...l.map(q => q.luft)), 2)} s`);
-  pruefe('Bücherbrücke bei Höchsttempo: kleiner Hüpfer', s.flach > 0.1 && s.hoch < 0.6 && s.luft < 0.25 && s.treffer === 0, `${n(s.flach, 2)}–${n(s.hoch, 2)} cm hoch, zusammen ${n(s.luft, 2)} s`, 'klein');
+  pruefe('Bücherbrücke bei Höchsttempo: kleiner Hüpfer', s.hoch > 0 && s.hoch < 0.6 && s.luft < 0.25 && s.treffer === 0, `${n(s.flach, 2)}–${n(s.hoch, 2)} cm hoch, zusammen ${n(s.luft, 2)} s`, 'klein');
   pruefe('Bücherbrücke mit Boost', b.hoch < 1.5 && b.hoch > s.hoch && b.treffer === 0, `${n(b.hoch, 2)} cm hoch, ${n(b.luft, 2)} s`);
 }
 {
@@ -140,8 +140,8 @@ function sprung(p, l, h, v) {
 }
 {
   const T = [ramp(0, 0, 10, 5, 0, 3, 3)], zeiten = [];
-  for (const v of [20, 30, 40, 60, 75, 100]) { const c = start(4, v); c.y = 3; let ab = 0, t = 0; while (t < 2 && c.y > 0) { takt(c, halte(c, v), P5, T); t += DT; if (!ab && c.y < 2.99) ab = t; } zeiten.push(t - ab); }
-  pruefe('Von 3 cm Höhe herunter, 20–100 cm/s', drin(zeiten, 0.05, 0.2), `${von(zeiten, 3)} s`, 'deutlich unter 0,25 s');
+  for (const v of [20, 30, 40, 60, 64, 85]) { const c = start(4, v); c.y = 3; let ab = 0, t = 0; while (t < 2 && c.y > 0) { takt(c, halte(c, v), P5, T); t += DT; if (!ab && c.y < 2.99) ab = t; } zeiten.push(t - ab); }
+  pruefe('Von 3 cm Höhe herunter, 20–85 cm/s', drin(zeiten, 0.05, 0.2), `${von(zeiten, 3)} s`, 'deutlich unter 0,25 s');
   const c = createCar(); c.y = 3; c.air = true; let t = 0, auf = 0; while (c.air) { stepHeight(c, [], P5); t += DT; } for (let i = 0; i < 60; i++) { stepHeight(c, [], P5); auf = Math.max(auf, c.y); }
   pruefe('Freier Fall aus 3 cm, danach ruhig', t < 0.2 && auf === 0, `${n(t, 3)} s`);
 }
@@ -159,12 +159,12 @@ titel('Von allen Seiten, 5 bis 140 cm/s, gerade und quer');
   for (const [name, T] of Object.entries(teile)) {
     const wand = T.every(t => t.type === 'ramp' && t.h0 === t.h1);               // nur Decks: vom Tisch aus nie hinauf
     let nan = 0, sprungY = 0, ruck = 0, tief = 0, lange = 0, rauf = 0, fest = 99, laeufe = 0;
-    for (const p of autos) for (let g = 0; g < 360; g += 15) for (const v of [5, 30, 75, 108, 140]) for (const ab of [-5, -1.5, 2]) for (const quer of [0, 0.7, -1.4]) {
+    for (const p of autos) for (let g = 0; g < 360; g += 15) for (const v of [5, 30, 64, 87, 140]) for (const ab of [-5, -1.5, 2]) for (const quer of [0, 0.7, -1.4]) {
       laeufe++; let unter = 0;
       const w = g / GRAD + 0.03, fx = Math.cos(w), fz = -Math.sin(w), weg = Math.abs(ab) > 4 ? 22 : 24, c = createCar(-fx * weg - fz * ab, -fz * weg + fx * ab, w + quer);
-      c.vx = fx * v; c.vz = fz * v; if (v > 100) { c.boost = 1; c.boostLevel = 3; }
+      c.vx = fx * v; c.vz = fz * v; if (v > 85) { c.boost = 1; c.boostLevel = 3; }
       for (let i = 0; i < (v < 20 ? 420 : 150); i++) {
-        const { x, z, y } = c, vx = c.vx, vz = c.vz; takt(c, ein(v > 75 || c.speed < v ? 1 : 0), p, T);
+        const { x, z, y } = c, vx = c.vx, vz = c.vz; takt(c, ein(v > 64 || c.speed < v ? 1 : 0), p, T);
         if (!endlich(c)) { nan++; break; }
         if (c.y - y > hub(c) || y - c.y > 0.41 + (c.air ? 0 : 0.6 * tempo(c) * DT)) sprungY = Math.max(sprungY, Math.abs(c.y - y));
         ruck = Math.max(ruck, Math.hypot(c.x - x, c.z - z) - Math.max(Math.hypot(vx, vz), tempo(c)) * DT);
@@ -186,10 +186,10 @@ titel('Seitenwände');
 {
   // Vom Tisch aus mit Boost gegen die hohe Hälfte der Rampe: nie hindurch, nie hinauf
   const T = [ramp(0, 0, 6, 3, 0, 0, 3)]; let durch = 0, rauf = 0, faelle = 0;
-  for (const [x, z, nx, nz] of [[2, 3, 0, 1], [4, 3, 0, 1], [2, -3, 0, -1], [4, -3, 0, -1], [6, 0, 1, 0], [6, 2, 1, 0]]) for (let g = -80; g <= 80; g += 4) for (const v of [30, 75, 108, 139]) for (const quer of [0, 0.8]) for (let k = 0; k < 3; k++) {
+  for (const [x, z, nx, nz] of [[2, 3, 0, 1], [4, 3, 0, 1], [2, -3, 0, -1], [4, -3, 0, -1], [6, 0, 1, 0], [6, 2, 1, 0]]) for (let g = -80; g <= 80; g += 4) for (const v of [30, 64, 87, 139]) for (const quer of [0, 0.8]) for (let k = 0; k < 3; k++) {
     const w = g / GRAD, rx = -(nx * Math.cos(w) - nz * Math.sin(w)), rz = -(nz * Math.cos(w) + nx * Math.sin(w)), l = 5.5 / Math.max(0.3, Math.cos(w)) + k * 0.3;
     if (Math.abs(g) > 60 && nx === 0 && rx > 0) continue;    // käme flach über das niedrige Ende herein, das ist erlaubt
-    const c = createCar(x - rx * l, z - rz * l, Math.atan2(-rz, rx) + quer); c.vx = rx * v; c.vz = rz * v; if (v > 75) { c.boost = 1; c.boostLevel = 3; }
+    const c = createCar(x - rx * l, z - rz * l, Math.atan2(-rz, rx) + quer); c.vx = rx * v; c.vz = rz * v; if (v > 64) { c.boost = 1; c.boostLevel = 3; }
     if (groundHeight(T, c.x, c.z) > 0) continue; faelle++;
     for (let i = 0; i < 60; i++) { takt(c, ein(1), SCHNELL, T); if (groundHeight(T, c.x, c.z) > c.y + 0.6) durch++; if (i < 20 && Math.abs(g) < 45) rauf = Math.max(rauf, c.y); }
   }
@@ -212,8 +212,8 @@ titel('Lücken');
 {
   const luecke = (w, v, p = P5) => { const T = [ramp(-10, 0, 10, 4, 0, 0, 3), ramp(w + 12, 0, 12, 4, 0, 3, 3)], c = start(-26, v, p); let tief = 9, hit = 0; for (let i = 0; i < 400 && c.x < w + 12; i++) { takt(c, halte(c, v, p), p, T); if (c.x > w) tief = Math.min(tief, c.y); hit = Math.max(hit, c.hit); } return { ok: c.x >= w + 12 && tief > 2.9 && hit === 0, c, hit }; };
   const weit = v => { let w = 0; while (w < 60 && luecke(w + 1, v).ok) w++; return w; };
-  const w = [30, 50, 75, 100].map(weit);
-  pruefe('Sprung von Buch zu Buch: schneller = weiter', w.every((q, i) => !i || q > w[i - 1]) && w[2] >= 8 && w[2] <= 20, w.map((q, i) => `${[30, 50, 75, 100][i]}: ${q} cm`).join(', '));
+  const w = [30, 50, 64, 85].map(weit);
+  pruefe('Sprung von Buch zu Buch: schneller = weiter', w.every((q, i) => !i || q > w[i - 1]) && w[2] >= 8 && w[2] <= 20, w.map((q, i) => `${[30, 50, 64, 85][i]}: ${q} cm`).join(', '));
   const k = luecke(30, 50); pruefe('zu kurz gesprungen: prallt ab, bleibt unten frei', !k.ok && k.c.y === 0 && k.c.x < 30, `x ${n(k.c.x)}, hit ${n(k.hit, 2)}`);
   // Spalte, in die das Auto langsam hineinkippt: mit höchstens drei Zügen wieder heraus
   let fest = 99; const T = w => [ramp(-10, 0, 10, 6, 0, 3, 3), ramp(w + 10, 0, 10, 6, 0, 3, 3)];
@@ -235,14 +235,14 @@ const flug = (v, slip, y = 2.2, vy = 12, p = P5) => { const c = createCar(0, 0, 
   pruefe('Lenken dreht das Auto noch etwas', t.yaw * GRAD > 10 && t.yaw * GRAD < 60, `${n(t.yaw * GRAD)}° in 0,3 s`, 'höchstens Driftwinkel');
   pruefe('ohne Lenkung richtet es sich aus', Math.abs(g.slip) * GRAD < 10, `25° → ${n(g.slip * GRAD)}° in 0,3 s`);
   // Driftladung steht im kurzen Hüpfer still und geht erst nach 0,6 s verloren
-  const drift = y => { const d = start(0, 75); for (let i = 0; i < 120; i++) takt(d, ein(1, 1, i < 24 ? 1 : 0), P5); const vorher = d.driftTime; d.y = y; d.air = true; let imFlug = true; while (d.air) { takt(d, ein(1, 1), P5); if (d.air) imFlug &&= d.drifting && d.driftTime === vorher; } const nach = d.driftTime; for (let i = 0; i < 12; i++) takt(d, ein(1, 1), P5); return { vorher, nach, imFlug, d }; };
+  const drift = y => { const d = start(0, 64); for (let i = 0; i < 120; i++) takt(d, ein(1, 1, i < 24 ? 1 : 0), P5); const vorher = d.driftTime; d.y = y; d.air = true; let imFlug = true; while (d.air) { takt(d, ein(1, 1), P5); if (d.air) imFlug &&= d.drifting && d.driftTime === vorher; } const nach = d.driftTime; for (let i = 0; i < 12; i++) takt(d, ein(1, 1), P5); return { vorher, nach, imFlug, d }; };
   const k = drift(3), l = drift(34);
   pruefe('Driftladung pausiert im kurzen Sprung', k.imFlug && k.nach === k.vorher && k.d.drifting && k.d.driftTime > k.vorher, `${n(k.vorher, 2)} s vor und nach dem Flug, danach weiter`);
   pruefe('nach langem Flug ist sie weg', !l.imFlug && l.d.boost === 0 && l.d.driftTime < 0.3, `${n(l.d.driftTime, 2)} s`);
 }
 {
   let dreher = 0, stopp = 0, langsam = 9, hart = 0, laeufe = 0, gerade = 0, belohnt = 0; const text = [];
-  for (const s of [{}, { weight: 0, drift: 10 }, { weight: 10, drift: 0 }, { grip: 10 }, { power: 10, grip: 1 }]) for (const v of [40, 75]) for (const lenk of [0, 1, -1]) for (let slip = 0; slip <= 90; slip += 10) {
+  for (const s of [{}, { weight: 0, drift: 10 }, { weight: 10, drift: 0 }, { grip: 10 }, { power: 10, grip: 1 }]) for (const v of [40, 64]) for (const lenk of [0, 1, -1]) for (let slip = 0; slip <= 90; slip += 10) {
     const p = deriveParams(s), c = flug(v, slip); laeufe++; let t = 0, vor = v, land = 0, zeit = 0;
     while (c.air) takt(c, ein(1, lenk), p);
     land = Math.abs(c.slip); if (slip > 25 && c.boost > 0) belohnt++;
@@ -253,7 +253,7 @@ const flug = (v, slip, y = 2.2, vy = 12, p = P5) => { const c = createCar(0, 0, 
       if (lenk === 0 && Math.abs(c.slip) * GRAD > 5) zeit = t;
     }
     gerade = Math.max(gerade, zeit); if (tempo(c) < 0.6 * v) stopp++;
-    if (!Object.keys(s).length && v === 75 && lenk === 1 && slip % 30 === 0) text.push(`${slip}°: ${n(c.slip * GRAD, 0)}°/${n(tempo(c), 0)}`);
+    if (!Object.keys(s).length && v === 64 && lenk === 1 && slip % 30 === 0) text.push(`${slip}°: ${n(c.slip * GRAD, 0)}°/${n(tempo(c), 0)}`);
   }
   pruefe(`Landen mit 0–90° Winkel (${laeufe} Fälle): kein Dreher`, dreher === 0, `steht nach höchstens ${n(gerade, 2)} s gerade`);
   pruefe('… und kein Stehenbleiben', stopp === 0 && langsam > 0.6 && hart < 2.5, `mindestens ${n(langsam * 100, 0)} % Tempo, höchstens -${n(hart)} je Schritt`, text.join('  '));
@@ -290,13 +290,13 @@ titel('Hindernisse mit Höhe');
 {
   const T = schanze(9, 2.2), stift = { type: 'box', x: 15, z: 0, hx: 0.4, hz: 6, yaw: 0, h: 0.8 };
   const fahr = (c, D, terr, t = 1, e = ein(1)) => { let hit = 0; for (let i = 0; i < t / DT; i++) { takt(c, e, P5, terr, D); hit = Math.max(hit, c.hit); } return hit; };
-  const a = start(-8, 75), ha = fahr(a, [stift], T), b = start(-8, 75), hb = fahr(b, [stift], []), o = start(-8, 75), ho = fahr(o, [{ ...stift, h: undefined }], T);
+  const a = start(-8, 64), ha = fahr(a, [stift], T), b = start(-8, 64), hb = fahr(b, [stift], []), o = start(-8, 64), ho = fahr(o, [{ ...stift, h: undefined }], T);
   pruefe('über den Bleistift gesprungen', ha === 0 && a.x > 40, `x ${n(a.x)}`); pruefe('ohne Rampe prallt es ab', hb > 0.5 && b.x < 15, `hit ${n(hb, 2)}`);
   pruefe('ohne h bleibt das Hindernis unendlich hoch', ho > 0.5 && o.x < 15, `hit ${n(ho, 2)}`);
   // Oben auf Tasse, Buch und Bücherreihe landen: rutscht herunter, ohne Ruck, ohne Hängenbleiben
   let lang = 0, ruck = 0, dy = 0, zittern = 0, drauf = 0, faelle = 0, offen = 0;
   for (const D of [[{ type: 'circle', x: 0, z: 0, r: 4, h: 5 }], [{ type: 'box', x: 0, z: 0, hx: 8, hz: 6, yaw: 0.3, h: 5 }], [-6, 0, 6].map(x => ({ type: 'box', x, z: 0, hx: 3, hz: 4, yaw: 0, h: 5 })), [{ type: 'poly', pts: [[-6, -5], [6, -4], [5, 6], [-7, 4]], h: 5 }]])
-    for (const v of [0, 2, 10, 40, 75, 120]) for (let g = 0; g < 360; g += 45) for (const [x, z] of [[0, 0], [2, 1], [-3, -2.5]]) for (const gas of [0, 1]) {
+    for (const v of [0, 2, 10, 40, 64, 120]) for (let g = 0; g < 360; g += 45) for (const [x, z] of [[0, 0], [2, 1], [-3, -2.5]]) for (const gas of [0, 1]) {
       const c = createCar(x, z, g / GRAD + 0.5); c.y = 6; c.air = true; c.vx = v * Math.cos(g / GRAD); c.vz = -v * Math.sin(g / GRAD); let t = 0, oben = 0; faelle++;
       for (; t < 3 && !(c.y === 0 && !c.air); t += DT) {
         const q = { ...c }; takt(c, ein(gas, 1), P5, [], D); ruck = Math.max(ruck, Math.hypot(c.x - q.x, c.z - q.z) - Math.max(tempo(q), tempo(c)) * DT); dy = Math.max(dy, c.y - q.y, q.y - c.y - 0.05);
@@ -322,28 +322,28 @@ titel('Hindernisse mit Höhe');
 titel('Bodenfelder');
 {
   const T = [ramp(0, 0, 4, 3, 0, 0, 0, { surface: 'boost' })], c = start(-12, 60); let top = 0, auf = 0; for (let i = 0; i < 240; i++) { takt(c, ein(1), P5, T); top = Math.max(top, tempo(c)); if (c.surf === 'boost') auf++; }
-  pruefe('Boostfeld schiebt an und lässt wieder los', auf > 5 && top / P5.topSpeed > 1.3 && top / P5.topSpeed < 1.4 && c.boost === 0 && c.surf === null, `+${n(100 * top / P5.topSpeed - 100, 0)} %`);
+  pruefe('Boostfeld schiebt an und lässt wieder los', auf > 5 && top / P5.topSpeed > 1.22 && top / P5.topSpeed < 1.32 && c.boost === 0 && c.surf === null, `+${n(100 * top / P5.topSpeed - 100, 0)} %`);
   const stufen = [0.3, 0.6, 1].map(boost => { const a = start(0, 60); let m = 0; for (let i = 0; i < 60; i++) { step(a, ein(1), P5, DT, { ...SURFACES.boost, boost }); m = Math.max(m, tempo(a)); } return m / P5.topSpeed; });
-  pruefe('Stärke 0,3 / 0,6 / 1 hält das Tempo', stufen[0] > 1.2 && stufen[1] > stufen[0] + 0.05 && stufen[2] > stufen[1] + 0.05 && stufen[2] < 1.5, stufen.map(v => `+${n(v * 100 - 100, 0)} %`).join(' '));
+  pruefe('Stärke 0,3 / 0,6 / 1 hält das Tempo', stufen[0] > 1.13 && stufen[1] > stufen[0] + 0.05 && stufen[2] > stufen[1] + 0.05 && stufen[2] < 1.5, stufen.map(v => `+${n(v * 100 - 100, 0)} %`).join(' '));
   const kurve = (nach, s = 'oel') => { const a = start(0, 60); for (let i = 0; i < 12; i++) step(a, ein(1), P5, DT, s); for (let i = 0; i < nach; i++) step(a, ein(1), P5); const w0 = Math.atan2(-a.vz, a.vx); for (let i = 0; i < 24; i++) step(a, ein(1, 1), P5); return Math.atan2(-a.vz, a.vx) - w0; };
   const frisch = kurve(0), spaet = kurve(80), trocken = kurve(0, 'holz'), trockenSpaet = kurve(80, 'holz');
   pruefe('Öl wirkt 0,6 s nach', frisch < 0.75 * trocken && Math.abs(spaet / trockenSpaet - 1) < 0.02, `Kurve in 0,2 s: ${n(frisch * GRAD)}° statt ${n(trocken * GRAD)}°, danach ${n(spaet * GRAD)}° statt ${n(trockenSpaet * GRAD)}°`);
   let max = 0; for (const p of [P5, deriveParams({ drift: 10, weight: 0 }), deriveParams({ grip: 1, power: 10 })]) for (const e of [ein(1, 1), ein(1, 1, 1), ein(0, -1, 0, 1)]) { const a = start(0, 70, p); for (let i = 0; i < 240; i++) { step(a, i < 60 ? e : ein(1, e.steer), p, DT, i < 60 ? 'oel' : 'holz'); if (tempo(a) > 26) max = Math.max(max, Math.abs(a.slip) * GRAD - p.slipHold * GRAD); } }
   pruefe('auf Öl kein Dreher', max < 35, `höchstens ${n(max)}° über dem Haltewinkel`);
-  const k = start(0, 75); while (k.x < 10) step(k, ein(1), P5, DT, 'klebe'); const nachher = k.speed; for (let i = 0; i < 360; i++) step(k, ein(1), P5, DT, 'klebe');
+  const k = start(0, 64); while (k.x < 10) step(k, ein(1), P5, DT, 'klebe'); const nachher = k.speed; for (let i = 0; i < 360; i++) step(k, ein(1), P5, DT, 'klebe');
   const schwach = deriveParams({ power: 0, weight: 10 }), q = createCar(); for (let i = 0; i < 360; i++) step(q, ein(1), schwach, DT, 'klebe');
-  pruefe('Kleber bremst, hält aber niemanden fest', nachher < 65 && k.speed < 45 && q.speed > 4, `10 cm: 75 → ${n(nachher)}, dauerhaft ${n(k.speed)}, schwächstes ${n(q.speed)} cm/s`);
+  pruefe('Kleber bremst, hält aber niemanden fest', nachher < 65 && k.speed < 45 && q.speed > 4, `10 cm: 64 → ${n(nachher)}, dauerhaft ${n(k.speed)}, schwächstes ${n(q.speed)} cm/s`);
   pruefe('alte Untergründe unverändert', JSON.stringify([SURFACES.holz, SURFACES.papier, SURFACES.stoff, SURFACES.tastatur, SURFACES.glas]) === '[{"grip":1,"drag":1},{"grip":0.72,"drag":1},{"grip":1.1,"drag":1.7},{"grip":0.9,"drag":1.5,"rau":1},{"grip":0.52,"drag":1}]', 'ja');
 }
 titel('Buckel');
 for (const [name, b] of Object.entries({ 'Münze 0,2': { r: 1.2, h: 0.2 }, 'Kabel 0,4': { r: 1, h: 0.4 }, 'Deckel 0,8': { r: 4, h: 0.8 }, 'Kuppel 1,4': { r: 2, h: 1.4 } })) {
   let hoch = 0, slip = 0, vmin = 9, dy = 0, nan = 0;
-  for (const v of [5, 15, 30, 45, 60, 75, 100, 140]) for (const z of [0, 0.7, 1.3, 2.2]) {
+  for (const v of [5, 15, 30, 45, 64, 85, 115]) for (const z of [0, 0.7, 1.3, 2.2]) {
     const c = start(-10, v, SCHNELL); let y = 0; for (let i = 0; i < (v < 20 ? 500 : 160); i++) { takt(c, halte(c, v, SCHNELL), SCHNELL, [{ type: 'bump', x: 0, z, ...b }]); hoch = Math.max(hoch, c.y); slip = Math.max(slip, Math.abs(c.slip) * GRAD); vmin = Math.min(vmin, c.speed / v); if (c.y - y > hub(c)) dy = Math.max(dy, c.y - y); y = c.y; if (!endlich(c)) nan++; }
     if (c.x < 10 || c.air) nan++;
   }
-  pruefe(name, nan === 0 && dy === 0 && slip < 12 && vmin > 0.7 && hoch < b.h + 1.6, `Räder bis ${n(hoch, 2)} cm, Winkel bis ${n(slip)}°, Tempo ≥ ${n(vmin * 100, 0)} %`, '5–140 cm/s, höchstens 1,6 cm über dem Buckel',
-    nan === 0 && dy === 0 && slip < 12 && vmin > 0.7 && hoch < 4.5 ? 'so steil wie eine Schanze, erst über 100 cm/s; Ziel war geschätzt' : '');
+  pruefe(name, nan === 0 && dy === 0 && slip < 12 && vmin > 0.7 && hoch < b.h + 1.6, `Räder bis ${n(hoch, 2)} cm, Winkel bis ${n(slip)}°, Tempo ≥ ${n(vmin * 100, 0)} %`, '5–115 cm/s, höchstens 1,6 cm über dem Buckel',
+    nan === 0 && dy === 0 && slip < 12 && vmin > 0.7 && hoch < 4.5 ? 'so steil wie eine Schanze, erst über 85 cm/s; Ziel war geschätzt' : '');
 }
 
 // ---------------------------------------------------------------- Extremwerte
@@ -351,7 +351,7 @@ titel('Extremwerte');
 {
   let falsch = [], w75 = [], alle = [];
   for (const weight of [0, 10]) for (const power of [1, 10]) for (const grip of [0, 10]) for (const drift of [0, 10]) {
-    const p = deriveParams({ weight, power, grip, drift }), s = sprung(p, 9, 2.2, Math.min(75, p.topSpeed - 2)), g = sprung(p, 12, 4.5, p.topSpeed * 1.4);
+    const p = deriveParams({ weight, power, grip, drift }), s = sprung(p, 9, 2.2, Math.min(64, p.topSpeed - 2)), g = sprung(p, 12, 4.5, p.topSpeed * 1.3);
     w75.push(...s.weite); alle.push(...g.weite); if (s.weite.length < 30 || g.weite.length < 30 || s.huepfer > 0.1 || g.huepfer > 0.1) falsch.push([weight, power, grip, drift].join('/'));
   }
   pruefe('16 Extremautos springen und landen', falsch.length === 0 && drin(w75, 8, 21) && drin(alle, 18, 65), `Schanze ${von(w75)} cm, 4,5 cm mit Boost ${von(alle)} cm`, falsch.join(' '));

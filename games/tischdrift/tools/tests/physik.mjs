@@ -58,7 +58,7 @@ function messeTempo(p) {
 }
 {
   const m = messeTempo(P5);
-  pruefe('Höchsttempo', Math.abs(m.top - 75) < 3, `${n(m.top)} cm/s`, 'etwa 75');
+  pruefe('Höchsttempo', Math.abs(m.top - 64) < 3, `${n(m.top)} cm/s`, 'etwa 64');
   pruefe('0 bis 80 %', Math.abs(m.t80 - 0.9) < 0.07, `${n(m.t80, 2)} s`, 'etwa 0,9');
   pruefe('Vollbremsung', Math.abs(m.stopp - 0.6) < 0.07, `${n(m.stopp, 2)} s / ${n(m.weg)} cm`, 'etwa 0,6 s');
   const r = fahre(createCar(), P5, 2, () => ein(0, 0, 0, 1));
@@ -143,17 +143,43 @@ for (const dir of [1, -1]) {
   pruefe('Drift mit getippter Lenkung steuern', c.drifting && min > 5 && max < 40, `${n(min)}–${n(max)}°`);
 }
 
+titel('Drift-Taste gedrückt halten');
+{
+  // Lenkung erst voll in die Kurve, danach wie angegeben; die Taste bleibt die ganze Zeit gedrückt
+  const halten = (p, danach, dir = 1, dauer = 5) => {
+    const c = auto(p), z = { min: 99, max: -99, vmin: 999, bogen: 0, weg: 0, an: true };
+    fahre(c, p, dauer, t => ein(1, t < 0.35 ? dir : danach * dir, 1), (a, t) => { if (t < 1.2) return; const w = a.slip * GRAD * dir; z.min = Math.min(z.min, w); z.max = Math.max(z.max, w); z.vmin = Math.min(z.vmin, tempo(a)); z.weg += tempo(a) * DT; z.bogen += a.yawRate * dir * DT; z.an &&= a.drifting; });
+    z.R = z.weg / z.bogen; return z;
+  };
+  for (const dir of [1, -1]) {
+    const frei = halten(P5, 0, dir), voll = halten(P5, 1, dir), h = P5.slipHold * GRAD, seite = dir > 0 ? 'links' : 'rechts';
+    const sacht = halten(P5, -0.4, dir);
+    pruefe(`ohne Lenken: quer in weitem Bogen, ${seite}`, frei.an && frei.R > 35 && frei.R < 60 && Math.abs(frei.min - 0.62 * h) < 4 && frei.max - frei.min < 3, `${n(frei.min)}–${n(frei.max)}°, R ${n(frei.R)} cm`, 'Drift bleibt stehen');
+    pruefe(`hineinlenken: voller Winkel, engere Kurve, ${seite}`, voll.an && Math.abs(voll.max - h) < 4 && voll.R < 12, `${n(voll.min)}–${n(voll.max)}°, R ${n(voll.R)} cm`);
+    pruefe(`leicht gegenlenken: rutscht fast geradeaus, ${seite}`, sacht.an && sacht.R > 90 && sacht.min > 10, `${n(sacht.min)}–${n(sacht.max)}°, R ${n(sacht.R)} cm`);
+    pruefe(`kein Kriechen, ${seite}`, Math.min(frei.vmin, voll.vmin) > 0.62 * P5.topSpeed, `${n(frei.vmin)} / ${n(voll.vmin)} cm/s`);
+  }
+  let null_ = 9, drueben = 9; const c = auto(P5);
+  fahre(c, P5, 3, t => ein(1, t < 1 ? 1 : -1, 1), (a, t) => { if (t > 1 && a.slip < 0) null_ = Math.min(null_, t - 1); if (t > 1 && a.slip * GRAD < -20) drueben = Math.min(drueben, t - 1); });
+  pruefe('gegenlenken legt um, Taste bleibt gedrückt', drueben < 0.75 && c.slip * GRAD < -30, `0° nach ${n(null_, 2)} s, -20° nach ${n(drueben, 2)} s, Ende ${n(c.slip * GRAD)}°`);
+  const d = auto(P5); fahre(d, P5, 1.5, () => ein(1, 1, 1)); let gerade = 9; fahre(d, P5, 1.2, () => ein(1), (a, t) => { if (Math.abs(a.slip) * GRAD < 5) gerade = Math.min(gerade, t); });
+  pruefe('loslassen: Auto greift wieder', gerade < 0.5 && d.boostLevel >= 0 && Math.abs(d.slip) * GRAD < 2, `${n(gerade, 2)} s`);
+  let schlimm = 0, still = 0, zahl = 0;
+  for (const power of [1, 5, 10]) for (const grip of [1, 5, 10]) for (const steer of [1, 5, 10]) for (const weight of [0, 5, 10]) for (const drift of [0, 5, 10]) for (const l of [0, 1]) { const p = deriveParams({ power, grip, steer, weight, drift }), z = halten(p, l, 1, 4); zahl++; if (z.max > p.slipHold * GRAD + 12) schlimm++; if (z.vmin < 0.5 * p.topSpeed) still++; }
+  pruefe(`${zahl} Fälle mit allen Autos: kein Dreher, bleibt in Fahrt`, schlimm === 0 && still === 0, `${schlimm} Dreher, ${still} zu langsam`);
+}
+
 titel('Boost');
 {
   let vorher = 0; const texte = []; let ok = true;
-  for (const [halten, stufe, soll] of [[0.4, 0, 0], [0.9, 1, 0.25], [1.7, 2, 0.35], [2.8, 3, 0.45]]) {
+  for (const [halten, stufe, soll] of [[0.4, 0, 0], [0.9, 1, 0.18], [1.7, 2, 0.27], [2.8, 3, 0.36]]) {
     const c = fahre(auto(P5), P5, halten, t => ein(1, 1, t < 0.2 ? 1 : 0)); let top = 0, dauer = 0, st = 0;
     fahre(c, P5, 2.5, () => ein(1), a => { top = Math.max(top, tempo(a)); if (a.boost > 0) { dauer += DT; st = a.boostLevel; } });
     const plus = top / P5.topSpeed - 1;
     ok &&= st === stufe && (stufe === 0 ? plus < 0.01 : Math.abs(plus - soll) < 0.05 && plus > vorher && dauer >= 0.55 && dauer <= 1.25 && tempo(c) < 1.05 * P5.topSpeed);
     vorher = plus; if (stufe) texte.push(`+${n(plus * 100, 0)}%/${n(dauer, 2)}s`);
   }
-  pruefe('Stufen 1–3 (0,6 / 1,3 / 2,2 s Drift)', ok, texte.join('  '), '+25/35/45 %, 0,6–1,2 s');
+  pruefe('Stufen 1–3 (0,6 / 1,3 / 2,2 s Drift)', ok, texte.join('  '), '+18/27/36 %, 0,6–1,2 s');
 }
 
 titel('Handbremse lang');
@@ -429,7 +455,7 @@ function rennen(p, stil, runden = 5) {
     const f = diff(Math.atan2(-(ziel.z - c.z), ziel.x - c.x), richtung);
     let steer = f > 0.07 ? 1 : f < -0.07 ? -1 : 0, brake = 0, throttle = 1;
     let dist = 0; while (dist < 70 && Math.abs(kurs[(i + dist) % N].R) !== 11) dist++; // bis zur nächsten Haarnadel
-    if (stil.tap && dist > 0 && dist < stil.vor + v * stil.proV && v > 38 && !c.drifting && t > gesperrt) {
+    if (stil.tap && dist > 0 && dist < stil.vor + v * stil.proV && v > Math.min(0.5 * p.vMax, 0.9 * vNadel) && !c.drifting && t > gesperrt) {
       hand = t + stil.tap; gesperrt = t + 0.9; taps++; seite = Math.sign(kurs[(i + dist) % N].R);
       let e = i + dist; while (Math.abs(kurs[e % N].R) === 11) e++;
       ausgang = kurs[e % N].w;

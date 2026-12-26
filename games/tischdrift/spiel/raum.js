@@ -1,9 +1,10 @@
 // Ein Raum für zwei: wer da ist, gemeinsame Uhr, gemeinsamer Start, Zeiten, Spielstand. Kennt weder Bild noch Bedienung, läuft auch in node.
 // Zeiten sind Millisekunden, „Raumzeit“ ist die Uhr des Gastgebers. Was über die Leitung geht (event, daten):
 //   da {n Name, a Auto, v geladene und k bekannte Streckenfassung, h Kennung der geladenen Strecke, f FASSUNG, b bereit, r Rennen, s Spielstand [Gastgeber, Gast], neu}   wer {}   weg {}   tschuess {}   strecke {v}
+//   s-Meldung: Rennzeit, Weg, gepacktes Auto, Driftpunkte. Im Drift-Modus (sofort) ist das Rennen vorbei, sobald der Erste am Ziel ist.
 //   p {a}  q {a, b}  Uhrenabgleich    start {n, t, p} / startok {n} / stopp {n}    s [n, …Meldung]    ziel {n, t} / zielok {n}    auf {n}
 export const VORLAUF = 3900, FRIST = 45000;
-export const FASSUNG = 1; // hochzählen, wenn sich die Nachrichten oder die Fahrphysik so ändern, dass alte und neue Apps nicht mehr zusammen fahren können
+export const FASSUNG = 2; // hochzählen, wenn sich die Nachrichten oder die Fahrphysik so ändern, dass alte und neue Apps nicht mehr zusammen fahren können
 
 export class Raum {
   /** daten: { code, rolle: 'host'|'gast', v }, ich: { name, auto }, leitung: (auf, zustand) => Leitung,
@@ -49,7 +50,8 @@ export class Raum {
   }
   erIstDa(d) {
     const alt = this.gegner, erst = !alt || d.neu; if (!alt) this.gegner = { name: '', auto: null, v: 0 }; const g = this.gegner; g.da = true; g.zuletzt = this.uhr(); g.name = String(d.n || (this.host ? 'Gast' : 'Gastgeber')).slice(0, 16); g.v = d.v | 0; g.h = String(d.h || '').slice(0, 12); g.fremd = d.f !== FASSUNG; g.bereit = !!d.b; if (d.a && typeof d.a === 'object') { g.auto = d.a; g.neuesAuto = true; } else if (!g.auto) this.sende('wer');
-    if (!this.host && Array.isArray(d.s) && d.s.length === 2) this.stand = d.s.map(v => v | 0);
+    // Der Spielstand des Gastgebers gilt, aber erst wenn auf beiden Seiten gewertet ist, sonst zählte ein Rennen doppelt
+    if (!this.host && Array.isArray(d.s) && d.s.length === 2 && !d.r && !this.rennen?.laeuft) this.stand = d.s.map(v => v | 0);
     if (erst) this.meldeMich(true);
     // Ging eine einzelne Nachricht verloren, holt die nächste Meldung alle 4 s es nach
     if (!this.host && Number.isInteger(d.k) && d.k !== this.v) this.streckeWechselt(d.k); const r = this.rennen; if (r?.laeuft && !r.seine && !r.erAuf && (d.neu || (d.r !== r.n && this.raumzeit > r.t))) { r.erAuf = true; this.pruefe(); }
@@ -76,6 +78,11 @@ export class Raum {
   pruefe() {
     const r = this.rennen; if (!r?.laeuft) return;
     if (r.meine && r.seine) return this.entscheide(); if (r.erAuf && (r.meine || r.ichAuf)) return this.entscheide(); if (r.erWeg && r.meine) return this.entscheide();
+    if (this.sofort) {
+      // Der andere war zuerst da. Kurz warten: Vielleicht hat dieses Gerät das eigene Ziel nur noch nicht gerechnet
+      if (r.seine && !r.meine) { const rest = r.seine + 150 - (this.raumzeit - r.t); return rest <= 0 ? this.entscheide() : void this.dann(rest + 5, () => this.rennen === r && this.pruefe()); }
+      if (r.meine && r.erZeit > r.meine + 900) return this.entscheide(); // so lange hätte seine Zielmeldung höchstens gebraucht
+    }
     // Ich bin im Ziel, seine Uhr ist schon weiter als meine Zeit und er fährt noch: Platz 1 steht fest, die Zeit des anderen kommt noch
     if (r.meine && !r.seine && r.erZeit > r.meine + 60 && !r.erster) { r.erster = true; this.neu(); }
   }

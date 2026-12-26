@@ -1,6 +1,6 @@
 # Übergabe Tischdrift (Arbeitstitel)
 
-Stand: 26.12.2026, v0.7.1 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
+Stand: 26.12.2026, v0.8 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
 
 ## Idee
 Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch wird zur Strecke, Gegenstände sind Hindernisse. Die Strecke zeigt das echte Foto, kein gezeichneter Look.
@@ -14,6 +14,10 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
 - Alles läuft im Browser auf Soy & Soul: das Spiel unter soyandsoul.github.io/Soy-Soul/games/tischdrift/, die Werkstatt unter …/werkstatt/. Kacheln „Tischdrift“ und „Autowerkstatt“ in der `index.html` der Website, dort bei Updates `ver` hochzählen und in `games/tischdrift` `sh tools/version.sh <Version>` ausführen.
 - Arbeitsfotos können Vertrauliches zeigen. Noahs Schreibtischfoto kommt nie ins Repo, auch keine Ausschnitte. Tests nehmen den eingebauten Beispieltisch, Fotos nur über die Umgebungsvariable `TESTFOTO`.
 - Schwere Teile (Fahrphysik, Bilderkennung, Mehrspieler) darf Claude an einen Helfer auf Stufe Extra High geben, damit ist Noah einverstanden.
+
+- Fahrgefühl seit v0.8, Wunsch von Noah: mehr Drift, aber besser kontrollierbar, Autos etwas langsamer (Standardauto 64 statt 75 cm/s). Drift-Taste gedrückt halten = Auto bleibt quer, die Lenkung bestimmt dabei den Bogen: ohne Lenken weit (Radius rund 46 cm), hineinlenken eng (9 cm), leicht gegenlenken fast geradeaus, voll gegenlenken legt um.
+- Streckenlinien dezent: zwei dünne Linien mit weichem Schatten, kleine Pfeile, schmales Karoband. Das Foto ist die Hauptsache.
+- Drift-Modus: Wer zuerst die Zielpunktzahl (3.000, 5.000 oder 10.000) hat, gewinnt. Nur auf Rundkursen. Allein zählt die Zeit bis zum Ziel, mit eigener Rangliste je Punktzahl.
 
 ## Aufbau
 - `shared/parts.js` Formen aller Teile, `shared/car.js` Bauplan (JSON) → fertiges Auto, Autocode, fertige Autos. Neues Teil: Eintrag in der Liste plus Form in `parts.js`.
@@ -31,7 +35,9 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
   - `spiel/leitung.js` ist der Live-Kanal (Supabase Realtime, Broadcast, eigener kleiner WebSocket-Client). Kontingent im Gratis-Tarif: 100 Nachrichten je Sekunde und 2 Mio. im Monat, gezählt wird Senden und Empfangen. Darum höchstens 10 Meldungen je Sekunde und Fahrer, zwei Rennen gleichzeitig gehen, mehr wird eng.
   - `spiel/gegner.js` zeigt das andere Auto: jede Meldung wird mit der Physik bis zur Gegenwart vorgespult. `spiel/duell.js` erweitert `fotofahrt.js` um Gegner, Startplätze, echte Rennzeit und Rempeln. Jedes Gerät bestimmt nur sein eigenes Auto.
   - Rangliste (v0.7): `spiel/rangliste.js`, Tabellen `td_strecken` (Code je geteilter Strecke) und `td_zeiten` (beste Zeit je Fahrer, Geist nur für die ersten 10). Jede Strecke hat je Rundenzahl und Fassung eine eigene Liste, die Kennung dafür rechnet `kennung()` in `werkstatt/bestzeit.js`. Ohne Konto zählt eine zufällige Gerätekennung. Prüfung: `node …/rangliste.mjs` und `NUR=zeitfahren python3 …/spiel.py`.
-  - `FASSUNG` in `spiel/raum.js` hochzählen, wenn alte und neue Apps nicht mehr zusammen fahren können.
+  - `FASSUNG` in `spiel/raum.js` hochzählen, wenn alte und neue Apps nicht mehr zusammen fahren können. Nach Änderungen an der Fahrphysik außerdem `PHYSIK` in `werkstatt/bestzeit.js` hochzählen: Bestzeiten und Ranglisten beginnen dann neu.
+  - Drift-Modus (v0.8): `shared/driftpunkte.js` zählt die Punkte (offene Kette, Faktor ×1 bis ×3, Stoß oder Ausflug kostet nur die offenen). `karte.drift` ist die Zielpunktzahl, 0 = Rennen, sie wandert im Raum mit der Strecke zum Gast. `raum.sofort` beendet das Rennen, sobald der Erste am Ziel ist. Die Rangliste braucht dafür nichts Neues in der Datenbank, die Kennung enthält die Punktzahl. Prüfung: `node …/driftpunkte.mjs` und `NUR=drift python3 …/spiel.py`.
+  - Ton (v0.8): `werkstatt/klang.js` berechnet Motor, Reifen, Stöße und Töne selbst, keine Tondateien. Knopf oben rechts schaltet ihn ab (`tischdrift.ton`). Qualm: `werkstatt/rauch.js`, alle Wolken in einem Zeichenaufruf. Gas im Countdown lässt die Reifen durchdrehen.
   - Eingebaute Strecken: `shared/strecken/eingebaut.js` und `tisch.jpg`, erzeugt von `tools/eingebaut.py` (gerenderter Tisch, kein echtes Foto). Mit ihnen geht das Einladen ohne Konto, mit eigenen Strecken braucht der Gastgeber ein Konto, der Gast nie.
   - `shared/karte.js` hat `normiere()`. Alles, was von anderen kommt (Strecke, Auto, Name), muss dort oder durch `normalize()` in `car.js`.
 - Online speichern (v0.3): `werkstatt/speicher.js` gleicht Garage, Regal und das zuletzt Offene ab, die neuere Fassung gewinnt, bei der ersten Anmeldung bleiben gleichnamige Sachen beide erhalten. `werkstatt/konto.js` ist das Formular. Datenbank: Supabase-Projekt „Revier“, eigene Tabellen `td_*`, Quelltext `server/werkstatt.sql`. Der Browser erreicht nur `td_join`, `td_abgleich`, `td_foto`, `td_logout` (`td_sync` nur noch für alte offene Seiten). Fotos liegen in `td_photos` und verschwinden mit ihrer Strecke. Räume: Tabelle `td_raeume`, Funktionen `td_raum_*`, Raum gilt 12 Stunden. Prüfung mit zwei Geräten gegen die echte Datenbank: `python3 games/tischdrift/tools/tests/speicher.py`, danach das Testkonto „Zz Test …“ löschen.
@@ -45,8 +51,8 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
 - Breite Radhäuser stehen an kurzen Fronten und Hecks etwas über (z. B. Breitbau oder Driftbalken an Kompakt und Steilheck).
 - Mögliche Erweiterung, noch nicht beauftragt: Knopf „Paket einfügen“ in der Werkstatt.
 - Rückmeldung von Noah zu Tempo, Steuerung und Kamera auf dem echten Handy abwarten.
-- Ideen: Tastatur oder A4-Blatt automatisch als Maß erkennen, Abzeichen auf dem Tisch von selbst unkenntlich machen, Geräusche.
+- Ideen: Tastatur oder A4-Blatt automatisch als Maß erkennen, Abzeichen auf dem Tisch von selbst unkenntlich machen.
 - Weitergabe an andere bisher nur per Code (TD1 für Autos, TG1 für Gegenstände).
 - Konto löschen oder PIN vergessen: geht nur in Supabase, Projekt „Revier“, Tabelle `td_users`.
-- Fahrgefühl, Tempo und Sprünge hat Noah noch nicht beurteilt.
+- Das neue Fahrgefühl (v0.8), Lautstärke und Klang hat Noah noch nicht beurteilt. Der Ton ist nur gemessen, nicht gehört. Stellschrauben: `vMax`, `grip`, `slipHold`, `driftWide` in `deriveParams`, Pegel in `klang.js`, Punkte je Sekunde in `driftpunkte.js`.
 - Bekannt: Bei 1 von 3240 simulierten Fahrten blieb das schnellste Auto mit Boost auf der Schwungrampe abrupt stehen, Ursache offen. `spruenge.mjs` führt das als „bekannt“.

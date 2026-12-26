@@ -1,8 +1,8 @@
 // Ranglisten und geteilte Strecken: was online liegt und was hier gemerkt wird. Ohne Bedienung.
-import { store, rpc, sync } from '../werkstatt/speicher.js?v=0.7.1';
-import { legeAb, hole, ausText } from '../werkstatt/fotos.js?v=0.7.1';
-import { normiere } from '../shared/karte.js?v=0.7.1';
-import { kennung, mein } from '../werkstatt/bestzeit.js?v=0.7.1';
+import { store, rpc, sync } from '../werkstatt/speicher.js?v=0.8';
+import { legeAb, hole, ausText } from '../werkstatt/fotos.js?v=0.8';
+import { normiere } from '../shared/karte.js?v=0.8';
+import { kennung, mein } from '../werkstatt/bestzeit.js?v=0.8';
 
 const token = () => store.get('konto', null)?.token || null, liste = k => { const l = store.get(k, []); return Array.isArray(l) ? l : []; };
 /** Zufällige Kennung dieses Geräts, damit man auch ohne Konto derselbe Fahrer bleibt */

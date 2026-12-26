@@ -1,9 +1,10 @@
 // Rennen zu zweit im Foto: zur Fahrt im Foto kommt das Auto des anderen dazu. Woher seine Meldungen kommen, weiß diese Datei nicht (raum.js).
 import * as THREE from '../lib/three.module.min.js';
-import { FotoFahrt } from '../werkstatt/fotofahrt.js?v=0.7.1';
-import { buildCar } from '../shared/car.js?v=0.7.1';
-import * as Phys from '../shared/physics.js?v=0.7.1';
-import { Gegner, packe, eingabe } from './gegner.js?v=0.7.1';
+import { FotoFahrt } from '../werkstatt/fotofahrt.js?v=0.8';
+import { buildCar } from '../shared/car.js?v=0.8';
+import * as Phys from '../shared/physics.js?v=0.8';
+import { zahl } from '../shared/driftpunkte.js?v=0.8';
+import { Gegner, packe, eingabe } from './gegner.js?v=0.8';
 
 const TAKT = .1; // höchstens alle 0,1 s eine Meldung, das Kontingent des Live-Kanals ist begrenzt (100 je Sekunde für alle Rennen)
 
@@ -12,7 +13,7 @@ export class Duell extends FotoFahrt {
   setGegner(g) {
     if (this.anderer) { this.anderer.modell.dispose(); this.anderer.kopie.forEach(m => m.dispose()); } this.anderer = null; if (!g) return; const modell = buildCar(g.auto); modell.group.rotation.order = 'YXZ'; this.scene.add(modell.group);
     const kopie = new Map(); modell.group.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(eigen) : eigen(o.material); }); function eigen(m) { if (!kopie.has(m)) kopie.set(m, m.clone()); return kopie.get(m); } // Autos teilen sich Farben, dieses darf durchsichtig werden
-    const params = Phys.deriveParams(g.auto.stats); this.anderer = { name: g.name, modell, kopie, params, last: [null, null], g: new Gegner(params, (k, i, p) => { this.rolle(k, i, p); this.stosse(k, p); }), klar: 1 };
+    const params = Phys.deriveParams(g.auto.stats); this.anderer = { name: g.name, modell, kopie, params, last: [null, null], kraft: g.auto.stats?.power, g: new Gegner(params, (k, i, p) => { this.rolle(k, i, p); this.stosse(k, p); }), klar: 1 };
   }
   /** Nächster Start wird ein Duell. uhr(): Rennzeit in s, vor dem Start negativ. platz: 0 oder 1. sende(paket): eigene Meldung hinausschicken */
   plane(d) { this.duell = d; }
@@ -24,7 +25,7 @@ export class Duell extends FotoFahrt {
   startPose() { return this.duell ? this.startplatz(this.duell.platz).pose : super.startPose(); }
   start() {
     const D = this.duell; if (D) this.geist = null; super.start(); if (!D) { if (this.anderer) this.anderer.modell.group.visible = false; return; }
-    const K = this.welt.kurve; if (K.rund) { const { i } = this.startplatz(D.platz); this.lauf.i = (i + K.p.length) % K.p.length; this.lauf.weg = i; } this.bestzeit = 0; this.gesendet = -9; this.alt = -1; const A = this.anderer; if (A) { A.g.setze(...this.startplatz(1 - D.platz).pose); A.last = [null, null]; A.modell.group.visible = true; A.fertig = 0; A.ruhe = true; this.deckung(1); }
+    const K = this.welt.kurve; if (K.rund) { const { i } = this.startplatz(D.platz); this.lauf.i = (i + K.p.length) % K.p.length; this.lauf.weg = i; } this.bestzeit = 0; this.gesendet = -9; this.alt = -1; const A = this.anderer; if (A) { A.g.setze(...this.startplatz(1 - D.platz).pose); A.last = [null, null]; A.modell.group.visible = true; A.fertig = 0; A.punkte = 0; A.ruhe = true; this.deckung(1); }
   }
   countdown(dt) { return this.duell ? -this.duell.uhr() : super.countdown(dt); }
   nochmal() { if (!this.duell) this.start(); } // im Duell startet nur der Raum
@@ -34,18 +35,19 @@ export class Duell extends FotoFahrt {
   sturz(dt) { if (!this.duell) return super.sturz(dt); const A = this.anderer; if (A && !A.g.fall) { this.rolle(A.g.k, A.g.eingabe, A.params); this.stosse(A.g.k, A.params); } }
   update(dt, input) {
     const D = this.duell; if (!D) return super.update(dt, input); if (this.phase === 'los') this.zeit = Math.max(0, D.uhr() - Math.min(this.acc + dt, .1)); // echte Zeit statt Rechenzeit, sonst wären ruckelnde Geräte im Vorteil
-    super.update(dt, input); const A = this.anderer; if (!A) return; const p = A.g.zeichne(dt), m = A.modell, k = A.g.k; m.group.position.set(p.x, p.y, p.z); m.group.rotation.set(k.slopeRoll || 0, p.yaw, (k.slopePitch || 0) - (A.g.fall ? A.g.fall * 2.4 : 0)); this.bewege(m, k, A.params); this.reifen(k, m, A.last, A.g.fall); this.deckung(A.g.da || !this.rennend ? 1 : .3);
+    super.update(dt, input); const A = this.anderer; if (!A) return; const p = A.g.zeichne(dt), m = A.modell, k = A.g.k; m.group.position.set(p.x, p.y, p.z); m.group.rotation.set(k.slopeRoll || 0, p.yaw, (k.slopePitch || 0) - (A.g.fall ? A.g.fall * 2.4 : 0)); this.bewege(m, k, A.params); this.reifen(k, m, A.last, A.g.fall, dt); this.deckung(A.g.da || !this.rennend ? 1 : .3);
     if (this.rennend) this.melde(input);
   }
-  melde(input) { const t = this.duell.uhr(), e = eingabe(input), g = t - this.gesendet; if (g < TAKT || (g < .16 && e === this.alt && !this.car.hit)) return; this.gesendet = t; this.alt = e; this.duell.sende([Math.round(t * 1000), +this.lauf.weg.toFixed(1), packe(this.car, this.phase === 'ziel' ? { throttle: 0, brake: 0, steer: 0, handbrake: 0 } : input, this.fall)]); }
+  melde(input) { const t = this.duell.uhr(), e = eingabe(input), g = t - this.gesendet; if (g < TAKT || (g < .16 && e === this.alt && !this.car.hit)) return; this.gesendet = t; this.alt = e; this.duell.sende([Math.round(t * 1000), +this.lauf.weg.toFixed(1), packe(this.car, this.phase === 'ziel' ? { throttle: 0, brake: 0, steer: 0, handbrake: 0 } : input, this.fall), ...(this.punkte ? [this.punkte.stand] : [])]); }
   /** Meldung des anderen */
-  empfange([t, weg, z]) { const D = this.duell; return !!D && !!this.anderer && this.phase !== 'bereit' && this.anderer.g.empfange(z, t / 1000, D.uhr(), weg); }
+  empfange([t, weg, z, p]) { const D = this.duell; if (this.anderer && Number.isFinite(p) && p >= 0) this.anderer.punkte = Math.max(this.anderer.punkte || 0, Math.min(this.ziel || 0, Math.floor(p))); return !!D && !!this.anderer && this.phase !== 'bereit' && this.anderer.g.empfange(z, t / 1000, D.uhr(), weg); }
   deckung(o) { const A = this.anderer; if (!A || A.klar === o) return; A.klar = o; A.modell.group.traverse(q => { if (!q.isMesh) return; for (const m of [q.material].flat()) { m.userData.o ??= { t: m.transparent, o: m.opacity }; m.transparent = o < 1 || m.userData.o.t; m.opacity = m.userData.o.o * o; m.needsUpdate = true; } }); }
   /** Vorsprung vor dem anderen in Sekunden, negativ: er ist vorn */
   get vorsprung() { const A = this.anderer; if (!A || !this.lauf) return 0; const g = A.g, v = Math.hypot(g.k.vx, g.k.vz), d = this.lauf.weg - g.weg - Math.min(.5, g.still) * v; return d / Math.max(35, d > 0 ? v : Math.hypot(this.car.vx, this.car.vz)); }
   get anzeige() {
     const a = super.anzeige, D = this.duell, A = this.anderer; if (!a || !D) return a; const s = v => Math.abs(v).toFixed(1).replace('.', ','), v = this.vorsprung;
     a.best = !A || this.phase === 'bereit' ? '' : !A.g.da ? `Verbindung zu ${A.name} hakt` : A.fertig ? `${A.name} ist im Ziel` : this.phase === 'ziel' ? '' : v >= 0 ? `1. Platz, ${s(v)} s vor ${A.name}` : `2. Platz, ${s(v)} s hinter ${A.name}`;
+    if (this.punkte && A) { a.balken = [...a.balken, A.punkte / this.ziel]; const d = this.punkte.stand - A.punkte; if (this.phase === 'los' && A.g.da) a.best = `${A.name}: ${zahl(A.punkte)}, ${d >= 0 ? 'du führst' : `${zahl(-d)} vor dir`}`; }
     if (this.phase === 'ziel') { a.gross = ''; a.klein = ''; } return a;
   }
   /** Wo der Name des anderen steht. → { x, y (Bildschirm 0..1), rand, winkel } */

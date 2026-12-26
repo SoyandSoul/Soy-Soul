@@ -1,5 +1,5 @@
 // Alles, was in der Android-App anders ist als im Browser. Die Hülle liegt in apps/tischdrift-android.
-import { VERSION } from '../shared/version.js?v=0.7.1';
+import { VERSION } from '../shared/version.js?v=0.8';
 export const inApp = !!window.Capacitor?.isNativePlatform?.();
 export const SEITE = 'https://soyandsoul.github.io/Soy-Soul/games/tischdrift/', APK = 'https://github.com/SoyandSoul/Soy-Soul/releases/download/tischdrift-latest/Tischdrift.apk';
 const ANDROID = /Android/.test(navigator.userAgent) && !inApp;
