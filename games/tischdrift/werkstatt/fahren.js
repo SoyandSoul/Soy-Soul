@@ -1,0 +1,38 @@
+// Testfahrt mit Bedienung für Tastatur und Touch. Beide Editoren nutzen dieselbe.
+import { Drive } from './testfahrt.js?v=0.2';
+
+const HUD = `<button class="end" id="end">Fertig</button><button class="end tune" id="tune" hidden>Werte</button>
+<div class="meter"><div><i style="--k:#8fd0ff"></i><i style="--k:#ffc04a"></i><i style="--k:#ff6a3d"></i></div><span id="deg"></span></div><div class="live" id="live" hidden></div>
+<div class="pad l" id="steer"><span class="key"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></span><span class="key"><svg class="i" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span></div>
+<div class="pad r"><button class="stop" id="pstop">Bremse</button><button class="drift" id="pdrift">Drift</button></div><div class="hint" id="hint"></div>`;
+
+/** getCar(): Bauplan des Autos, getProps(): [{prop,x,z,yaw}], values: { html(), input(root, el) } für „Werte" */
+export function setupDrive({ stage, renderer, env, getCar, getProps, values, onStart, onEnd }) {
+  const hud = document.createElement('div'); hud.className = 'hud'; hud.id = 'hud'; hud.hidden = true; hud.innerHTML = HUD; stage.append(hud);
+  const $ = id => document.getElementById(id), inp = { throttle: 0, brake: 0, steer: 0, handbrake: 0 }, K = {}, touch = { steer: 0, stop: 0, drift: 0 }, live = $('live'), hint = $('hint');
+  const self = { active: false, drive: null, inp, start: () => set(true), frame };
+  let auto = false; hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Lenken tippen und los, Gas kommt von selbst' : 'Pfeiltasten fahren, Leertaste driften, R neu starten';
+  const sp = $('steer'), [kl, kr] = sp.children, setSt = v => { touch.steer = v; kl.classList.toggle('on', v > 0); kr.classList.toggle('on', v < 0); };
+  function set(on) {
+    self.active = on; document.body.classList.toggle('driving', on); hud.hidden = !on; live.hidden = true; for (const k in K) K[k] = 0; setSt(0); touch.stop = touch.drift = 0;
+    if (on) { document.activeElement?.blur(); self.drive ??= new Drive(env); self.drive.setCar(getCar()); self.drive.setProps(getProps()); self.drive.start(); auto = false; hint.hidden = false; $('tune').hidden = !values; onStart?.(); } else onEnd?.();
+  }
+  $('end').onclick = () => set(false);
+  $('tune').onclick = () => { live.hidden = !live.hidden; if (!live.hidden) { live.innerHTML = values.html(); values.ready?.(live); } };
+  live.addEventListener('input', e => values.input(live, e.target)); live.addEventListener('change', e => { values.done?.(); e.target.blur(); });
+  const MAP = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 's', ShiftLeft: 's' };
+  addEventListener('keydown', e => { if (!self.active) return; if (e.key === 'Escape') return set(false); if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) return self.drive.start(); const k = MAP[e.code]; if (k) { K[k] = 1; auto = false; e.preventDefault(); } });
+  addEventListener('keyup', e => { const k = MAP[e.code]; if (k) K[k] = 0; }); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
+  let sid = null; const stm = e => { const r = sp.getBoundingClientRect(); setSt(e.clientX < r.left + r.width / 2 ? 1 : -1); };
+  sp.addEventListener('pointerdown', e => { sid = e.pointerId; sp.setPointerCapture(sid); auto = true; stm(e); e.preventDefault(); }); sp.addEventListener('pointermove', e => e.pointerId === sid && stm(e)); for (const t of ['pointerup', 'pointercancel']) sp.addEventListener(t, e => { if (e.pointerId === sid) { sid = null; setSt(0); } });
+  for (const [id, k] of [['pstop', 'stop'], ['pdrift', 'drift']]) { const b = $(id); b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); touch[k] = 1; auto = true; b.classList.add('on'); e.preventDefault(); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { touch[k] = 0; b.classList.remove('on'); }); }
+  stage.addEventListener('contextmenu', e => e.preventDefault());
+  const bars = hud.querySelectorAll('.meter i'), degEl = $('deg');
+  function frame(dt) {
+    inp.steer = (K.l ? 1 : 0) - (K.r ? 1 : 0) || touch.steer; inp.brake = K.d || touch.stop ? 1 : 0; inp.throttle = inp.brake ? 0 : K.u || auto ? 1 : 0; inp.handbrake = K.s || touch.drift ? 1 : 0;
+    const d = self.drive; d.update(dt, inp); renderer.render(d.scene, d.camera); if (inp.throttle && !hint.hidden) hint.hidden = true;
+    const k = d.car, t = k.drifting ? k.driftTime : 0, P = d.params.stages; bars.forEach((b, i) => b.style.setProperty('--p', Math.max(0, Math.min(1, (t - (P[i - 1] || 0)) / (P[i] - (P[i - 1] || 0)))).toFixed(2)));
+    const s = d.jumpText || (k.boost > .05 ? 'Boost!' : k.drifting ? Math.abs(Math.round(k.slip * 57.3)) + '°' : ''); if (degEl.textContent !== s) degEl.textContent = s;
+  }
+  return self;
+}

@@ -236,7 +236,8 @@ titel('Raster aller Extremwerte');
 }
 
 titel('Untergründe');
-for (const [name, surface] of Object.entries(SURFACES)) {
+for (const name of ['holz', 'papier', 'stoff', 'tastatur', 'glas']) {  // Boost, Öl und Kleber prüft spruenge.mjs
+  const surface = SURFACES[name];
   const c = createCar(); fahre(c, P5, 5, () => ein(1), null, surface); const top = c.speed, ab = Math.abs(c.z);
   const d = drift(P5, { surface, halten: 3 });
   pruefe(name, top > 45 && ab < 8 && d.gehalten && d.max < 65, `top ${n(top)}  Drift ${n(d.sm)}° R ${n(d.R)} v ${n(d.vm)}`);

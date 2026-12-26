@@ -12,11 +12,17 @@
 // der Hinterachse Halt, das Heck kommt herum. Im Drift lenkt ein eingebauter "Beifahrer" mit: Er stellt
 // die Vorderräder in Fahrtrichtung (Gegenlenken) und hält den Winkel, den der Spieler vorgibt. Er
 // arbeitet nur über die Vorderreifen, deshalb zählen Grip, Gewicht und Untergrund auch im Drift.
+//
+// Höhe: Rampen, Decks und Buckel sind "terrain". stepHeight() führt das Auto darüber, lässt es
+// abspringen und landen; in der Luft (car.air) haben die Reifen keine Kraft.
+// Ablauf je Schritt: step(jedes Auto) → collideCars → collide → collideTerrain → stepHeight(jedes Auto)
+// → stepBody(bewegliche Dinge). Ohne terrain dürfen die Höhen-Aufrufe entfallen.
 
 export const DT = 1 / 120;
 export const STAT_KEYS = ['power', 'grip', 'steer', 'weight', 'drift'];
 
-// grip = Haftung, drag = Rollwiderstand, rau = Stärke der Holperer
+// grip = Haftung, drag = Rollwiderstand, rau = Stärke der Holperer,
+// boost = hält Schub, solange man darauf fährt (0..1), nach = so lange bleiben die Reifen danach glatt (s)
 export const NORMAL = { grip: 1, drag: 1 };
 export const SURFACES = {
   holz: { grip: 1, drag: 1 },
@@ -24,6 +30,9 @@ export const SURFACES = {
   stoff: { grip: 1.1, drag: 1.7 },
   tastatur: { grip: 0.9, drag: 1.5, rau: 1 },
   glas: { grip: 0.52, drag: 1 },
+  boost: { grip: 1, drag: 1, boost: 0.6 },
+  oel: { grip: 0.25, drag: 1, nach: 0.6 },
+  klebe: { grip: 1.15, drag: 4 },
 };
 
 const GRAD = Math.PI / 180;
@@ -142,6 +151,15 @@ export function createCar(x = 0, z = 0, yaw = 0) {
     lock: 0,         // blockierte Hinterräder 0..1 (Handbremse mit Nachlauf)
     driftDir: 0, pause: 0, handTime: 0,
     wall: 0, wallSide: 0, // Nachlauf nach Wandkontakt (s); Hindernis links (+1) oder rechts (-1)
+    // Höhe
+    y: 0, vy: 0,     // Unterkante der Räder über dem Tisch (cm), Steigen (+) oder Fallen (-) in cm/s
+    air: false, airTime: 0,
+    land: 0,         // Wucht der Landung in diesem Schritt 0..1
+    slopePitch: 0, slopeRoll: 0,  // Neigung zum Zeichnen, siehe stepHeight()
+    surf: null,      // Untergrund des Bauteils, auf dem das Auto steht
+    steig: 0, kipp: 0,            // intern: Gefälle unter dem Auto nach vorn / nach links (cm je cm)
+    oel: 0, setz: 0,              // Nachlauf: Öl an den Reifen, Aufsetzen nach einem Sprung (s)
+    auf: false,                   // ist auf dem anderen Auto gelandet und noch nicht frei
   };
 }
 export function resetCar(car, x, z, yaw) { return Object.assign(car, createCar(x, z, yaw)); }
@@ -157,7 +175,18 @@ function reifen(s, rest) {
 export function step(car, input, p, dt = DT, surface = NORMAL) {
   const gas = klemme(input.throttle || 0, 0, 1), bremse = klemme(input.brake || 0, 0, 1);
   const lenk = klemme(input.steer || 0, -1, 1), zug = klemme(input.handbrake || 0, 0, 1);
-  const { grip: sGrip = 1, drag: sDrag = 1, rau = 0 } = surface;
+  if (typeof surface === 'string') surface = SURFACES[surface] || NORMAL;
+  if (car.air) return fliegen(car, lenk, gas, p, dt);
+  let { grip: sGrip = 1, drag: sDrag = 1, rau = 0 } = surface;
+  if (surface.nach) car.oel = surface.nach;
+  if (car.oel > 0) {
+    sGrip = Math.min(sGrip, 1 - (1 - SURFACES.oel.grip) * weich(car.oel, 0, 0.6));
+    car.oel = Math.max(0, car.oel - dt);
+  }
+  if (car.setz > 0) {                            // quer gelandet: erst rutschen, dann greifen
+    sGrip *= 1 - 0.55 * weich(car.setz, 0, 0.35);
+    car.setz = Math.max(0, car.setz - dt);
+  }
   const halt = p.grip * sGrip;
   // Die Hinterräder brauchen nach dem Loslassen kurz, bis sie wieder rollen: hilft kurzen Tippern
   const hand = car.lock = Math.max(zug, car.lock - dt / 0.12);
@@ -280,6 +309,7 @@ export function step(car, input, p, dt = DT, surface = NORMAL) {
   w = w > stoppW ? w - stoppW : w < -stoppW ? w + stoppW : 0;
 
   boosten(car, p, dt);
+  if (surface.boost > 0) schubGeben(car, Math.min(3, Math.ceil(surface.boost * 3)), 1);
   if (car.boost > 0 && bremse > 0) { car.boost = 0; car.boostLevel = 0; }   // wer bremst, will keinen Schub
   if (car.boost > 0 && gas > 0) {
     const ziel = p.vMax * (1 + p.boostGain[car.boostLevel] * Math.min(1, car.boost * 2.2));
@@ -329,6 +359,30 @@ export function step(car, input, p, dt = DT, surface = NORMAL) {
   return car;
 }
 
+// Im Flug: Schwung bleibt, die Reifen greifen nicht. Das Auto lässt sich noch etwas drehen und richtet
+// sich ohne Lenkung sacht nach der Flugrichtung aus. Boost und Driftladung stehen so lange still.
+function fliegen(car, lenk, gas, p, dt) {
+  const v = laenge(car.vx, car.vz), k = dt / (dt + 0.05), t = p.steerRate * dt;
+  const u = car.vx * cos(car.yaw) - car.vz * sin(car.yaw), w = -car.vx * sin(car.yaw) - car.vz * cos(car.yaw);
+  const slip = v > 3 ? atan2(-w, u) : 0;
+  car.wheel += klemme(lenk - car.wheel, -t, t);
+  const frei = 1 - weich(slip * (car.wheel < 0 ? -1 : 1), 0.7 * p.slipHold, p.slipHold + 12 * GRAD);
+  const ziel = car.wheel * 3 * frei - (1 - Math.abs(car.wheel)) * klemme(slip * 5, -2.5, 2.5);
+  car.yawRate += (ziel - car.yawRate) * dt / (dt + 0.07);
+  car.yaw = winkel(car.yaw + car.yawRate * dt);
+  car.x += car.vx * dt; car.z += car.vz * dt;
+  if (car.drifting && car.airTime > 0.6) driftEnde(car, p, false);
+  car.steer += klemme(car.wheel * p.steerMax - car.steer, -16 * dt, 16 * dt);
+  car.wheelSpin = winkel(car.wheelSpin + (u + gas * 25) / p.r * dt);
+  car.lock = Math.max(0, car.lock - dt / 0.12); car.wall = Math.max(0, car.wall - dt); car.handTime = 0;
+  for (const f of ['ax', 'ay', 'path', 'skidF', 'skidR', 'roll', 'pitch']) car[f] -= car[f] * k;
+  car.throttle = gas; car.speed = u; car.slip = slip; car.hit = 0;
+  return car;
+}
+
+function schubGeben(car, stufe, menge) {
+  car.boostLevel = Math.max(car.boostLevel, stufe); car.boost = Math.max(car.boost, menge);
+}
 function boosten(car, p, dt) {
   if (car.boost <= 0) return;
   car.boost -= dt / p.boostTime[car.boostLevel];
@@ -350,7 +404,7 @@ function begrenzen(car) {
 //   {type:'circle', x, z, r}   {type:'box', x, z, hx, hz, yaw}   {type:'poly', pts:[[x, z], ...]}
 // Dazu wahlweise restitution (Federn) und mass (1 = ein normales Auto): Dinge mit Masse werden
 // weggeschoben, bekommen vx/vz/yawRate und müssen jeden Schritt durch stepBody().
-// Ablauf je Schritt: step(Autos) → collideCars → collide(je Auto) → stepBody(bewegliche Dinge).
+// Mit h (Höhe) kann ein Auto darüber springen; ohne h ist das Hindernis unendlich hoch.
 const kontakt = { tiefe: 0, nx: 0, nz: 0 };   // Normale zeigt vom Hindernis zum Auto
 
 function kreisGegen(c, x, z, rad) {
@@ -358,7 +412,7 @@ function kreisGegen(c, x, z, rad) {
     const dx = x - c.x, dz = z - c.z, d = laenge(dx, dz);
     kontakt.tiefe = rad + c.r - d;
     if (d > 1e-9) { kontakt.nx = dx / d; kontakt.nz = dz / d; } else { kontakt.nx = 1; kontakt.nz = 0; }
-  } else if (c.type === 'box') {
+  } else if (c.type === 'box' || c.type === 'ramp') {
     const co = cos(c.yaw || 0), si = sin(c.yaw || 0), dx = x - c.x, dz = z - c.z;
     const lx = dx * co - dz * si, lz = dx * si + dz * co;                 // in Box-Richtung gedreht
     const qx = klemme(lx, -c.hx, c.hx), qz = klemme(lz, -c.hz, c.hz);
@@ -392,7 +446,7 @@ function kreisGegen(c, x, z, rad) {
 
 function umkreis(c) {
   if (c.type === 'circle') return c.r;
-  if (c.type === 'box') return laenge(c.hx, c.hz);
+  if (c.type === 'box' || c.type === 'ramp') return laenge(c.hx, c.hz);
   let m = 0;
   for (const q of c.pts) m = Math.max(m, laenge(q[0] - c.x, q[1] - c.z));
   return m;
@@ -407,6 +461,10 @@ function vorbereiten(c) {
 }
 
 export function collide(car, colliders, p) {
+  return abprallen(car, colliders.some(c => c.h !== undefined) ? colliders.filter(c => c.h === undefined || imWeg(car, c, p)) : colliders, p);
+}
+// blockt(car, c, fx, fz, rad): entscheidet je Berührung, ob dort wirklich eine Wand ist (nur für terrain)
+function abprallen(car, colliders, p, blockt) {
   const rad = p.width / 2, ab = p.length / 2 - rad, reich = p.length / 2;
   let beruehrt = false;
   // Mehrere Durchgänge, damit Ecken und Keile sauber aufgelöst werden
@@ -419,6 +477,7 @@ export function collide(car, colliders, p) {
       for (let i = 1; i >= -1; i--) {
         const fx = cos(car.yaw) * ab * i, fz = -sin(car.yaw) * ab * i;
         if (!kreisGegen(c, car.x + fx, car.z + fz, rad)) continue;
+        if (blockt && !blockt(car, c, fx, fz, rad)) continue;
         neu = beruehrt = true;
         const { nx, nz, tiefe } = kontakt;
         const teil = c.mass ? c.mass / (c.mass + p.mass) : 1;
@@ -492,8 +551,235 @@ export function stepBody(body, dt = DT) {
   return body;
 }
 
+// ---------- Höhe: Rampen, Decks, Buckel ----------
+//   {type:'ramp', x, z, hx, hz, yaw, h0, h1, base?, surface?}  Oberseite von h0 (bei lokal -x) bis h1 (+x),
+//                                                h0 = h1 ist ein Deck. base > 0 = Unterkante, unterfahrbar.
+//   {type:'bump', x, z, r, h, base?, surface?}   runder Buckel, in der Mitte h hoch
+export const STEP = 0.35;                         // so hohe Kanten rollt das Auto einfach hinauf
+const SPIEL = 0.4;                                // Zugabe beim Suchen des Bodens unter den Rädern
+const ACHSE = 2.3, SPUR = 1.3;                    // Räder: Abstand zur Mitte längs und quer
+const AUTOHOEHE = 2.4;
+const G_AUF = 114, G_AB = 700, FALL_MAX = 48;     // Schwerkraft im Steigen/Fallen (cm/s²), Falltempo
+const G_HANG = 60;                                // Hangabtrieb: so viel kostet bergauf, bringt bergab
+const HAFT = 150, FEDERWEG = 0.1;                 // Federung hält die Räder über Kuppen am Boden
+const unten = { stueck: null };                   // Nebenergebnis von boden(): das getroffene Teil
+
+const rampeBei = (c, x, z) => {                   // Höhe der Oberseite, außerhalb die der nächsten Kante
+  const lx = (x - c.x) * cos(c.yaw || 0) - (z - c.z) * sin(c.yaw || 0);
+  return c.h0 + (c.h1 - c.h0) * klemme((lx + c.hx) / (2 * c.hx), 0, 1);
+};
+const inRampe = (c, x, z) => {
+  const co = cos(c.yaw || 0), si = sin(c.yaw || 0), dx = x - c.x, dz = z - c.z;
+  return Math.abs(dx * co - dz * si) <= c.hx && Math.abs(dx * si + dz * co) <= c.hz;
+};
+// Höchste Oberseite bis `grenze`. Buckel sind überall rund, zählen also ab ihrem Fuß (außer `streng`).
+// `fuss`: Teile, deren Unterkante höher liegt, zählen nicht mit (Brücke über dem Auto).
+function boden(terrain, x, z, grenze, streng = false, fuss = Infinity) {
+  let best = 0; unten.stueck = null;
+  for (const c of terrain) {
+    let h;
+    if (c.base > fuss) continue;
+    if (c.type === 'bump') {
+      const q = ((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z)) / (c.r * c.r), b = c.base || 0;
+      if (!(q < 1) || b > grenze) continue;
+      h = b + c.h * (1 - q) * (1 - q);
+      if (streng && h > grenze) continue;
+    } else {
+      const weit = c.hx + c.hz;
+      if (Math.abs(x - c.x) > weit || Math.abs(z - c.z) > weit || !inRampe(c, x, z)) continue;
+      h = rampeBei(c, x, z);
+      if (h > grenze) continue;
+    }
+    if (h >= best) { best = h; unten.stueck = c; }
+  }
+  return best;
+}
+export function groundHeight(terrain, x, z, y = Infinity) { return boden(terrain, x, z, y + STEP, true); }
+
+// Worauf steht das Auto? Vier Räder und die Mitte tasten den Boden ab.
+const stand = { h: 0, steig: 0, kipp: 0, vorn: 0, hinten: 0, surf: null };
+let kippAchse = 0;
+function achse(car, terrain, o, co, si) {
+  const x = car.x + co * o, z = car.z - si * o, grenze = car.y + Math.max(0, car.steig * o) + STEP + SPIEL;
+  const m = boden(terrain, x, z, grenze);
+  let l = boden(terrain, x - si * SPUR, z - co * SPUR, grenze) - m, r = boden(terrain, x + si * SPUR, z + co * SPUR, grenze) - m;
+  l *= 1 - weich(Math.abs(l), 0.6, 1); r *= 1 - weich(Math.abs(r), 0.6, 1);   // Rad neben einer Kante: hängt
+  kippAchse = (l - r) / (2 * SPUR);
+  return m + (l + r) / 2;
+}
+function abtasten(car, terrain) {
+  const co = cos(car.yaw), si = sin(car.yaw), s = stand;
+  const vorn = s.vorn = achse(car, terrain, ACHSE, co, si), kv = kippAchse;
+  const hinten = s.hinten = achse(car, terrain, -ACHSE, co, si);
+  s.kipp = (kv + kippAchse) / 2;
+  const mitte = boden(terrain, car.x, car.z, Math.max(car.y, vorn, hinten) + 1.1);
+  s.surf = unten.stueck && unten.stueck.surface || null;
+  // Ragt eine Achse über eine Kante, bleibt sie in der Ebene der anderen; ragen beide, liegt das Auto flach
+  let v = vorn, h = hinten;
+  const frei = weich(2 * mitte - v - h, 1.1, 1.5), andere = mitte - Math.max(v, h), beide = weich(andere, 1.4, 1.8);
+  if (frei > 0) {
+    const tief = mitte + (1 - beide) * andere, hoch = frei * beide * andere;
+    if (vorn <= hinten) { v += frei * (tief - v); h += hoch; } else { h += frei * (tief - h); v += hoch; }
+  }
+  s.h = Math.max((v + h) / 2, mitte - 0.35);      // der Bauch darf fast aufsitzen
+  s.steig = klemme((v - h) / (2 * ACHSE), -0.9, 0.9);
+  return s;
+}
+
+// Ein Zeitschritt Höhe. Setzt y, vy, air, airTime, land, surf und die Neigung zum Zeichnen:
+//   Objekt mit rotation.order = 'YXZ', rotation.y = yaw, rotation.z = slopePitch, rotation.x = slopeRoll,
+//   Nase bei +x, linke Seite bei -z. slopePitch > 0 = Nase hoch, slopeRoll > 0 = linke Seite hoch.
+//   (roll/pitch der Karosserie aus step() kommen zusätzlich auf den Aufbau.)
+export function stepHeight(car, terrain, p, dt = DT) {
+  const s = abtasten(car, terrain || []), y0 = car.y;
+  const co = cos(car.yaw), si = sin(car.yaw), u = car.vx * co - car.vz * si, w = -car.vx * si - car.vz * co;
+  const hang = s.steig * u + s.kipp * w;          // so schnell steigt der Boden unter dem Auto
+  car.land = 0;
+  if (!car.air) {
+    // Am Boden: Er drückt nach oben; nach unten folgt das Auto nur so schnell, wie die Federung kann.
+    const vb = Math.min((s.h - y0) / dt, hang), vy = Math.max(vb, car.vy - HAFT * dt), y = y0 + vy * dt;
+    if (y - s.h > FEDERWEG) {
+      car.air = true; car.airTime = 0;
+      if (car.vy > 20) car.vy = 20 + (car.vy - 20) / (1 + (car.vy - 20) / 8);  // steile Schanzen gezähmt
+    } else if (y > s.h) { car.y = y; car.vy = vy; }
+    else { car.y = Math.min(s.h, y0 + STEP + Math.max(0, hang) * dt); car.vy = vb; }
+  }
+  if (car.air) {
+    car.airTime += dt;
+    car.vy = Math.max(-FALL_MAX, car.vy - (car.vy > 0 ? G_AUF : G_AB) * dt);
+    car.y = y0 + car.vy * dt;
+    if (car.y <= s.h) aufsetzen(car, s, hang, p, y0);
+  }
+  if (car.air) {
+    // Nase folgt der Flugbahn; solange eine Achse noch oder schon aufliegt, kippt das Auto um sie
+    const k = dt / (dt + 0.07), ziel = klemme(0.8 * car.vy / Math.max(Math.abs(u), 25), -0.6, 0.6);
+    car.steig += (ziel - car.steig) * k; car.kipp -= car.kipp * k; car.surf = null;
+    if (car.y + car.steig * ACHSE < s.vorn) car.steig = Math.min(0.9, (s.vorn - car.y) / ACHSE);
+    if (car.y - car.steig * ACHSE < s.hinten) car.steig = Math.max(-0.9, (car.y - s.hinten) / ACHSE);
+  } else {
+    car.steig = s.steig; car.kipp = s.kipp; car.surf = s.surf;
+    // Hangabtrieb: Wer steht, bleibt stehen; unter Gas rollt niemand rückwärts. Hängt das Auto mit einer
+    // Achse an einer Kante (steiler als jede Rampe), rutscht es zügig ab, außer es fährt gerade hinauf.
+    const steil = u * car.steig > 0 ? 0 : weich(Math.abs(car.steig), 0.5, 0.65);
+    if ((car.steig || car.kipp) && (u || w || car.throttle > 0 || steil > 0)) {
+      const al = -G_HANG * car.kipp * dt;
+      let av = -(G_HANG + 200 * steil) * car.steig * dt;
+      if (car.throttle > 0 && u >= 0 && av < 0 && steil === 0) av = Math.max(av, -u);
+      car.vx += av * co - al * si; car.vz -= av * si + al * co;
+    }
+  }
+  const k = dt / (dt + 0.025), kr = atan(car.kipp);
+  car.slopeRoll += (kr - car.slopeRoll) * k;
+  car.slopePitch += (atan(car.steig * cos(kr)) - car.slopePitch) * k;
+  return car;
+}
+function aufsetzen(car, s, hang, p, y0) {
+  car.land = klemme((hang - car.vy - 5) / 50, 0, 1);
+  car.y = Math.min(s.h, y0 + STEP); car.vy = Math.min(0, hang); car.air = false;
+  const v = laenge(car.vx, car.vz);
+  // Sauber gelandet: kleiner Schub. Quer gelandet: Reifen fassen erst nach und nach.
+  car.setz = 0.35 * weich(Math.abs(car.slip), 12 * GRAD, 50 * GRAD) * weich(car.airTime, 0.04, 0.12);
+  if (car.airTime > 0.25 && Math.abs(car.slip) < 12 * GRAD && v > 0.4 * p.vMax) schubGeben(car, 1, 0.5);
+  car.airTime = 0;
+}
+
+// Liegt ein Teil mit Höhe im Weg? Sonst springt das Auto darüber, rutscht oben ab oder wird sanft gelöst.
+function imWeg(car, c, p) {
+  const faellt = car.air && car.vy <= 0;
+  if (car.y > (faellt ? c.h : c.h - 0.1)) return false;
+  vorbereiten(c);
+  if (!trifft(car, c, p)) return false;
+  if (faellt && car.y > c.h - 0.42) {
+    // Oben gelandet: Das Auto schlittert in Fahrtrichtung weiter hinunter, aus dem Stand zur nächsten Seite
+    car.y = c.h; car.vy = G_AUF * DT; car.airTime = 0; driftEnde(car, p, false);
+    const v = laenge(car.vx, car.vz);
+    if (v < 30) {
+      kreisGegen(c, car.x, car.z, p.length);
+      const s = Math.min(30 - v, 200 * DT), nx = v > 3 ? car.vx / v : kontakt.nx, nz = v > 3 ? car.vz / v : kontakt.nz;
+      car.vx += nx * s; car.vz += nz * s;
+    }
+    return false;
+  }
+  if (lage(car, c, p) < 2) return true;
+  sanftLoesen(car, c, p);
+  return false;
+}
+// Wie liegt das Auto am Hindernis? 0 = frei, 1 = Berührung, 2 = tiefer drin, als es in einem Schritt
+// hineinfahren kann: Es kam von oben und wird sanft gelöst.
+function lage(car, c, p, blockt) {
+  const rad = p.width / 2, ab = p.length / 2 - rad;
+  let wie = 0;
+  for (let i = 1; i >= -1; i--) {
+    const fx = cos(car.yaw) * ab * i, fz = -sin(car.yaw) * ab * i;
+    if (!kreisGegen(c, car.x + fx, car.z + fz, rad) || (blockt && !blockt(car, c, fx, fz, rad))) continue;
+    const { nx, nz, tiefe } = kontakt;
+    const vn = (car.vx + car.yawRate * (fz - nz * rad)) * nx + (car.vz - car.yawRate * (fx - nx * rad)) * nz;
+    wie = Math.max(wie, tiefe > (vn > 0 ? 0.25 : 0.8 - vn * DT) ? 2 : 1);
+  }
+  return wie;
+}
+// Zügig, aber ohne Sprung zur nächsten freien Seite hinausschieben
+function sanftLoesen(car, c, p, anteil = 1, terrain) {
+  kreisGegen(c, car.x, car.z, p.length);
+  let { nx, nz } = kontakt;
+  if (terrain && inRampe(c, car.x, car.z)) {
+    const co = cos(c.yaw || 0), si = sin(c.yaw || 0), dx = car.x - c.x, dz = car.z - c.z, lx = dx * co - dz * si, lz = dx * si + dz * co;
+    let best = Infinity;
+    for (const [ax, az, d] of [[1, 0, c.hx - lx], [-1, 0, c.hx + lx], [0, 1, c.hz - lz], [0, -1, c.hz + lz]]) {
+      const wx = ax * co + az * si, wz = az * co - ax * si;
+      if (d < best && offen(terrain, c, car.x + wx * d, car.z + wz * d, wx, wz, car.y)) { best = d; nx = wx; nz = wz; }
+    }
+  }
+  const vn = car.vx * nx + car.vz * nz, weg = anteil * Math.max(0, STEP - Math.max(0, vn) * DT);
+  car.x += nx * weg; car.z += nz * weg;
+  if (vn < 0) { car.vx -= nx * vn; car.vz -= nz * vn; }
+}
+// Steht die Kante eines Teils bei (x, z) nach außen (nx, nz) frei? Sonst ist dort eine Fuge zum Nachbarteil.
+function offen(terrain, c, x, z, nx, nz, y) {
+  const h = rampeBei(c, x, z);
+  return h - boden(terrain, x + nx * 0.3, z + nz * 0.3, h + STEP, false, y + STEP) > STEP;
+}
+function trifft(car, c, p) {
+  const rad = p.width / 2, ab = p.length / 2 - rad;
+  for (let i = 1; i >= -1; i--) if (kreisGegen(c, car.x + cos(car.yaw) * ab * i, car.z - sin(car.yaw) * ab * i, rad)) return true;
+  return false;
+}
+
+// Seitenwände und hohe Enden von Rampen und Decks. Nach collide() und vor stepHeight() aufrufen.
+export function collideTerrain(car, terrain, p) {
+  const co = cos(car.yaw), si = sin(car.yaw), nah = [];
+  for (const c of terrain) {
+    if (c.type === 'bump' || Math.max(c.h0, c.h1) <= car.y + STEP || !trifft(car, c, p)) continue;
+    if (c.base > 0 && car.y < c.base) {
+      if (car.y + AUTOHOEHE <= c.base) continue;                         // passt darunter durch
+      if (inRampe(c, car.x, car.z)) { if (car.vy > 0) car.vy = 0; continue; }   // schon darunter: Kopf stößt an
+    }
+    // Steht eine Achse oder die Mitte schon darauf, ist die Kante keine Wand mehr
+    let drauf = false;
+    for (let o = -ACHSE; o <= ACHSE; o += ACHSE) {
+      const x = car.x + co * o, z = car.z - si * o;
+      if (inRampe(c, x, z) && rampeBei(c, x, z) <= car.y + Math.max(0, car.steig * o) + STEP + SPIEL) drauf = true;
+    }
+    if (!drauf) nah.push(c);
+  }
+  if (nah.length === 0) return false;
+  // Wand ist, was höher als eine Stufe über dem Auto liegt und nach außen frei steht
+  const wand = (a, c, fx, fz, rad) => {
+    const { nx, nz, tiefe } = kontakt, ox = fx - nx * (rad - tiefe), oz = fz - nz * (rad - tiefe);
+    const neigung = a.steig * (ox * co - oz * si) - a.kipp * (ox * si + oz * co);
+    return rampeBei(c, a.x + ox, a.z + oz) > a.y + Math.max(0, neigung) + STEP && offen(terrain, c, a.x + ox, a.z + oz, nx, nz, a.y);
+  };
+  const wie = nah.map(c => lage(car, c, p, wand));
+  if (!wie.includes(2)) return abprallen(car, nah, p, wand);
+  const mit = nah.filter((c, i) => wie[i] > 0);
+  for (const c of mit) sanftLoesen(car, c, p, 1 / mit.length, terrain);
+  return true;
+}
+
 // ---------- Auto gegen Auto ----------
 export function collideCars(a, b, pa, pb) {
+  const hoch = Math.abs((a.y || 0) - (b.y || 0));
+  if (hoch > 1.8) return false;          // eins fliegt über das andere
   // Feste Reihenfolge, damit beide Handys bitgleich rechnen – egal, welches Auto "a" ist
   if (a.x > b.x || (a.x === b.x && (a.z > b.z || (a.z === b.z && a.yaw > b.yaw)))) { [a, b] = [b, a]; [pa, pb] = [pb, pa]; }
   if (laenge(a.x - b.x, a.z - b.z) > (pa.length + pb.length) / 2) return false;
@@ -509,7 +795,10 @@ export function collideCars(a, b, pa, pb) {
     summe += t; tiefe = Math.max(tiefe, t); nx += ex * t; nz += ez * t;
     px += (bx + ex * (rb - t / 2)) * t; pz += (bz + ez * (rb - t / 2)) * t;
   }
+  // Eins fällt auf das andere: bis sie frei sind sanft auseinanderschieben statt in einem Ruck
+  a.auf = b.auf = summe > 0 && (hoch > STEP || a.auf || b.auf);
   if (summe === 0) return false;
+  if (a.auf) tiefe = Math.min(tiefe, STEP);
   const l = laenge(nx, nz);
   if (l < 1e-9) { nx = 1; nz = 0; } else { nx /= l; nz /= l; }
   px /= summe; pz /= summe;

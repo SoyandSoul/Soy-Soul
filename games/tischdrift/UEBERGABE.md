@@ -1,6 +1,6 @@
 # Übergabe Tischdrift (Arbeitstitel)
 
-Stand: 26.12.2026, Werkstatt v0.1. Zuerst lesen, wenn ein neuer Chat weitermacht.
+Stand: 26.12.2026, Werkstatt v0.2. Zuerst lesen, wenn ein neuer Chat weitermacht.
 
 ## Idee
 Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch wird zur Strecke, Gegenstände sind Hindernisse. Die Strecke zeigt das echte Foto, kein gezeichneter Look.
@@ -11,13 +11,18 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
 - Leistung, Grip und Lenkung teilen sich 15 Punkte. Gewicht und Driftwinkel sind Charakter und kosten nichts. Teile ändern nur das Aussehen.
 - Maße in Zentimetern: Auto rund 7 cm, Tisch 120 × 70 cm.
 
-- Gebaut wird am PC im Browser auf Soy & Soul: soyandsoul.github.io/Soy-Soul/games/tischdrift/werkstatt/. Kachel „Autowerkstatt“ in der `index.html` der Website, dort bei Updates `ver` hochzählen.
+- Gebaut wird am PC im Browser auf Soy & Soul: soyandsoul.github.io/Soy-Soul/games/tischdrift/werkstatt/. Kachel „Autowerkstatt“ in der `index.html` der Website, dort bei Updates `ver` hochzählen und in `games/tischdrift` `sh tools/version.sh <Version>` ausführen.
 - Schwere Teile (Fahrphysik, Bilderkennung, Mehrspieler) darf Claude an einen Helfer auf Stufe Extra High geben, damit ist Noah einverstanden.
 
 ## Aufbau
 - `shared/parts.js` Formen aller Teile, `shared/car.js` Bauplan (JSON) → fertiges Auto, Autocode, fertige Autos. Neues Teil: Eintrag in der Liste plus Form in `parts.js`.
-- `shared/physics.js` Fahrphysik, fester Takt und ohne Zufall (wichtig für zwei Handys). Reihenfolge je Schritt: `step`, `collideCars`, `collide`, `stepBody`, immer mit `DT`. Haarnadeln brauchen rund 27 cm Breite. Prüfung: `node games/tischdrift/tools/tests/physik.mjs`.
-- `werkstatt/` Editor (`app.js`) und Testfahrt (`testfahrt.js`). Speichert im Browser unter `tischdrift.garage` und `tischdrift.entwurf`.
+- `shared/physics.js` Fahrphysik, fester Takt und ohne Zufall (wichtig für zwei Handys). Reihenfolge je Schritt: `step` (Untergrund `car.surf ?? Tisch`), `collideCars`, `collide`, `collideTerrain`, `stepHeight`, `stepBody`, immer mit `DT`. Zeichnen mit `rotation.order = 'YXZ'`, z = `slopePitch` (Nase hoch), x = `slopeRoll` (linke Seite hoch). Haarnadeln brauchen rund 27 cm Breite. Prüfung: `node games/tischdrift/tools/tests/physik.mjs`.
+- `shared/props.js` Gegenstände aus Bausteinen (JSON) → 3D-Form (`buildProp`) und Hindernis (`toPhysics`), Vorlagen in `PROPS`. Befahrbar sind Rampe, Schwungrampe, Dachkeil, Quader und Kuppel, alles andere und alles Gekippte ist ein festes Hindernis. Bausteine mit Unterkante über 2,3 cm lassen Autos darunter durch.
+- `werkstatt/` hat zwei Seiten: `index.html` mit `app.js` (Autos) und `gegenstaende.html` mit `gegenstaende.js` (Gegenstände). Gemeinsam: `buehne.js` (Matte, Licht, Kamera), `fahren.js` (Tasten, Touch, Anzeige), `testfahrt.js` (Tisch), `stil.css`. Speichert im Browser unter `tischdrift.garage`, `.entwurf`, `.regal`, `.gegenstand`.
+- Springen: Prüfung mit `node games/tischdrift/tools/tests/spruenge.mjs`. Bedienung: `python3 games/tischdrift/tools/tests/werkstatt.py` (Playwright, Chrome).
 
 ## Offen
-- Editor für Rampen und andere Gegenstände, danach Foto zu Strecke, danach Rennen zu zweit (Supabase wie bei Revier), danach APK.
+- Nächster Schritt: Foto zu Strecke (Tischecken antippen, Umrisse der Gegenstände vorschlagen und von Hand korrigieren, Streckenlinie ziehen, eigene Gegenstände aufstellen). Dafür vor Beginn Noah sagen, dass er den Chat auf High stellen soll. Danach Rennen zu zweit (Supabase wie bei Revier), danach APK.
+- Garage und Regal liegen nur im Browser, in dem gebaut wurde. Übertragung bisher per Code (TD1 für Autos, TG1 für Gegenstände).
+- Fahrgefühl, Tempo und Sprünge hat Noah noch nicht beurteilt.
+- Bekannt: Bei 1 von 3240 simulierten Fahrten blieb das schnellste Auto mit Boost auf der Schwungrampe abrupt stehen, Ursache offen. `spruenge.mjs` führt das als „bekannt“.

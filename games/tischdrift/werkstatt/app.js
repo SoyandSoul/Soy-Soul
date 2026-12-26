@@ -1,10 +1,11 @@
 // Autowerkstatt: Baukasten-Editor mit Garage und Testfahrt.
 import * as THREE from '../lib/three.module.min.js';
-import { OrbitControls } from '../lib/OrbitControls.js';
 import { TransformControls } from '../lib/TransformControls.js';
-import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS } from '../shared/car.js';
-import { deriveParams } from '../shared/physics.js';
-import { Drive } from './testfahrt.js';
+import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS } from '../shared/car.js?v=0.2';
+import { deriveParams } from '../shared/physics.js?v=0.2';
+import { PROPS } from '../shared/props.js?v=0.2';
+import { makeStage } from './buehne.js?v=0.2';
+import { setupDrive } from './fahren.js?v=0.2';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -12,7 +13,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('tischd
 const clone = o => JSON.parse(JSON.stringify(o));
 
 // ---------- Zustand ----------
-let car = normalize(store.get('entwurf', PRESETS[0])), past = [], future = [], tab = 'teile', cat = 'front', axle = 'both', tool = 'move', open = false, driving = false;
+let car = normalize(store.get('entwurf', PRESETS[0])), past = [], future = [], tab = 'teile', cat = 'front', axle = 'both', tool = 'move', open = false;
 const saved = () => JSON.stringify(car);
 let mark = saved();
 // Änderung abschließen: für Rückgängig merken und als Entwurf sichern
@@ -23,26 +24,7 @@ const keys = () => cat === 'wheel' ? (axle === 'both' ? ['wheelF', 'wheelR'] : [
 const part = () => car.parts[keys()[0]];
 
 // ---------- 3D ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setClearColor(0, 0);
-stage.prepend(renderer.domElement);
-const env = (() => {
-  const s = new THREE.Scene(); s.background = new THREE.Color('#454c4b');
-  const p = (x, y, z, w, h, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  p(0, 8, 0, 9, 4, 3.6); p(9, 4, 5, 5, 4, 2.2); p(-9, 3, -5, 6, 3, 1.6); p(-4, 4, 9, 6, 1.2, 2.6);
-  const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, .025).texture; g.dispose(); return t;
-})();
-const scene = new THREE.Scene(); scene.environment = env; scene.background = new THREE.Color('#17534a'); scene.fog = new THREE.Fog('#17534a', 30, 62);
-const sun = new THREE.DirectionalLight('#fff6e8', 1.9); sun.position.set(5, 13, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 2, far: 30 }); sun.shadow.radius = 5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; scene.add(sun);
-{ // Schneidematte mit Zentimeterraster
-  const c = document.createElement('canvas'); c.width = c.height = 1000; const g = c.getContext('2d'); g.fillStyle = '#226f62'; g.fillRect(0, 0, 1000, 1000);
-  for (let i = 0; i < 10; i++) { const w = i === 0 ? 5 : i === 5 ? 3 : 1.6; g.fillStyle = `rgba(226,244,214,${i === 0 ? .62 : i === 5 ? .4 : .2})`; g.fillRect(i * 100 - w / 2, 0, w, 1000); g.fillRect(0, i * 100 - w / 2, 1000, w); }
-  g.fillRect(997.5, 0, 2.5, 1000); g.fillRect(0, 997.5, 1000, 2.5);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 16); t.anisotropy = 12;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ map: t, roughness: .88, envMapIntensity: .55 })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m);
-}
-const cam = new THREE.PerspectiveCamera(30, 1, .1, 200), orbit = new OrbitControls(cam, renderer.domElement);
-orbit.enableDamping = true; orbit.dampingFactor = .1; orbit.enablePan = false; orbit.minDistance = 7; orbit.maxDistance = 34; orbit.maxPolarAngle = 1.5; orbit.target.set(0, .85, 0);
+const { renderer, env, scene, cam, orbit, resize: fit } = makeStage(stage);
 let need = true; const dirty = () => { need = true; }; orbit.addEventListener('change', dirty);
 
 let model;
@@ -55,7 +37,7 @@ gizmo.addEventListener('change', dirty);
 gizmo.setColors?.('#ff5a4d', '#5fe08a', '#5aa9ff', '#ffe15a');
 let g0 = null;
 function placeGizmo() {
-  const show = open && tab === 'teile' && !driving, key = keys()[0], o = model.parts[key]?.obj; if (!show || !o) { gizmo.detach(); return dirty(); }
+  const show = open && tab === 'teile' && !run.active, key = keys()[0], o = model.parts[key]?.obj; if (!show || !o) { gizmo.detach(); return dirty(); }
   const q = car.parts[key]; model.group.updateMatrixWorld(true);
   if (isBody(key)) { const b = new THREE.Box3().setFromObject(o); b.getCenter(proxy.position); proxy.position.z = 0; proxy.position.y = b.max.y + .1; } else o.getWorldPosition(proxy.position);
   proxy.rotation.set(...q.r); proxy.scale.fromArray(q.s); gizmo.attach(proxy);
@@ -75,7 +57,7 @@ function live() {
 
 // Teil im Bild antippen
 const ray = new THREE.Raycaster(); let down = null;
-renderer.domElement.addEventListener('pointerdown', e => { down = driving || gizmo.axis ? null : [e.clientX, e.clientY, performance.now()]; });
+renderer.domElement.addEventListener('pointerdown', e => { down = run.active || gizmo.axis ? null : [e.clientX, e.clientY, performance.now()]; });
 renderer.domElement.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 9 || performance.now() - down[2] > 500) return;
   const r = renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
@@ -134,7 +116,7 @@ function statInput(root, i) {
   if (s.budget) { const m = BUDGET - STATS.filter(x => x.budget && x.key !== k).reduce((a, x) => a + car.stats[x.key], 0); if (v > m) { v = m; toast('Keine Punkte mehr frei. Nimm erst woanders welche weg.'); } }
   car.stats[k] = v; i.value = v; i.nextElementSibling.textContent = v; fill(i);
   const left = BUDGET - STATS.filter(x => x.budget).reduce((a, x) => a + car.stats[x.key], 0); root.querySelector('.budget span').textContent = (left === 1 ? '1 Punkt' : left + ' Punkte') + ' frei'; root.querySelectorAll('.pips i').forEach((p, n) => p.classList.toggle('on', n < BUDGET - left));
-  const f = pane.querySelector('.facts'); if (f) f.innerHTML = factsHTML(); if (driving) drive.setStats(car.stats);
+  const f = pane.querySelector('.facts'); if (f) f.innerHTML = factsHTML(); if (run.active) run.drive.setStats(car.stats);
 }
 
 function render() {
@@ -181,7 +163,7 @@ pane.addEventListener('input', e => {
 pane.addEventListener('change', () => { car = normalize(car); commit(); });
 document.querySelector('.tabs').addEventListener('click', e => { const t = e.target.dataset.tab; if (t) { tab = t; pane.scrollTop = 0; render(); } });
 $('undo').onclick = () => jump(past, future); $('redo').onclick = () => jump(future, past);
-addEventListener('keydown', e => { if (driving || /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $(e.shiftKey ? 'redo' : 'undo').click(); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); $('redo').click(); } });
+addEventListener('keydown', e => { if (run.active || /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $(e.shiftKey ? 'redo' : 'undo').click(); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); $('redo').click(); } });
 $('name').oninput = e => { car.name = e.target.value; }; $('name').onchange = e => { car = normalize(car); e.target.value = car.name; commit(); }; $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('dice').onclick = () => { const s = car.stats; car = randomCar(); car.stats = s; refresh(); commit(); };
 let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2400); };
@@ -206,41 +188,24 @@ $('copy').onclick = async () => { const t = $('code'); t.value = encode(car); tr
 $('paste').onclick = () => { const c = decode($('code').value); c ? (load(c), toast(`„${c.name}“ geladen`)) : toast('Das ist kein gültiger Autocode'); };
 
 // ---------- Testfahrt ----------
-let drive; const inp = { throttle: 0, brake: 0, steer: 0, handbrake: 0 }, K = {}, touch = { steer: 0, stop: 0, drift: 0 }; let auto = false;
-const coarse = matchMedia('(pointer: coarse)').matches; $('hint').textContent = coarse ? 'Lenken tippen und los, Gas kommt von selbst' : 'Pfeiltasten fahren, Leertaste driften';
-function setDriving(on) {
-  driving = on; document.body.classList.toggle('driving', on); $('hud').hidden = !on; $('live').hidden = true; orbit.enabled = !on; jobs.length = 0; for (const k in K) K[k] = 0; setSt(0); touch.stop = touch.drift = 0;
-  if (on) { drive ??= new Drive(env); drive.setCar(car); drive.start(); gizmo.detach(); auto = false; $('hint').hidden = false; } else { commit(); render(); } resize(); dirty();
-}
-$('drive').onclick = () => { document.activeElement?.blur(); setDriving(true); }; $('end').onclick = () => setDriving(false);
-$('tune').onclick = () => { const l = $('live'); l.hidden = !l.hidden; if (!l.hidden) { l.innerHTML = statsHTML(); l.querySelectorAll('input').forEach(fill); } }; $('live').addEventListener('input', e => e.target.dataset.stat && statInput($('live'), e.target)); $('live').addEventListener('change', e => { commit(); e.target.blur(); });
-const MAP = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 's', ShiftLeft: 's' };
-addEventListener('keydown', e => { if (!driving) return; if (e.key === 'Escape') return setDriving(false); const k = MAP[e.code]; if (k) { K[k] = 1; auto = false; e.preventDefault(); } }); addEventListener('keyup', e => { const k = MAP[e.code]; if (k) K[k] = 0; }); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
-const sp = $('steer'), [kl, kr] = sp.children, setSt = v => { touch.steer = v; kl.classList.toggle('on', v > 0); kr.classList.toggle('on', v < 0); }; let sid = null;
-const stm = e => { const r = sp.getBoundingClientRect(); setSt(e.clientX < r.left + r.width / 2 ? 1 : -1); };
-sp.addEventListener('pointerdown', e => { sid = e.pointerId; sp.setPointerCapture(sid); auto = true; stm(e); e.preventDefault(); }); sp.addEventListener('pointermove', e => e.pointerId === sid && stm(e)); for (const t of ['pointerup', 'pointercancel']) sp.addEventListener(t, e => { if (e.pointerId === sid) { sid = null; setSt(0); } });
-for (const [id, k] of [['pstop', 'stop'], ['pdrift', 'drift']]) { const b = $(id); b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); touch[k] = 1; auto = true; b.classList.add('on'); e.preventDefault(); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { touch[k] = 0; b.classList.remove('on'); }); }
-stage.addEventListener('contextmenu', e => e.preventDefault());
-const bars = document.querySelectorAll('.meter i'), degEl = $('deg');
-function hud() {
-  if (inp.throttle && !$('hint').hidden) $('hint').hidden = true;
-  const k = drive.car, t = k.drifting ? k.driftTime : 0, P = drive.params.stages; bars.forEach((b, i) => b.style.setProperty('--p', Math.max(0, Math.min(1, (t - (P[i - 1] || 0)) / (P[i] - (P[i - 1] || 0)))).toFixed(2)));
-  const s = k.boost > .05 ? 'Boost!' : k.drifting ? Math.abs(Math.round(k.slip * 57.3)) + '°' : ''; if (degEl.textContent !== s) degEl.textContent = s;
-}
+const parked = name => PROPS.find(p => p.name === name);
+const run = setupDrive({ stage, renderer, env, getCar: () => car,
+  getProps: () => [['Boostfeld', -38, 32, 0], ['Sprungschanze', -8, 32, 0], ['Bücherbrücke', 14, -42, Math.PI], ['Schwungschanze', 66, -2, Math.PI / 2], ['Tintenfleck', -66, -8, 0], ['Pylone', 30, 33, 0], ['Pylone', 34, 29, 0], ['Pylone', 34, 37, 0]].map(([n, x, z, yaw]) => ({ prop: parked(n), x, z, yaw })),
+  values: { html: statsHTML, ready: r => r.querySelectorAll('input').forEach(fill), input: (r, el) => el.dataset.stat && statInput(r, el), done: () => commit() },
+  onStart: () => { orbit.enabled = false; jobs.length = 0; gizmo.detach(); resize(); }, onEnd: () => { orbit.enabled = true; commit(); render(); resize(); } });
+$('drive').onclick = run.start;
 
 // ---------- Bild ----------
-function resize() {
-  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, driving ? 1.75 : 2)); renderer.setSize(w, h); cam.aspect = w / h; cam.fov = w / h < 1.1 ? 37 : 30; cam.updateProjectionMatrix(); if (drive) { drive.camera.aspect = w / h; drive.camera.fov = w < h ? 50 : 38; drive.camera.updateProjectionMatrix(); } dirty();
-}
+function resize() { fit(run.active && run.drive); dirty(); }
 new ResizeObserver(resize).observe(stage);
 let lt = 0;
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (t - lt) / 1000 || 0); lt = t;
-  if (driving) { inp.steer = (K.l ? 1 : 0) - (K.r ? 1 : 0) || touch.steer; inp.brake = K.d || touch.stop ? 1 : 0; inp.throttle = inp.brake ? 0 : K.u || auto ? 1 : 0; inp.handbrake = K.s || touch.drift ? 1 : 0; drive.update(dt, inp); renderer.render(drive.scene, drive.camera); hud(); return; }
+  if (run.active) return run.frame(dt);
   if (jobs.length && !glow && !gizmo.dragging) { const [c, s, v] = jobs.shift(); if (c.isConnected) shoot(c, s, v); }
   orbit.update(); if (need) { need = false; renderer.render(scene, cam); }
 }
 resize(); { const f = stage.clientWidth / stage.clientHeight < 1.1 ? 15.5 : 16.5; cam.position.set(Math.sin(.78) * Math.cos(.4) * f, Math.sin(.4) * f + .8, Math.cos(.78) * Math.cos(.4) * f); }
 btns(); refresh(); requestAnimationFrame(frame);
 document.fonts?.load('800 40px Bricolage').then(() => car.number && rebuild()).catch(() => {});
-window.werkstatt = { get car() { return car; }, get model() { return model; }, get drive() { return drive; }, inp, gizmo, cam };
+window.werkstatt = { get car() { return car; }, get model() { return model; }, get drive() { return run.drive; }, inp: run.inp, gizmo, cam };

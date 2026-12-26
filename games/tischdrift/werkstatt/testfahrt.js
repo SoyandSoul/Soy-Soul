@@ -1,7 +1,8 @@
 // Testfahrt: ein Schreibtisch mit ein paar Gegenständen, um Werte sofort zu spüren.
 import * as THREE from '../lib/three.module.min.js';
-import { buildCar } from '../shared/car.js';
-import * as Phys from '../shared/physics.js';
+import { buildCar } from '../shared/car.js?v=0.2';
+import * as Phys from '../shared/physics.js?v=0.2';
+import { buildProp, toPhysics } from '../shared/props.js?v=0.2';
 
 const TABLE = { x: 90, z: 55 }, START = [-60, 32, 0]; // größer als ein echter Tisch, damit man Platz zum Üben hat
 
@@ -24,7 +25,7 @@ export class Drive {
     const sun = this.sun = new THREE.DirectionalLight('#fff3df', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 5, far: 120 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .06; sc.add(sun, sun.target);
     const add = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; sc.add(o); return o; };
     const top = add(new THREE.BoxGeometry(TABLE.x * 2, 3, TABLE.z * 2), [mat('#a97b4c'), mat('#a97b4c'), new THREE.MeshStandardMaterial({ map: wood(), roughness: .55 }), mat('#a97b4c'), mat('#a97b4c'), mat('#a97b4c')], 0, -1.5, 0); top.castShadow = false;
-    this.colliders = []; this.zones = []; const C = c => (this.colliders.push(c), c);
+    this.fixed = []; this.zones0 = []; this.props = []; this.terrain = []; this.bodies = []; const C = c => (this.fixed.push(c), c);
     // Tasse
     const lathe = (pts, n = 40) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), n);
     add(lathe([[0, 0], [3.6, 0], [4, .4], [4.1, 8.6], [3.8, 8.6], [3.7, 7.4], [0, 7.4]]), mat('#f3efe6', { roughness: .25, side: 2 }), -22, 0, -10); add(new THREE.CylinderGeometry(3.7, 3.7, .1, 36), mat('#3a2012', { roughness: .15 }), -22, 7.4, -10);
@@ -40,12 +41,12 @@ export class Drive {
     const pen = new THREE.Group(); pen.position.set(10, .42, 13); pen.rotation.y = .5; sc.add(pen); const pc = (r1, r2, l, x, col) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, 6), mat(col)); m.rotation.z = -Math.PI / 2; m.position.x = x; m.castShadow = true; pen.add(m); };
     pc(.42, .42, 14, 0, '#f0a81c'); pc(.1, .42, 1.6, 7.8, '#e9c79a'); pc(.02, .1, .4, 8.8, '#2b2b2e'); pc(.44, .44, .8, -7.4, '#c9ced4'); pc(.4, .42, 1, -8.3, '#e58a8a'); C({ type: 'box', x: 10, z: 13, hx: 8.8, hz: .42, yaw: .5 });
     // Radiergummi zum Wegschieben
-    this.eraser = C({ type: 'box', x: -3, z: 2, hx: 2.4, hz: 1.2, yaw: .3, mass: .6, vx: 0, vz: 0, yawRate: 0 });
+    this.eraser = C({ type: 'box', x: -3, z: 2, hx: 2.4, hz: 1.2, yaw: .3, mass: .6, vx: 0, vz: 0, yawRate: 0, h: 1.2, home: { x: -3, z: 2, yaw: .3, vx: 0, vz: 0, yawRate: 0 } });
     this.erMesh = new THREE.Group(); sc.add(this.erMesh); for (const [w, x, col] of [[1.7, 1.55, '#f7f7f4'], [3.1, -.85, '#2f6fd0']]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, 2.4), mat(col, { roughness: .85 })); m.position.set(x, .6, 0); m.castShadow = m.receiveShadow = true; this.erMesh.add(m); }
     // Münzen als Slalom
     [[-30, 12], [-20, 15], [-10, 12], [40, -28], [2, -24]].forEach(([x, z], i) => { const n = 3 + i % 3; for (let k = 0; k < n; k++) add(new THREE.CylinderGeometry(1.15, 1.15, .2, 28), mat(i % 2 ? '#d9a441' : '#c97f4b', { metalness: .8, roughness: .35 }), x + (k % 2) * .08, .1 + k * .21, z); C({ type: 'circle', x, z, r: 1.15 }); });
     // Haftnotizen (rutschig) und Mauspad (griffig)
-    const zone = (x, z, hx, hz, yaw, name, col, y) => { const m = add(new THREE.BoxGeometry(hx * 2, y, hz * 2), mat(col, { roughness: .95 }), x, y / 2, z, yaw); m.castShadow = false; this.zones.push({ x, z, hx, hz, c: Math.cos(yaw), s: Math.sin(yaw), surf: Phys.SURFACES?.[name] || Phys.NORMAL }); };
+    const zone = (x, z, hx, hz, yaw, name, col, y) => { const m = add(new THREE.BoxGeometry(hx * 2, y, hz * 2), mat(col, { roughness: .95 }), x, y / 2, z, yaw); m.castShadow = false; this.zones0.push({ x, z, hx, hz, c: Math.cos(yaw), s: Math.sin(yaw), surf: name }); };
     zone(-2, -14, 5.5, 5.5, .15, 'papier', '#ffe15a', .05); zone(-6.5, -22, 4.2, 4.2, -.2, 'papier', '#ff8fb3', .05); zone(32, 14, 7.5, 9.5, 0, 'stoff', '#30343a', .12);
 
     // Reifenspuren
@@ -58,22 +59,30 @@ export class Drive {
     this.look = new THREE.Vector3(...[START[0], 0, START[1]]); this.acc = 0; this.shake = 0;
   }
   setCar(spec) { this.model?.dispose(); this.spec = spec; this.model = buildCar(spec); this.scene.add(this.model.group); this.setStats(spec.stats); }
+  // Gegenstände aufstellen: [{ prop, x, z, yaw }]
+  setProps(list) {
+    for (const p of this.props) p.model.dispose(); this.terrain = []; this.zones = [...this.zones0]; this.colliders = [...this.fixed]; this.bodies = [this.eraser];
+    this.props = list.map(({ prop, x, z, yaw = 0 }) => { const model = buildProp(prop), ph = toPhysics(prop, x, z, yaw); model.group.position.set(x, 0, z); model.group.rotation.y = yaw; this.scene.add(model.group); this.terrain.push(...ph.terrain); this.colliders.push(...ph.colliders); this.zones.push(...ph.zones); if (ph.body) { ph.body.home = { x: ph.body.x, z: ph.body.z, yaw, vx: 0, vz: 0, yawRate: 0 }; this.bodies.push(ph.body); } return { model, ...ph }; });
+  }
   setStats(stats) { this.params = Phys.deriveParams(stats); }
-  start() { this.model.group.position.y = this.model.group.rotation.z = 0; this.car = Phys.createCar(...START); this.fall = 0; this.best = 0; this.last = [null, null]; this.look.set(START[0], 0, START[1]); }
-  surface(x, z) { for (const o of this.zones) { const dx = x - o.x, dz = z - o.z, a = dx * o.c - dz * o.s, b = dx * o.s + dz * o.c; if (Math.abs(a) < o.hx && Math.abs(b) < o.hz) return o.surf; } return Phys.SURFACES?.holz || Phys.NORMAL; }
+  start() { this.flight = this.jumpT = 0; this.jumpText = ''; for (const b of this.bodies) Object.assign(b, b.home); this.model.group.position.y = this.model.group.rotation.z = 0; this.car = Phys.createCar(...START); this.fall = 0; this.best = 0; this.last = [null, null]; this.look.set(START[0], 0, START[1]); }
+  surface(x, z) { for (let i = this.zones.length - 1; i >= 0; i--) { const o = this.zones[i]; const dx = x - o.x, dz = z - o.z, a = dx * o.c - dz * o.s, b = dx * o.s + dz * o.c; if (Math.abs(a) < o.hx && Math.abs(b) < o.hz && (!o.round || (a / o.hx) ** 2 + (b / o.hz) ** 2 < 1)) return Phys.SURFACES[o.surf] || Phys.NORMAL; } return Phys.SURFACES?.holz || Phys.NORMAL; }
   update(dt, input) {
     const k = this.car; this.acc = Math.min(this.acc + dt, .1); let hit = 0;
     while (this.acc >= Phys.DT) {
       this.acc -= Phys.DT; if (this.fall) continue;
-      Phys.step(k, input, this.params, Phys.DT, this.surface(k.x, k.z)); Phys.collide(k, this.colliders, this.params); Phys.stepBody(this.eraser, Phys.DT); hit = Math.max(hit, k.hit || 0);
-      const e = this.eraser; if (Math.abs(e.x) > TABLE.x || Math.abs(e.z) > TABLE.z) Object.assign(e, { x: -3, z: 2, vx: 0, vz: 0, yawRate: 0 });
+      Phys.step(k, input, this.params, Phys.DT, k.surf ?? (k.y > .3 ? Phys.NORMAL : this.surface(k.x, k.z))); Phys.collide(k, this.colliders, this.params); hit = Math.max(hit, k.hit || 0); Phys.collideTerrain(k, this.terrain, this.params); hit = Math.max(hit, k.hit || 0); Phys.stepHeight(k, this.terrain, this.params);
+      for (const b of this.bodies) { Phys.stepBody(b, Phys.DT); if (Math.abs(b.x) > TABLE.x || Math.abs(b.z) > TABLE.z) Object.assign(b, b.home); }
+      if (k.air) this.flight = k.airTime; else if (this.flight) { if (this.flight > .2) { this.jumpText = this.flight.toFixed(1).replace('.', ',') + ' s Flug'; this.jumpT = 1.2; } this.flight = 0; }
       if (Math.abs(k.x) > TABLE.x + .6 || Math.abs(k.z) > TABLE.z + .6) { this.fall = .001; this.fv = 0; }
     }
     const g = this.model.group;
     if (this.fall) { this.fall += dt; this.fv += 130 * dt; k.x += k.vx * dt; k.z += k.vz * dt; g.position.y -= this.fv * dt; g.rotation.z -= dt * 2.4; if (this.fall > 1.1) { this.fall = 0; g.rotation.z = 0; g.position.y = 0; Phys.resetCar(k, ...START); this.last = [null, null]; } }
-    g.position.x = k.x; g.position.z = k.z; g.rotation.y = k.yaw;
+    if ((this.jumpT -= dt) < 0) this.jumpText = '';
+    g.rotation.order = 'YXZ'; g.position.x = k.x; g.position.z = k.z; g.rotation.y = k.yaw; if (!this.fall) { g.position.y = k.y || 0; g.rotation.x = k.slopeRoll || 0; g.rotation.z = k.slopePitch || 0; }
     this.model.body.rotation.x = k.roll || 0; this.model.body.rotation.z = k.pitch || 0; this.model.setSteer(k.steer || 0); this.model.spin((k.wheelSpin || 0) * (this.params.r || .56) / this.model.wheels[0].r);
     this.erMesh.position.set(this.eraser.x, 0, this.eraser.z); this.erMesh.rotation.y = this.eraser.yaw;
+    for (const p of this.props) if (p.body) { const b = p.body, c = Math.cos(b.yaw), s = Math.sin(b.yaw), [ox, oz] = p.off; p.model.group.position.set(b.x - ox * c - oz * s, 0, b.z + ox * s - oz * c); p.model.group.rotation.y = b.yaw; }
     if (hit > .15) this.shake = Math.max(this.shake, hit);
     this.marks(dt); this.best = k.drifting ? Math.max(this.best, k.driftTime || 0) : this.best;
     // Kamera: feste Blickrichtung, schaut in Fahrtrichtung voraus
@@ -83,15 +92,15 @@ export class Drive {
     this.sun.position.set(this.look.x - 22, 46, this.look.z - 16); this.sun.target.position.copy(this.look);
   }
   marks(dt) {
-    const k = this.car, on = !this.fall && (k.skidR || 0) > .12, cy = Math.cos(k.yaw), sy = Math.sin(k.yaw), rear = this.model.wheels.filter(w => !w.front);
+    const k = this.car, on = !this.fall && !k.air && (k.skidR || 0) > .12, cy = Math.cos(k.yaw), sy = Math.sin(k.yaw), rear = this.model.wheels.filter(w => !w.front);
     rear.forEach((w, i) => {
       const lx = w.steer.position.x, lz = w.steer.position.z, x = k.x + lx * cy + lz * sy, z = k.z - lx * sy + lz * cy, L = this.last[i];
       if (!on) { this.last[i] = null; return; }
       if (L && Math.hypot(x - L.x, z - L.z) < .5) return;
-      const dx = L ? x - L.x : 1, dz = L ? z - L.z : 0, l = Math.hypot(dx, dz) || 1, nx = -dz / l * .2, nz = dx / l * .2, cur = { x, z, nx, nz, a: Math.min(.55, k.skidR * .6) };
-      if (L && l < 6) { const q = this.si++ % this.N; this.sp.set([L.x - L.nx, .07, L.z - L.nz, L.x + L.nx, .07, L.z + L.nz, x - nx, .07, z - nz, x + nx, .07, z + nz], q * 12); this.sc.set([.07, .06, .06, L.a, .07, .06, .06, L.a, .07, .06, .06, cur.a, .07, .06, .06, cur.a], q * 16); this.dirty = true; }
+      const dx = L ? x - L.x : 1, dz = L ? z - L.z : 0, l = Math.hypot(dx, dz) || 1, nx = -dz / l * .2, nz = dx / l * .2, y = Phys.groundHeight(this.terrain, x, z, (k.y || 0) + .8) + .07, cur = { x, y, z, nx, nz, a: Math.min(.55, k.skidR * .6) };
+      if (L && l < 6 && Math.abs(y - L.y) < .8) { const q = this.si++ % this.N; this.sp.set([L.x - L.nx, L.y, L.z - L.nz, L.x + L.nx, L.y, L.z + L.nz, x - nx, y, z - nz, x + nx, y, z + nz], q * 12); this.sc.set([.07, .06, .06, L.a, .07, .06, .06, L.a, .07, .06, .06, cur.a, .07, .06, .06, cur.a], q * 16); this.dirty = true; }
       this.last[i] = cur;
-      if (k.skidR > .3 && Math.random() < .5) { const p = this.puffs[this.pi++ % this.puffs.length]; p.t = 0; p.vx = k.vx * .15 + (Math.random() - .5) * 4; p.vz = k.vz * .15 + (Math.random() - .5) * 4; p.s.position.set(x, .5, z); p.s.visible = true; p.lv = k.driftLevel || 0; }
+      if (k.skidR > .3 && Math.random() < .5) { const p = this.puffs[this.pi++ % this.puffs.length]; p.t = 0; p.vx = k.vx * .15 + (Math.random() - .5) * 4; p.vz = k.vz * .15 + (Math.random() - .5) * 4; p.s.position.set(x, y + .4, z); p.s.visible = true; p.lv = k.driftLevel || 0; }
     });
     if (this.dirty) { this.skid.geometry.attributes.position.needsUpdate = this.skid.geometry.attributes.color.needsUpdate = true; this.dirty = false; }
     for (const p of this.puffs) if (p.s.visible) { p.t += dt; const u = p.t / .7; if (u >= 1) { p.s.visible = false; continue; } p.s.position.x += p.vx * dt; p.s.position.z += p.vz * dt; p.s.position.y += dt * 2; p.s.scale.setScalar(.9 + u * 3.2); p.s.material.opacity = .5 * (1 - u); p.s.material.color.set(['#ffffff', '#bfe3ff', '#ffd48a', '#ff9a7a'][p.lv | 0] || '#fff'); }
