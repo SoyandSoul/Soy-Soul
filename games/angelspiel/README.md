@@ -6,12 +6,12 @@ Angelspiel im Pixel-Polygon-Stil: Low-Poly-3D, in niedriger Auflösung gerendert
 - `index.html` + `play.js` – spielbare Vorschau (Laufen, Kamera, Licht), mit Touch-Joystick
 - `editor/` – Map-Editor, für Maus und Tastatur
 - `shared/player.js` – Spielfigur, Spielkamera und Kamera-Panel
-- `shared/fishdata.js` – Fischarten (Länge-Gewicht-Formel), Köder, Ruten, Level, Drill-Logik, Pixel-Sprites
+- `shared/fishdata.js` – Fischarten (Länge-Gewicht-Formel), Köder, Pixel-Sprites (weitere Arten in `fishmore.js`)
 - `shared/fishing.js` – Angel-Ablauf in 3D: Auswerfen, Pose, Schnur, Biss, Drill, Fang
 - `shared/economy.js` – Münzen, Kühlbox, Fischpreise, Laden
 - `shared/daynight.js` – Uhr (4 Minuten pro Tag), Wetter, Jahreszeiten, Licht über den Tag
 - `shared/encyclopedia.js` – Fisch-Enzyklopädie
-- `maps/` – Gewässer als JSON (`index.json` listet sie mit Freischalt-Level), `tools/build-maps.mjs` erzeugt sie
+- `maps/` – Gewässer als JSON (`index.json` listet sie mit nötigen Sternen und Fischarten), `tools/build-maps.mjs` erzeugt sie
 - `shared/audio.js` – Musik, Umgebung und Effekte, live per Web Audio erzeugt (keine Audiodateien)
 
 Spielstand: `localStorage` unter `angelspiel.save` (nur im Browser).

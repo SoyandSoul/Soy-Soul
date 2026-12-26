@@ -1,23 +1,32 @@
 # Übergabe Angelspiel
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, angelegt beim Fisch-KI-Umbau. Das große Spiel-Update lief da noch in einem anderen Chat und ergänzt seinen Teil selbst.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, Spiel v0.23, Map-Editor v1.0.
 
 ## Idee und Stil
 Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt Realismus. Feste Third-Person-Kamera, die leicht träge folgt. Fokus Handy, hoch und quer. Der Drill (Balken wie in Stardew Valley) soll fordern, der Fang sich verdient anfühlen. Noah baut Maps am PC im Editor und schreibt selbst keinen Code: Erklärungen kurz und ohne Fachsprache.
 
 ## Entscheidungen
-- Geld kauft Ausrüstung, Level schalten Gewässer frei. Bestenliste nur lokal.
+- Geld kauft Ausrüstung, **Sterne statt Level** schalten Karten und Ladenware frei. Je Art drei Sterne (gefangen, groß, kapital), Legenden zählen drei. Bestenliste nur lokal.
+- Jeder Tag ist eine Runde: morgens Aufträge, abends die Frage schlafen oder wach bleiben. Nur die ersten drei Fische sind leicht.
+- Nacht: Mut sinkt im Dunkeln, Licht füllt ihn auf. Bei null flieht man ins Zelt und verliert die Hälfte der Fische dieser Nacht, nie Ausrüstung. Das Entspannte soll bleiben, darum steigert sich der Grusel langsam und es gibt „Ruhige Nächte“.
+- Karten in Reihenfolge der Sterne: Waldteich 0, See 7, Fluss 16, Nebelmoor 24, Nordsee 34, Delta 44, Bergsee 54.
+- Noah passt die Karten selbst im Editor an. Bestehende Dateien in `maps/` deshalb nie ungefragt neu erzeugen.
 - Bilder: neue Fische nur gemeinfrei, CC0 oder selbst gezeichnet. Wikipedia-Texte nicht übernehmen, Fakten neu formulieren.
 - Play Store: zuerst kostenlos ohne Käufe und Werbung, um zu sehen, wie das Spiel ankommt.
 
 ## Aufbau
-Überblick in `README.md`. Dazu: `shared/admin.js` Testmodus, `shared/region.js` Regionen, `shared/fishmore.js` neue Arten, `shared/fische.png` mit `ATLAS` in `fishdata.js` alle Fischbilder, Bildnachweise in `encyclopedia.js` (`CREDIT`).
+Überblick in `README.md`. Fortschritt: `shared/progress.js` (Sterne, Aufträge, Legenden), `shared/gear.js` (Ausrüstung, Preise, alte Spielstände), `shared/shop.js` (Laden), `shared/icons.js`, `shared/night.js` (Mut, Augen, Schatten), `shared/tutorial.js`, `shared/audio.js` (`MUSIC`: Thema je Karte). Schnurriss und Anschlag: `fight.js`, `fishing.js`. `maps/index.json` nennt je Karte Sterne und Fischarten. Höhen stehen in `elev` (10-cm-Stufen), Umgebung in `scene`. Testmodus hat den eigenen Spielstand `angelspiel.save.admin`.
+Dazu: `shared/admin.js` Testmodus, `shared/region.js` Regionen, `shared/fishmore.js` neue Arten, `shared/fische.png` mit `ATLAS` in `fishdata.js` alle Fischbilder, Bildnachweise in `encyclopedia.js` (`CREDIT`).
 Fisch-KI (`pixelfisch/ki.html`, nur am PC, nicht in der App): `ki/wiki.js` Artikel und Bilder, `ki/frei.js` Lizenzprüfung, `ki/zeichner.js` zeichnet Fische ohne freies Bild, `ki/pixel.js` Freisteller und Pixel-Look. Bei Änderungen die Nummer hinter `?v=` überall erhöhen.
 
 ## Tests und APK
+- Python mit Playwright und Chrome, alle in `tools/tests/`, `helfer.py` startet den Server selbst: `bot-tag.py`, `einfuehrung.py`, `nacht.py`, `ansichten.py`, `editor-winter.py`, `loeschpinsel.py`. Schwierigkeit des Drills: `node tools/sim-fight.mjs`. APK abwarten und prüfen: `apk-pruefen.sh`.
+- `karten-bauen.py` mit `karten.js` hat Nordsee, Nebelmoor und Bergsee erzeugt und überschreibt sie beim Ausführen.
 - `node games/angelspiel/tools/tests/fischki-lizenz.mjs` und `python3 games/angelspiel/tools/tests/fischki-ablauf.py` (Playwright, Chrome, aus dem Repo-Ordner)
 - Push auf `main` baut die APK automatisch: Release `angelspiel-latest`, Datei `Angelspiel.apk`. Nach jeder Änderung die neue APK an Noah schicken. `tools/`, `editor/`, `pixelfisch/` und diese Datei kommen nicht in die App.
 
 ## Offen
+- Ostseebucht als weitere Karte: auf Noahs Wunsch später.
+- Schwierigkeit, Preise, Länge der Nacht und Vibration sind nur per Simulation und Browser geprüft, Rückmeldung vom Handy steht aus.
 - Bachsaibling (`brooktrout`) und Stör (`sturgeon`) in `fische.png` stehen unter CC BY-SA 4.0. Sie sind korrekt genannt, sollten vor dem Play Store aber durch freie oder gezeichnete Bilder ersetzt werden.
 - Die Prüfung in `frei.js` ist mit nachgestellten Antworten getestet, ein Lauf gegen das echte Wikimedia Commons steht aus (Zugriff war gebremst, Fehler 429).
