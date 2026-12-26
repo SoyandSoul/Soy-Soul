@@ -1,6 +1,6 @@
 # Übergabe Angelspiel
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, Spiel v0.27, Map-Editor v1.2.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, Spiel v0.28, Map-Editor v1.2.
 
 ## Idee und Stil
 Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt Realismus. Feste Third-Person-Kamera, die leicht träge folgt. Fokus Handy, hoch und quer. Der Drill (Balken wie in Stardew Valley) soll fordern, der Fang sich verdient anfühlen. Noah baut Maps am PC im Editor und schreibt selbst keinen Code: Erklärungen kurz und ohne Fachsprache.
@@ -31,7 +31,7 @@ Fisch-KI (`pixelfisch/ki.html`, nur am PC, nicht in der App): `ki/wiki.js` Artik
 - Python mit Playwright und Chrome, alle in `tools/tests/`, `helfer.py` startet den Server selbst: `bot-tag.py`, `einfuehrung.py`, `nacht.py`, `ansichten.py`, `kamera-stick.py` (zwei Daumen, hoch und quer), `editor-winter.py`, `loeschpinsel.py`, `editor-anklicken.py`, `editor-uebernehmen.py` (GitHub nachgestellt). Schwierigkeit des Drills: `node tools/sim-fight.mjs`. APK abwarten und prüfen: `apk-pruefen.sh`.
 - `karten-bauen.py` mit `karten.js` hat Nordsee, Nebelmoor, Bergsee und Ostseebucht erzeugt und überschreibt die genannte Karte beim Ausführen.
 - `node games/angelspiel/tools/tests/fischki-lizenz.mjs` und `python3 games/angelspiel/tools/tests/fischki-ablauf.py` (Playwright, Chrome, aus dem Repo-Ordner)
-- Push auf `main` baut die APK automatisch: Release `angelspiel-latest`, Datei `Angelspiel.apk`. Nach jeder Änderung die neue APK an Noah schicken. `tools/`, `editor/`, `pixelfisch/` und diese Datei kommen nicht in die App.
+- Push auf `main` baut die APK automatisch: Release `angelspiel-latest`, Datei `Angelspiel-v<Version>.apk` (dazu dieselbe als `Angelspiel.apk` für den festen Link). Die Version steht nur in `shared/version.js` und gilt für Dateiname, Android und Anzeige unten in den Einstellungen. **Bei jedem Update dort hochzählen**, dazu `ver` in der Website-`index.html` und den Stand oben hier. Nach jeder Änderung die neue APK mit Versionsnummer im Namen an Noah schicken. `tools/`, `editor/`, `pixelfisch/` und diese Datei kommen nicht in die App.
 
 ## Offen
 - Kamera-Stick: Tempo (190°/s außen), Kurve und Lage des Aktionsknopfs sind nur im Browser geprüft, Noahs Eindruck vom Handy steht aus.

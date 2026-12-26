@@ -12,7 +12,7 @@ Der Map-Editor ist nicht dabei (der ist für den PC gedacht).
 1. Auf GitHub das Repository **SoyandSoul/Soy-Soul** öffnen.
 2. Rechts (am Handy weiter unten) auf **Releases** tippen.
 3. Den Eintrag **„Angelspiel für Android“** (Tag `angelspiel-latest`) öffnen.
-4. Unten bei **Assets** auf **Angelspiel.apk** tippen.
+4. Unten bei **Assets** auf **Angelspiel-v….apk** tippen (die Nummer ist die Version; `Angelspiel.apk` ist dieselbe Datei für den festen Link).
 
 Direktlink (immer die neueste Version):
 `https://github.com/SoyandSoul/Soy-Soul/releases/download/angelspiel-latest/Angelspiel.apk`
@@ -22,7 +22,7 @@ außerhalb des Play Stores. „Trotzdem herunterladen“ wählen.
 
 ## Auf dem Handy installieren
 
-1. Die heruntergeladene **Angelspiel.apk** öffnen (aus der Download-Benachrichtigung oder der App *Dateien*).
+1. Die heruntergeladene APK öffnen (aus der Download-Benachrichtigung oder der App *Dateien*).
 2. Beim ersten Mal fragt Android, ob diese App (z. B. **Chrome** oder **Dateien**) Apps installieren darf:
    **Einstellungen** → Schalter **„Aus dieser Quelle zulassen“** einschalten → zurück.
    (Falls die Frage nicht kommt: *Einstellungen → Apps → Spezieller App-Zugriff → Unbekannte Apps installieren*

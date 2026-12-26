@@ -1,5 +1,6 @@
 // Angelspiel – Spielseite: Laufen, Angeln, Kühlbox, Fischbuch, Ausrüstung
 import * as THREE from 'three';
+import { VERSION } from './shared/version.js';
 import { World, PixelPass, createStarterMap, decodeMap } from './shared/world.js';
 import { Player, normalizeAdj, ADJ_LIMIT } from './shared/player.js';
 import { STYLES, STYLE_BY_KEY, applyStyle, presetStyle, withLook } from './shared/style.js';
@@ -569,7 +570,7 @@ function syncCam() {
 }
 $('camSeg').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; settings.camCtl = b.dataset.c; storeSettings(); syncCam(); };
 $('vSpd').oninput = e => { settings.camSpeed = e.target.value / 100; storeSettings(); syncCam(); };
-syncView(); syncCam();
+syncView(); syncCam(); $('ver').textContent = 'Angelspiel Version ' + VERSION;
 addEventListener('blur', () => { joyEnd(); lookEnd(); });
 
 /* ---------------- Anzeige für Wurf und Drill ---------------- */

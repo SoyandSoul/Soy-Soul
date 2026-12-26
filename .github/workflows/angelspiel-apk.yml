@@ -33,11 +33,17 @@ jobs:
     env:
       RELEASE_TAG: angelspiel-latest
       VERSION_CODE: ${{ github.run_number }}
-      VERSION_NAME: 1.0.${{ github.run_number }}
 
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v7
+
+      - name: Version des Spiels lesen (games/angelspiel/shared/version.js)
+        run: |
+          V=$(sed -nE "s/^export const VERSION = '([0-9]+(\.[0-9]+)+)';.*/\1/p" ../../games/angelspiel/shared/version.js)
+          test -n "$V"
+          echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "APK=Angelspiel-v$V.apk" >> "$GITHUB_ENV"
 
       - name: Node.js einrichten
         uses: actions/setup-node@v7
@@ -90,13 +96,14 @@ jobs:
       - name: APK umbenennen
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Angelspiel.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/${APK}"
+          cp "dist/${APK}" dist/Angelspiel.apk # gleicher Name für den festen Download-Link
           ls -la dist
 
       - name: APK als Artefakt hochladen
         uses: actions/upload-artifact@v7
         with:
-          path: apps/angelspiel-android/dist/Angelspiel.apk
+          path: apps/angelspiel-android/dist/${{ env.APK }}
           archive: false
           if-no-files-found: error
           retention-days: 30
@@ -107,24 +114,26 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           SHORT_SHA="${GITHUB_SHA::7}"
-          TITLE="Angelspiel für Android (Build ${VERSION_CODE})"
+          TITLE="Angelspiel für Android v${VERSION_NAME} (Build ${VERSION_CODE})"
           NOTES=$(printf '%s\n' \
             "Automatisch gebaut aus Commit ${SHORT_SHA} am $(TZ=Europe/Berlin date '+%d.%m.%Y um %H:%M') Uhr." \
             "" \
-            "**Herunterladen:** unten bei *Assets* auf **Angelspiel.apk** tippen." \
+            "**Herunterladen:** unten bei *Assets* auf **${APK}** tippen (Angelspiel.apk ist dieselbe Datei)." \
             "Installieren: Die Datei auf dem Android-Handy öffnen. Beim ersten Mal fragt Android, ob der Browser bzw. die Dateien-App Apps installieren darf – einmal erlauben." \
             "Ein Update installiert sich einfach über die alte App, der Spielstand bleibt erhalten." \
             "" \
-            "Version ${VERSION_NAME} · Anleitung: apps/angelspiel-android/README.md")
+            "Version ${VERSION_NAME} (Build ${VERSION_CODE}) · Anleitung: apps/angelspiel-android/README.md")
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            # APK ersetzen (gleicher Dateiname, damit der Download-Link gleich bleibt)
-            gh release upload "$RELEASE_TAG" dist/Angelspiel.apk --clobber
+            gh release upload "$RELEASE_TAG" "dist/${APK}" dist/Angelspiel.apk --clobber
+            # Dateien früherer Versionen entfernen, damit immer nur die aktuelle zur Auswahl steht
+            gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -E '^Angelspiel-v[0-9.]+\.apk$' | grep -vxF "$APK" \
+              | while read -r OLD; do gh release delete-asset "$RELEASE_TAG" "$OLD" --yes; done || true
             gh release edit "$RELEASE_TAG" --title "$TITLE" --notes "$NOTES" --latest
             # Tag auf den gebauten Commit verschieben (nur Kosmetik – wenn GitHub das ablehnt, ist die APK trotzdem aktuell)
             gh api -X PATCH "repos/${GH_REPO}/git/refs/tags/${RELEASE_TAG}" -f sha="$GITHUB_SHA" -F force=true >/dev/null \
               || echo "::warning::Tag ${RELEASE_TAG} konnte nicht verschoben werden – die APK im Release ist trotzdem neu."
           else
-            gh release create "$RELEASE_TAG" dist/Angelspiel.apk --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
+            gh release create "$RELEASE_TAG" "dist/${APK}" dist/Angelspiel.apk --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
           fi
-          echo "### Angelspiel.apk (Build ${VERSION_CODE}) ist fertig" >> "$GITHUB_STEP_SUMMARY"
+          echo "### ${APK} (Build ${VERSION_CODE}) ist fertig" >> "$GITHUB_STEP_SUMMARY"
           echo "Download: ${GITHUB_SERVER_URL}/${GH_REPO}/releases/download/${RELEASE_TAG}/Angelspiel.apk" >> "$GITHUB_STEP_SUMMARY"
