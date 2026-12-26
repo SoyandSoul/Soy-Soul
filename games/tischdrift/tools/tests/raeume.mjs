@@ -1,0 +1,28 @@
+// Räume in der Datenbank: wer darf hinein, was sieht er, was passiert beim Verlassen. Aufruf: node tools/tests/raeume.mjs (siehe datenbank.mjs)
+import { datenbank } from './datenbank.mjs';
+const { db, rpc } = await datenbank(); let gut = 0, schlecht = 0; const p = (n, ok, t = '') => { ok ? gut++ : schlecht++; console.log(ok ? '  ok  ' : 'FEHLER', n, t); };
+const FOTO = 'ab'.repeat(16), karte = JSON.stringify({ kind: 'strecke', name: 'Büro', foto: { id: FOTO, W: 10, H: 10 } });
+const a = await rpc('td_join', { p_name: 'Anna', p_pin: '1234', p_create: true }), b = await rpc('td_join', { p_name: 'Bernd', p_pin: '1234', p_create: true }); p('Konten', a.ok && b.ok);
+p('eigene Strecke ohne Konto abgelehnt', (await rpc('td_raum_neu', { p_token: null, p_karte: karte })).err === 'auth');
+p('eigene Strecke ohne hochgeladenes Foto abgelehnt', (await rpc('td_raum_neu', { p_token: a.token, p_karte: karte })).err === 'foto');
+p('Foto hochladen', (await rpc('td_foto', { p_token: a.token, p_id: FOTO, p_data: 'QUJD' })).ok);
+p('fremdes Foto hilft Bernd nicht', (await rpc('td_raum_neu', { p_token: b.token, p_karte: karte })).err === 'foto');
+const r = await rpc('td_raum_neu', { p_token: a.token, p_karte: karte }); p('Raum anlegen', r.ok && /^[A-HJ-NP-Z2-9]{6}$/.test(r.code), r.code);
+p('falscher Code', (await rpc('td_raum_rein', { p_code: 'AAAAAA' })).err === 'weg');
+p('Foto ohne Sitz gibt es nicht', !(await rpc('td_raum_foto', { p_code: r.code, p_sitz: '' })).ok && !(await rpc('td_raum_foto', { p_code: r.code, p_sitz: null })).ok);
+const g = await rpc('td_raum_rein', { p_code: ' ' + r.code.toLowerCase().slice(0, 3) + '-' + r.code.toLowerCase().slice(3) }); p('Gast kommt mit klein geschriebenem Code rein', g.ok && g.rolle === 'gast' && g.kanal === r.kanal && JSON.parse(g.karte).name === 'Büro');
+p('Gast sieht das Foto', (await rpc('td_raum_foto', { p_code: r.code, p_sitz: g.sitz })).data === 'QUJD');
+p('Dritter kommt nicht rein', (await rpc('td_raum_rein', { p_code: r.code })).err === 'voll');
+p('Gast kommt zurück', (await rpc('td_raum_rein', { p_code: r.code, p_sitz: g.sitz })).rolle === 'gast'); p('Gastgeber kommt zurück', (await rpc('td_raum_rein', { p_code: r.code, p_sitz: r.sitz })).rolle === 'host');
+p('Gast kann die Strecke nicht wechseln', (await rpc('td_raum_karte', { p_code: r.code, p_sitz: g.sitz, p_karte: '{"eingebaut":"tisch"}' })).err === 'weg');
+const w = await rpc('td_raum_karte', { p_code: r.code, p_sitz: r.sitz, p_karte: '{"eingebaut":"tisch"}' }); p('Gastgeber wechselt die Strecke', w.ok && w.v === 2 && (await rpc('td_raum_rein', { p_code: r.code, p_sitz: g.sitz })).v === 2);
+p('altes Foto danach nicht mehr abrufbar', !(await rpc('td_raum_foto', { p_code: r.code, p_sitz: g.sitz })).ok);
+await rpc('td_raum_raus', { p_code: r.code, p_sitz: g.sitz }); const g2 = await rpc('td_raum_rein', { p_code: r.code }); p('Platz wird frei, wenn der Gast geht', g2.ok && g2.rolle === 'gast' && g2.sitz !== g.sitz);
+await rpc('td_raum_raus', { p_code: r.code, p_sitz: r.sitz, p_gast: true }); p('Gastgeber gibt den Platz frei', (await rpc('td_raum_rein', { p_code: r.code })).rolle === 'gast');
+const r2 = await rpc('td_raum_neu', { p_token: a.token, p_karte: karte }); p('Neuer Raum ersetzt den alten', r2.ok && (await rpc('td_raum_rein', { p_code: r.code })).err === 'weg');
+await rpc('td_raum_raus', { p_code: r2.code, p_sitz: r2.sitz }); p('Gastgeber schließt den Raum', (await rpc('td_raum_rein', { p_code: r2.code })).err === 'weg');
+const o = await rpc('td_raum_neu', { p_token: null, p_karte: '{"eingebaut":"tisch"}' }); p('Eingebaute Strecke ohne Konto', o.ok); p('Kein Kuckucksei in der eingebauten Strecke', (await rpc('td_raum_neu', { p_token: null, p_karte: JSON.stringify({ eingebaut: 'tisch', x: 'y'.repeat(300) }) })).err === 'data' && (await rpc('td_raum_neu', { p_token: null, p_karte: '{"eingebaut":"<b>"}' })).err === 'data' && (await rpc('td_raum_neu', { p_token: null, p_karte: 'kein json' })).err === 'data');
+await db.exec(`update td_raeume set created_at = now() - interval '13 hours'`); p('Nach 12 Stunden ist Schluss', (await rpc('td_raum_rein', { p_code: o.code, p_sitz: o.sitz })).err === 'weg');
+let zu = 0; for (const q of ['select * from td_raeume', 'select * from td_users', 'select * from td_photos', `select td__karte_pruefen(1, '{}')`]) { try { await db.transaction(async t => { await t.exec('set local role anon'); await t.query(q); }); } catch { zu++; } } p('Tabellen und innere Funktionen sind von außen zu', zu === 4, zu + ' von 4');
+await rpc('td_raum_neu', { p_token: a.token, p_karte: karte }); await db.exec(`delete from td_users where name = 'Anna'`); p('Mit dem Konto verschwinden Raum und Foto', (await db.query('select (select count(*) from td_raeume where host is not null)::int r, (select count(*) from td_photos)::int f')).rows.every(x => !x.r && !x.f));
+console.log(`${gut} von ${gut + schlecht} Prüfungen bestanden`); process.exit(schlecht ? 1 : 0);

@@ -1,0 +1,108 @@
+# Das Spiel mit zwei Browsern: Raum öffnen, per Link beitreten, Rennen, Ergebnis, Revanche, Streckenwechsel, Abbruch.
+# Datenbank und Live-Kanal laufen hier lokal (datenbank.mjs, siehe dort), die Verzögerung der Leitung ist einstellbar.
+# Aufruf: python3 games/tischdrift/tools/tests/spiel.py [Ordner für Bilder]     Mit HANDY=1 fährt der Gast in Handygröße.
+import sys,os,json,time,subprocess,pathlib,urllib.request;sys.path.insert(0,__file__.rsplit('/',1)[0])
+import helfer as ui
+from playwright.sync_api import sync_playwright
+BILD=sys.argv[1] if len(sys.argv)>1 else '';PORT=8765;VERZ=.06;gut=schlecht=0
+def pruef(n,ok,t=''):
+    global gut,schlecht;gut+=bool(ok);schlecht+=not ok;print('  ok  ' if ok else 'FEHLER',n,t,flush=True)
+class Hub: # Live-Kanal wie Supabase Realtime, verteilt Nachrichten mit Verzögerung
+    def __init__(s):s.enden=[];s.post=[];s.zahl=0;s.zu=False
+    def an(s,ws): # Kanal eines Geräts
+        if s.zu:return ws.close(code=3001,reason='Test')
+        e={'ws':ws,'topic':None};s.enden.append(e);ws.on_message(lambda m:s.nachricht(e,m));ws.on_close(lambda *a:s.enden.remove(e) if e in s.enden else None)
+    def nachricht(s,e,m):
+        j,r,t,ev,d=json.loads(m)
+        if ev=='phx_join':e['topic']=t;e['ws'].send(json.dumps([j,r,t,'phx_reply',{'status':'ok','response':{}}]))
+        elif ev=='heartbeat':e['ws'].send(json.dumps([None,r,'phoenix','phx_reply',{'status':'ok','response':{}}]))
+        elif ev=='broadcast':
+            s.zahl+=1
+            for o in s.enden:
+                if o is not e and o['topic']==t:s.post.append((time.time()+VERZ,o,json.dumps([None,None,t,'broadcast',d])))
+    def trage(s):
+        n=time.time();da=[p for p in s.post if p[0]<=n];s.post=[p for p in s.post if p[0]>n]
+        for _,o,m in da:
+            if o in s.enden:
+                try:o['ws'].send(m)
+                except Exception:pass
+    def trenne(s):
+        for e in list(s.enden):
+            s.enden.remove(e);e['ws'].close(code=3001,reason='Test')
+hub=Hub()
+def rest(route):
+    q=route.request
+    if q.method=='OPTIONS':return route.fulfill(status=204,headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'})
+    try:r=urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{PORT}/rpc/{q.url.rsplit('/',1)[1]}",data=(q.post_data or '{}').encode(),method='POST'),timeout=60);c,b=r.status,r.read()
+    except urllib.error.HTTPError as e:c,b=e.code,e.read();print('SQL',q.url.rsplit('/',1)[1],b[:200])
+    route.fulfill(status=c,headers={'access-control-allow-origin':'*','content-type':'application/json'},body=b)
+def warte(seiten,ms):
+    e=time.time()+ms/1000
+    while time.time()<e:
+        hub.trage()
+        for g in seiten:g.wait_for_timeout(8)
+def bis(seiten,g,js,ms=30000,arg=None):
+    e=time.time()+ms/1000
+    while time.time()<e:
+        warte(seiten,60)
+        try:
+            if g.evaluate(js,arg):return True
+        except Exception as x:
+            if 'navigation' not in str(x):raise
+    return False
+BOT=open(__file__.rsplit('/',1)[0]+'/strecken.py').read().split('BOT="""')[1].split('"""')[0].replace('werkstatt.fahrt','spiel.fahrt')
+def geraet(b,url,handy=False,name='',warte='window.spiel',**k):
+    c=b.new_context(viewport={'width':390,'height':844} if handy else {'width':900,'height':560},has_touch=handy,is_mobile=handy,**k);c.route('**/rest/v1/rpc/**',rest);c.route_web_socket('**/realtime/v1/websocket**',hub.an)
+    g=c.new_page();g.on('pageerror',lambda e:print('ERR',name,e));g.on('console',lambda m:m.type=='error' and print('LOG',name,m.text[:300]));g.goto(url);g.wait_for_function(warte,timeout=60000)
+    if name:g.evaluate("n=>{localStorage['tischdrift.fahrer']=JSON.stringify(n)}",name)
+    return g
+def foto(g,n):
+    if BILD:g.screenshot(path=f'{BILD}/{n}.png')
+Z="""()=>{const r=spiel.raum,q=r?.rennen;return {steht:r?.steht,gegner:r?.gegner?.name,klar:r?.startklar,rtt:r?.rtt,laeuft:q?.laeuft,t:r?.rennzeit,meine:q?.meine,seine:q?.seine,sieger:q?.sieger,stand:r?.stand,phase:spiel.fahrt.phase,aktiv:spiel.run.active}}"""
+def ablauf(b):
+    U=ui.U.replace('/werkstatt/','/');A=geraet(b,U,name='Noah');A.reload();A.wait_for_function('window.spiel');S=[A];warte(S,1500);foto(A,'1-start')
+    A.click('[data-strecke=kaffeepause]');pruef('Strecke geladen',bis(S,A,"()=>spiel.ansicht==='strecke'"));warte(S,500);foto(A,'2-strecke')
+    A.click('[data-a=weniger]');A.click('[data-a=weniger]');A.click('[data-a=einladen]');pruef('Raum offen',bis(S,A,"()=>spiel.raum?.steht&&spiel.raum.geladen===1"));warte(S,400);foto(A,'3-raum');code=A.evaluate('spiel.raum.code')
+    B=geraet(b,U,handy=bool(os.environ.get('HANDY')),name='Max');B.goto(U+'?r='+code);B.wait_for_function('window.spiel');S=[A,B];pruef('Gast tritt über den Link bei',bis(S,B,"()=>spiel.raum?.gegner?.name==='Noah'"),code);pruef('Beide bereit',bis(S,A,'()=>spiel.raum.startklar'));warte(S,1200);foto(A,'4-bereit');foto(B,'5-gast')
+    C=geraet(b,U+'?r='+code);pruef('Dritter bleibt draußen',bis([A,B,C],C,"()=>document.querySelector('#toast').textContent.includes('schon zwei')",8000));C.context.close()
+    MALE="()=>{spiel.renderer.render=window.malen}";STILL="()=>{window.malen??=spiel.renderer.render;spiel.renderer.render=()=>{}}"
+    for g in S:g.evaluate(STILL)
+    warte(S,5000);A.click('[data-a=los]');pruef('Start auf beiden',bis(S,B,'()=>spiel.run.active&&spiel.raum.rennen.laeuft'));a,c=A.evaluate(Z),B.evaluate(Z);pruef('Countdown',a['phase']=='bereit' and c['phase']=='bereit' and a['t']<0);warte(S,700)
+    t=[g.evaluate("()=>[performance.timeOrigin+performance.now(),spiel.raum.rennzeit]") for g in S];pruef('Rennuhren gleich',abs((t[1][0]-t[0][0])/1000-(t[1][1]-t[0][1]))<.03,f"{((t[1][0]-t[0][0])/1000-(t[1][1]-t[0][1]))*1000:.0f} ms")
+    for g in S:g.evaluate(MALE)
+    warte(S,300);foto(A,'6-countdown')
+    for g in S:g.evaluate(BOT)
+    n0=hub.zahl;pruef('Rennen läuft',bis(S,A,"()=>spiel.fahrt.phase==='los'"));t0=time.time();warte(S,2500);foto(A,'7-rennen');foto(B,'8-rennen-gast')
+    # Zeigt jeder das andere Auto dort, wo es wirklich ist? Beide schreiben je Bild mit, verglichen wird zur selben Rennzeit
+    for g in S:g.evaluate("()=>{const f=spiel.fahrt,o=f.update.bind(f);window.spur=[];f.update=(d,i)=>{o(d,i);const p=f.anderer?.modell.group.position;if(p&&!f.fall)window.spur.push([f.duell.uhr(),f.car.x,f.car.z,p.x,p.z])}}")
+    for g in S:g.evaluate(STILL) # ohne Zeichnen laufen beide Testbrowser flüssig
+    warte(S,6000);sp=[g.evaluate('window.spur') for g in S];f=[]
+    for m,o in ((sp[0],sp[1]),(sp[1],sp[0])):
+        for t,_,_,x,z in m:
+            i=next((i for i in range(1,len(o)) if o[i][0]>=t>=o[i-1][0]),None)
+            if i:u=(t-o[i-1][0])/max(1e-6,o[i][0]-o[i-1][0]);f.append(((o[i-1][1]+(o[i][1]-o[i-1][1])*u-x)**2+(o[i-1][2]+(o[i][2]-o[i-1][2])*u-z)**2)**.5)
+    f.sort();pruef('Das andere Auto steht am richtigen Platz',f[len(f)//2]<3,f'Mitte {f[len(f)//2]:.1f} cm, 90 % unter {f[len(f)*9//10]:.1f} cm bei {len(sp[0])/6:.0f} Bildern je Sekunde');pruef('Meldungen je Sekunde',(hub.zahl-n0)/(time.time()-t0)<24,f'{(hub.zahl-n0)/(time.time()-t0):.1f} von beiden zusammen')
+    pruef('Beide im Ziel',bis(S,A,"()=>spiel.raum.rennen.meine&&spiel.raum.rennen.seine",90000) and bis(S,B,"()=>spiel.raum.rennen.seine&&!spiel.raum.rennen.laeuft",20000));warte(S,500);a,c=A.evaluate(Z),B.evaluate(Z);foto(A,'9-ergebnis');foto(B,'10-ergebnis-gast')
+    pruef('Zeiten und Sieger stimmen überein',a['meine']==c['seine'] and a['seine']==c['meine'] and {a['sieger'],c['sieger']}=={'ich','er'} and a['stand']==c['stand'],f"{a['meine']} / {a['seine']} ms, Stand {a['stand']}")
+    for g in S:g.evaluate(MALE)
+    B.click('[data-e=noch]');warte(S,400);A.click('[data-e=noch]');pruef('Revanche',bis(S,B,"()=>spiel.fahrt.phase==='bereit'&&spiel.raum.rennen.laeuft"))
+    pruef('Zweites Rennen',bis(S,A,"()=>spiel.fahrt.phase==='los'"));hub.trenne();warte(S,300);pruef('Leitung kommt nach einem Abbruch wieder',bis(S,A,'()=>spiel.raum.steht') and bis(S,B,'()=>spiel.raum.steht'));warte(S,800);pruef('Meldungen laufen weiter',B.evaluate('spiel.fahrt.anderer.g.da'))
+    B.click('#end');warte(S,600);pruef('Gast gibt auf und ist wieder im Raum',B.evaluate("()=>!spiel.run.active&&spiel.ansicht==='raum'") and A.evaluate("()=>spiel.raum.rennen.erAuf"));A.click('#end');warte(S,800)
+    A.click('[data-a=andere]');A.click('#dinhalt [data-strecke=feierabend]');pruef('Strecke gewechselt, Gast lädt nach',bis(S,B,"()=>spiel.karte?.name==='Feierabend'&&spiel.raum.geladen===spiel.raum.v") and bis(S,A,'()=>spiel.raum.startklar'));warte(S,500);foto(B,'11-neue-strecke');print('      ',A.evaluate(Z),A.evaluate('[spiel.raum.v,spiel.raum.geladen,spiel.raum.gegner?.v]'),B.evaluate('[spiel.raum.v,spiel.raum.geladen,spiel.karte?.name]'))
+    B.reload();B.wait_for_function('window.spiel');pruef('Gast lädt die Seite neu und kommt zurück',bis(S,A,'()=>spiel.raum.startklar') and bis(S,B,"()=>spiel.raum?.gegner?.name==='Noah'"))
+    B.click('[data-a=raus]');pruef('Gast geht',bis(S,A,'()=>!spiel.raum.gegner'));warte(S,500);B.fill('#code',code.lower());B.click('#rein button');pruef('und kommt mit dem Code wieder',bis(S,A,"()=>spiel.raum.gegner?.name==='Max'"));A.click('[data-a=raus]');pruef('Gastgeber schließt, Gast ist wieder am Anfang',bis(S,B,"()=>spiel.ansicht==='start'&&!spiel.raum"))
+    A.click('[data-strecke=kaffeepause]');bis(S,A,"()=>spiel.ansicht==='strecke'");A.click('[data-a=allein]');A.evaluate(BOT);A.evaluate("()=>{const d=spiel.fahrt;let n=0;while(d.phase!=='ziel'&&n++<60*180)d.update(1/60)}");warte(S,300);pruef('Allein fahren mit Bestzeit',A.evaluate("()=>spiel.fahrt.phase==='ziel'&&spiel.fahrt.rekord"));foto(A,'12-allein');A.keyboard.press('Escape');warte(S,500);pruef('Bestzeit steht in der Anzeige','Bestzeit' in A.inner_text('#panel'))
+def eigene(b): # Eigene Strecke aus der Werkstatt: speichern, anmelden, einladen, der Gast bekommt Foto und Strecke
+    A=geraet(b,ui.U+'strecken.html',warte='window.werkstatt',name='Noah');S=[A];A.click('[data-a=beispiel]');bis(S,A,"()=>werkstatt.karte.name==='Beispieltisch'&&!!werkstatt.welt",60000);A.fill('#name','Büro');A.keyboard.press('Enter');A.click('.tabs [data-tab=strecke]');A.click('[data-a=vorschlag]');bis(S,A,'()=>werkstatt.karte.linie.length>0&&!!werkstatt.welt.kurve',60000);warte(S,400);A.click('[data-a=einladen]')
+    pruef('Aus der Werkstatt direkt ins Spiel',bis(S,A,"()=>window.spiel?.ansicht==='strecke'&&spiel.karte.name==='Büro'",40000));A.click('[data-a=einladen]');pruef('Ohne Konto kommt die Anmeldung',bis(S,A,"()=>document.querySelector('#kdlg').open"));A.fill('#kname','Noah');A.fill('#kpin','2468');A.click('#konto [data-new]');pruef('Konto angelegt',bis(S,A,"()=>!!document.querySelector('#konto [data-k=leave]')"));warte(S,2500);foto(A,'20-konto');A.click('#kclose')
+    A.click('[data-a=einladen]');pruef('Raum mit eigener Strecke',bis(S,A,'()=>spiel.raum?.steht&&spiel.raum.geladen===1'));code=A.evaluate('spiel.raum.code');B=geraet(b,ui.U.replace('/werkstatt/','/')+'?r='+code,handy=True);S=[A,B];pruef('Gast ohne Konto bekommt Strecke und Foto',bis(S,A,'()=>spiel.raum.startklar') and B.evaluate("()=>spiel.karte.name")=='Büro');warte(S,900);foto(B,'21-gast-eigene')
+    x=[g.evaluate("()=>{const i=spiel.fahrt.tex.image,c=document.createElement('canvas');c.width=c.height=8;const x=c.getContext('2d');x.drawImage(i,0,0,8,8);return [i.width,i.height,...x.getImageData(0,0,8,8).data]}") for g in S];pruef('Gleiches Bild auf beiden',max(abs(a-b) for a,b in zip(*x))<9,f'{x[1][0]} × {x[1][1]}')
+    B.fill('#fname','<b>Max</b>');B.keyboard.press('Enter');pruef('Name kommt an und bleibt Text',bis(S,A,"()=>document.querySelector('.fahrer .n')?.textContent==='<b>Max</b>'"));B.click('[data-a=auto]');B.click('[data-auto="3"]');n=B.evaluate("()=>spiel.fahrt.spec.name");pruef('Autowechsel kommt an',bis(S,A,'n=>spiel.raum.gegner.auto.name===n&&spiel.fahrt.anderer',arg=n),n);A.click('[data-a=raus]');bis(S,B,'()=>!spiel.raum');A.context.close();B.context.close()
+def main():
+    db=subprocess.Popen(['node',__file__.rsplit('/',1)[0]+'/datenbank.mjs',str(PORT)],stdout=subprocess.PIPE,text=True);print(db.stdout.readline().strip())
+    try:
+        with sync_playwright() as p:
+            b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox','--disable-renderer-backgrounding','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows']);ablauf(b);eigene(b);b.close()
+    finally:db.terminate()
+    print(f'{gut} von {gut+schlecht} Prüfungen bestanden');sys.exit(schlecht>0)
+if __name__=='__main__':main()

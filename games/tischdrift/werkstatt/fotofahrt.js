@@ -1,11 +1,11 @@
 // Die Welt aus einem Foto: Das Foto ist Hintergrund und Strecke zugleich. Die 3D-Kamera steht genau dort, wo das Foto
 // aufgenommen wurde. Unsichtbare Körper an der Stelle der echten Gegenstände sorgen dafür, dass Autos dahinter verschwinden.
 import * as THREE from '../lib/three.module.min.js';
-import { Fahrt } from './fahrt.js?v=0.5.1';
-import { buildCar } from '../shared/car.js?v=0.5.1';
-import * as Phys from '../shared/physics.js?v=0.5.1';
-import * as F from '../shared/foto.js?v=0.5.1';
-import * as S from '../shared/strecke.js?v=0.5.1';
+import { Fahrt } from './fahrt.js?v=0.6';
+import { buildCar } from '../shared/car.js?v=0.6';
+import * as Phys from '../shared/physics.js?v=0.6';
+import * as F from '../shared/foto.js?v=0.6';
+import * as S from '../shared/strecke.js?v=0.6';
 
 const AUTO = 7; // so lang ist ein Auto in der Physik; das echte Maß in cm steht in karte.autocm
 const HINTEN = 14; // so weit hinter der Startlinie steht das Auto
@@ -84,11 +84,13 @@ export class FotoFahrt extends Fahrt {
   anWand(x, z) { const f = this.welt.flaeche; let best = 1e9, art = ''; f.forEach((a, i) => { const b = f[(i + 1) % f.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz); if (d < best) { best = d; art = this.karte.kanten[i]; } }); return art === 'wand' && best < 5; }
   surface(x, z) { const s = super.surface(x, z); return s === Phys.SURFACES.holz ? Phys.SURFACES.holz : s; }
   update(dt, input) {
-    if (this.phase === 'bereit') { this.uhr -= dt; if (this.uhr <= 0) this.phase = 'los'; else input = { throttle: 0, brake: 1, steer: input.steer, handbrake: 1 }; }
+    if (this.phase === 'bereit') { this.uhr = this.countdown(dt); if (this.uhr <= 0) this.phase = 'los'; else input = { throttle: 0, brake: 1, steer: input.steer, handbrake: 1 }; }
     if (this.phase === 'ziel') input = { throttle: 0, brake: this.car.speed > 4 ? .6 : 0, steer: input.steer, handbrake: 0 }; super.update(dt, input);
     if (this.geistModell && this.phase === 'los') { const g = this.geist, i = this.zeit * 20, a = g[Math.floor(i)], b = g[Math.floor(i) + 1], m = this.geistModell; m.group.visible = !!b; if (b) { const f = i % 1, dy = Math.atan2(Math.sin(b[2] - a[2]), Math.cos(b[2] - a[2])); m.group.position.set(a[0] + (b[0] - a[0]) * f, a[3] + (b[3] - a[3]) * f, a[1] + (b[1] - a[1]) * f); m.group.rotation.y = a[2] + dy * f; } }
     if (this.lauf?.ab > 6 && this.phase === 'los') this.retten();
   }
+  countdown(dt) { return this.uhr - dt; }
+  sturz(dt) { if (this.phase === 'los') this.zeit += dt; } // die Uhr läuft auch im Fallen weiter
   takt(dt) {
     const k = this.car, L = this.lauf; if (!L || this.phase === 'ziel') return; if (this.phase === 'bereit') return;
     if (this.phase === 'los') { if (this.zeit * 20 >= this.spur.length) this.spur.push([+k.x.toFixed(2), +k.z.toFixed(2), +k.yaw.toFixed(3), +(k.y || 0).toFixed(2)]); this.zeit += dt; }

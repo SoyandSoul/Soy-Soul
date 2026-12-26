@@ -1,39 +1,21 @@
 // Strecken-Editor: aus einem Foto vom Schreibtisch wird in vier Schritten eine Rennstrecke.
 import * as THREE from '../lib/three.module.min.js';
-import { normalize, PRESETS } from '../shared/car.js?v=0.5.1';
-import { PROPS, normalizeProp, buildProp, bounds } from '../shared/props.js?v=0.5.1';
-import * as F from '../shared/foto.js?v=0.5.1';
-import * as S from '../shared/strecke.js?v=0.5.1';
-import { makeRenderer, makeShoot } from './buehne.js?v=0.5.1';
-import { setupDrive } from './fahren.js?v=0.5.1';
-import { FotoFahrt, rechne } from './fotofahrt.js?v=0.5.1';
-import { store, foto as holeFoto } from './speicher.js?v=0.5.1';
-import { legeAb, hole, kennung } from './fotos.js?v=0.5.1';
-import { setupKonto } from './konto.js?v=0.5.1';
+import { normalize, PRESETS } from '../shared/car.js?v=0.6';
+import { PROPS, normalizeProp, buildProp, bounds } from '../shared/props.js?v=0.6';
+import { normiere, kantenArt, ersatzId, MASSE, BAND } from '../shared/karte.js?v=0.6';
+import * as F from '../shared/foto.js?v=0.6';
+import * as S from '../shared/strecke.js?v=0.6';
+import { makeRenderer, makeShoot } from './buehne.js?v=0.6';
+import { setupDrive } from './fahren.js?v=0.6';
+import { FotoFahrt, rechne } from './fotofahrt.js?v=0.6';
+import { store, foto as holeFoto } from './speicher.js?v=0.6';
+import { legeAb, hole, kennung } from './fotos.js?v=0.6';
+import { setupKonto } from './konto.js?v=0.6';
+import { bestzeit } from './bestzeit.js?v=0.6';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane'), lage = $('lage'), lupe = $('lupe');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), klemme = (v, a, b) => Math.min(b, Math.max(a, v)), rund = (v, n = 1) => Math.round(v * n) / n;
-const zahl = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? klemme(+v, a, b) : d, neueId = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 10);
-const MASSE = [['a4', 'A4-Blatt quer', 29.7, 21], ['a4h', 'A4-Blatt hoch', 21, 29.7], ['tast', 'Tastatur', 45, 16], ['tisch', 'Ganzer Tisch', 160, 80], ['eigen', 'Eigenes Maß', 20, 20]], ARTEN = [['fest', 'Hindernis'], ['flach', 'Drüberfahren']], BAND = ['#ff6a3d', '#2f7be0', '#f2b705', '#1a9c8c', '#d64f86', '#f7f3ea', '#22262b'];
-
-// ---------- Karte ----------
-const punkte = (l, max) => (Array.isArray(l) ? l : []).filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).slice(0, max).map(p => [rund(p[0], 10), rund(p[1], 10)]);
-// Kennung der Strecke. Bis v0.5 fehlte sie beim Speichern, dann entsteht sie aus dem Foto, auf jedem Gerät gleich.
-const ersatzId = o => typeof o.id === 'string' && /^[a-z0-9]{6,12}$/.test(o.id) ? o.id : /^[0-9a-f]{16,64}$/.test(o.foto?.id || '') ? 'f' + o.foto.id.slice(0, 9) : neueId();
-export function normiere(o = {}) {
-  const W = zahl(o.foto?.W, 1, 9000, 1600), H = zahl(o.foto?.H, 1, 9000, 1200), vier = (l, d) => { const p = punkte(l, 4); return p.length === 4 ? p : d.map(([u, v]) => [u * W, v * H]); }, fl = punkte(o.flaeche, 16);
-  const k = { v: 1, kind: 'strecke', id: ersatzId(o), name: String(o.name ?? 'Neue Strecke').slice(0, 24) || 'Neue Strecke', foto: { id: /^[0-9a-f]{16,64}$/.test(o.foto?.id) ? o.foto.id : '', W, H, ...(o.foto?.f ? { f: +o.foto.f } : {}) },
-    flaeche: fl.length > 2 ? fl : [[.12, .36], [.88, .36], [.97, .92], [.03, .92]].map(([u, v]) => [u * W, v * H]), quad: vier(o.quad, [[.38, .52], [.62, .52], [.655, .68], [.345, .68]]), mass: { art: MASSE.some(m => m[0] === o.mass?.art) ? o.mass.art : 'a4', b: zahl(o.mass?.b, 2, 600, 29.7), t: zahl(o.mass?.t, 2, 600, 21) }, autocm: zahl(o.autocm, 2.5, 12, 5),
-    dinge: (Array.isArray(o.dinge) ? o.dinge : []).slice(0, 60).map(d => ({ poly: punkte(d.poly, 120), hoehe: rund(zahl(d.hoehe, .1, 80, 5), 10), art: d.art === 'flach' ? 'flach' : 'fest', glas: !!d.glas, name: String(d.name || 'Gegenstand').slice(0, 20), ...(d.eigen ? { eigen: true } : {}), ...(d.matt ? { matt: true } : {}) })).filter(d => d.poly.length > 2),
-    props: (Array.isArray(o.props) ? o.props : []).slice(0, 30).map(p => ({ p: normalizeProp(p.p), u: zahl(p.u, -W, 2 * W, W / 2), v: zahl(p.v, -H, 2 * H, H / 2), yaw: zahl(p.yaw, -7, 7, 0) })),
-    linie: punkte(o.linie, 90), rund: o.rund !== false, weite: zahl(o.weite, 8, 34, 16), band: /^#[0-9a-f]{6}$/i.test(o.band) ? o.band : BAND[0], runden: Math.round(zahl(o.runden, 1, 9, 3)), licht: zahl(o.licht, 0, 360, 215), umgebung: o.umgebung !== false, unscharf: (Array.isArray(o.unscharf) ? o.unscharf : []).slice(0, 80).map(s => ({ r: zahl(s.r, 4, 400, 40), p: punkte(s.p, 400) })), kanten: [], bild: typeof o.bild === 'string' && o.bild.startsWith('data:image/jpeg') && o.bild.length < 20000 ? o.bild : '' };
-  k.kanten = k.flaeche.map((_, i) => ['wand', 'tief'].includes(o.kanten?.[i]) ? o.kanten[i] : ''); return k;
-}
-// Kante ohne eigene Wahl: am Bildrand und hinten Wand, sonst fällt das Auto herunter
-function kantenArt(k) {
-  const { W, H } = k.foto, f = k.flaeche, n = f.length, rand = ([u, v]) => [u < W * .025, u > W * .975, v < H * .025, v > H * .975]; let dreh = 0; f.forEach((a, i) => { const b = f[(i + 1) % n]; dreh += a[0] * b[1] - b[0] * a[1]; });
-  return k.kanten.map((a, i) => { if (a) return a; const p = f[i], q = f[(i + 1) % n], du = q[0] - p[0], dv = q[1] - p[1], hoch = -du * Math.sign(dreh) / (Math.hypot(du, dv) || 1), x = rand(p), y = rand(q); return hoch < -.5 || x.some((r, j) => r && y[j]) ? 'wand' : 'tief'; }); // zeigt nach hinten oder liegt am Bildrand
-}
+const ARTEN = [['fest', 'Hindernis'], ['flach', 'Drüberfahren']];
 
 let karte = normiere(store.get('strecke', {})), roh = null, bild = null, nurFertig = false, tab = 'foto', wahl = -1, pwahl = -1, werkzeug = 'zieh', pinsel = 46, past = [], future = [], mark = JSON.stringify(karte), welt = null, saat = 1;
 function commit() { const now = JSON.stringify(karte); if (now === mark) return; past.push(mark); if (past.length > 60) past.shift(); future = []; mark = now; store.set('strecke', karte); btns(); }
@@ -141,7 +123,7 @@ const duenn = (p, d) => p.filter((q, i) => !i || i === p.length - 1 || i % Math.
 const trifft = p => { let b = -1, a = 1e12; karte.dinge.forEach((d, i) => { if (!S.inPoly(d.poly, ...p)) return; const f = Math.abs(F.flaeche(d.poly)); if (f < a) { a = f; b = i; } }); return b; };
 
 // ---------- Gegenstände ----------
-let KI = null; const ki = async () => { if (KI) return KI; busy('Erkennung wird geladen', .02); const m = await import('../shared/erkennung.js?v=0.5.1'); await m.lade(p => busy('Erkennung wird geladen', p)); return KI = m; };
+let KI = null; const ki = async () => { if (KI) return KI; busy('Erkennung wird geladen', .02); const m = await import('../shared/erkennung.js?v=0.6'); await m.lade(p => busy('Erkennung wird geladen', p)); return KI = m; };
 const nimm = d => ({ poly: d.poly, hoehe: d.hoehe, art: d.art === 'flach' ? 'flach' : 'fest', glas: !!d.glas, name: d.name || 'Gegenstand', ...(d.bildschirm ? { matt: true } : {}) });
 let sucht = false;
 async function erkenne() {
@@ -191,13 +173,13 @@ function render(leise) {
     h += p ? `<div class="adj"><p class="txt2"><b>${esc(p.p.name)}</b></p>${sl('yaw', 'Drehen', rund(p.yaw * 180 / Math.PI), -180, 180, 5, WERT.yaw(p.yaw * 180 / Math.PI))}<div class="bar"><button class="chip" data-a="propdop">Noch einer</button><button class="link" data-a="propweg">Löschen</button></div></div>` : '';
     h += `<p class="lab">Gegenstand aufstellen</p><div class="grid3">${eigene().map((q, i) => `<button class="add" data-setz="${i}"><canvas></canvas>${esc(q.name)}</button>`).join('')}</div>`;
   }
-  const reihe = ['foto', 'tisch', 'dinge', 'strecke'], w = reihe[reihe.indexOf(tab) + 1]; if (roh) h += w ? `<button class="next" data-weiter="${w}">Weiter zu ${{ tisch: 'Tisch', dinge: 'Dinge', strecke: 'Strecke' }[w]}</button>` : `<button class="next" data-a="speichern">„${esc(karte.name)}“ speichern</button>`;
+  const reihe = ['foto', 'tisch', 'dinge', 'strecke'], w = reihe[reihe.indexOf(tab) + 1]; if (roh) h += w ? `<button class="next" data-weiter="${w}">Weiter zu ${{ tisch: 'Tisch', dinge: 'Dinge', strecke: 'Strecke' }[w]}</button>` : `<button class="next" data-a="speichern">„${esc(karte.name)}“ speichern</button>${karte.linie.length ? '<button class="next zwei" data-a="einladen">Speichern und zum Rennen zu zweit</button>' : ''}`;
   pane.innerHTML = wort(h); if (leise) pane.scrollTop = y; pane.querySelectorAll('input[type=range]').forEach(fill); hinweise(); leereSeite(); if (tab === 'strecke') { jobs.length = 0; const l = eigene(); pane.querySelectorAll('.add').forEach(a => jobs.push([a.firstChild, l[+a.dataset.setz]])); }
 }
 function leereSeite() { let l = stage.querySelector('.leer'); $('name').hidden = !roh; stage.querySelector('.corner').hidden = !roh; if (roh) return l?.remove(); if (l) return; l = document.createElement('div'); l.className = 'leer'; l.innerHTML = '<b>Mach deinen Schreibtisch zur Rennstrecke</b><p>Wähle ein Foto aus oder zieh es hier hinein.</p><div><button class="p" data-a="datei">Foto wählen</button><button data-a="beispiel">Beispieltisch ansehen</button></div>'; stage.append(l); l.onclick = e => AKTION[e.target.dataset.a]?.(); }
 const wechsel = t => { tab = t; wahl = pwahl = -1; pane.scrollTop = 0; render(); if (t !== 'foto') neu(); auto(); zeichne(); dirty(); };
 const AKTION = {
-  datei: () => $('datei').click(), beispiel, erkenne, vorschlag: vorschlagen, speichern, klar() { karte.unscharf = []; mische(); fertig(); }, dingweg() { karte.dinge.splice(wahl, 1); wahl = -1; mischeBald(); fertig(); },
+  datei: () => $('datei').click(), beispiel, erkenne, vorschlag: vorschlagen, speichern, async einladen() { commit(); await speichern(); if (stock().some(k => k.id === karte.id)) location.href = '../?s=' + karte.id; }, klar() { karte.unscharf = []; mische(); fertig(); }, dingweg() { karte.dinge.splice(wahl, 1); wahl = -1; mischeBald(); fertig(); },
   um() { karte.linie = karte.rund ? [karte.linie[0], ...karte.linie.slice(1).reverse()] : karte.linie.reverse(); fertig(); }, propweg() { karte.props.splice(pwahl, 1); pwahl = -1; fertig(); }, propdop() { const p = karte.props[pwahl]; karte.props.push({ ...JSON.parse(JSON.stringify(p)), u: p.u + 60 * sicht.s, v: p.v + 20 * sicht.s }); pwahl = karte.props.length - 1; fertig(); },
 };
 pane.addEventListener('click', e => {
@@ -237,7 +219,7 @@ addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].f
 const alsLeinwand = async blob => { const b = await createImageBitmap(blob), c = leinwand(b.width, b.height); c.getContext('2d').drawImage(b, 0, 0); return c; };
 // Beispiel: der Testtisch aus der Testfahrt, wie von einer Handykamera aufgenommen
 async function beispiel() {
-  busy('Beispieltisch wird aufgebaut', .4); await new Promise(r => setTimeout(r, 40)); const { Drive } = await import('./testfahrt.js?v=0.5.1'), d = new Drive(env), W = 2000, H = 1400, cam = new THREE.PerspectiveCamera(50, W / H, 1, 900); d.erMesh.position.set(-3, 0, 2); d.scene.fog = null; cam.position.set(4, 118, 128); cam.lookAt(2, 0, 8); d.sun.position.set(-40, 90, -30); Object.assign(d.sun.shadow.camera, { left: -110, right: 110, top: 90, bottom: -90, far: 260 }); d.sun.shadow.camera.updateProjectionMatrix(); d.sun.shadow.mapSize.set(2048, 2048);
+  busy('Beispieltisch wird aufgebaut', .4); await new Promise(r => setTimeout(r, 40)); const { Drive } = await import('./testfahrt.js?v=0.6'), d = new Drive(env), W = 2000, H = 1400, cam = new THREE.PerspectiveCamera(50, W / H, 1, 900); d.erMesh.position.set(-3, 0, 2); d.scene.fog = null; cam.position.set(4, 118, 128); cam.lookAt(2, 0, 8); d.sun.position.set(-40, 90, -30); Object.assign(d.sun.shadow.camera, { left: -110, right: 110, top: 90, bottom: -90, far: 260 }); d.sun.shadow.camera.updateProjectionMatrix(); d.sun.shadow.mapSize.set(2048, 2048);
   const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.render(d.scene, cam); const c = leinwand(W, H); c.getContext('2d').drawImage(renderer.domElement, 0, 0); renderer.setPixelRatio(pr); resize(); const p = (x, z) => { const v = new THREE.Vector3(x, 0, z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, ecken = [[-90, -55], [90, -55], [90, 55], [-90, 55]].map(q => p(...q));
   await neuesBild(c, { name: 'Beispieltisch', foto: { W, H }, flaeche: ecken, quad: ecken, kanten: ['tief', 'tief', 'tief', 'tief'], mass: { art: 'tisch', b: 180, t: 110 }, autocm: 7, umgebung: false, weite: 17 }); wechsel('dinge'); busy(''); toast('Klick auf „Automatisch erkennen“, oder umfahre die Gegenstände selbst.');
 }
@@ -258,11 +240,9 @@ $('garage').onclick = () => { sammlung(); $('dlg').showModal(); }; $('dclose').o
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) return $('dlg').close(); const d = e.target.closest('button')?.dataset; if (!d) return; if (d.mine) oeffne(mine[d.mine]); if ('save' in d) speichern(); if ('leer' in d) { $('dlg').close(); $('datei').click(); } if (d.del) { const g = mine[+d.del]; mine = stock().filter(c => c.id !== g.id); store.set('strecken', mine); sammlung(); toast(`„${g.name}“ gelöscht`); } });
 
 // ---------- Rennen ----------
-const lauf = () => JSON.stringify([karte.linie, karte.rund, karte.runden, karte.weite, karte.autocm, karte.props.length]);
 const run = setupDrive({ stage, renderer, env, getCar: autoPlan, welt: () => fahrt,
-  onStart: () => { jobs.length = 0; const b = best()[karte.id], h = b?.h === hashe(lauf()) ? b : null; fahrt.bestzeit = h?.zeit || 0; fahrt.geist = h?.geist || null; fahrt.geistAuto = h?.auto || null; fahrt.px0 = null; fahrt.setModus(true); fahrt.onZiel = r => { if (r.rekord) { const all = best(); all[karte.id] = { zeit: r.zeit, geist: r.spur.length < 4000 ? r.spur : null, auto: autoPlan(), h: hashe(lauf()) }; const k = Object.keys(all); if (k.length > 25) delete all[k[0]]; store.set('best', all); } }; resize(); zeichne(); },
+  onStart: () => { jobs.length = 0; bestzeit(fahrt, karte, autoPlan()); fahrt.px0 = null; fahrt.setModus(true); resize(); zeichne(); },
   onEnd: () => { fahrt.geistModell?.dispose(); fahrt.geistModell = null; fahrt.setModus(false); fahrt.phase = 'frei'; fahrt.model.body.rotation.set(0, 0, 0); bau(); resize(); render(true); } });
-const hashe = s => { let a = 7; for (let i = 0; i < s.length; i++) a = Math.imul(a ^ s.charCodeAt(i), 2654435761) >>> 0; return a.toString(36); };
 $('drive').onclick = () => { if (!roh) return toast('Wähle zuerst ein Foto.'); if (offen) bau(); if (!welt) { wechsel('tisch'); return toast('Das blaue Viereck passt noch nicht.'); } if (!welt.kurve) { wechsel('strecke'); return toast('Zeichne zuerst eine Strecke oder lass dir eine vorschlagen.'); } if (welt.engen.some(g => g.art === 'zu')) { wechsel('strecke'); return toast('An den roten Stellen kommt kein Auto durch.'); } commit(); run.start(); };
 
 // ---------- Vorschau und Takt ----------

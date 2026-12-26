@@ -1,5 +1,5 @@
 // Testfahrt mit Bedienung für Tastatur und Touch. Beide Editoren nutzen dieselbe.
-import { Drive } from './testfahrt.js?v=0.5.1';
+import { Drive } from './testfahrt.js?v=0.6';
 
 const HUD = `<button class="end" id="end">Fertig</button><button class="end tune" id="tune" hidden>Werte</button>
 <div class="meter"><div><i style="--k:#8fd0ff"></i><i style="--k:#ffc04a"></i><i style="--k:#ff6a3d"></i></div><span id="deg"></span></div><div class="live" id="live" hidden></div>
@@ -11,18 +11,18 @@ const HUD = `<button class="end" id="end">Fertig</button><button class="end tune
 export function setupDrive({ stage, renderer, env, getCar, getProps, values, onStart, onEnd, welt }) {
   const hud = document.createElement('div'); hud.className = 'hud'; hud.id = 'hud'; hud.hidden = true; hud.innerHTML = HUD; stage.append(hud);
   const $ = id => document.getElementById(id), inp = { throttle: 0, brake: 0, steer: 0, handbrake: 0 }, K = {}, touch = { steer: 0, stop: 0, drift: 0 }, live = $('live'), hint = $('hint');
-  const self = { active: false, drive: null, inp, start: () => set(true), frame };
+  const self = { active: false, drive: null, inp, start: () => set(true), ende: () => self.active && set(false), frame };
   let auto = false; hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Lenken tippen und los, Gas kommt von selbst' : 'Pfeiltasten fahren, Leertaste driften, R neu starten';
   const sp = $('steer'), [kl, kr] = sp.children, setSt = v => { touch.steer = v; kl.classList.toggle('on', v > 0); kr.classList.toggle('on', v < 0); };
   function set(on) {
     self.active = on; document.body.classList.toggle('driving', on); hud.hidden = !on; live.hidden = true; for (const k in K) K[k] = 0; setSt(0); touch.stop = touch.drift = 0;
     if (on) { document.activeElement?.blur(); self.drive = welt ? welt(self.drive) : self.drive ?? new Drive(env); self.drive.setCar(getCar()); if (getProps) self.drive.setProps(getProps()); self.drive.aspekt = stage.clientWidth / stage.clientHeight; onStart?.(); self.drive.start(); $('retten').hidden = !self.drive.rennen; auto = false; hint.hidden = false; $('tune').hidden = !values; } else onEnd?.();
   }
-  $('end').onclick = () => set(false); $('retten').onclick = e => { self.drive.retten?.(); e.currentTarget.blur(); }; $('gross').onclick = () => self.drive.phase === 'ziel' && self.drive.start();
+  $('end').onclick = () => set(false); $('retten').onclick = e => { self.drive.retten?.(); e.currentTarget.blur(); }; const nochmal = () => self.drive.nochmal ? self.drive.nochmal() : self.drive.start(); $('gross').onclick = () => self.drive.phase === 'ziel' && nochmal();
   $('tune').onclick = () => { live.hidden = !live.hidden; if (!live.hidden) { live.innerHTML = values.html(); values.ready?.(live); } };
   live.addEventListener('input', e => values.input(live, e.target)); live.addEventListener('change', e => { values.done?.(); e.target.blur(); });
   const MAP = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 's', ShiftLeft: 's' };
-  addEventListener('keydown', e => { if (!self.active) return; if (e.key === 'Escape') return set(false); if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) return self.drive.start(); if (e.code === 'KeyZ' || e.code === 'KeyY' || e.code === 'Backspace') { if (!e.ctrlKey && !e.metaKey) self.drive.retten?.(); return; } const k = MAP[e.code]; if (k) { K[k] = 1; auto = false; e.preventDefault(); } });
+  addEventListener('keydown', e => { if (!self.active) return; if (e.key === 'Escape') return set(false); if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) return nochmal(); if (e.code === 'KeyZ' || e.code === 'KeyY' || e.code === 'Backspace') { if (!e.ctrlKey && !e.metaKey) self.drive.retten?.(); return; } const k = MAP[e.code]; if (k) { K[k] = 1; auto = false; e.preventDefault(); } });
   addEventListener('keyup', e => { const k = MAP[e.code]; if (k) K[k] = 0; }); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
   let sid = null; const stm = e => { const r = sp.getBoundingClientRect(); setSt(e.clientX < r.left + r.width / 2 ? 1 : -1); };
   sp.addEventListener('pointerdown', e => { sid = e.pointerId; sp.setPointerCapture(sid); auto = true; stm(e); e.preventDefault(); }); sp.addEventListener('pointermove', e => e.pointerId === sid && stm(e)); for (const t of ['pointerup', 'pointercancel']) sp.addEventListener(t, e => { if (e.pointerId === sid) { sid = null; setSt(0); } });

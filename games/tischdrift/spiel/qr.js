@@ -1,0 +1,23 @@
+// Kleiner QR-Code für den Einladungslink (Byte-Modus, Fehlerkorrektur M, Version 1 bis 6, bis 106 Zeichen). → Matrix aus 0/1 oder null
+const GRUPPEN = { 1: [10, [16]], 2: [16, [28]], 3: [26, [44]], 4: [18, [32, 32]], 5: [24, [43, 43]], 6: [16, [27, 27, 27, 27]] };
+const EXP = [], LOG = []; for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x > 255) x ^= 0x11d; } const mal = (a, b) => a && b ? EXP[(LOG[a] + LOG[b]) % 255] : 0;
+function korrektur(d, n) { let g = [1]; for (let i = 0; i < n; i++) { const h = [...g, 0]; g.forEach((v, k) => { h[k + 1] ^= mal(v, EXP[i]); }); g = h; } const r = [...d, ...Array(n).fill(0)]; for (let i = 0; i < d.length; i++) { const f = r[i]; if (f) g.forEach((v, k) => { r[i + k] ^= mal(v, f); }); } return r.slice(d.length); }
+export function qr(text) {
+  const b = [...new TextEncoder().encode(text)], v = Object.keys(GRUPPEN).map(Number).find(v => GRUPPEN[v][1].reduce((a, c) => a + c, 0) >= b.length + 2); if (!v) return null; const [ec, blk] = GRUPPEN[v], platz = blk.reduce((a, c) => a + c, 0);
+  let bits = '0100' + b.length.toString(2).padStart(8, '0') + b.map(x => x.toString(2).padStart(8, '0')).join('') + '0000'; bits = bits.slice(0, platz * 8); bits += '0'.repeat((8 - bits.length % 8) % 8); const d = bits.match(/.{8}/g).map(x => parseInt(x, 2)); for (let i = 0; d.length < platz; i++) d.push(i % 2 ? 17 : 236);
+  let o = 0; const D = blk.map(n => d.slice(o, o += n)), E = D.map(x => korrektur(x, ec)), strom = []; for (let i = 0; i < Math.max(...blk); i++) D.forEach(x => i < x.length && strom.push(x[i])); for (let i = 0; i < ec; i++) E.forEach(x => strom.push(x[i]));
+  const n = 17 + v * 4, m = Array.from({ length: n }, () => Array(n).fill(null)), setze = (r, c, w) => { if (r >= 0 && c >= 0 && r < n && c < n) m[r][c] = w; };
+  for (const [r, c] of [[0, 0], [0, n - 7], [n - 7, 0]]) for (let i = -1; i < 8; i++) for (let k = -1; k < 8; k++) setze(r + i, c + k, i >= 0 && i < 7 && k >= 0 && k < 7 && (i % 6 === 0 || k % 6 === 0 || (i > 1 && i < 5 && k > 1 && k < 5)) ? 1 : 0);
+  if (v > 1) { const a = n - 7; for (let i = -2; i < 3; i++) for (let k = -2; k < 3; k++) m[a + i][a + k] = Math.max(Math.abs(i), Math.abs(k)) === 1 ? 0 : 1; }
+  for (let i = 8; i < n - 8; i++) { m[6][i] = m[i][6] = i % 2 ? 0 : 1; } m[n - 8][8] = 1; const fest = m.map(z => z.map(w => w !== null)); for (let i = 0; i < 9; i++) fest[8][i] = fest[i][8] = true; for (let i = 0; i < 8; i++) fest[8][n - 1 - i] = fest[n - 1 - i][8] = true;
+  const alle = strom.map(x => x.toString(2).padStart(8, '0')).join(''); let k = 0; for (let c = n - 1, hoch = true; c > 0; c -= 2, hoch = !hoch) { if (c === 6) c--; for (let i = 0; i < n; i++) for (const cc of [c, c - 1]) { const r = hoch ? n - 1 - i : i; if (!fest[r][cc]) m[r][cc] = +(alle[k++] || 0); } }
+  const MASKE = [(r, c) => (r + c) % 2, r => r % 2, (r, c) => c % 3, (r, c) => (r + c) % 3, (r, c) => ((r >> 1) + (c / 3 | 0)) % 2, (r, c) => r * c % 2 + r * c % 3, (r, c) => (r * c % 2 + r * c % 3) % 2, (r, c) => ((r + c) % 2 + r * c % 3) % 2]; let best = null;
+  MASKE.forEach((f, nr) => {
+    const q = m.map((z, r) => z.map((w, c) => fest[r][c] ? w ?? 0 : w ^ (f(r, c) === 0 ? 1 : 0))); let x = nr << 10; for (let i = 14; i > 9; i--) if (x >> i & 1) x ^= 0x537 << i - 10; const info = (nr << 10 | x) ^ 0x5412; // M = 00
+    for (let i = 0; i < 15; i++) { const w = info >> i & 1; if (i < 6) q[i][8] = w; else if (i < 8) q[i + 1][8] = w; else q[n - 15 + i][8] = w; if (i < 8) q[8][n - 1 - i] = w; else if (i === 8) q[8][7] = w; else q[8][14 - i] = w; } q[n - 8][8] = 1;
+    let s = 0; const zeile = z => { let l = 1; for (let i = 1; i <= n; i++) if (i < n && z[i] === z[i - 1]) l++; else { if (l > 4) s += l - 2; l = 1; } const t = z.join(''); s += 40 * ((t.match(/(?=10111010000)/g) || []).length + (t.match(/(?=00001011101)/g) || []).length); }; q.forEach(zeile); q[0].map((_, c) => q.map(z => z[c])).forEach(zeile);
+    for (let r = 1; r < n; r++) for (let c = 1; c < n; c++) if (q[r][c] === q[r - 1][c] && q[r][c] === q[r][c - 1] && q[r][c] === q[r - 1][c - 1]) s += 3; s += 10 * Math.floor(Math.abs(q.flat().reduce((a, w) => a + w, 0) / n / n * 100 - 50) / 5); if (!best || s < best.s) best = { s, q };
+  }); return best.q;
+}
+/** als SVG mit weißem Rand */
+export function qrSvg(text) { const m = qr(text); if (!m) return ''; const n = m.length + 8; return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="QR-Code mit dem Link zum Raum"><rect width="${n}" height="${n}" fill="#fff"/><path fill="#17191c" d="${m.map((z, r) => z.map((w, c) => w ? `M${c + 4} ${r + 4}h1v1h-1z` : '').join('')).join('')}"/></svg>`; }

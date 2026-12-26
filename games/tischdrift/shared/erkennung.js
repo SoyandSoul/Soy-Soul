@@ -1,7 +1,7 @@
 // Gegenstände auf einem Tischfoto finden: Umriss, Name, Höhe. Läuft ganz im Browser, das Foto verlässt das Gerät nicht.
 // Drei Quellen: Vergleich mit der Tischoberfläche (klassisch), Objekterkennung für Namen, Antipp-Segmentierung für genaue Umrisse.
 // Laufzeit und Modelle liegen in lib/erkennung und werden erst bei Bedarf geladen (rund 25 MB).
-import * as F from './foto.js?v=0.5.1';
+import * as F from './foto.js?v=0.6';
 
 const { min, max, abs, sqrt, hypot, floor, ceil, round, log } = Math;
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v;

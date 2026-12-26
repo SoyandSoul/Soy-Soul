@@ -1,7 +1,7 @@
 // Speicher der Werkstatt: liegt immer im Browser und, sobald man angemeldet ist, zusätzlich online (Supabase, td_*).
 // Bei zwei Fassungen gewinnt die neuere. Ohne Anmeldung oder Netz läuft alles wie gewohnt im Browser weiter.
-import { hole, legeAb, alsText, ausText } from './fotos.js?v=0.5.1';
-const SERVER = { url: 'https://vzryzaledqvpdicboaga.supabase.co', key: 'sb_publishable_3sIMzPsL9RTzKVGi5uRW9Q_GIAq47QH' };
+import { hole, legeAb, alsText, ausText } from './fotos.js?v=0.6';
+export const SERVER = { url: 'https://vzryzaledqvpdicboaga.supabase.co', key: 'sb_publishable_3sIMzPsL9RTzKVGi5uRW9Q_GIAq47QH' };
 const PRE = 'tischdrift.', LISTS = { garage: 'auto', regal: 'ding', strecken: 'strecke' }, DRAFTS = { entwurf: 'entwurf-auto', gegenstand: 'entwurf-ding' };
 const SLOT = Object.fromEntries([...Object.entries(LISTS), ...Object.entries(DRAFTS)].map(([a, b]) => [b, a]));
 
@@ -33,7 +33,7 @@ export const store = {
 // ---------- Online ----------
 export const konto = { get name() { return read('konto', null)?.name || null; }, state: read('konto', null) ? 'lädt' : 'aus', at: 0 };
 const token = () => read('konto', null)?.token;
-async function rpc(fn, body, keepalive = false, frist = 20000) {
+export async function rpc(fn, body, keepalive = false, frist = 20000) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), frist);
   try { const r = await fetch(`${SERVER.url}/rest/v1/rpc/${fn}`, { method: 'POST', keepalive, signal: ac.signal, headers: { apikey: SERVER.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(fn + ' ' + r.status); return await r.json(); } finally { clearTimeout(t); }
 }

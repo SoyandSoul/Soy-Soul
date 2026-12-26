@@ -70,6 +70,7 @@ dialog { border: 0; padding: 0; margin: auto; width: min(720px, 100vw); max-widt
 /* Umschalter Autos / Gegenstände */
 .modes { display: flex; gap: 2px; background: var(--bg2); border-radius: 12px; padding: 3px; margin-right: auto; } .modes a { height: 36px; padding: 0 12px; display: grid; place-items: center; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--ink2); } .modes [aria-current] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
 @media (max-width: 480px) { .modes a { padding: 0 8px; font-size: 13px; } }
+@media (max-width: 760px) { .modes .breit { display: none; } }
 /* Gegenstände */
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 2px 14px; } .add { border-radius: 13px; background: var(--bg2); padding: 4px 4px 8px; font-size: 13px; font-weight: 550; } .add:hover { background: color-mix(in srgb, var(--ink) 9%, var(--bg2)); } .add canvas { display: block; width: 100%; aspect-ratio: 10/7; }
 .sl input[type=number] { width: 58px; height: 34px; border: 0; border-radius: 9px; background: var(--bg2); text-align: right; padding: 0 7px; font-size: 14px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; } .sl input[type=number]::-webkit-inner-spin-button { display: none; } .sl.n { grid-template-columns: 74px 1fr 58px; }
@@ -93,4 +94,5 @@ dialog { border: 0; padding: 0; margin: auto; width: min(720px, 100vw); max-widt
 .mass { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; } .mass label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; } .mass input { width: 92px; height: 42px; border: 0; border-radius: 11px; background: var(--bg2); padding: 0 12px; font-size: 16px; } .check { display: flex; gap: 10px; align-items: center; min-height: 40px; font-weight: 550; } .check input { width: 22px; height: 22px; accent-color: var(--c); flex: none; }
 .eng { display: grid; gap: 6px; } .eng button { text-align: left; padding: 9px 13px; border-radius: 12px; background: color-mix(in srgb, var(--c) 16%, var(--bg)); font-size: 14px; } .carc img { display: block; width: 100%; aspect-ratio: 10/7; object-fit: cover; border-radius: 12px; }
 @media (max-width: 480px) { .modes a { padding: 0 5px; font-size: 12px; } header .home { display: none; } }
-@media (max-width: 620px) { .hud:has(.uhr:not([hidden])) .hint { top: 150px; } .hud:has(.uhr:not([hidden])) .meter { left: auto; right: 14px; top: 78px; transform: none; } }
+@media (max-width: 620px) { .hud:has(.uhr:not([hidden])) .hint { top: 160px; } .hud:has(.uhr:not([hidden])) .meter { left: auto; right: 14px; top: 78px; transform: none; } }
+.next.zwei { margin-top: 6px; background: var(--c); color: #1d1206; }

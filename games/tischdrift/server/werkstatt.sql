@@ -133,3 +133,84 @@ grant execute on function td_abgleich(text, jsonb, bigint), td_foto(text, text, 
 create or replace function td__rev() returns trigger language plpgsql set search_path = public, pg_temp as $$ begin new.rev := (extract(epoch from clock_timestamp()) * 1000)::bigint; return new; end $$;
 revoke all on function td__rev() from public, anon, authenticated;
 create or replace trigger td_items_rev before insert or update on td_items for each row execute function td__rev();
+
+-- ---------- Rennen zu zweit ----------
+-- Ein Raum hält 12 Stunden. Der Code ist zum Weitersagen, kanal ist der geheime Name des Live-Kanals (Supabase Realtime), den nur bekommt, wer im Raum ist.
+create table if not exists td_raeume (
+  code text primary key, kanal text not null, host bigint references td_users on delete cascade, host_sitz text not null, gast_sitz text,
+  karte text not null, v int not null default 1, created_at timestamptz not null default now());
+create index if not exists td_raeume_host on td_raeume (host);
+alter table td_raeume enable row level security;
+revoke all on td_raeume from anon, authenticated;
+
+-- Eingebaute Strecken ({"eingebaut":"name"}) gehen ohne Konto, eigene nur mit Konto und hochgeladenem Foto. → null oder Fehlerwort
+create or replace function td__karte_pruefen(p_user bigint, p_karte text) returns text language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+begin
+  if p_karte is null or octet_length(p_karte) > 150000 or not (p_karte is json object) then return 'data'; end if;
+  if p_karte::jsonb ? 'eingebaut' then return case when octet_length(p_karte) <= 200 and p_karte::jsonb ->> 'eingebaut' ~ '^[a-z0-9-]{1,20}$' then null else 'data' end; end if;
+  if p_user is null then return 'auth'; end if;
+  if not exists (select 1 from td_photos where user_id = p_user and id = p_karte::jsonb -> 'foto' ->> 'id') then return 'foto'; end if;
+  return null;
+end $$;
+
+create or replace function td_raum_neu(p_token text, p_karte text) returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_user bigint; v_err text; v_code text; v_sitz text := encode(gen_random_bytes(16), 'hex'); v_kanal text := encode(gen_random_bytes(16), 'hex'); v_b bytea; v_abc text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+begin
+  if coalesce(p_token, '') <> '' then
+    select user_id into v_user from td_tokens where hash = td__hash(p_token);
+    if v_user is null then return '{"ok":false,"err":"auth"}'; end if;
+  end if;
+  v_err := td__karte_pruefen(v_user, p_karte); if v_err is not null then return jsonb_build_object('ok', false, 'err', v_err); end if;
+  delete from td_raeume where created_at < now() - interval '12 hours' or (v_user is not null and host = v_user);
+  if v_user is null and (select count(*) from td_raeume where host is null) >= 500 then return '{"ok":false,"err":"voll"}'; end if;
+  for i in 1..5 loop
+    v_b := gen_random_bytes(6); v_code := '';
+    for k in 0..5 loop v_code := v_code || substr(v_abc, get_byte(v_b, k) % length(v_abc) + 1, 1); end loop;
+    insert into td_raeume (code, kanal, host, host_sitz, karte) values (v_code, v_kanal, v_user, td__hash(v_sitz), p_karte) on conflict do nothing;
+    if found then return jsonb_build_object('ok', true, 'code', v_code, 'kanal', v_kanal, 'sitz', v_sitz, 'v', 1); end if;
+  end loop;
+  return '{"ok":false,"err":"voll"}';
+end $$;
+
+-- Eintreten oder mit dem alten Sitz zurückkommen. Es gibt einen Gastgeber und einen Gast.
+create or replace function td_raum_rein(p_code text, p_sitz text default null) returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare r td_raeume; v_rolle text; v_sitz text := p_sitz;
+begin
+  select * into r from td_raeume where code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')) and created_at > now() - interval '12 hours' for update;
+  if r.code is null then return '{"ok":false,"err":"weg"}'; end if;
+  if coalesce(p_sitz, '') <> '' and r.host_sitz = td__hash(p_sitz) then v_rolle := 'host';
+  elsif coalesce(p_sitz, '') <> '' and r.gast_sitz = td__hash(p_sitz) then v_rolle := 'gast';
+  elsif r.gast_sitz is null then v_rolle := 'gast'; v_sitz := encode(gen_random_bytes(16), 'hex'); update td_raeume set gast_sitz = td__hash(v_sitz) where code = r.code;
+  else return '{"ok":false,"err":"voll"}'; end if;
+  return jsonb_build_object('ok', true, 'code', r.code, 'rolle', v_rolle, 'sitz', v_sitz, 'kanal', r.kanal, 'v', r.v, 'karte', r.karte);
+end $$;
+
+create or replace function td_raum_foto(p_code text, p_sitz text) returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare v_data text;
+begin
+  select f.data into v_data from td_raeume r join td_photos f on f.user_id = r.host and f.id = r.karte::jsonb -> 'foto' ->> 'id'
+    where r.code = p_code and r.created_at > now() - interval '12 hours' and td__hash(coalesce(p_sitz, '')) in (r.host_sitz, r.gast_sitz);
+  return jsonb_build_object('ok', v_data is not null, 'data', v_data, 'err', case when v_data is null then 'weg' end);
+end $$;
+
+create or replace function td_raum_karte(p_code text, p_sitz text, p_karte text) returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare r td_raeume; v_err text;
+begin
+  select * into r from td_raeume where code = p_code and host_sitz = td__hash(coalesce(p_sitz, '')) and created_at > now() - interval '12 hours' for update;
+  if r.code is null then return '{"ok":false,"err":"weg"}'; end if;
+  v_err := td__karte_pruefen(r.host, p_karte); if v_err is not null then return jsonb_build_object('ok', false, 'err', v_err); end if;
+  update td_raeume set karte = p_karte, v = r.v + 1 where code = r.code;
+  return jsonb_build_object('ok', true, 'v', r.v + 1);
+end $$;
+
+-- Verlassen: Der Gastgeber schließt den Raum, der Gast gibt seinen Platz frei. p_gast: Gastgeber gibt den Platz eines verschwundenen Gastes frei.
+create or replace function td_raum_raus(p_code text, p_sitz text, p_gast boolean default false) returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_h text := td__hash(coalesce(p_sitz, ''));
+begin
+  if p_gast then update td_raeume set gast_sitz = null where code = p_code and host_sitz = v_h;
+  else delete from td_raeume where code = p_code and host_sitz = v_h; update td_raeume set gast_sitz = null where code = p_code and gast_sitz = v_h; end if;
+  return '{"ok":true}';
+end $$;
+
+revoke all on function td__karte_pruefen(bigint, text), td_raum_neu(text, text), td_raum_rein(text, text), td_raum_foto(text, text), td_raum_karte(text, text, text), td_raum_raus(text, text, boolean) from public, anon, authenticated;
+grant execute on function td_raum_neu(text, text), td_raum_rein(text, text), td_raum_foto(text, text), td_raum_karte(text, text, text), td_raum_raus(text, text, boolean) to anon, authenticated;

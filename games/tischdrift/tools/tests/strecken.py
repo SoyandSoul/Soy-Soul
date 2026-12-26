@@ -41,7 +41,9 @@ def geraete():
         def dev():
             c=b.new_context(viewport={'width':1300,'height':820});c.route('**/*supabase.co/**',ui.rt);g=c.new_page();g.on('pageerror',lambda e:print('ERR',e));g.goto(ui.U+'strecken.html');g.wait_for_function('window.werkstatt');g.wait_for_timeout(1200);return g
         def rein(g):
-            g.click('.cloud');g.fill('#kname',name);g.fill('#kpin',pin);g.click('#konto .p');g.wait_for_selector('#konto [data-k=leave]',timeout=30000);da(g);g.click('#dclose')
+            g.click('.cloud');g.fill('#kname',name);g.fill('#kpin',pin);g.click('#konto .p');g.wait_for_selector('#konto [data-k=leave],#konto .err',timeout=30000)
+            if g.query_selector('#konto [data-new].p'):g.click('#konto [data-new]')
+            g.wait_for_selector('#konto [data-k=leave]',timeout=30000);da(g);g.click('#dclose')
         def da(g):g.wait_for_function("document.querySelector('.cloud').textContent==='Online gespeichert'",timeout=60000)
         A=dev();rein(A);beispiel(A);A.fill('#name','Probe');A.keyboard.press('Enter');A.click('.tabs [data-tab=strecke]');A.click('[data-a=vorschlag]');A.wait_for_function('werkstatt.karte.linie.length>0&&werkstatt.welt.kurve',timeout=60000);A.wait_for_timeout(500);A.click('[data-a=speichern]');A.wait_for_timeout(2500);da(A);nameA=A.evaluate('werkstatt.karte.name');A.wait_for_timeout(500)
         B=dev();rein(B);B.click('#garage');B.wait_for_timeout(300);foto(B,'8-zweites-geraet');B.click(f'.carc:has-text("{nameA}") >> nth=0 >> button >> nth=0');B.wait_for_function("n=>werkstatt.karte.name===n&&!!werkstatt.welt?.kurve",arg=nameA,timeout=60000);B.wait_for_timeout(800);foto(B,'9-geoeffnet')
