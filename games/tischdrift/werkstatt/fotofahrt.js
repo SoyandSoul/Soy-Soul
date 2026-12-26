@@ -1,14 +1,14 @@
 // Die Welt aus einem Foto: Das Foto ist Hintergrund und Strecke zugleich. Die 3D-Kamera steht genau dort, wo das Foto
 // aufgenommen wurde. Unsichtbare Körper an der Stelle der echten Gegenstände sorgen dafür, dass Autos dahinter verschwinden.
 import * as THREE from '../lib/three.module.min.js';
-import { Fahrt } from './fahrt.js?v=0.6';
-import { buildCar } from '../shared/car.js?v=0.6';
-import * as Phys from '../shared/physics.js?v=0.6';
-import * as F from '../shared/foto.js?v=0.6';
-import * as S from '../shared/strecke.js?v=0.6';
+import { Fahrt } from './fahrt.js?v=0.7';
+import { buildCar } from '../shared/car.js?v=0.7';
+import * as Phys from '../shared/physics.js?v=0.7';
+import * as F from '../shared/foto.js?v=0.7';
+import * as S from '../shared/strecke.js?v=0.7';
 
 const AUTO = 7; // so lang ist ein Auto in der Physik; das echte Maß in cm steht in karte.autocm
-const HINTEN = 14; // so weit hinter der Startlinie steht das Auto
+const TIPP = globalThis.matchMedia?.('(pointer: coarse)').matches, HINTEN = 14; // so weit hinter der Startlinie steht das Auto
 
 /** Rechnet die Karte (Bildpunkte) in die Spielwelt um. Ergebnis null, wenn das Viereck keine brauchbare Perspektive ergibt. */
 export function rechne(karte) {
@@ -76,8 +76,8 @@ export class FotoFahrt extends Fahrt {
   /** Auto wieder auf die Strecke setzen */
   retten() { if (this.fall) return; Phys.resetCar(this.car, ...this.zurueck()); this.last = [null, null]; if (this.lauf) this.lauf.ab = 0; }
   start() {
-    super.start(); this.model.group.visible = true; const K = this.welt.kurve; this.zeit = 0; this.spur = []; this.lauf = K && S.neuerLauf(K); if (K?.rund) { this.lauf.i = K.p.length - HINTEN; this.lauf.weg = -HINTEN; } this.phase = this.rennen ? 'bereit' : 'frei'; this.uhr = this.rennen ? 3.2 : 0; this.rekord = false;
-    this.geistModell?.dispose(); this.geistModell = null; if (this.rennen && this.geist?.length) { const g = this.geistModell = buildCar(this.geistAuto || this.spec, { shadows: false }); g.group.traverse(o => { if (o.isMesh) { o.material = [o.material].flat().map(m => { const c = m.clone(); c.transparent = true; c.opacity = .3; c.depthWrite = false; return c; }); if (o.material.length === 1) o.material = o.material[0]; o.renderOrder = 6; } }); g.group.rotation.order = 'YXZ'; this.scene.add(g.group); g.group.visible = false; }
+    super.start(); this.model.group.visible = true; const K = this.welt.kurve; this.zeit = 0; this.spur = []; this.lauf = K && S.neuerLauf(K); if (K?.rund) { this.lauf.i = K.p.length - HINTEN; this.lauf.weg = -HINTEN; } this.phase = this.rennen ? 'bereit' : 'frei'; this.uhr = this.rennen ? 3.2 : 0; this.rekord = false; this.zusatz = '';
+    this.geistModell?.dispose(); this.geistModell = null; const G = this.jagd || { geist: this.geist, auto: this.geistAuto }; this.faehrt = G.geist; if (this.rennen && G.geist?.length) { const g = this.geistModell = buildCar(G.auto || this.spec, { shadows: false }); g.group.traverse(o => { if (o.isMesh) { o.material = [o.material].flat().map(m => { const c = m.clone(); c.transparent = true; c.opacity = .3; c.depthWrite = false; return c; }); if (o.material.length === 1) o.material = o.material[0]; o.renderOrder = 6; } }); g.group.rotation.order = 'YXZ'; this.scene.add(g.group); g.group.visible = false; }
     const v = this.fenster(); this.setSicht(v); this.look.set(this.car.x, 0, this.car.z);
   }
   draussen(x, z) { return !S.inPoly(this.welt.flaeche, x, z) && !(this.car && Math.hypot(x - this.car.x, z - this.car.z) < .01 && this.anWand(x, z)); }
@@ -86,7 +86,7 @@ export class FotoFahrt extends Fahrt {
   update(dt, input) {
     if (this.phase === 'bereit') { this.uhr = this.countdown(dt); if (this.uhr <= 0) this.phase = 'los'; else input = { throttle: 0, brake: 1, steer: input.steer, handbrake: 1 }; }
     if (this.phase === 'ziel') input = { throttle: 0, brake: this.car.speed > 4 ? .6 : 0, steer: input.steer, handbrake: 0 }; super.update(dt, input);
-    if (this.geistModell && this.phase === 'los') { const g = this.geist, i = this.zeit * 20, a = g[Math.floor(i)], b = g[Math.floor(i) + 1], m = this.geistModell; m.group.visible = !!b; if (b) { const f = i % 1, dy = Math.atan2(Math.sin(b[2] - a[2]), Math.cos(b[2] - a[2])); m.group.position.set(a[0] + (b[0] - a[0]) * f, a[3] + (b[3] - a[3]) * f, a[1] + (b[1] - a[1]) * f); m.group.rotation.y = a[2] + dy * f; } }
+    if (this.geistModell && this.phase === 'los') { const g = this.faehrt, i = this.zeit * 20, a = g[Math.floor(i)], b = g[Math.floor(i) + 1], m = this.geistModell; m.group.visible = !!b; if (b) { const f = i % 1, dy = Math.atan2(Math.sin(b[2] - a[2]), Math.cos(b[2] - a[2])); m.group.position.set(a[0] + (b[0] - a[0]) * f, a[3] + (b[3] - a[3]) * f, a[1] + (b[1] - a[1]) * f); m.group.rotation.y = a[2] + dy * f; } }
     if (this.lauf?.ab > 6 && this.phase === 'los') this.retten();
   }
   countdown(dt) { return this.uhr - dt; }
@@ -100,8 +100,8 @@ export class FotoFahrt extends Fahrt {
   }
   get anzeige() {
     if (!this.rennen) return null; const L = this.lauf, t = v => { const m = Math.floor(v / 60), s = (v % 60).toFixed(2).padStart(5, '0'); return (m ? m + ':' + s : (v % 60).toFixed(2)).replace('.', ','); };
-    return { zeit: t(this.zeit), runde: this.welt.kurve.rund ? `Runde ${Math.min(this.runden, Math.max(1, L.runde + 1))} von ${this.runden}` : `${Math.round((L.anteil || 0) * 100)} %`, best: this.bestzeit ? 'Bestzeit ' + t(this.bestzeit) : '',
-      gross: this.phase === 'bereit' ? String(Math.min(3, Math.ceil(this.uhr))) : this.phase === 'los' && this.zeit < .8 ? 'Los!' : this.phase === 'ziel' ? (this.rekord ? 'Neue Bestzeit' : 'Im Ziel') : '', klein: this.phase === 'ziel' ? `${t(this.zeit)} Sekunden, noch einmal mit R` : this.phase === 'los' && L.falsch > .7 ? 'Falsche Richtung' : this.phase === 'los' && L.ab > 1.2 ? 'Zurück auf die Strecke, oder Z drücken' : '' };
+    return { zeit: t(this.zeit), runde: this.welt.kurve.rund ? `Runde ${Math.min(this.runden, Math.max(1, L.runde + 1))} von ${this.runden}` : `${Math.round((L.anteil || 0) * 100)} %`, best: this.jagd ? `Geist ${this.jagd.name}, ${t(this.jagd.zeit)}` : this.bestzeit ? 'Bestzeit ' + t(this.bestzeit) : '',
+      gross: this.phase === 'bereit' ? String(Math.min(3, Math.ceil(this.uhr))) : this.phase === 'los' && this.zeit < .8 ? 'Los!' : this.phase === 'ziel' ? (this.rekord ? 'Neue Bestzeit' : this.jagd && this.zeit < this.jagd.zeit ? 'Geist geschlagen' : 'Im Ziel') : '', klein: this.phase === 'ziel' ? `${t(this.zeit)} s${this.zusatz ? ', ' + this.zusatz : ''}. ${TIPP ? 'Hier tippen für noch einmal' : 'Noch einmal mit R'}` : this.phase === 'los' && L.falsch > .7 ? 'Falsche Richtung' : this.phase === 'los' && L.ab > 1.2 ? 'Zurück auf die Strecke, oder Z drücken' : '' };
   }
   // Bildausschnitt rund um das Auto. Bleibt im Foto und möglichst über dem Tisch, daneben ist alles unscharf.
   fenster() {

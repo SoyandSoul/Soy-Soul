@@ -1,6 +1,6 @@
 # Übergabe Tischdrift (Arbeitstitel)
 
-Stand: 26.12.2026, v0.6 (Spiel und Werkstatt zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
+Stand: 26.12.2026, v0.7 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
 
 ## Idee
 Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch wird zur Strecke, Gegenstände sind Hindernisse. Die Strecke zeigt das echte Foto, kein gezeichneter Look.
@@ -30,19 +30,21 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
   - `spiel/raum.js` ist die ganze Logik des Raums ohne Bild und Netz: wer da ist, gemeinsame Uhr, Start, Zeiten. Verlorene Nachrichten holt die Meldung `da` alle 4 s nach.
   - `spiel/leitung.js` ist der Live-Kanal (Supabase Realtime, Broadcast, eigener kleiner WebSocket-Client). Kontingent im Gratis-Tarif: 100 Nachrichten je Sekunde und 2 Mio. im Monat, gezählt wird Senden und Empfangen. Darum höchstens 10 Meldungen je Sekunde und Fahrer, zwei Rennen gleichzeitig gehen, mehr wird eng.
   - `spiel/gegner.js` zeigt das andere Auto: jede Meldung wird mit der Physik bis zur Gegenwart vorgespult. `spiel/duell.js` erweitert `fotofahrt.js` um Gegner, Startplätze, echte Rennzeit und Rempeln. Jedes Gerät bestimmt nur sein eigenes Auto.
+  - Rangliste (v0.7): `spiel/rangliste.js`, Tabellen `td_strecken` (Code je geteilter Strecke) und `td_zeiten` (beste Zeit je Fahrer, Geist nur für die ersten 10). Jede Strecke hat je Rundenzahl und Fassung eine eigene Liste, die Kennung dafür rechnet `kennung()` in `werkstatt/bestzeit.js`. Ohne Konto zählt eine zufällige Gerätekennung. Prüfung: `node …/rangliste.mjs` und `NUR=zeitfahren python3 …/spiel.py`.
+  - `FASSUNG` in `spiel/raum.js` hochzählen, wenn alte und neue Apps nicht mehr zusammen fahren können.
   - Eingebaute Strecken: `shared/strecken/eingebaut.js` und `tisch.jpg`, erzeugt von `tools/eingebaut.py` (gerenderter Tisch, kein echtes Foto). Mit ihnen geht das Einladen ohne Konto, mit eigenen Strecken braucht der Gastgeber ein Konto, der Gast nie.
   - `shared/karte.js` hat `normiere()`. Alles, was von anderen kommt (Strecke, Auto, Name), muss dort oder durch `normalize()` in `car.js`.
 - Online speichern (v0.3): `werkstatt/speicher.js` gleicht Garage, Regal und das zuletzt Offene ab, die neuere Fassung gewinnt, bei der ersten Anmeldung bleiben gleichnamige Sachen beide erhalten. `werkstatt/konto.js` ist das Formular. Datenbank: Supabase-Projekt „Revier“, eigene Tabellen `td_*`, Quelltext `server/werkstatt.sql`. Der Browser erreicht nur `td_join`, `td_abgleich`, `td_foto`, `td_logout` (`td_sync` nur noch für alte offene Seiten). Fotos liegen in `td_photos` und verschwinden mit ihrer Strecke. Räume: Tabelle `td_raeume`, Funktionen `td_raum_*`, Raum gilt 12 Stunden. Prüfung mit zwei Geräten gegen die echte Datenbank: `python3 games/tischdrift/tools/tests/speicher.py`, danach das Testkonto „Zz Test …“ löschen.
 - Ohne echte Datenbank testen: `tools/tests/datenbank.mjs` startet ein lokales Postgres mit `server/werkstatt.sql` (Anleitung in der Datei). Mit `DB=http://127.0.0.1:8765` laufen auch `speicher.py` und `strecken.py` dagegen, dann entstehen keine Testkonten.
 - Zu zweit: `python3 …/spiel.py` (zwei Browser, lokale Datenbank, lokaler Live-Kanal), `node …/raum.mjs`, `node …/gegner.mjs`, `node …/raeume.mjs`.
 - Strecken: `python3 games/tischdrift/tools/tests/strecken.py` (mit `KONTO="Name:PIN"` zusätzlich zwei Geräte gegen die echte Datenbank), `node …/strecke.mjs`, `node …/foto.mjs`, `python3 …/erkennung.py`.
+- Android-App: `apps/tischdrift-android` (Capacitor, wie beim Angelspiel). Jeder Push auf `main` baut die APK: Release `tischdrift-latest`, Dateien `Tischdrift-v<Version>.apk` und `Tischdrift.apk`. Version kommt aus `shared/version.js`, das `tools/version.sh` mitschreibt. App-Besonderheiten im Spiel: `spiel/app.js` (Teilen, Update-Hinweis, Links `tischdrift://raum/CODE`), `window.zurueckTaste` für die Zurück-Taste. Links zwischen Seiten immer mit Dateinamen, die App kennt keine Ordner. Noah nach jedem Update die neue APK schicken.
 - Springen: Prüfung mit `node games/tischdrift/tools/tests/spruenge.mjs`. Bedienung: `python3 games/tischdrift/tools/tests/werkstatt.py` (Playwright, Chrome).
 
 ## Offen
 - Breite Radhäuser stehen an kurzen Fronten und Hecks etwas über (z. B. Breitbau oder Driftbalken an Kompakt und Steilheck).
 - Mögliche Erweiterung, noch nicht beauftragt: Knopf „Paket einfügen“ in der Werkstatt.
-- Offen aus v0.6: Die Migration `td_raeume_rennen_zu_zweit` (letzter Abschnitt in `server/werkstatt.sql`) braucht Noahs Bestätigung in der App. Erst danach geht das Einladen, und erst dann kommt die Kachel „Tischdrift“ auf die Startseite. Außerdem löschen: Testkonten „Zz Test 2229“ und „Zz Test 9990“ (Noah hat zugestimmt).
-- Danach: Android-APK mit Kamera. Rennen auf zwei echten Handys hat noch niemand gefahren.
+- Rückmeldung von Noah zu Tempo, Steuerung und Kamera auf dem echten Handy abwarten.
 - Ideen: Tastatur oder A4-Blatt automatisch als Maß erkennen, Abzeichen auf dem Tisch von selbst unkenntlich machen, Geräusche.
 - Weitergabe an andere bisher nur per Code (TD1 für Autos, TG1 für Gegenstände).
 - Konto löschen oder PIN vergessen: geht nur in Supabase, Projekt „Revier“, Tabelle `td_users`.

@@ -1,5 +1,5 @@
 // Anmeldung und Speicherstand: Zustand in der Kopfzeile, Formular in Garage und Regal.
-import { konto, store, anmelden, abmelden, sync } from './speicher.js?v=0.6';
+import { konto, store, anmelden, abmelden, sync } from './speicher.js?v=0.7';
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const SAY = { da: 'Online gespeichert', offen: 'Speichert …', 'lädt': 'Lädt …', offline: 'Kein Netz, hier gesichert', fehler: 'Online-Speichern klappt nicht' };
 export function setupKonto({ toast, open, vor = $('undo'), platz = $('mine'), knopf = $('garage'), dlg = $('dlg') }) {

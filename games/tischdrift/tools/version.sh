@@ -4,3 +4,4 @@
 [ -n "$1" ] || { echo "Version fehlt"; exit 1; }
 sed -i -E "s#((from |import\()'\.\.?/(shared/|shared/strecken/|werkstatt/)?[a-z]+\.js)(\?v=[0-9.]+)?'#\1?v=$1'#g" shared/*.js werkstatt/*.js spiel/*.js
 sed -i -E "s#(\./(werkstatt/|spiel/)?(stil\.css|spiel\.css|app\.js|gegenstaende\.js|strecken\.js|spiel\.js))(\?v=[0-9.]+)?\"#\1?v=$1\"#g" werkstatt/*.html index.html
+echo "export const VERSION = '$1';" > shared/version.js

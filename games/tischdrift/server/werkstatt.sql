@@ -214,3 +214,96 @@ end $$;
 
 revoke all on function td__karte_pruefen(bigint, text), td_raum_neu(text, text), td_raum_rein(text, text), td_raum_foto(text, text), td_raum_karte(text, text, text), td_raum_raus(text, text, boolean) from public, anon, authenticated;
 grant execute on function td_raum_neu(text, text), td_raum_rein(text, text), td_raum_foto(text, text), td_raum_karte(text, text, text), td_raum_raus(text, text, boolean) to anon, authenticated;
+
+-- ---------- Rangliste und geteilte Strecken ----------
+-- Eine geteilte Strecke ist nur ein Code auf die gespeicherte Strecke. Wer den Code hat, bekommt immer ihre neueste Fassung. Löscht der Besitzer sie, ist der Code tot.
+create table if not exists td_strecken (
+  code text primary key, user_id bigint not null references td_users on delete cascade, strecke text not null, created_at timestamptz not null default now(), unique (user_id, strecke));
+-- Beste Zeit je Fahrer und Brett. brett: 'e:<eingebaute Strecke>:<Kennung>' oder 't:<Code>:<Kennung>'. Die Kennung ändert sich mit Linie, Runden und Hindernissen.
+create table if not exists td_zeiten (
+  nr bigint generated always as identity primary key, brett text not null, fahrer text not null, user_id bigint references td_users on delete cascade, name text not null,
+  ms int not null, auto text, geist text, created_at timestamptz not null default now(), unique (brett, fahrer));
+create index if not exists td_zeiten_brett on td_zeiten (brett, ms); create index if not exists td_zeiten_user on td_zeiten (user_id);
+alter table td_strecken enable row level security; alter table td_zeiten enable row level security;
+revoke all on td_strecken, td_zeiten from anon, authenticated;
+
+create or replace function td_strecke_teilen(p_token text, p_strecke text, p_an boolean default true) returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_user bigint; v_code text; v_b bytea; v_abc text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+begin
+  select user_id into v_user from td_tokens where hash = td__hash(coalesce(p_token, '')); if v_user is null then return '{"ok":false,"err":"auth"}'; end if;
+  if not p_an then
+    select code into v_code from td_strecken where user_id = v_user and strecke = p_strecke; delete from td_zeiten where brett like 't:' || v_code || ':%'; delete from td_strecken where code = v_code; return '{"ok":true}';
+  end if;
+  if not exists (select 1 from td_items i join td_photos f on f.user_id = i.user_id and f.id = i.data::jsonb -> 'foto' ->> 'id' where i.user_id = v_user and i.kind = 'strecke' and not i.gone and i.data::jsonb ->> 'id' = p_strecke) then return '{"ok":false,"err":"foto"}'; end if;
+  select code into v_code from td_strecken where user_id = v_user and strecke = p_strecke; if v_code is not null then return jsonb_build_object('ok', true, 'code', v_code); end if;
+  for i in 1..5 loop
+    v_b := gen_random_bytes(6); v_code := ''; for k in 0..5 loop v_code := v_code || substr(v_abc, get_byte(v_b, k) % length(v_abc) + 1, 1); end loop;
+    if exists (select 1 from td_raeume where code = v_code) then continue; end if;
+    insert into td_strecken (code, user_id, strecke) values (v_code, v_user, p_strecke) on conflict do nothing; if found then return jsonb_build_object('ok', true, 'code', v_code); end if;
+  end loop;
+  return '{"ok":false,"err":"voll"}';
+end $$;
+
+create or replace function td_strecke_hol(p_code text, p_foto boolean default false) returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare r record;
+begin
+  select s.code, i.data, u.name, f.data as foto into r from td_strecken s join td_users u on u.id = s.user_id join td_items i on i.user_id = s.user_id and i.kind = 'strecke' and not i.gone and i.data::jsonb ->> 'id' = s.strecke
+    join td_photos f on f.user_id = s.user_id and f.id = i.data::jsonb -> 'foto' ->> 'id' where s.code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')) order by i.t desc limit 1;
+  if r.code is null then return '{"ok":false,"err":"weg"}'; end if;
+  return jsonb_build_object('ok', true, 'code', r.code, 'karte', r.data, 'von', r.name, 'foto', case when p_foto then r.foto end);
+end $$;
+
+-- Wer fragt? Mit Konto zählt das Konto, sonst die zufällige Kennung des Geräts
+create or replace function td__fahrer(p_token text, p_geraet text) returns text language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select coalesce((select 'u' || user_id from td_tokens where hash = td__hash(coalesce(p_token, ''))), case when length(coalesce(p_geraet, '')) between 20 and 100 then 'g' || td__hash(p_geraet) end) $$;
+
+create or replace function td_rangliste(p_brett text, p_token text default null, p_geraet text default null) returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare v_f text := td__fahrer(p_token, p_geraet);
+begin
+  return jsonb_build_object('ok', true, 'zahl', (select count(*) from td_zeiten where brett = p_brett),
+    'liste', (select coalesce(jsonb_agg(jsonb_build_object('nr', nr, 'n', name, 'ms', ms, 'ich', fahrer = v_f, 'g', geist is not null) order by ms, nr), '[]') from (select * from td_zeiten where brett = p_brett order by ms, nr limit 30) q),
+    'ich', (select jsonb_build_object('platz', (select count(*) + 1 from td_zeiten b where b.brett = p_brett and (b.ms, b.nr) < (a.ms, a.nr)), 'ms', ms) from td_zeiten a where brett = p_brett and fahrer = v_f));
+end $$;
+
+create or replace function td_zeit(p_brett text, p_token text, p_geraet text, p_name text, p_ms int, p_auto text, p_geist text) returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_f text := td__fahrer(p_token, p_geraet); v_user bigint; v_n text := left(regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g'), 16);
+begin
+  if v_f is null or v_n = '' or p_ms is null or p_ms not between 3000 and 3600000 then return '{"ok":false,"err":"data"}'; end if;
+  if coalesce(p_brett, '') !~ '^(e:[a-z0-9-]{1,20}|t:[A-Z2-9]{6}):[0-9a-z]{1,8}$' then return '{"ok":false,"err":"data"}'; end if;
+  if left(p_brett, 1) = 't' and not exists (select 1 from td_strecken where code = substr(p_brett, 3, 6)) then return '{"ok":false,"err":"weg"}'; end if;
+  if p_auto is not null and (octet_length(p_auto) > 4000 or not (p_auto is json object)) then return '{"ok":false,"err":"data"}'; end if;
+  -- Der Geist muss zur Zeit passen: 20 Punkte je Sekunde
+  if p_geist is not null and (octet_length(p_geist) > 60000 or not (p_geist is json array) or abs(jsonb_array_length(p_geist::jsonb) - p_ms / 50) > 40) then return '{"ok":false,"err":"data"}'; end if;
+  if left(v_f, 1) = 'u' then v_user := substr(v_f, 2)::bigint;
+    -- Zeiten, die dieses Gerät vor der Anmeldung gefahren hat, gehören jetzt zum Konto
+    if length(coalesce(p_geraet, '')) >= 20 then if exists (select 1 from td_zeiten where brett = p_brett and fahrer = v_f) then delete from td_zeiten where brett = p_brett and fahrer = 'g' || td__hash(p_geraet); else update td_zeiten set fahrer = v_f, user_id = v_user where brett = p_brett and fahrer = 'g' || td__hash(p_geraet); end if; end if; end if;
+  if (select count(*) from td_zeiten) >= 5000 and not exists (select 1 from td_zeiten where brett = p_brett and fahrer = v_f) then return '{"ok":false,"err":"voll"}'; end if;
+  insert into td_zeiten as z (brett, fahrer, user_id, name, ms, auto, geist) values (p_brett, v_f, v_user, v_n, p_ms, p_auto, p_geist)
+    on conflict (brett, fahrer) do update set name = excluded.name, auto = case when excluded.ms < z.ms then excluded.auto else z.auto end, geist = case when excluded.ms < z.ms then excluded.geist else z.geist end, created_at = case when excluded.ms < z.ms then now() else z.created_at end, ms = least(z.ms, excluded.ms);
+  delete from td_zeiten where nr in (select nr from td_zeiten where brett = p_brett order by ms, nr offset 200); update td_zeiten set geist = null where geist is not null and nr in (select nr from td_zeiten where brett = p_brett order by ms, nr offset 10); -- Geister nur für die ersten 10
+  return td_rangliste(p_brett, p_token, p_geraet);
+end $$;
+
+create or replace function td_geist(p_nr bigint) returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select coalesce((select jsonb_build_object('ok', geist is not null, 'n', name, 'ms', ms, 'auto', auto, 'geist', geist) from td_zeiten where nr = p_nr), '{"ok":false,"err":"weg"}') $$;
+
+-- Eigenen Eintrag löschen, oder als Besitzer der Strecke jeden
+create or replace function td_zeit_weg(p_nr bigint, p_token text, p_geraet text default null) returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  delete from td_zeiten z where nr = p_nr and (fahrer = td__fahrer(p_token, p_geraet) or exists (select 1 from td_strecken s join td_tokens t on t.user_id = s.user_id where t.hash = td__hash(coalesce(p_token, '')) and z.brett like 't:' || s.code || ':%'));
+  return jsonb_build_object('ok', found);
+end $$;
+
+-- Räume gehen auch mit geteilten Strecken ({"geteilt":"CODE"}), ohne Konto
+create or replace function td__karte_pruefen(p_user bigint, p_karte text) returns text language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+begin
+  if p_karte is null or octet_length(p_karte) > 150000 or not (p_karte is json object) then return 'data'; end if;
+  if p_karte::jsonb ? 'eingebaut' then return case when octet_length(p_karte) <= 200 and p_karte::jsonb ->> 'eingebaut' ~ '^[a-z0-9-]{1,20}$' then null else 'data' end; end if;
+  if p_karte::jsonb ? 'geteilt' then return case when octet_length(p_karte) <= 200 and exists (select 1 from td_strecken where code = p_karte::jsonb ->> 'geteilt') then null else 'data' end; end if;
+  if p_user is null then return 'auth'; end if;
+  if not exists (select 1 from td_photos where user_id = p_user and id = p_karte::jsonb -> 'foto' ->> 'id') then return 'foto'; end if;
+  return null;
+end $$;
+
+revoke all on function td_strecke_teilen(text, text, boolean), td_strecke_hol(text, boolean), td__fahrer(text, text), td_rangliste(text, text, text), td_zeit(text, text, text, text, int, text, text), td_geist(bigint), td_zeit_weg(bigint, text, text) from public, anon, authenticated;
+grant execute on function td_strecke_teilen(text, text, boolean), td_strecke_hol(text, boolean), td_rangliste(text, text, text), td_zeit(text, text, text, text, int, text, text), td_geist(bigint), td_zeit_weg(bigint, text, text) to anon, authenticated;

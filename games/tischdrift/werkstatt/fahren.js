@@ -1,5 +1,5 @@
 // Testfahrt mit Bedienung für Tastatur und Touch. Beide Editoren nutzen dieselbe.
-import { Drive } from './testfahrt.js?v=0.6';
+import { Drive } from './testfahrt.js?v=0.7';
 
 const HUD = `<button class="end" id="end">Fertig</button><button class="end tune" id="tune" hidden>Werte</button>
 <div class="meter"><div><i style="--k:#8fd0ff"></i><i style="--k:#ffc04a"></i><i style="--k:#ff6a3d"></i></div><span id="deg"></span></div><div class="live" id="live" hidden></div>
@@ -36,5 +36,7 @@ export function setupDrive({ stage, renderer, env, getCar, getProps, values, onS
     const s = d.jumpText || (k.boost > .05 ? 'Boost!' : k.drifting ? Math.abs(Math.round(k.slip * 57.3)) + '°' : ''); if (degEl.textContent !== s) degEl.textContent = s;
     const a = d.anzeige, u = $('uhr'), g = $('gross'); u.hidden = !a; g.hidden = !a?.gross && !a?.klein; if (a) { const say = (el, v) => { if (el.textContent !== v) el.textContent = v; }; say(u.children[0], a.zeit); say(u.children[1], a.runde); say(u.children[2], a.best); say(g.children[0], a.gross); say(g.children[1], a.klein); }
   }
+  // Zurück-Taste der Android-App: Fahrt beenden, Fenster schließen, sonst zum Spiel. spiel.js hat eine eigene.
+  window.zurueckTaste ??= () => { if (self.active) { set(false); return true; } const d = document.querySelector('dialog[open]'); if (d) { d.close(); return true; } location.href = '../index.html'; return true; };
   return self;
 }

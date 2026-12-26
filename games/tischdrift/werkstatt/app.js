@@ -1,13 +1,13 @@
 // Autowerkstatt: Baukasten-Editor mit Garage und Testfahrt.
 import * as THREE from '../lib/three.module.min.js';
 import { TransformControls } from '../lib/TransformControls.js';
-import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS } from '../shared/car.js?v=0.6';
-import { deriveParams } from '../shared/physics.js?v=0.6';
-import { PROPS } from '../shared/props.js?v=0.6';
-import { makeStage } from './buehne.js?v=0.6';
-import { setupDrive } from './fahren.js?v=0.6';
-import { store } from './speicher.js?v=0.6';
-import { setupKonto } from './konto.js?v=0.6';
+import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS } from '../shared/car.js?v=0.7';
+import { deriveParams } from '../shared/physics.js?v=0.7';
+import { PROPS } from '../shared/props.js?v=0.7';
+import { makeStage } from './buehne.js?v=0.7';
+import { setupDrive } from './fahren.js?v=0.7';
+import { store } from './speicher.js?v=0.7';
+import { setupKonto } from './konto.js?v=0.7';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

@@ -1,9 +1,9 @@
 // Rennen zu zweit im Foto: zur Fahrt im Foto kommt das Auto des anderen dazu. Woher seine Meldungen kommen, weiß diese Datei nicht (raum.js).
 import * as THREE from '../lib/three.module.min.js';
-import { FotoFahrt } from '../werkstatt/fotofahrt.js?v=0.6';
-import { buildCar } from '../shared/car.js?v=0.6';
-import * as Phys from '../shared/physics.js?v=0.6';
-import { Gegner, packe, eingabe } from './gegner.js?v=0.6';
+import { FotoFahrt } from '../werkstatt/fotofahrt.js?v=0.7';
+import { buildCar } from '../shared/car.js?v=0.7';
+import * as Phys from '../shared/physics.js?v=0.7';
+import { Gegner, packe, eingabe } from './gegner.js?v=0.7';
 
 const TAKT = .1; // höchstens alle 0,1 s eine Meldung, das Kontingent des Live-Kanals ist begrenzt (100 je Sekunde für alle Rennen)
 
@@ -26,7 +26,7 @@ export class Duell extends FotoFahrt {
     const D = this.duell; if (D) this.geist = null; super.start(); if (!D) { if (this.anderer) this.anderer.modell.group.visible = false; return; }
     const K = this.welt.kurve; if (K.rund) { const { i } = this.startplatz(D.platz); this.lauf.i = (i + K.p.length) % K.p.length; this.lauf.weg = i; } this.bestzeit = 0; this.gesendet = -9; this.alt = -1; const A = this.anderer; if (A) { A.g.setze(...this.startplatz(1 - D.platz).pose); A.last = [null, null]; A.modell.group.visible = true; A.fertig = 0; A.ruhe = true; this.deckung(1); }
   }
-  countdown() { return -this.duell?.uhr() || 0; }
+  countdown(dt) { return this.duell ? -this.duell.uhr() : super.countdown(dt); }
   nochmal() { if (!this.duell) this.start(); } // im Duell startet nur der Raum
   get rennend() { return !!this.duell && (this.phase === 'los' || this.phase === 'ziel'); }
   // Auto und Gegner rollen erst beide, dann stoßen sie zusammen, dann kommen Hindernisse und Rampen

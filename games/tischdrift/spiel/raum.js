@@ -1,14 +1,15 @@
 // Ein Raum für zwei: wer da ist, gemeinsame Uhr, gemeinsamer Start, Zeiten, Spielstand. Kennt weder Bild noch Bedienung, läuft auch in node.
 // Zeiten sind Millisekunden, „Raumzeit“ ist die Uhr des Gastgebers. Was über die Leitung geht (event, daten):
-//   da {n Name, a Auto, v geladene und k bekannte Streckenfassung, b bereit, r Rennen, s Spielstand [Gastgeber, Gast], neu}   wer {}   weg {}   tschuess {}   strecke {v}
+//   da {n Name, a Auto, v geladene und k bekannte Streckenfassung, h Kennung der geladenen Strecke, f FASSUNG, b bereit, r Rennen, s Spielstand [Gastgeber, Gast], neu}   wer {}   weg {}   tschuess {}   strecke {v}
 //   p {a}  q {a, b}  Uhrenabgleich    start {n, t, p} / startok {n} / stopp {n}    s [n, …Meldung]    ziel {n, t} / zielok {n}    auf {n}
 export const VORLAUF = 3900, FRIST = 45000;
+export const FASSUNG = 1; // hochzählen, wenn sich die Nachrichten oder die Fahrphysik so ändern, dass alte und neue Apps nicht mehr zusammen fahren können
 
 export class Raum {
   /** daten: { code, rolle: 'host'|'gast', v }, ich: { name, auto }, leitung: (auf, zustand) => Leitung,
    *  melde(was, wert): 'neu' | 'start' | 'meldung' | 'stopp' | 'entschieden' | 'strecke' | 'zu' */
   constructor({ daten, ich, leitung, melde, uhr = () => performance.timeOrigin + performance.now(), spaeter = (f, ms) => setTimeout(f, ms), vergiss = t => clearTimeout(t) }) {
-    Object.assign(this, { ...daten, ich, melde, uhr, spaeter, vergiss }); this.host = this.rolle === 'host'; this.geladen = 0; this.bereit = false; this.gegner = null; this.stand = [0, 0]; this.rennen = null; this.versatz = 0; this.proben = []; this.rtt = 0; this.steht = false; this.nr = 0; this.uhren = new Set();
+    Object.assign(this, { ...daten, ich, melde, uhr, spaeter, vergiss }); this.host = this.rolle === 'host'; this.geladen = 0; this.kennung = ''; this.bereit = false; this.gegner = null; this.stand = [0, 0]; this.rennen = null; this.versatz = 0; this.proben = []; this.rtt = 0; this.steht = false; this.nr = 0; this.uhren = new Set();
     this.leitung = leitung((e, d) => this.auf(e, d || {}), da => this.verbunden(da)); this.jede(4000, () => this.meldeMich()); this.jede(2000, () => { if (!this.host || !this.rtt) this.ping(); this.wache(); });
   }
   jede(ms, f) { const lauf = () => { const t = this.spaeter(() => { this.uhren.delete(t); if (this.zu) return; f(); lauf(); }, ms); this.uhren.add(t); }; lauf(); }
@@ -19,12 +20,14 @@ export class Raum {
 
   // ---------- Wer ist da ----------
   verbunden(da) { this.steht = da; if (da) { this.meldeMich(true, !this.warDa); this.warDa = true; this.sende('wer'); for (let i = 0; i < 5; i++) this.dann(100 + i * 180, () => this.ping()); } this.neu(); }
-  meldeMich(ganz, neu) { this.sende('da', { n: this.ich.name, v: this.geladen, k: this.v, b: this.bereit, r: this.rennen?.laeuft ? this.rennen.n : 0, ...(this.host ? { s: this.stand } : {}), ...(ganz ? { a: this.ich.auto } : {}), ...(neu ? { neu: 1 } : {}) }); }
+  meldeMich(ganz, neu) { this.sende('da', { n: this.ich.name, v: this.geladen, k: this.v, h: this.kennung, f: FASSUNG, b: this.bereit, r: this.rennen?.laeuft ? this.rennen.n : 0, ...(this.host ? { s: this.stand } : {}), ...(ganz ? { a: this.ich.auto } : {}), ...(neu ? { neu: 1 } : {}) }); }
   setzeIch(ich) { this.ich = ich; this.meldeMich(true); this.neu(); }
   /** Strecke samt Foto liegt vor, v ist ihre Fassung */
-  setzeGeladen(v) { this.geladen = v; this.meldeMich(); this.neu(); }
+  setzeGeladen(v, kennung = '') { this.geladen = v; this.kennung = kennung; this.meldeMich(); this.neu(); }
   wache() { const g = this.gegner; if (g?.da && this.uhr() - g.zuletzt > 11000) { g.da = false; this.verschwunden(); } }
-  get startklar() { return !!(this.steht && this.gegner?.da && this.gegner.v === this.v && this.geladen === this.v && !this.rennen?.laeuft); }
+  get startklar() { return !!(this.steht && this.gegner?.da && this.gegner.v === this.v && this.gleich && !this.gegner.fremd && this.geladen === this.v && !this.rennen?.laeuft); }
+  /** Haben beide wirklich dieselbe Strecke geladen? */
+  get gleich() { return !this.gegner?.h || !this.kennung || this.gegner.h === this.kennung; }
   verschwunden() { const r = this.rennen; if (r?.laeuft) { r.erWeg = this.uhr(); this.pruefe(); } this.neu(); }
 
   auf(e, d) {
@@ -45,7 +48,7 @@ export class Raum {
     if (e === 'auf' && this.rennen?.n === d.n) { this.rennen.erAuf = true; this.pruefe(); this.neu(); }
   }
   erIstDa(d) {
-    const alt = this.gegner, erst = !alt || d.neu; if (!alt) this.gegner = { name: '', auto: null, v: 0 }; const g = this.gegner; g.da = true; g.zuletzt = this.uhr(); g.name = String(d.n || (this.host ? 'Gast' : 'Gastgeber')).slice(0, 16); g.v = d.v | 0; g.bereit = !!d.b; if (d.a && typeof d.a === 'object') { g.auto = d.a; g.neuesAuto = true; } else if (!g.auto) this.sende('wer');
+    const alt = this.gegner, erst = !alt || d.neu; if (!alt) this.gegner = { name: '', auto: null, v: 0 }; const g = this.gegner; g.da = true; g.zuletzt = this.uhr(); g.name = String(d.n || (this.host ? 'Gast' : 'Gastgeber')).slice(0, 16); g.v = d.v | 0; g.h = String(d.h || '').slice(0, 12); g.fremd = d.f !== FASSUNG; g.bereit = !!d.b; if (d.a && typeof d.a === 'object') { g.auto = d.a; g.neuesAuto = true; } else if (!g.auto) this.sende('wer');
     if (!this.host && Array.isArray(d.s) && d.s.length === 2) this.stand = d.s.map(v => v | 0);
     if (erst) this.meldeMich(true);
     // Ging eine einzelne Nachricht verloren, holt die nächste Meldung alle 4 s es nach
