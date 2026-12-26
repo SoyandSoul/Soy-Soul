@@ -174,8 +174,8 @@ export class Player {
     let pitch = clamp(c.pitch + A.walk.pitch + this.tuneP() + (this.tilt || 0), 3, 78), dist = c.dist * A.walk.zoom, fov = c.fov, side = c.side, tau = 0.03 + c.lag * 0.42;
     const f = this.focus.set(this.x, this.y + c.height, this.z);
     if (this.mode === 'show' || this.mode === 'free') {
-      const sh = this.mode === 'show'; pitch = sh ? 7 : 9; fov = 42; side = 0; tau = 0.22; dist = portrait ? (sh ? 5.4 : 4.6) : sh ? 5.2 : 4.4; f.y = this.y + (portrait ? (sh ? 0.62 : 0.1) : sh ? 1.32 : 1.05);
-      if (this.boat) { dist += 0.6; f.y -= 0.1; } if (!portrait) side = sh ? 1.05 : this.freeSide ?? -0.9;
+      const sh = this.mode === 'show'; pitch = sh ? 7 : 9; fov = 42; side = 0; tau = 0.22; dist = portrait ? (sh ? 6.5 : 4.6) : sh ? 5.2 : 4.4; f.y = this.y + (portrait ? (sh ? 0.7 : 0.1) : sh ? 1.32 : 1.05);
+      if (this.boat) { dist += 0.6; f.y -= 0.1; } if (!portrait) side = sh ? 1.05 : this.freeSide ?? -0.9; else if (sh) side = -0.52; // hochkant: Figur rechts, links Platz für den Fisch
       if (this.mode === 'free') { const want = this.rot / D + (this.freeYaw || 0); v.yaw += wrap(want - v.yaw) * ease(0.18); } v.vYaw = 0;
     } else if (this.mode === 'fish') {
       const want = this.rot / D + 180 + c.fishAngle + A.fish.yaw; v.yaw += wrap(want - v.yaw) * ease(0.55); v.vYaw = 0;
@@ -244,8 +244,9 @@ export class Player {
     }
     if (this.pose) { // Angel-Haltung: Arm nach vorn, Rute schräg nach oben, linke Hand an der Rolle
       const p = this.pose; T.aRx = p.arm; T.aRz = -0.04; T.eRx = p.elbow ?? -0.35; T.rx = p.rod; T.rz = p.rodZ || 0; T.aLx = p.armL ?? -0.86; T.eLx = -0.95; T.aLz = -0.4; T.trx = (p.lean || 0.05) + br * 0.008; T.try = 0.1; T.trz = 0; T.hry = -0.05; T.hrx = 0.04;
-      if (p.hold != null) { // Fang hochhalten: beide Arme nach oben, kleiner Freudenhüpfer
-        const h = p.hold; T.aLx = T.aRx = -3 * h; T.aLz = -0.3 * h; T.aRz = 0.3 * h; T.sL = T.sR = 1 + 0.45 * h; T.eLx = T.eRx = -0.25; T.trx = -0.06; T.try = 0; T.hrx = -0.1; T.hrz = sin(this.t * 3) * 0.06; hop = Math.abs(sin(this.t * 7)) * 0.07 * (p.cheer || 0);
+      if (p.hold != null) { // Fang zeigen: Rute aufrecht in der rechten Hand, der Fisch hängt daran, linke Faust hoch
+        const h = p.hold, c = p.cheer || 0; T.aRx = -0.75 * h; T.aRz = -0.42 * h; T.eRx = -0.95; T.rx = 1.7 + 0.32 * h; T.rz = (this.tall ? 0.6 : 0.72) * h; T.trx = -0.05; T.try = 0; T.trz = 0.03 * h; T.hrx = -0.12; T.hry = -0.2 * h; T.hrz = sin(this.t * 3) * 0.05 * c;
+        T.aLx = -0.25 - 2.45 * Math.min(1, c * 1.6) * h; T.aLz = 0.35 + sin(this.t * 9) * 0.12 * c; T.eLx = -1.1 + 0.55 * Math.min(1, c * 1.6); hop = Math.abs(sin(this.t * 7)) * 0.05 * c;
       }
     }
     // gedämpft übernehmen; Beine folgen beim Laufen fast direkt, damit die Füße genau aufsetzen
@@ -253,7 +254,7 @@ export class Player {
     this.mesh.position.set(this.x, this.y, this.z); this.mesh.rotation.y = this.rot;
     u.body.position.set(q.bx, q.by + hop, 0); u.body.rotation.set(0, q.bry, q.brz); u.torso.rotation.set(q.trx, q.try, q.trz); u.torso.scale.set(1, 1 + br * 0.006 * idle, 1 + br * 0.012 * idle); u.head.rotation.set(q.hrx, q.hry, q.hrz);
     for (const [m, n] of [[u.legL, 'lL'], [u.legR, 'lR']]) { m.rotation.set(q[n], -q.bry, q[n + 'z'] - q.brz); m.userData.knee.rotation.x = q[n + 'k']; m.userData.foot.rotation.x = q[n + 'f']; }
-    u.armL.rotation.set(q.aLx, 0, q.aLz); u.armR.rotation.set(q.aRx, 0, q.aRz); u.armL.userData.elbow.rotation.x = q.eLx; u.armR.userData.elbow.rotation.x = q.eRx; u.armL.scale.y = q.sL; u.armR.scale.y = q.sR; u.rod.rotation.set(q.rx, 0, q.rz); u.rod.visible = !(this.pose && this.pose.hold != null);
+    u.armL.rotation.set(q.aLx, 0, q.aLz); u.armR.rotation.set(q.aRx, 0, q.aRz); u.armL.userData.elbow.rotation.x = q.eLx; u.armR.userData.elbow.rotation.x = q.eRx; u.armL.scale.y = q.sL; u.armR.scale.y = q.sR; u.rod.rotation.set(q.rx, 0, q.rz);
     this.blinkT = (this.blinkT ?? 2) - dt; if (this.blinkT < -0.13) this.blinkT = 2.2 + Math.random() * 3.5; u.blink(this.blinkT < 0);
   }
   surface() {

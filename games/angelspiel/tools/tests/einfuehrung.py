@@ -10,7 +10,7 @@ async def f(pg):
         if await pg.evaluate("()=>window.__play.player.context")=='fish': break
         await pg.evaluate("()=>{window.__play.player.z+=.25}"); await pg.wait_for_timeout(200)
     await pg.wait_for_timeout(300); await pg.evaluate('()=>{window.__play.player.rot=0}'); await pg.tap('#big'); await pg.wait_for_timeout(500)
-    await pg.evaluate("()=>window.__play.fishing.press()"); await pg.wait_for_timeout(700); await pg.evaluate("()=>window.__play.fishing.release()"); await pg.wait_for_timeout(1500); await shot(pg,1)
+    await pg.evaluate("()=>window.__play.fishing.press()"); await pg.wait_for_timeout(1500); await pg.evaluate("()=>window.__play.fishing.release()"); await pg.wait_for_timeout(1500); await shot(pg,1)
     st=''
     for i in range(400):
         st=await pg.evaluate("()=>window.__play.fishing.state")

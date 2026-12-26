@@ -1,6 +1,7 @@
 // Angelspiel – Spielseite: Laufen, Angeln, Kühlbox, Fischbuch, Ausrüstung
 import * as THREE from 'three';
 import { VERSION } from './shared/version.js';
+import { vibrate } from './shared/vibrate.js';
 import { World, PixelPass, createStarterMap, decodeMap } from './shared/world.js';
 import { Player, normalizeAdj, ADJ_LIMIT } from './shared/player.js';
 import { STYLES, STYLE_BY_KEY, applyStyle, presetStyle, withLook } from './shared/style.js';
@@ -83,7 +84,7 @@ const audio = new GameAudio(settings); audio.light = map.light;
 const unlockAudio = () => audio.unlock();
 addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
 document.addEventListener('visibilitychange', () => { if (!audio.ctx) return; if (document.hidden) audio.ctx.suspend(); else audio.ctx.resume(); });
-const vib = p => { if (settings.vibrate && navigator.vibrate) navigator.vibrate(p); };
+const vib = (p, s) => { if (settings.vibrate) vibrate(p, s); };
 function storeSettings() { try { localStorage.setItem(SET_STORE, JSON.stringify(settings)); } catch (e) { } audio.set(settings); }
 function syncSettings() {
   for (const [chk, key] of [['sMusic', 'music'], ['sAmb', 'amb'], ['sSfx', 'sfx'], ['sVib', 'vibrate']]) $(chk).checked = settings[key];
@@ -117,7 +118,7 @@ $('pSet').addEventListener('input', e => {
   if (e.target.id === 'sCalm') { settings.calmNight = e.target.checked; storeSettings(); mutV = -1; return; }
   const id = e.target.id, m = { sMusic: 'music', sAmb: 'amb', sSfx: 'sfx', sVib: 'vibrate' }[id], v = { vMusic: 'musicVol', vAmb: 'ambVol', vSfx: 'sfxVol' }[id];
   if (m) settings[m] = e.target.checked; else if (v) settings[v] = +e.target.value / 100; else return;
-  storeSettings(); syncSettings(); if (m === 'vibrate' && settings.vibrate) vib(60);
+  storeSettings(); syncSettings(); if (m === 'vibrate' && settings.vibrate) testVib();
 });
 
 /* ---------------- Spielstand ---------------- */
@@ -179,7 +180,7 @@ function onFishEvent(ev, data) {
   if (ev === 'cast') audio.cast(data);
   if (ev === 'land') audio.splash(0.6);
   if (ev === 'drill') { audio.step('gravel'); setTimeout(() => audio.step('gravel'), 120); setTimeout(() => audio.splash(0.3), 300); }
-  if (ev === 'nibble') { audio.nibble(); vib(14); }
+  if (ev === 'nibble') { audio.nibble(); vib(30, 0.45); }
   if (ev === 'strike' && data) { $('perf').classList.remove('hidden', 'go'); void $('perf').offsetWidth; $('perf').classList.add('go'); taskEvent({ perfect: true }); }
   if (ev === 'late') endStreak();
   if (ev === 'splash') audio.splash(data);
@@ -301,13 +302,13 @@ function interact() {
 }
 function leaveBoat() { if (fishing.state === 'off' && player.boat && player.exitBoat()) { audio.step('wood'); updateControls(); } }
 // Knöpfe reagieren auf Pointer-Ereignisse, damit sie auch mit dem Daumen auf dem Joystick sofort greifen
-const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); vib(10); f(); });
+const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); vib(22, 0.3); f(); });
 tap('bExit', leaveBoat); tap('bPack', packUp); tap('bBait', () => setTimeout(openBait, 30));
 // Der große Knopf handelt schon beim Berühren, nicht erst beim Loslassen. So geht kein Tippen verloren, wenn der Daumen rutscht.
 const big = $('big'); let bigId = null, bigWalk = false, bigT = 0;
 big.addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation(); if (bigId !== null && e.timeStamp - bigT < 250) return; bigT = e.timeStamp; try { big.setPointerCapture(e.pointerId); } catch (_) { }
-  bigId = e.pointerId; bigWalk = fishing.state === 'off'; if (bigWalk) { vib(10); interact(); } else { vib(8); fishing.press(); }
+  bigId = e.pointerId; bigWalk = fishing.state === 'off'; if (bigWalk) { vib(22, 0.3); interact(); } else { if (fishing.state !== 'fight') vib(22, 0.25); fishing.press(); }
 });
 big.addEventListener('pointerup', e => { if (e.pointerId !== bigId) return; bigId = null; if (!bigWalk) fishing.release(); });
 big.addEventListener('pointercancel', () => { bigId = null; if (!bigWalk) fishing.release(); });
@@ -458,6 +459,9 @@ $('bSet').onclick = () => { const open = $('pSet').classList.toggle('hidden') ==
 
 /* ---------------- Testmodus ---------------- */
 $('sAdmin').checked = ADMIN;
+/* Vibration ausprobieren: ein kräftiges Muster und ein Hinweis, falls trotzdem nichts zu spüren ist */
+async function testVib() { const ok = await vibrate([180, 90, 180, 90, 320]); $('vibNote').textContent = ok ? 'Nichts gespürt? Schau in Android unter „Ton und Vibration“ nach.' : 'Dieses Gerät meldet keine Vibration.'; }
+$('vibTest').onclick = testVib;
 $('sAdmin').onchange = e => { store(); settings.admin = e.target.checked; storeSettings(); location.reload(); };
 if (ADMIN) {
   document.body.classList.add('admin'); $('bAdmin').classList.remove('hidden');
@@ -516,7 +520,7 @@ function lookStep(dt) { // Weiche Kurve: wenig Ausschlag dreht fein, ganz außen
 let tapT = -1e9, tapX = 0, tapY = 0;
 function tapEnd(e, t0, moved) { // Doppeltipp auf der rechten Hälfte
   if (e.type !== 'pointerup' || e.pointerType === 'mouse' || fishing.state !== 'off' || moved > 14 || e.timeStamp - t0 > 260 || e.clientX < innerWidth * 0.5) return;
-  if (t0 - tapT < 300 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 60) { tapT = -1e9; lk.sx = lk.sy = 0; player.recenter(); vib(10); } else { tapT = e.timeStamp; tapX = e.clientX; tapY = e.clientY; }
+  if (t0 - tapT < 300 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 60) { tapT = -1e9; lk.sx = lk.sy = 0; player.recenter(); vib(22, 0.3); } else { tapT = e.timeStamp; tapX = e.clientX; tapY = e.clientY; }
 }
 canvas.addEventListener('pointerdown', e => {
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
@@ -608,7 +612,14 @@ if (save.tasks.day < dayId()) newTasks();
 let vibT = 0;
 function fightVib(dt) {
   if (fishing.state !== 'fight' || !fishing.fight) { vibT = 0.35; return; } const f = fishing.fight, P = Math.min(1, f.D / 1.3); vibT -= dt; if (vibT > 0) return;
-  if (f.strain > 0.55) { vib([45, 35, 45]); vibT = 0.2; } else if (f.run > 0) { vib(Math.round(35 + 95 * P)); vibT = 0.17; } else { vib(Math.round(8 + 30 * P)); vibT = 0.95 - 0.5 * P; }
+  if (f.strain > 0.55) { vib([45, 35, 45]); vibT = 0.2; } else if (f.run > 0) { vib(Math.round(45 + 85 * P), 0.55 + 0.45 * P); vibT = 0.17; } else { vib(Math.round(24 + 24 * P), 0.3 + 0.4 * P); vibT = 0.95 - 0.5 * P; }
+}
+/* Wie nah ist das Wasser? Danach richten sich Plätschern und Glucksen */
+let nearT = 0;
+function waterNear(dt) {
+  nearT -= dt; if (nearT > 0) return; nearT = 0.4; const m = world.map, X = Math.floor(player.x), Z = Math.floor(player.z), R = 11; let b = R;
+  if (player.boat) b = 0; else for (let z = -R; z <= R; z++) for (let x = -R; x <= R; x++) { const a = X + x, c = Z + z; if (a >= 0 && c >= 0 && a < m.w && c < m.h && m.water[c * m.w + a]) b = Math.min(b, Math.hypot(x, z)); }
+  audio.setWater(1 - Math.max(0, b - 1.5) / (R - 1.5), !!world.frozen);
 }
 /* Fischfinder: was beißt hier mit diesem Köder? */
 let finT = 0;
@@ -661,7 +672,7 @@ function loop(now) {
   const hud = fishing.update(dt); renderMeter(hud); fightVib(dt); finder(dt);
   const fighting = fishing.state === 'fight';
   audio.reel(dt, (fighting && fishing.input.hold) || fishing.state === 'retrieve', fighting && !fishing.fight.inside ? fishing.fight.tension : 0);
-  audio.setDuck(fighting ? 1 : 0); audio.update();
+  audio.setDuck(fighting ? 1 : 0); waterNear(dt); audio.update();
   world.setFocus(true, foc.set(player.x, player.y + 0.95, player.z), camera.position, player.mode === 'show' || player.mode === 'free');
   pix.focusD = camera.position.distanceTo(foc); world.update(dt, player.camT, camera);
   pix.render(scene, camera);

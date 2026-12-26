@@ -1,6 +1,6 @@
 // Passt das von "npx cap add android" erzeugte Android-Projekt an:
 //  - Bildschirmdrehung frei (Hoch- und Querformat, folgt der Auto-Drehen-Einstellung)
-//  - Vibration erlaubt (navigator.vibrate im Spiel)
+//  - Vibration erlaubt und eigener Baustein dafür (native/VibrationPlugin.java)
 //  - Vollbild (eigene MainActivity aus native/)
 //  - App-Icon (adaptiv + klassisch) und dunkler Startbildschirm
 //  - fester Signatur-Schlüssel, damit neue APKs sich über alte installieren lassen
@@ -46,7 +46,7 @@ if (!existsSync(join(MAIN, 'AndroidManifest.xml'))) fail('android/ fehlt – zue
     act = act.replace(/<activity\b/, '<activity\n            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|navigation|density"');
   }
   xml = xml.replace(m[0], act);
-  // Vibration (navigator.vibrate funktioniert im WebView nur mit dieser Berechtigung)
+  // Vibration (native/VibrationPlugin.java)
   if (!xml.includes('android.permission.VIBRATE')) {
     if (!xml.includes('</manifest>')) fail('</manifest> nicht gefunden');
     xml = xml.replace('</manifest>', '    <uses-permission android:name="android.permission.VIBRATE" />\n</manifest>');
@@ -73,6 +73,7 @@ if (!existsSync(join(MAIN, 'AndroidManifest.xml'))) fail('android/ fehlt – zue
   if (!pkg) fail('package-Zeile in MainActivity.java nicht gefunden');
   const src = read(join(APP, 'native/MainActivity.java')).replace(/^package\s+[\w.]+;/m, `package ${pkg};`);
   writeFileSync(target, src);
+  writeFileSync(join(dirname(target), 'VibrationPlugin.java'), read(join(APP, 'native/VibrationPlugin.java')).replace(/^package\s+[\w.]+;/m, `package ${pkg};`));
   log(`MainActivity ersetzt (${pkg}): Vollbild mit Wisch-Einblendung`);
 }
 

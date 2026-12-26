@@ -1,6 +1,6 @@
 # Übergabe Angelspiel
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, Spiel v0.28, Map-Editor v1.2.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, Spiel v0.29, Map-Editor v1.2.
 
 ## Idee und Stil
 Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt Realismus. Feste Third-Person-Kamera, die leicht träge folgt. Fokus Handy, hoch und quer. Der Drill (Balken wie in Stardew Valley) soll fordern, der Fang sich verdient anfühlen. Noah baut Maps am PC im Editor und schreibt selbst keinen Code: Erklärungen kurz und ohne Fachsprache.
@@ -18,8 +18,12 @@ Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt 
 - Play Store: zuerst kostenlos ohne Käufe und Werbung, um zu sehen, wie das Spiel ankommt.
 
 - Steuerung (v0.27): links Lauf-Joystick, rechts Kamera-Joystick (Standard, umstellbar auf Wischen, mit Tempo-Regler). Die Kamera dreht beim Laufen weiter sanft mit, aber erst 2,5 s nach dem Umsehen. Die Neigung geht beim Laufen in die Grundstellung zurück, fest einstellbar nur in den Einstellungen. Doppeltipp rechts holt die Kamera hinter die Figur. Beim Laufen sitzt der Aktionsknopf über dem Kamera-Stick, beim Angeln unten am Daumen und der Kamera-Stick ist weg. Hochkant steht die Kamera weiter weg und etwas höher.
+- Wurf (v0.29): Der Ring wandert langsam, volle Weite nach 2,6 s (Bambus) bis 5,1 s (Brandungsrute), `chargeTime` in `fishing.js`.
+- Klang (v0.29): Wind und Rauschen bleiben im Hintergrund, Wassergeräusche stehen vorn und werden zum Ufer hin lauter.
+- Fang (v0.29): Figur hält die Rute in der rechten Hand aufrecht, der Fisch hängt senkrecht mit dem Maul am Haken.
 
 ## Aufbau
+Fischschatten: `shared/shadows.js` (10 Formen in einem Bild, `BY_ID` ordnet Arten zu, `TINT` Farben), Verhalten in `school.js`. Fangpose: `_updateShow` in `fishing.js`, Arme in `animate` (`p.hold`) und Bildausschnitt (`mode === 'show'`) in `player.js`. Wasserklang: `WATERS` je Karte in `audio.js`, Ufernähe aus `waterNear` in `play.js`. Vibration: `shared/vibrate.js` ruft in der App `apps/angelspiel-android/native/VibrationPlugin.java` auf (Android direkt, mit Stärke, Impulse mindestens 22 ms), im Browser `navigator.vibrate`.
 Steuerung: `play.js` („Steuerung auf der Spielfläche“, `lk` = Kamera-Stick, `lookStep` = Kurve und Tempo), Kamera: `updateCam` in `shared/player.js` (`tilt` vorübergehende Neigung, `manual`/`auto` Pause und sanftes Mitdrehen, `center` Doppeltipp). Der Kamera-Stick gilt nur im Daumenbereich unten, darüber wird gewischt und gezoomt.
 Überblick in `README.md`. Fortschritt: `shared/progress.js` (Sterne, Aufträge, Legenden), `shared/gear.js` (Ausrüstung, Preise, alte Spielstände), `shared/shop.js` (Laden), `shared/icons.js`, `shared/night.js` (Mut, Augen, Schatten), `shared/tutorial.js`, `shared/audio.js` (`MUSIC`: Thema je Karte). Schnurriss und Anschlag: `fight.js`, `fishing.js`. `maps/index.json` nennt je Karte Sterne und Fischarten. Höhen stehen in `elev` (10-cm-Stufen), Umgebung in `scene`. Einzeln gelöschte Streupflanzen stehen in `gone` (Stelle auf 5 cm genau), `DECO.BARE` hält eine Zelle frei. Umgebung `baltic` macht Steilhänge zu Kreide. `castWater` erlaubt am Meer Würfe über den Kartenrand. Testmodus hat den eigenen Spielstand `angelspiel.save.admin`.
 Übernehmen: `editor/publish.js` macht aus allen gewählten Karten einen Commit über die GitHub-API. Den Schlüssel (nur dieses Repo, Contents schreiben, 90 Tage) legt Noah selbst an, er liegt in `angelspiel.editor.zugang` in seinem Browser, nie im Code oder Chat. `angelspiel.editor.base.<id>` merkt sich, auf welcher Fassung ein Entwurf beruht (sonst Rückfrage), `angelspiel.editor.pub.<id>` die übernommene Fassung.
@@ -28,12 +32,14 @@ Dazu: `shared/admin.js` Testmodus, `shared/region.js` Regionen, `shared/fishmore
 Fisch-KI (`pixelfisch/ki.html`, nur am PC, nicht in der App): `ki/wiki.js` Artikel und Bilder, `ki/frei.js` Lizenzprüfung, `ki/zeichner.js` zeichnet Fische ohne freies Bild, `ki/pixel.js` Freisteller und Pixel-Look. Bei Änderungen die Nummer hinter `?v=` überall erhöhen.
 
 ## Tests und APK
-- Python mit Playwright und Chrome, alle in `tools/tests/`, `helfer.py` startet den Server selbst: `bot-tag.py`, `einfuehrung.py`, `nacht.py`, `ansichten.py`, `kamera-stick.py` (zwei Daumen, hoch und quer), `editor-winter.py`, `loeschpinsel.py`, `editor-anklicken.py`, `editor-uebernehmen.py` (GitHub nachgestellt). Schwierigkeit des Drills: `node tools/sim-fight.mjs`. APK abwarten und prüfen: `apk-pruefen.sh`.
+- Python mit Playwright und Chrome, alle in `tools/tests/`, `helfer.py` startet den Server selbst: `bot-tag.py`, `einfuehrung.py`, `nacht.py`, `ansichten.py`, `kamera-stick.py` (zwei Daumen, hoch und quer), `fang-und-schatten.py` (Fangpose, Fischformen, Wurftempo, Vibrationsweg), `klang.py` (Lautstärken in dB), `editor-winter.py`, `loeschpinsel.py`, `editor-anklicken.py`, `editor-uebernehmen.py` (GitHub nachgestellt). Schwierigkeit des Drills: `node tools/sim-fight.mjs`. APK abwarten und prüfen: `apk-pruefen.sh`.
 - `karten-bauen.py` mit `karten.js` hat Nordsee, Nebelmoor, Bergsee und Ostseebucht erzeugt und überschreibt die genannte Karte beim Ausführen.
 - `node games/angelspiel/tools/tests/fischki-lizenz.mjs` und `python3 games/angelspiel/tools/tests/fischki-ablauf.py` (Playwright, Chrome, aus dem Repo-Ordner)
 - Push auf `main` baut die APK automatisch: Release `angelspiel-latest`, Datei `Angelspiel-v<Version>.apk` (dazu dieselbe als `Angelspiel.apk` für den festen Link). Die Version steht nur in `shared/version.js` und gilt für Dateiname, Android und Anzeige unten in den Einstellungen. **Bei jedem Update dort hochzählen**, dazu `ver` in der Website-`index.html` und den Stand oben hier. Nach jeder Änderung die neue APK mit Versionsnummer im Namen an Noah schicken. `tools/`, `editor/`, `pixelfisch/` und diese Datei kommen nicht in die App.
 
 ## Offen
+- Vibration über Android (v0.29) ist nur nachgestellt geprüft, Noahs Rückmeldung vom Handy steht aus. In den Einstellungen gibt es dafür „Testen“.
+- Klang ist gemessen, aber nicht gehört: Rückmeldung zu Wind und Wasser steht aus.
 - Kamera-Stick: Tempo (190°/s außen), Kurve und Lage des Aktionsknopfs sind nur im Browser geprüft, Noahs Eindruck vom Handy steht aus.
 - „Ins Spiel“ ist nur mit nachgestelltem GitHub geprüft, der erste echte Klick von Noah steht aus.
 - Freie Ersatzbilder für Bachsaibling und Stör: Vorschau hat Noah gesehen, Freigabe steht aus. Beide gemeinfrei auf Wikimedia Commons: „Denton Brook Trout 1896.png“ und Bloch „Ichthyologie“ Plate 88 (Scan 7064440191, nicht die bearbeitete Fassung). Der Dorsch (Bild B, Bloch Pl. LXIII, BHL47760867) ist seit v0.25 drin.

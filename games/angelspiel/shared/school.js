@@ -3,29 +3,16 @@
 import * as THREE from 'three';
 import { WATER_Y } from './world.js';
 import { BAITS, FISH_BY_ID, pickFish } from './fishdata.js';
+import { shadowMesh, shadowTint, shapeOf, widthOf } from './shadows.js';
 const MAXN = 22, rnd = (a, b) => a + Math.random() * (b - a);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const angD = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 export const shadowLen = d => 0.66 + d.len / 100 * 1.25;
 
-function fishShape() { // Umriss von oben, Länge 1 entlang +z (Kopf vorn)
-  const L = [[0.5, 0.0], [0.46, 0.05], [0.36, 0.105], [0.2, 0.135], [0.02, 0.13], [-0.16, 0.085], [-0.3, 0.04], [-0.36, 0.028]], pos = [];
-  for (let i = 0; i < L.length - 1; i++) { const [z0, w0] = L[i], [z1, w1] = L[i + 1]; pos.push(-w0, 0, z0, w0, 0, z0, w1, 0, z1, -w0, 0, z0, w1, 0, z1, -w1, 0, z1); }
-  pos.push(0, 0, -0.33, 0.11, 0, -0.52, 0, 0, -0.44, 0, 0, -0.33, 0, 0, -0.44, -0.11, 0, -0.52);        // Schwanzflosse
-  pos.push(0.12, 0, 0.18, 0.23, 0, 0.04, 0.12, 0, 0.08, -0.12, 0, 0.18, -0.12, 0, 0.08, -0.23, 0, 0.04); // Brustflossen
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g;
-}
-
 export class School {
   constructor(world, scene) {
     this.world = world; this.list = []; this.count = 14; this.getEnv = () => ({}); this.t = 0; this.strength = 0.74;
-    const g = fishShape(); this.aA = new THREE.InstancedBufferAttribute(new Float32Array(MAXN * 2), 2); g.setAttribute('aA', this.aA);
-    this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color('#04121c') } },
-      vertexShader: `attribute vec2 aA; varying float vA; uniform float uT; void main(){ vA = aA.x; vec3 p = position; float k = clamp(0.42 - p.z, 0.0, 1.0); p.x += sin(uT*aA.y + p.z*5.0 + instanceMatrix[3].x*3.0) * 0.13 * k*k; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0); }`,
-      fragmentShader: `varying float vA; uniform vec3 uC; void main(){ gl_FragColor = vec4(uC, vA); }`
-    });
-    this.mesh = new THREE.InstancedMesh(g, this.mat, MAXN); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.count = 0; scene.add(this.mesh);
+    Object.assign(this, shadowMesh(MAXN)); scene.add(this.mesh);
   }
   reset() { this.list.length = 0; this.cells = null; }
   env() { const e = this.getEnv() || {}; return { species: this.world.map.species, waterType: this.world.map.waterType || 'pond', phase: e.phase, season: e.season, weather: e.weather, current: this.world.map.waterType === 'river' }; }
@@ -36,8 +23,8 @@ export class School {
     return c; }
   spawn(x, z, data) {
     if (!data) { const b = BAITS[(Math.random() * BAITS.length) | 0]; data = pickFish({ ...this.env(), bait: b.id, depth: Math.min(6, this.depth(x, z)) }); if (!data) return null; }
-    const f = { x, z, h: Math.random() * 6.28, sp: 0.4, data, len: shadowLen(data), w: Math.max(0.42, Math.min(1.5, (FISH_BY_ID[data.id].look?.h || 0.34) / 0.34)), state: 'wander', t: 0, a: 0, tx: x, tz: z, beat: 6 };
-    if (data.id === 'eel') f.w = 0.34; this.list.push(f); return f;
+    const f = { x, z, h: Math.random() * 6.28, sp: 0.4, data, len: shadowLen(data), w: widthOf(data.id) * rnd(0.93, 1.07), shape: shapeOf(data.id), ph: rnd(0, 6.28), back: new THREE.Color(), side: new THREE.Color(), state: 'wander', t: 0, a: 0, tx: x, tz: z, beat: 6 };
+    shadowTint(data.id, rnd(-1, 1), f.back, f.side); this.list.push(f); return f;
   }
   /* Welcher Fisch interessiert sich für den Köder? pos = Pose, ctx = Angel-Kontext */
   choose(pos, ctx) {
@@ -62,7 +49,7 @@ export class School {
   remove(f) { const i = this.list.indexOf(f); if (i >= 0) this.list.splice(i, 1); }
 
   update(dt, px, pz) {
-    const w = this.world; this.t += dt; this.mat.uniforms.uT.value = this.t;
+    const w = this.world; this.t += dt; this.mat.uniforms.uT.value = this.t; this.mat.uniforms.uL.value = 0.3 + 0.7 * Math.min(1, w.daylight ?? 1); // nachts dunkler
     if (w.frozen || !w.map) { this.mesh.visible = false; return; } this.mesh.visible = true;
     if (!this.cells) this.cells = this._cells();
     const want = Math.min(this.count, Math.ceil(this.cells.length / 9));
@@ -94,9 +81,9 @@ export class School {
       f.a = Math.min(1, f.a + dt * 0.8); f.beat = 4 + Math.min(16, Math.abs(f.sp) * 7);
       if (n < MAXN) {
         const dep = this.depth(f.x, f.z), al = f.a * this.strength * (f.state === 'wander' ? Math.max(0.55, 1 - dep * 0.09) : 1);
-        _q.setFromAxisAngle(_up, f.h); _m.compose(_p.set(f.x, WATER_Y + 0.012, f.z), _q, _s.set(f.len * f.w, 1, f.len)); this.mesh.setMatrixAt(n, _m); this.aA.setXY(n, al, f.beat); n++;
+        _q.setFromAxisAngle(_up, f.h); _m.compose(_p.set(f.x, WATER_Y + 0.012, f.z), _q, _s.set(f.len * f.w, 1, f.len)); this.mesh.setMatrixAt(n, _m); this.aA.setXYZW(n, al, f.beat, f.shape, f.ph); this.aB.setXYZ(n, f.back.r, f.back.g, f.back.b); this.aS.setXYZ(n, f.side.r, f.side.g, f.side.b); n++;
       }
     }
-    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.aA.needsUpdate = true;
+    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.aA.needsUpdate = this.aB.needsUpdate = this.aS.needsUpdate = true;
   }
 }

@@ -6,7 +6,7 @@ BOT="""()=>{const P=window.__play,F=P.fishing;window.__log=[];const L=x=>window.
   const a=document.getElementById('mAsk');if(!a.classList.contains('hidden')){L('Fenster: '+a.querySelector('h2').textContent);const b=[...a.querySelectorAll('button')];b.at(-1).click();return}
   const s=F.state;if(s!==last){last=s;t0=0}t0++;
   if(s==='off'&&P.player.context==='fish'){document.getElementById('big').dispatchEvent(new PointerEvent('pointerdown',{pointerId:7+Math.random()*1e6|0,bubbles:true}));document.getElementById('big').dispatchEvent(new PointerEvent('pointerup',{pointerId:7}))}
-  if(s==='ready'){P.player.rot=0;F.dir.set(0,0,1);if(t0===3)F.press();if(t0===9)F.release();if(t0>14)t0=0}
+  if(s==='ready'){P.player.rot=0;F.dir.set(0,0,1);if(t0===3)F.press();if(t0===17)F.release();if(t0>22)t0=0}
   if(s==='bite'&&t0>3)F.press();
   if(s==='fight'){const f=F.fight;F.input.hold=f.fish-(f.bar+f.len/2)-f.barV*.32>0&&f.strain<.7}
  },50)}"""

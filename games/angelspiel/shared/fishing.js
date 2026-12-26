@@ -73,6 +73,9 @@ export class Fishing {
   // Zielen vor dem Wurf: seitlich drehen
   turn(d) { if (this.state !== 'ready' || this.ice || !d) return; const p = this.player; p.rot += d; this.dir.set(Math.sin(p.rot), 0, Math.cos(p.rot)); }
 
+  /* Sekunden bis zur vollen Weite: der Ring wandert etwa 3 bis 5,5 m je Sekunde, bei weiten Ruten dauert es länger */
+  chargeTime() { return 1.5 + this.rod.range * 0.12; }
+
   /* ---------- Ablauf ---------- */
   cast() {
     const p = this.player, w = this.world;
@@ -81,7 +84,7 @@ export class Fishing {
     this.to.copy(this.dir).multiplyScalar(this.castDist).add(this.tmp.set(p.x, 0, p.z)).add(this.tmp2.set(this.dir.z * side, 0, -this.dir.x * side));
     this.onWater = w.castWater(this.to.x, this.to.z);
     this.to.y = this.onWater ? WATER_Y : w.heightAt(this.to.x, this.to.z) + 0.05;
-    this.aim.visible = false; this.setState('casting'); this.flight = 0.35 + this.castDist * 0.045; this.emit('cast', this.power);
+    this.aim.visible = false; this.setState('casting'); this.flight = 0.5 + this.castDist * 0.055; this.emit('cast', this.power);
   }
   dropIce() { // Eisangeln: Pose senkrecht ins Loch lassen
     this.to.set(this.hole.position.x, WATER_Y, this.hole.position.z); this.castDist = 6; this.onWater = true;
@@ -135,7 +138,7 @@ export class Fishing {
     const S = this.state, hud = { state: S };
     // Haltung der Figur: Gesamtwinkel der Rute (0 = senkrecht, + = nach vorn)
     let rodAng = 0.95, rodZ = 0, arm = -0.95;
-    if (S === 'ready') { if (this.charging) { this.power += this.powerDir * dt / 1.1; if (this.power >= 1) { this.power = 1; this.powerDir = -1; } if (this.power <= 0) { this.power = 0; this.powerDir = 1; } rodAng = 0.5 - this.power * 0.9; arm = -1.4; } hud.power = this.charging ? this.power : null; hud.range = this.rod.range;
+    if (S === 'ready') { if (this.charging) { this.power += this.powerDir * dt / this.chargeTime(); if (this.power >= 1) { this.power = 1; this.powerDir = -1; } if (this.power <= 0) { this.power = 0; this.powerDir = 1; } rodAng = 0.5 - this.power * 0.9; arm = -1.4; } hud.power = this.charging ? this.power : null; hud.range = this.rod.range;
       const d = 2 + (this.charging ? this.power : 0.5) * (this.rod.range - 2); this.aim.visible = this.charging && !this.ice; if (this.aim.visible) { const x = p.x + this.dir.x * d, z = p.z + this.dir.z * d, wet = this.world.castWater(x, z); this.aim.position.set(x, wet ? WATER_Y + 0.03 : this.world.heightAt(x, z) + 0.06, z); this.aim.material.color.set(!wet ? '#ff6a4a' : this.world.eddyAt(x, z) > 0.25 ? '#a8f07a' : '#fff3c4'); this.aim.scale.setScalar(1 + Math.sin(this.time * 9) * 0.12); } }
     if (S === 'casting') {
       const k = Math.min(1, this.t / 0.18); rodAng = -0.4 + k * 1.5; arm = -1.4 + k * 0.6;
@@ -199,10 +202,10 @@ export class Fishing {
       this.bobPos.lerpVectors(this.from, this.tip, k); this.bobPos.y += Math.sin(k * Math.PI) * 0.4;
       if (k >= 1) { this.bob.visible = this.line.visible = false; this.setState('ready'); }
     }
-    if (S === 'landed') { this._updateShow(dt); this.bob.visible = this.line.visible = false; }
+    if (S === 'landed') { this._updateShow(dt); this.bob.visible = false; }
     // Figur
     if (this.ice && S !== 'landed') { rodAng = 1.25 + (S === 'fight' ? this.fight.tension * 0.15 : 0); rodZ = 0; }
-    if (S === 'landed') { p.pose = { ...p.pose, hold: Math.min(1, this.showT * 2.4), cheer: this.show && this.show.full ? 1 : 0.4 }; return hud; }
+    if (S === 'landed') { p.pose = { ...p.pose, hold: Math.min(1, this.showT * 2.4), cheer: (this.show && this.show.full ? 1 : 0.35) * Math.max(0, 1 - this.showT / 3.2) }; return hud; }
     p.pose = { arm, elbow: -0.35, rod: rodAng - arm + 0.35, rodZ, lean: S === 'fight' ? -0.08 : 0.05 };
     p.camFocus = (S === 'wait' || S === 'bite' || S === 'fight') ? this.bobPos : null;
     // Schwimmer & Schnur
@@ -222,7 +225,7 @@ export class Fishing {
     return hud;
   }
 
-  /* ---------- Fangmoment: Fisch springt in die Hände, Strahlen, Funken ---------- */
+  /* ---------- Fangmoment: Fisch hebt sich aus dem Wasser und hängt senkrecht an der Rute, Strahlen, Funken ---------- */
   _initShow(scene) {
     const cv = document.createElement('canvas'); cv.width = 140; cv.height = 70; this.fishCv = cv;
     const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace; this.fishTex = tex;
@@ -242,10 +245,15 @@ export class Fishing {
   // show: { full, color } setzt das Spiel beim Ereignis "caught"
   _startShow() {
     const s = this.show = this.show || { full: true, color: '#ffd76a' }; this.showT = 0; this.landedT = 0; this.presented = false;
-    const pic = document.createElement('canvas'), fg = this.fishCv.getContext('2d'); drawFish(pic, this.fish.id); fg.imageSmoothingEnabled = false; fg.clearRect(0, 0, 140, 70); fg.drawImage(pic, 0, 0, 140, 70); this.fishTex.needsUpdate = true;
+    const pic = document.createElement('canvas'), fg = this.fishCv.getContext('2d', { willReadFrequently: true }); drawFish(pic, this.fish.id); fg.imageSmoothingEnabled = false; fg.clearRect(0, 0, 140, 70); fg.drawImage(pic, 0, 0, 140, 70); this.fishTex.needsUpdate = true; this._findMouth(fg);
     this.vis = Math.max(0.55, Math.min(1.75, 0.35 + this.fish.len / 100 * 1.35)); this.fishM.scale.set(this.vis, this.vis, 1); this.fishM.visible = true;
     this.fishM.material.color.setScalar(0.9 + 0.1 * Math.min(1, this.world.daylight ?? 1)); this.rayM.material.uniforms.uC.value.set(s.color); this.player.mode = 'show';
     this._burst(this.from.x, 0.1, this.from.z, 34, ['#ffffff', '#cfeaf5', '#9fd2ea'], 1.6, 3);
+  }
+  /* Maul: vorderste Stelle des Bildes (Köpfe zeigen nach rechts), als Anteil von der Mitte aus */
+  _findMouth(g) {
+    const d = g.getImageData(0, 0, 140, 70).data; let mx = 0; const on = (x, y) => d[(y * 140 + x) * 4 + 3] > 110; for (let x = 139; x > 70 && !mx; x--) for (let y = 0; y < 70; y++) if (on(x, y)) { mx = x; break; }
+    let s = 0, n = 0; for (let x = Math.max(0, mx - 3); x <= mx; x++) for (let y = 0; y < 70; y++) if (on(x, y)) { s += y; n++; } this.mouth = mx ? [(mx - 2) / 140 - 0.5, 0.25 - s / n / 140] : [0.48, 0];
   }
   _hideShow() { if (!this.fishM) return; this.fishM.visible = this.rayM.visible = this.conf.visible = false; }
   _updateShow(dt) {
@@ -253,11 +261,18 @@ export class Fishing {
     // Zeitlupe im Scheitel des Sprungs
     const k0 = this.landedT / dur, slow = s.full && k0 > 0.3 && k0 < 0.62 ? 0.42 : 1; this.landedT += dt * slow; const k = Math.min(1, this.landedT / dur); this.showT = Math.max(0, this.landedT - dur * 0.55);
     let d = yaw - p.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); p.rot += d * Math.min(1, dt * 7); // Figur dreht sich zur Kamera
-    const hy = p.y + (p.boat ? 1.5 : 1.62) + this.vis * 0.22, hx = p.x + Math.sin(yaw) * 0.12, hz = p.z + Math.cos(yaw) * 0.12;
-    const e = k * k * (3 - 2 * k), m = this.fishM; m.position.set(this.from.x + (hx - this.from.x) * e, (1 - e) * 0.1 + hy * e + Math.sin(k * Math.PI) * (0.9 + this.vis * 0.5), this.from.z + (hz - this.from.z) * e);
-    const jig = k >= 1 ? Math.sin(this.showT * 16) * 0.1 * Math.max(0.12, 1 - this.showT * 0.5) : (1 - k) * -5.2; m.rotation.set(0, yaw, jig);
+    // Haken: unter der Rutenspitze. Große Fische hängen an kurzer Schnur, kleine etwa auf Brusthöhe
+    p.rodTip(this.tip); const T = this.tip, hookY = Math.min(T.y - 0.16, p.y + (p.boat ? 1.2 : 1.36) + this.vis * 0.5), e = k * k * (3 - 2 * k), m = this.fishM, V0 = this.vis;
+    // Pendeln: schwingt aus und kommt fast zur Ruhe, dazu zappelt der Fisch noch ein wenig
+    const st = this.showT, sw = k >= 1 ? Math.sin(st * 4.2) * 0.2 * Math.exp(-st * 0.7) + Math.sin(st * 1.5) * 0.025 + Math.sin(st * 19) * 0.05 * Math.exp(-st * 1.1) : 0, len = T.y - hookY;
+    const ox = Math.sin(sw) * len, hx = T.x + Math.cos(yaw) * ox, hz = T.z - Math.sin(yaw) * ox, hy = T.y - Math.cos(sw) * len;
+    const bx = this.from.x + (hx - this.from.x) * e, by = (this.from.y + 0.1) * (1 - e) + hy * e + Math.sin(k * Math.PI) * (0.35 + V0 * 0.2), bz = this.from.z + (hz - this.from.z) * e;
+    const a = Math.PI / 2 * Math.min(1, k * 1.8) + sw * 1.3 + (k < 1 ? Math.sin(this.landedT * 24) * 0.22 * (1 - k) : 0), ca = Math.cos(a), sa = Math.sin(a), qx = (this.mouth[0] * ca - this.mouth[1] * sa) * V0, qy = (this.mouth[0] * sa + this.mouth[1] * ca) * V0;
+    m.rotation.set(0, yaw, a); m.position.set(bx - Math.cos(yaw) * qx, by - qy, bz + Math.sin(yaw) * qx); // Maul genau am Haken
+    this.line.visible = true; const la = this.line.geometry.attributes.position, sag = (1 - e) * 0.06 * T.distanceTo(m.position); for (let i = 0; i < this.lineN; i++) { const q = i / (this.lineN - 1); la.setXYZ(i, T.x + (bx - T.x) * q, T.y + (by - T.y) * q - Math.sin(q * Math.PI) * sag, T.z + (bz - T.z) * q); } la.needsUpdate = true;
     if (k < 1 && Math.random() < dt * 26) this._burst(m.position.x, m.position.y, m.position.z, 1, ['#dff3fb', '#ffffff'], 0.4, 0.4);
-    if (k >= 1 && !this.presented) { this.presented = true; if (s.full) this._burst(hx, hy, hz, 90, ['#ffcf5a', '#ff7a4a', '#8fd16a', '#7ec4ea', '#f7ecd6', '#e58ac0'], 2.8, 3.2); else this._burst(hx, hy, hz, 16, ['#ffcf5a', '#ffffff'], 1.6, 1.6); this.emit('present', this.fish); }
+    if (k >= 1 && st < 2.5 && Math.random() < dt * 7) this._burst(m.position.x, m.position.y - V0 * 0.3, m.position.z, 1, ['#dff3fb', '#bfe2f0'], 0.12, 0.05); // es tropft
+    if (k >= 1 && !this.presented) { const cy = hy - V0 * 0.45; this.presented = true; if (s.full) this._burst(hx, cy, hz, 90, ['#ffcf5a', '#ff7a4a', '#8fd16a', '#7ec4ea', '#f7ecd6', '#e58ac0'], 2.8, 3.2); else this._burst(hx, cy, hz, 16, ['#ffcf5a', '#ffffff'], 1.6, 1.6); this.emit('present', this.fish); }
     const u = this.rayM.material.uniforms; u.uT.value += dt; u.uA.value += ((k >= 1 ? (s.full ? 0.85 : 0.25) : 0) - u.uA.value) * Math.min(1, dt * 5); this.rayM.visible = u.uA.value > 0.01;
     this.rayM.position.set(p.x - Math.sin(yaw) * 0.9, p.y + 1.35, p.z - Math.cos(yaw) * 0.9); this.rayM.rotation.y = yaw;
     if (this.conf.visible) { const a = this.conf.geometry.attributes.position; for (let i = 0; i < this.cd.length; i++) { const q = this.cd[i]; if (q.l > 0) { q.l -= dt; q.vy -= 5.2 * dt; q.vx *= 1 - dt * 0.9; q.vz *= 1 - dt * 0.9; if (q.vy < -1.1) q.vy = -1.1; q.x += q.vx * dt + Math.sin(this.time * 6 + i) * dt * 0.3; q.y += q.vy * dt; q.z += q.vz * dt; } else q.y = -9; a.setXYZ(i, q.x, q.y, q.z); } a.needsUpdate = true; }

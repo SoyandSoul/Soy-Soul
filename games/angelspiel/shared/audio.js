@@ -19,6 +19,13 @@ const MUSIC = {
   bergsee: { bpm: 58, per: 16, even: 0.27, odd: 0.07, lead: 'bell', cut: 1500, scale: [64, 69, 71, 73, 75, 76, 80, 81, 83], chords: [[45, [57, 64, 69, 71]], [47, [59, 63, 66, 71]], [42, [57, 61, 64, 68]], [40, [56, 59, 64, 71]]], night: [33, 64, 69, 75, 76, 81] }
 };
 
+/* Wasser je Karte: lap = Wellen am Ufer, drop = Glucksen, stream = Rauschen fließenden Wassers, low = tiefer, duck = Enten */
+const WATERS = {
+  waldteich: { lap: 0.7, lapRate: 0.8, drop: 1, dropRate: 1, duck: true }, see: { lap: 1, lapRate: 1.2, drop: 0.8, dropRate: 0.8, duck: true },
+  fluss: { lap: 0.8, lapRate: 1.3, drop: 0.9, dropRate: 4.5, stream: 0.028, duck: true }, delta: { lap: 0.8, lapRate: 1, drop: 0.9, dropRate: 2.6, stream: 0.018, duck: true },
+  nebelmoor: { lap: 0.4, lapRate: 0.5, drop: 1.3, dropRate: 1.5, low: 0.55 }, nordsee: { lap: 0.9, lapRate: 0.8, drop: 0.5, dropRate: 0.5 }, ostsee: { lap: 1, lapRate: 1.1, drop: 0.6, dropRate: 0.6 }, bergsee: { lap: 0.9, lapRate: 1, drop: 0.8, dropRate: 0.9 }
+};
+
 export class GameAudio {
   constructor(settings) { this.s = { ...DEFAULT_SOUND, ...settings }; this.ctx = null; this.light = 'noon'; this.duck = 0; this.place = 'waldteich'; this.fear = 0; }
 
@@ -30,11 +37,11 @@ export class GameAudio {
     this.master = c.createGain(); this.master.gain.value = 2.0;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
     this.master.connect(comp).connect(c.destination);
-    this.musicBus = c.createGain(); this.ambBus = c.createGain(); this.sfxBus = c.createGain();
+    this.musicBus = c.createGain(); this.ambBus = c.createGain(); this.ambVerb = c.createGain(); this.sfxBus = c.createGain();
     this.musicBus.connect(this.master); this.ambBus.connect(this.master); this.sfxBus.connect(this.master);
     // Hall
     this.verb = c.createConvolver(); this.verb.buffer = this._impulse(2.8, 2.6);
-    this.verbGain = c.createGain(); this.verbGain.gain.value = 0.5; this.verb.connect(this.verbGain).connect(this.master);
+    this.verbGain = c.createGain(); this.verbGain.gain.value = 0.5; this.verb.connect(this.verbGain).connect(this.master); this.ambVerb.connect(this.verb);
     // Echo für die Melodie
     this.delay = c.createDelay(1.5); this.delay.delayTime.value = 0.68; const fb = c.createGain(); fb.gain.value = 0.32;
     const dlp = c.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200;
@@ -63,7 +70,7 @@ export class GameAudio {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, k = now ? 0.01 : 0.4, s = this.s;
     this.musicBus.gain.setTargetAtTime(s.music ? s.musicVol * (1 - this.duck * 0.55) : 0, t, k);
-    this.ambBus.gain.setTargetAtTime(s.amb ? s.ambVol : 0, t, k);
+    this.ambBus.gain.setTargetAtTime(s.amb ? s.ambVol : 0, t, k); this.ambVerb.gain.setTargetAtTime(s.amb ? s.ambVol : 0, t, k);
     this.sfxBus.gain.setTargetAtTime(s.sfx ? s.sfxVol : 0, t, k);
   }
   setDuck(d) { if (Math.abs(d - this.duck) < 0.01) return; this.duck = d; this.applySettings(); }
@@ -78,8 +85,8 @@ export class GameAudio {
     this.wind = { f: wf, g: wg, pan, next: 0 };
     // Blätterrauschen bei Böen
     const ln = this._noiseSrc(true), lf = c.createBiquadFilter(), lg = c.createGain();
-    lf.type = 'highpass'; lf.frequency.value = 2800; lg.gain.value = 0;
-    ln.connect(lf).connect(lg).connect(this.ambBus); ln.start(c.currentTime + 0.7);
+    lf.type = 'highpass'; lf.frequency.value = 2800; lg.gain.value = 0; const lf2 = c.createBiquadFilter(); lf2.type = 'lowpass'; lf2.frequency.value = 6000;
+    ln.connect(lf).connect(lf2).connect(lg).connect(this.ambBus); ln.start(c.currentTime + 0.7);
     this.leaves = { g: lg };
     // Regen
     const rn = this._noiseSrc(true), rf = c.createBiquadFilter(), rf2 = c.createBiquadFilter(), rg = c.createGain();
@@ -88,12 +95,12 @@ export class GameAudio {
     this.rain = { g: rg };
     // Wasser plätschert leise
     const an = this._noiseSrc(true), af = c.createBiquadFilter(), ag = c.createGain();
-    af.type = 'lowpass'; af.frequency.value = 380; ag.gain.value = 0.05;
+    af.type = 'bandpass'; af.frequency.value = 620; af.Q.value = 0.8; ag.gain.value = 0;
     an.connect(af).connect(ag).connect(this.ambBus); an.start(c.currentTime + 2.1);
     this.water = { g: ag };
     // Brandung am Meer, Wasserfall am Bergsee
     const sn = this._noiseSrc(true), sf = c.createBiquadFilter(), sg = c.createGain(); sf.type = 'lowpass'; sf.frequency.value = 600; sg.gain.value = 0; sn.connect(sf).connect(sg).connect(this.ambBus); sn.start(c.currentTime + 0.4); this.sea = { g: sg, f: sf, next: 0 };
-    this.nextGull = c.currentTime + 5; this.nextBird = c.currentTime + 2; this.nextCricket = c.currentTime + 1; this.nextFrog = c.currentTime + 4;
+    this.nextLap = c.currentTime + 1; this.nextDrop = c.currentTime + 3; this.nextJump = c.currentTime + 8; this.nextDuck = c.currentTime + 12; this.nextGull = c.currentTime + 5; this.nextBird = c.currentTime + 2; this.nextCricket = c.currentTime + 1; this.nextFrog = c.currentTime + 4;
   }
   /* Karte wechseln: eigene Musik und eigene Geräusche */
   setPlace(id) { this.place = MUSIC[id] ? id : 'waldteich'; this.mStep = 0; if (this.ctx) this.setLight(this.light); }
@@ -101,9 +108,9 @@ export class GameAudio {
   setLight(key, weather) {
     this.light = key; if (weather) this.weather = weather; if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.windBase = { morning: 0.05, noon: 0.06, sunset: 0.05, night: 0.035, overcast: 0.11, rain: 0.13 }[key] ?? 0.06;
-    if (this.weather === 'wind') this.windBase = 0.2; else if (this.weather === 'fog') this.windBase = 0.03;
-    this.rain.g.gain.setTargetAtTime(key === 'rain' ? 0.22 : 0, t, 1.5);
+    this.windBase = { morning: 0.014, noon: 0.016, sunset: 0.014, night: 0.012, overcast: 0.024, rain: 0.026 }[key] ?? 0.016; // Wind bleibt im Hintergrund
+    if (this.weather === 'wind') this.windBase = 0.045; else if (this.weather === 'fog') this.windBase = 0.008;
+    this.rain.g.gain.setTargetAtTime(key === 'rain' ? 0.085 : 0, t, 1.5);
     this.birdRate = { morning: 1, noon: 0.45, sunset: 0.55, night: 0, overcast: 0.3, rain: 0.05 }[key] ?? 0.4;
     if (this.place === 'nordsee') this.birdRate *= 0.12; if (this.place === 'ostsee') this.birdRate *= 0.6; if (this.place === 'nebelmoor') this.birdRate *= 0.3; if (this.place === 'bergsee') this.birdRate *= 0.45;
     this.sea.g.gain.setTargetAtTime(this.place === 'bergsee' ? 0.035 : 0, t, 1);
@@ -113,12 +120,13 @@ export class GameAudio {
   _ambUpdate() {
     const c = this.ctx, t = c.currentTime;
     if (t > this.wind.next) {
-      const gust = Math.random() < 0.3, lvl = this.windBase * (gust ? rnd(1.6, 2.4) : rnd(0.6, 1.2)), dur = rnd(2.5, 6);
+      const gust = Math.random() < 0.3, lvl = this.windBase * (gust ? rnd(1.4, 1.9) : rnd(0.5, 1.1)), dur = rnd(2.5, 6);
       this.wind.g.gain.setTargetAtTime(lvl, t, dur / 3); this.wind.f.frequency.setTargetAtTime(gust ? rnd(500, 800) : rnd(250, 480), t, dur / 3);
       this.wind.pan.pan.setTargetAtTime(rnd(-0.5, 0.5), t, dur / 2);
-      this.leaves.g.gain.setTargetAtTime(gust && this.light !== 'night' ? lvl * 0.35 : lvl * 0.06, t, dur / 3);
+      this.leaves.g.gain.setTargetAtTime(gust && this.light !== 'night' ? lvl * 0.16 : lvl * 0.03, t, dur / 3);
       this.wind.next = t + dur;
     }
+    this._waterUpdate(t);
     if (this.birdRate > 0 && t > this.nextBird) { this._bird(t + 0.05); this.nextBird = t + rnd(1.2, 5.5) / this.birdRate; }
     if (this.cricketOn && t > this.nextCricket) { this._cricket(t + 0.02); this.nextCricket = t + rnd(0.5, 1.1); }
     if (this.place === 'nordsee' || this.place === 'ostsee') { const calm = this.place === 'ostsee' ? 0.6 : 1; // die Ostsee ist ruhiger
@@ -127,8 +135,25 @@ export class GameAudio {
     }
     if (this.frogRate > 0 && !['nordsee', 'bergsee'].includes(this.place) && t > this.nextFrog) { this._frog(t + 0.02); this.nextFrog = t + rnd(3, 9) / this.frogRate; }
   }
+  /* Wasser: near 0 (weit weg) bis 1 (am Ufer), frozen = Eis. Je Gewässer eigene Mischung */
+  setWater(near, frozen) { this.near = frozen ? 0 : near; }
+  _waterUpdate(t) {
+    const W = WATERS[this.place] || WATERS.waldteich, n = this.near ?? 0.6, night = this.light === 'night'; this.water.g.gain.setTargetAtTime((W.stream || 0) * (0.25 + 0.75 * n), t, 0.8); if (n < 0.04) return;
+    if (t > this.nextLap) { this._lap(t + 0.03, n * W.lap); this.nextLap = t + rnd(1.6, 4.2) / W.lapRate; }
+    if (t > this.nextDrop) { this._bubbles(t + 0.03, n * W.drop, W.low); this.nextDrop = t + rnd(1.2, 5) / W.dropRate; }
+    if (t > this.nextJump) { this._jump(t + 0.03, 0.35 + 0.65 * n); this.nextJump = t + rnd(9, 26); }
+    if (W.duck && !night && t > this.nextDuck) { this._duck(t + 0.03); this.nextDuck = t + rnd(16, 45); }
+  }
+  /* Kleine Welle schwappt ans Ufer */
+  _lap(t, k) { const pan = rnd(-0.6, 0.6), m = 1 + (Math.random() * 2.4 | 0); for (let i = 0; i < m; i++) { const a = t + i * rnd(0.28, 0.5), f = rnd(420, 760); this._burst(a, { type: 'bandpass', f0: f, f1: f * rnd(0.5, 0.75), q: 1.1, dur: rnd(0.35, 0.7), amp: rnd(0.05, 0.085) * k, attack: 0.12, pan, bus: this.ambBus }); if (Math.random() < 0.6) this._drop(a + rnd(0.1, 0.3), rnd(380, 720), 0.016 * k, pan); } }
+  /* Tropfen und Glucksen: kurzer Ton, der nach oben springt */
+  _drop(t, f, amp, pan = 0) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(), v = c.createGain(), d = rnd(0.05, 0.11); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * rnd(1.5, 2.1), t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0004, t + d + 0.05); p.pan.value = pan; v.gain.value = 0.5; o.connect(g).connect(p).connect(this.ambBus); g.connect(v).connect(this.ambVerb); o.start(t); o.stop(t + d + 0.07); }
+  _bubbles(t, k, low = 1) { const pan = rnd(-0.8, 0.8), n = 1 + (Math.random() * 4 | 0), f = rnd(420, 900) * low; let a = t; for (let i = 0; i < n; i++) { this._drop(a, f * rnd(0.8, 1.3), rnd(0.018, 0.04) * k, pan); a += rnd(0.05, 0.17); } }
+  /* Irgendwo springt ein Fisch */
+  _jump(t, k) { const pan = rnd(-0.9, 0.9); this._burst(t, { f0: rnd(1100, 1700), f1: 320, dur: 0.24, amp: 0.05 * k, attack: 0.006, pan, bus: this.ambBus }); this._drop(t + 0.02, rnd(240, 330), 0.05 * k, pan); this._burst(t + rnd(0.32, 0.45), { f0: 1500, f1: 420, dur: 0.38, amp: 0.035 * k, attack: 0.01, pan, bus: this.ambBus }); for (let i = 0; i < 3; i++) this._drop(t + 0.5 + i * rnd(0.08, 0.16), rnd(600, 1100), 0.012 * k, pan); }
+  _duck(t) { const pan = rnd(-0.85, 0.85), n = 2 + (Math.random() * 4 | 0), b = rnd(250, 300); for (let i = 0; i < n; i++) this._cry(t + i * rnd(0.2, 0.26), b * (1.25 - i * 0.04), b * 0.85, 0.15, 0.03 * (1 - i * 0.12), pan, 'sawtooth', 1500); }
   _bird(t) {
-    const c = this.ctx, pan = c.createStereoPanner(), g = c.createGain(); pan.pan.value = rnd(-0.85, 0.85); g.gain.value = rnd(0.025, 0.06);
+    const c = this.ctx, pan = c.createStereoPanner(), g = c.createGain(); pan.pan.value = rnd(-0.85, 0.85); g.gain.value = rnd(0.018, 0.045);
     g.connect(pan).connect(this.ambBus); const v = c.createGain(); v.gain.value = 0.25; g.connect(v).connect(this.verb);
     const kind = Math.random(), base = rnd(2300, 3600);
     const chirp = (at, f0, f1, d, amp = 1) => {
@@ -158,7 +183,7 @@ export class GameAudio {
     const c = this.ctx, o = c.createOscillator(), e = c.createGain(), pan = c.createStereoPanner();
     o.type = 'sine'; o.frequency.value = rnd(4300, 4700); pan.pan.value = rnd(-0.7, 0.7);
     e.gain.value = 0; o.connect(e).connect(pan).connect(this.ambBus);
-    for (let i = 0; i < 3; i++) { const a = t + i * 0.055; e.gain.setValueAtTime(0, a); e.gain.linearRampToValueAtTime(0.012, a + 0.012); e.gain.linearRampToValueAtTime(0, a + 0.035); }
+    for (let i = 0; i < 3; i++) { const a = t + i * 0.055; e.gain.setValueAtTime(0, a); e.gain.linearRampToValueAtTime(0.008, a + 0.012); e.gain.linearRampToValueAtTime(0, a + 0.035); }
     o.start(t); o.stop(t + 0.2);
   }
   _frog(t) {
@@ -166,7 +191,7 @@ export class GameAudio {
     o.type = 'sawtooth'; o.frequency.setValueAtTime(rnd(110, 150), t); o.frequency.linearRampToValueAtTime(rnd(90, 120), t + 0.3);
     am.frequency.value = rnd(22, 30); amg.gain.value = 0.5; am.connect(amg).connect(e.gain);
     f.type = 'lowpass'; f.frequency.value = 700; pan.pan.value = rnd(-0.6, 0.6);
-    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.03, t + 0.04); e.gain.linearRampToValueAtTime(0, t + 0.32);
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.014, t + 0.04); e.gain.linearRampToValueAtTime(0, t + 0.32);
     o.connect(f).connect(e).connect(pan).connect(this.ambBus); o.start(t); am.start(t); o.stop(t + 0.35); am.stop(t + 0.35);
   }
 
@@ -222,11 +247,11 @@ export class GameAudio {
   }
 
   /* ---------------- Effekte ---------------- */
-  _burst(t, { type = 'lowpass', f0 = 1500, f1 = null, q = 0.7, dur = 0.2, amp = 0.2, attack = 0.005, pan = 0 }) {
+  _burst(t, { type = 'lowpass', f0 = 1500, f1 = null, q = 0.7, dur = 0.2, amp = 0.2, attack = 0.005, pan = 0, bus = this.sfxBus }) {
     const c = this.ctx, s = this._noiseSrc(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner();
     f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    p.pan.value = pan; s.connect(f).connect(g).connect(p).connect(this.sfxBus);
+    p.pan.value = pan; s.connect(f).connect(g).connect(p).connect(bus);
     s.start(t, Math.random() * 2, dur + 0.05);
   }
   _tone(t, { type = 'sine', f0, f1 = null, dur = 0.15, amp = 0.1, bus = this.sfxBus }) {

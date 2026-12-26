@@ -18,7 +18,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 a{color:inherit;text-decoration:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .fps{position:fixed;z-index:9;left:10px;bottom:calc(env(safe-area-inset-bottom) + 172px);font:600 12px/1 ui-monospace,monospace;background:rgba(0,0,0,.55);color:#9f9;padding:5px 7px;border-radius:6px;pointer-events:none}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 2px}.seg5{grid-template-columns:repeat(5,1fr)}.seg4{grid-template-columns:repeat(4,1fr)}.seg2{grid-template-columns:1fr 1fr}body:not(.touch) .tch{display:none}.seg5 button{font-size:11px;padding:0 2px}.seg button{height:36px;border-radius:10px;background:var(--bg2);font-size:12.5px;font-weight:600}.seg button.on{background:var(--acc)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 2px}.seg5{grid-template-columns:repeat(5,1fr)}.seg4{grid-template-columns:repeat(4,1fr)}.tst{height:30px;padding:0 12px;margin:0 10px 0 auto;border-radius:99px;background:var(--bg2);font-size:12.5px;font-weight:600;flex:none}.seg2{grid-template-columns:1fr 1fr}body:not(.touch) .tch{display:none}.seg5 button{font-size:11px;padding:0 2px}.seg button{height:36px;border-radius:10px;background:var(--bg2);font-size:12.5px;font-weight:600}.seg button.on{background:var(--acc)}
 .glass{background:var(--bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line)}
 .hidden{display:none!important}
 .top{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;display:flex;gap:8px;align-items:center}
@@ -134,7 +134,7 @@ body:not(.touch) .big{display:none}
   <div class="cr"><label for="vAmb">Lautstärke</label><input type="range" id="vAmb" min="0" max="100"><output id="vAmbO"></output></div>
   <div class="srow"><span>Effekte<small>Schritte, Wurf, Rolle, Platschen</small></span><label class="sw"><input type="checkbox" id="sSfx"><span></span></label></div>
   <div class="cr"><label for="vSfx">Lautstärke</label><input type="range" id="vSfx" min="0" max="100"><output id="vSfxO"></output></div>
-  <div class="srow"><span>Vibration<small>Beim Biss und im Drill</small></span><label class="sw"><input type="checkbox" id="sVib"><span></span></label></div>
+  <div class="srow"><span>Vibration<small id="vibNote">Beim Biss und im Drill</small></span><button class="tst" id="vibTest">Testen</button><label class="sw"><input type="checkbox" id="sVib"><span></span></label></div>
   <div class="srow"><span>Ruhige Nächte<small>Kein Grusel, dein Mut geht nie ganz aus</small></span><label class="sw"><input type="checkbox" id="sCalm"><span></span></label></div>
   <h3 style="margin-top:14px">Kamera</h3>
   <div class="seg seg2 tch" id="camSeg"><button data-c="stick">Joystick</button><button data-c="wipe">Wischen</button></div>
