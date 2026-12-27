@@ -1,6 +1,6 @@
 # Übergabe Angelspiel
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, Spiel v0.32, Map-Editor v1.4.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, Spiel v0.33, Map-Editor v1.4.
 
 ## Idee und Stil
 Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt Realismus. Feste Third-Person-Kamera, die leicht träge folgt. Fokus Handy, hoch und quer. Der Drill (Balken wie in Stardew Valley) soll fordern, der Fang sich verdient anfühlen. Noah baut Maps am PC im Editor und schreibt selbst keinen Code: Erklärungen kurz und ohne Fachsprache.
@@ -52,7 +52,7 @@ Fisch-KI (`pixelfisch/ki.html`, nur am PC, nicht in der App): `ki/wiki.js` Artik
 - Vibration über Android (v0.29) ist nur nachgestellt geprüft, Noahs Rückmeldung vom Handy steht aus. In den Einstellungen gibt es dafür „Testen“.
 - Klang ist gemessen, aber nicht gehört: Rückmeldung zu Wind und Wasser steht aus.
 - Kamera-Stick: Tempo (190°/s außen), Kurve und Lage des Aktionsknopfs sind nur im Browser geprüft, Noahs Eindruck vom Handy steht aus.
-- Gang der Wellen, Lautstärke von Donner und Sturm sind nicht am Handy geprüft. Einen Bach gibt es noch auf keiner Karte, Noah soll selbst ziehen oder zustimmen.
+- Gang der Wellen, Lautstärke von Donner und Sturm sind nicht am Handy geprüft. Der Bach am Bergsee (v0.33) ist von Noah freigegeben: drei Fälle, zwei Becken, der Weg quert ihn neben dem unteren Becken in einer Furt.
 - Der Rand kostet im Mittel 10 bis 20 Prozent mehr Dreiecke, Rückmeldung vom Handy steht aus.
 - Freie Ersatzbilder für Bachsaibling und Stör: Vorschau hat Noah gesehen, Freigabe steht aus. Beide gemeinfrei auf Wikimedia Commons: „Denton Brook Trout 1896.png“ und Bloch „Ichthyologie“ Plate 88 (Scan 7064440191, nicht die bearbeitete Fassung). Der Dorsch (Bild B, Bloch Pl. LXIII, BHL47760867) ist seit v0.25 drin.
 - Schwierigkeit, Preise, Länge der Nacht und Vibration sind nur per Simulation und Browser geprüft, Rückmeldung vom Handy steht aus.
