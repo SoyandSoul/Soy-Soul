@@ -1,12 +1,12 @@
 // Rennen zu zweit im Foto: zur Fahrt im Foto kommt das Auto des anderen dazu. Woher seine Meldungen kommen, weiß diese Datei nicht (raum.js).
 import * as THREE from '../lib/three.module.min.js';
-import { FotoFahrt } from '../werkstatt/fotofahrt.js?v=0.12';
-import { buildCar } from '../shared/car.js?v=0.12';
-import * as Phys from '../shared/physics.js?v=0.12';
-import { zahl } from '../shared/driftpunkte.js?v=0.12';
-import { Motor, motorId } from '../shared/motor.js?v=0.12';
-import { Gegner, packe, eingabe } from './gegner.js?v=0.12';
-import { Abhaengen, grenze } from './abhaengen.js?v=0.12';
+import { FotoFahrt } from '../werkstatt/fotofahrt.js?v=0.14';
+import { buildCar } from '../shared/car.js?v=0.14';
+import * as Phys from '../shared/physics.js?v=0.14';
+import { zahl } from '../shared/driftpunkte.js?v=0.14';
+import { Motor, motorId } from '../shared/motor.js?v=0.14';
+import { Gegner, packe, eingabe } from './gegner.js?v=0.14';
+import { Abhaengen, grenze } from './abhaengen.js?v=0.14';
 
 const TAKT = .1; // höchstens alle 0,1 s eine Meldung, das Kontingent des Live-Kanals ist begrenzt (100 je Sekunde für alle Rennen)
 

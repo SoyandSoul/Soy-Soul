@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>3D-Map (Test) · Autowerkstatt</title>
-<meta name="description" content="Testseite: aus vielen Fotos vom eigenen Tisch eine 3D-Map bauen und darauf fahren. Alles rechnet auf dem eigenen Gerät.">
+<title>3D-Map · Autowerkstatt</title>
+<meta name="description" content="Aus vielen Fotos vom eigenen Tisch eine 3D-Map bauen und darauf fahren. Alles rechnet auf dem eigenen Gerät.">
 <meta name="theme-color" content="#17534a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg transform='translate(20 20)'%3E%3Cellipse rx='9.5' ry='6' transform='rotate(-45) translate(0 -8.5)' fill='%23ff6a3d'/%3E%3Cellipse rx='9.5' ry='6' transform='rotate(45) translate(0 -8.5)' fill='%232f7bff'/%3E%3Cellipse rx='9.5' ry='6' transform='rotate(135) translate(0 -8.5)' fill='%2334c27a'/%3E%3Cellipse rx='9.5' ry='6' transform='rotate(225) translate(0 -8.5)' fill='%238b5cf6'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="./stil.css?v=0.12">
-<link rel="stylesheet" href="./karte3d.css?v=0.12">
+<link rel="stylesheet" href="./stil.css?v=0.14">
+<link rel="stylesheet" href="./karte3d.css?v=0.14">
 </head>
 <body>
 <div class="app">
   <header>
     <a class="home" href="../index.html" aria-label="Zurück zum Spiel"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></a>
-    <nav class="modes" aria-label="Bereich"><a href="./index.html">Autos</a><a href="./gegenstaende.html"><span class="weit">Gegenstände</span><span class="kurz">Rampen</span></a><a href="./strecken.html">Strecken</a><a href="./karte3d.html" aria-current="page">3D-Test</a></nav>
+    <nav class="modes" aria-label="Bereich"><a href="./index.html">Autos</a><a href="./gegenstaende.html"><span class="weit">Gegenstände</span><span class="kurz">Rampen</span></a><a href="./strecken.html">Strecken</a><a href="./karte3d.html" aria-current="page">3D-Map</a></nav>
     <button class="go" id="drive" disabled>Fahren</button>
   </header>
   <main class="stage" id="stage">
@@ -27,12 +27,12 @@
     <div class="busy" id="busy" hidden><b></b><i></i><small></small></div>
   </main>
   <section class="panel" id="panel">
-    <div class="tabs vier" role="tablist"><button role="tab" data-tab="fotos">Fotos</button><button role="tab" data-tab="tisch">Tisch</button><button role="tab" data-tab="dinge">Dinge</button><button role="tab" data-tab="map">Map</button></div>
+    <div class="tabs vier" role="tablist"><button role="tab" data-tab="fotos">Fotos</button><button role="tab" data-tab="tisch">Tisch</button><button role="tab" data-tab="dinge">Dinge</button><button role="tab" data-tab="map">Strecke</button></div>
     <div class="pane" id="pane"></div>
   </section>
 </div>
 <input type="file" id="bilder" accept="image/*" multiple hidden><input type="file" id="film" accept="video/*" hidden><input type="file" id="datei" hidden>
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="./karte3d.js?v=0.12"></script>
+<script type="module" src="./karte3d.js?v=0.14"></script>
 </body>
 </html>

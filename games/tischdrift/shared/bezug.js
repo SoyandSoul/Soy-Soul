@@ -1,8 +1,8 @@
 // Vergleichszeit für Medaillen und ein Vorfahrer für Tandem: Ein gerechneter Fahrer mit Reaktionszeit fährt die Strecke mit einem Standardauto ab.
 // Reines Rechnen, auf jedem Gerät gleich. Gegenstände, die der Spieler aufgestellt hat (Rampen und so weiter), kennt er nicht.
-import * as Phys from './physics.js?v=0.12';
-import * as S from './strecke.js?v=0.12';
-import { neuerTorLauf, verfolgeTore } from './tore.js?v=0.12';
+import * as Phys from './physics.js?v=0.14';
+import * as S from './strecke.js?v=0.14';
+import { neuerTorLauf, verfolgeTore } from './tore.js?v=0.14';
 const { hypot, abs, max, min, sqrt, atan2, sin, cos, round } = Math, dreh = w => atan2(sin(w), cos(w));
 export const MEDAILLEN = [{ id: 'meister', name: 'Meister', mal: 1 }, { id: 'gold', name: 'Gold', mal: 1.1 }, { id: 'silber', name: 'Silber', mal: 1.25 }, { id: 'bronze', name: 'Bronze', mal: 1.5 }];
 const DRIFT = { meister: 210, gold: 160, silber: 110, bronze: 65 }; // Punkte je Sekunde im Drift-Modus

@@ -345,7 +345,7 @@ export function renderCooler(root, opts, state) {
       h += `<div class="eco-fish${tro ? ' trophy' : ''}"><canvas data-eco-sprite="${esc(f.id)}" data-eco-v="${f.v || ''}" width="160" height="80"></canvas>
         <div class="eco-fi"><b>${esc(fishName(f.id))}${vName(f) ? ` <em class="eco-tro var-${f.v}">${vName(f)}</em>` : ''}${tro ? ' <em class="eco-tro">Prachtstück</em>' : ''}${f.smoked ? ' <em class="eco-tro smk">Geräuchert</em>' : ''}</b><span>${fL(f.len)} · ${fW(f.weight)}</span>${f.water ? `<span>${esc((opts.waterName || (x => x))(f.water))}</span>` : ''}</div>
         <div class="eco-price">${COIN}${fmtN(p)}</div>
-        <div class="eco-acts"><button class="eco-btn pri" data-eco="sell" data-i="${i}"><span class="eco-l">Verkaufen</span></button><button class="eco-btn ghost" data-eco="free" data-i="${i}"><span class="eco-l">Freilassen</span></button></div></div>`;
+        <div class="eco-acts${opts.pond && !f.smoked ? ' three' : ''}"><button class="eco-btn pri" data-eco="sell" data-i="${i}"><span class="eco-l">Verkaufen</span></button>${opts.pond && !f.smoked ? `<button class="eco-btn" data-eco="pond" data-i="${i}" ${opts.pond.room ? "" : "disabled"}><span class="eco-l">${opts.pond.room ? "In den Teich" : "Teich voll"}</span></button>` : ""}<button class="eco-btn ghost" data-eco="free" data-i="${i}"><span class="eco-l">Freilassen</span></button></div></div>`;
     });
     h += '</div>';
   }
@@ -354,7 +354,7 @@ export function renderCooler(root, opts, state) {
   w.addEventListener('click', e => {
     const b = e.target.closest('[data-eco]'); if (!b || b.disabled) return;
     const act = b.dataset.eco, i = +b.dataset.i, f = save.cooler[i];
-    let st = null;
+    let st = null; if (act === 'pond') { opts.pond.add(i); return; }
     if (act === 'sellall') { const c = sellAll(save); st = { ok: true, bump: true, msg: `Alles verkauft: +${fmtN(c)} ${CURRENCY}` }; }
     else if (act === 'sell' && f) { const c = sellFish(save, i); st = { ok: true, bump: true, msg: `${fishName(f.id)} verkauft: +${fmtN(c)} ${CURRENCY}` }; }
     else if (act === 'free' && f) { releaseFish(save, i); st = { ok: true, msg: `${fishName(f.id)} schwimmt wieder frei.` }; }

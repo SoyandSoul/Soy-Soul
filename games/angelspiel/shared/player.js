@@ -363,6 +363,7 @@ export class Player {
       return this.canExit ? (texts.land ?? 'Im Boot<small>Angeln oder hier aussteigen</small>') : (texts.boatFish ?? 'Im Boot<small>Von hier aus kannst du überall angeln</small>');
     }
     if (this.findBoat()) { this.context = 'boat'; return texts.boat ?? 'Ruderboot<small>Einsteigen und auf den See rudern</small>'; }
+    if (this.atPond && this.atPond(this)) { this._atTent = false; this.context = 'pond'; return texts.pond ?? 'Dein Teich'; }
     this._atTent = !!tent && Math.hypot(tent.x - this.x, tent.z - this.z) < (this._atTent ? 3.7 : 3.3); // etwas Spielraum, damit der Knopf an der Grenze nicht flackert
     if (this._atTent) { this.context = 'tent'; return texts.tent ?? 'Zelt (Home Point)<small>Kühlbox, Fischbuch und Ausrüstung gibt es im Spiel</small>'; }
     const fx = Math.sin(this.rot), fz = Math.cos(this.rot);

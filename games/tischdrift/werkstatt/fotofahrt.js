@@ -1,16 +1,16 @@
 // Die Welt aus einem Foto: Das Foto ist Hintergrund und Strecke zugleich. Die 3D-Kamera steht genau dort, wo das Foto
 // aufgenommen wurde. Unsichtbare Körper an der Stelle der echten Gegenstände sorgen dafür, dass Autos dahinter verschwinden.
 import * as THREE from '../lib/three.module.min.js';
-import { Fahrt } from './fahrt.js?v=0.12';
-import { buildCar } from '../shared/car.js?v=0.12';
-import * as Phys from '../shared/physics.js?v=0.12';
-import * as F from '../shared/foto.js?v=0.12';
-import * as S from '../shared/strecke.js?v=0.12';
-import { baueTore, enden, neuerTorLauf, verfolgeTore } from '../shared/tore.js?v=0.12';
-import { Naehe } from '../shared/naehe.js?v=0.12';
-import { Tandem, lage } from '../shared/tandem.js?v=0.12';
-import { medaille } from '../shared/bezug.js?v=0.12';
-import { DriftPunkte, zahl } from '../shared/driftpunkte.js?v=0.12';
+import { Fahrt } from './fahrt.js?v=0.14';
+import { buildCar } from '../shared/car.js?v=0.14';
+import * as Phys from '../shared/physics.js?v=0.14';
+import * as F from '../shared/foto.js?v=0.14';
+import * as S from '../shared/strecke.js?v=0.14';
+import { baueTore, enden, neuerTorLauf, verfolgeTore } from '../shared/tore.js?v=0.14';
+import { Naehe } from '../shared/naehe.js?v=0.14';
+import { Tandem, lage } from '../shared/tandem.js?v=0.14';
+import { medaille } from '../shared/bezug.js?v=0.14';
+import { DriftPunkte, zahl } from '../shared/driftpunkte.js?v=0.14';
 
 export const TANDEMRUNDEN = 2;
 const AUTO = 7; // so lang ist ein Auto in der Physik; das echte Maß in cm steht in karte.autocm
@@ -88,7 +88,7 @@ export class FotoFahrt extends Fahrt {
   }
   leuchte() { const L = this.lauf; if (!this.torbilder || !L) return; const p = .5 + .5 * Math.sin(performance.now() / 180); for (const { m, i } of this.torbilder) { const dran = this.phase !== 'frei' && i === L.naechstes, o = this.phase === 'frei' ? .85 : dran ? .75 + .25 * p : .34; m.forEach((q, j) => { q.opacity = j ? Math.min(1, o + .15) : o; if (j) q.emissive?.setScalar(dran ? .25 * p : 0); }); } }
   /** Wo das nächste Tor liegt, für den Wegweiser. → { x, y (Bildschirm 0..1), rand, winkel } */
-  wegweiser() { const L = this.lauf; if (!this.welt?.frei || !L || this.phase === 'ziel') return null; const t = this.welt.frei.tore[L.naechstes], q = this.imBild(t.x, 2, t.z), m = .09, rand = q.x < .02 || q.x > .98 || q.y < .1 || q.y > .98; return { x: Math.min(1 - m, Math.max(m, q.x)), y: Math.min(.7, Math.max(.16, q.y)), rand, winkel: Math.atan2((q.y - .5) / (this.aspekt || 1), q.x - .5) }; }
+  wegweiser() { const L = this.lauf; if (!this.welt?.frei || !L || this.phase === 'ziel') return null; const t = this.welt.frei.tore[L.naechstes], q = this.imBild(t.x, 2, t.z), m = .09, rand = q.x < .02 || q.x > .98 || q.y < .1 || q.y > .98; return { x: Math.min(1 - m, Math.max(m, q.x)), y: Math.min(.55, Math.max(.16, q.y)), rand, winkel: Math.atan2((q.y - .5) / (this.aspekt || 1), q.x - .5) }; }
   setSicht(v = this.sicht) { this.sicht = v; const [W, H] = this.masse || [1, 1]; this.camera.setViewOffset(W, H, v.x, v.y, v.w, v.h); const D = 2000, h = 2 * D * Math.tan(this.camera.fov * Math.PI / 360); this.bild.position.z = -D; this.bild.scale.set(h * W / H, h, 1); }
 
   // ---------- Rennen ----------
@@ -120,7 +120,7 @@ export class FotoFahrt extends Fahrt {
   filme(dt, gas) { if (this.phase === 'bereit' && !this.filmPause || this.phase === 'ziel' && (this.nachZiel += dt) > 1.5) return; super.filme(dt, gas); }
   update(dt, input) {
     if (this.phase === 'film') { if (!this.filmBild(dt * .7)) return this.filmSchluss(); this.zeigeGeist(this.spielt.a.zeit, dt * .7); this.leuchte(); return; }
-    if (this.phase === 'bereit') { this.uhr = this.countdown(dt); if (this.uhr <= 0) this.phase = 'los'; else input = { gasAn: input.throttle, throttle: 0, brake: 1, steer: input.steer, handbrake: 1 }; }
+    if (this.phase === 'bereit') { this.uhr = this.countdown(dt); if (this.uhr <= 0) this.phase = 'los'; else input = { gasAn: input.throttle, throttle: 0, brake: this.car.speed > 1 ? 1 : 0, steer: input.steer, handbrake: 1 }; } // Bremse im Stand hieße Rückwärtsgang
     if (this.phase === 'ziel') input = { throttle: 0, brake: this.car.speed > 4 ? .6 : 0, steer: input.steer, handbrake: 0 };
     // Gas im Countdown: Die Reifen drehen im Stand durch, das Auto bleibt stehen
     this.brenn += ((input.gasAn && this.uhr < 2.2 ? 1 : 0) - this.brenn) * (1 - Math.exp(-dt * 6)); super.update(dt, input);
@@ -145,7 +145,7 @@ export class FotoFahrt extends Fahrt {
     if (!this.rennen) return null; const L = this.lauf, t = v => { const m = Math.floor(v / 60), s = (v % 60).toFixed(2).padStart(5, '0'); return (m ? m + ':' + s : (v % 60).toFixed(2)).replace('.', ','); };
     const P = this.punkte, T = this.tandem; if (T) return { zeit: `${T.stand} %`, runde: this.jagd ? `hinter ${this.jagd.name}` : 'Tandem', best: this.phase === 'los' && this.faehrt ? T.jetzt > .8 ? 'Genau so' : T.abstand > 16 ? 'Näher ran' : T.jetzt < .6 ? 'Gleicher Winkel' : '' : '', balken: [Math.max(0, Math.min(1, T.jetzt)), 0], gross: this.phase === 'bereit' ? String(Math.min(3, Math.ceil(this.uhr))) : this.phase === 'los' && this.zeit < .8 ? 'Los!' : this.phase === 'ziel' ? 'Im Ziel' : '', klein: '' };
     return { zeit: t(this.zeit), balken: P && [P.summe / this.ziel, P.stand / this.ziel], offen: P && this.phase === 'los' ? { p: Math.floor(P.offen), mal: P.mal, m: P.meldung, nah: P.nah && P.dauer < P.nah.bis ? P.nah.text : '' } : null, runde: this.punkte ? `${zahl(this.punkte.stand)} von ${zahl(this.ziel)}` : this.welt.kurve.rund ? `Runde ${Math.min(this.runden, Math.max(1, L.runde + 1))} von ${this.runden}` : this.welt.frei ? `Tor ${Math.min(L.naechstes, this.welt.frei.tore.length - 1)} von ${this.welt.frei.tore.length - 1}` : `${Math.round((L.anteil || 0) * 100)} %`, best: this.jagd ? `Geist ${this.jagd.name}, ${t(this.jagd.zeit)}` : this.bestzeit ? 'Bestzeit ' + t(this.bestzeit) : '',
-      gross: this.phase === 'bereit' ? String(Math.min(3, Math.ceil(this.uhr))) : this.phase === 'los' && this.zeit < .8 ? 'Los!' : this.phase === 'ziel' ? (this.rekord ? 'Neue Bestzeit' : this.jagd && this.zeit < this.jagd.zeit ? 'Geist geschlagen' : 'Im Ziel') : '', klein: this.phase === 'los' && L.falsch > .7 ? 'Falsche Richtung' : this.phase === 'los' && L.ab > 1.2 ? 'Zurück auf die Strecke, oder Z drücken' : '' };
+      gross: this.phase === 'bereit' ? String(Math.min(3, Math.ceil(this.uhr))) : this.phase === 'los' && this.zeit < .8 ? 'Los!' : this.phase === 'ziel' ? (this.rekord ? 'Neue Bestzeit' : this.jagd && this.zeit < this.jagd.zeit ? 'Geist geschlagen' : 'Im Ziel') : '', abseits: this.phase === 'los' && L.falsch <= .7 && L.ab > 1.2, klein: this.phase === 'los' && L.falsch > .7 ? 'Falsche Richtung' : this.phase === 'los' && L.ab > 1.2 ? 'Zurück auf die Strecke, oder Z drücken' : '' };
   }
   /** Was am Ende auf der Karte steht: { titel, wert, alt, zusatz, medaille: { hat, fehlt }, fehlt } */
   get schluss() {

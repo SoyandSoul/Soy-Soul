@@ -4,7 +4,7 @@
 // Splats S = { n, pos: Float32Array(3n), skal: Float32Array(3n), dreh: Float32Array(4n) als (w,x,y,z), farbe: Uint8Array(4n) RGBA }.
 // skal sind die Halbachsen (1 Sigma), farbe ist fertiges sRGB. Blickabhängige Farben (Kugelfunktionen) werden nicht benutzt.
 // Ausgerichtete Karte: Tischplatte auf y = 0, y nach oben, echte Zentimeter, Mitte des Tischs im Ursprung.
-import { inPoly } from './strecke.js?v=0.12';
+import { inPoly } from './strecke.js?v=0.14';
 
 const { min, max, abs, hypot, floor, ceil, sqrt, exp, log, PI, round, sign } = Math, klemme = (v, a, b) => v < a ? a : v > b ? b : v;
 export const MAX_SPLATS = 1200000, MAX_LESEN = 6000000, C0 = 0.28209479177387814;
@@ -97,7 +97,9 @@ export const SICHT = { yaw: 0, neigung: .92, abstand: 62 };
 export function normiereRaum(o, streng = false) {
   if (!o || typeof o !== 'object' || (streng && (o.kind !== 'raum' || o.v !== 1))) fehler('Die Beschreibung der Map fehlt oder passt nicht.'); const fl = punkte(o.flaeche, 12); if (fl.length < 3 || abs(flaeche2(fl)) < 100) { if (streng) fehler('Der Map fehlt die Tischfläche.'); fl.splice(0, 12, [-60, -35], [60, -35], [60, 35], [-60, 35]); }
   const h = (Array.isArray(o.hindernisse) ? o.hindernisse : []).slice(0, 120).map(q => ({ pts: punkte(q?.pts, 80), h: r2(zahl(q?.h, .3, 80, 5)) })).filter(q => q.pts.length > 2 && abs(flaeche2(q.pts)) > .05), s = Array.isArray(o.start) ? o.start : [], [x, z] = mitte(fl);
-  return { v: 1, kind: 'raum', id: typeof o.id === 'string' && /^[a-z0-9]{6,14}$/.test(o.id) ? o.id : neueId(), name: String(o.name ?? 'Mein Tisch').replace(/[\u0000-\u001f<>]/g, '').slice(0, 24) || 'Mein Tisch', quelle: ['fotos', 'datei', 'beispiel'].includes(o.quelle) ? o.quelle : 'datei', flaeche: fl, hindernisse: h, start: [r2(zahl(s[0], -400, 400, x)), r2(zahl(s[1], -400, 400, z)), r2(zahl(s[2], -7, 7, 0))], autocm: r2(zahl(o.autocm, 2.5, 14, 7)), wand: !!o.wand, sicht: { yaw: r2(winkel(zahl(o.sicht?.yaw, -7, 7, SICHT.yaw))), neigung: r2(zahl(o.sicht?.neigung, .3, 1.5, SICHT.neigung)), abstand: r2(zahl(o.sicht?.abstand, 25, 160, SICHT.abstand)) }, licht: [0, 1, 2].map(k => r2(zahl(o.licht?.[k], .1, 1.6, 1))) };
+  return { v: 1, kind: 'raum', id: typeof o.id === 'string' && /^[a-z0-9]{6,14}$/.test(o.id) ? o.id : neueId(), name: String(o.name ?? 'Mein Tisch').replace(/[\u0000-\u001f<>]/g, '').slice(0, 24) || 'Mein Tisch', quelle: ['fotos', 'datei', 'beispiel'].includes(o.quelle) ? o.quelle : 'datei', flaeche: fl, hindernisse: h, start: [r2(zahl(s[0], -400, 400, x)), r2(zahl(s[1], -400, 400, z)), r2(zahl(s[2], -7, 7, 0))], autocm: r2(zahl(o.autocm, 2.5, 14, 7)), wand: !!o.wand,
+    tore: (Array.isArray(o.tore) ? o.tore : []).slice(0, 20).filter(t => Array.isArray(t) && Number.isFinite(t[0]) && Number.isFinite(t[1])).map(t => [r2(zahl(t[0], -400, 400, 0)), r2(zahl(t[1], -400, 400, 0)), Math.round(zahl(t[2], -180, 180, 0)), r2(zahl(t[3], 6, 80, 20))]), rund: !!o.rund, runden: Math.round(zahl(o.runden, 1, 9, 3)), // Strecke: [x, z, Drehung in Grad, Breite], erstes Tor ist der Start
+    sicht: { yaw: r2(winkel(zahl(o.sicht?.yaw, -7, 7, SICHT.yaw))), neigung: r2(zahl(o.sicht?.neigung, .3, 1.5, SICHT.neigung)), abstand: r2(zahl(o.sicht?.abstand, 25, 160, SICHT.abstand)) }, licht: [0, 1, 2].map(k => r2(zahl(o.licht?.[k], .1, 1.6, 1))) };
 }
 export const neueId = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 10);
 export const mitte = P => { let a = 0, x = 0, z = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const c = P[j][0] * P[i][1] - P[i][0] * P[j][1]; a += c; x += (P[j][0] + P[i][0]) * c; z += (P[j][1] + P[i][1]) * c; } return [x / (3 * a || 1), z / (3 * a || 1)]; };

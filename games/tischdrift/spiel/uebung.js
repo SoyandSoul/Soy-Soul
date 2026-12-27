@@ -1,9 +1,9 @@
 // Übungsplatz: der Testtisch mit Aufgaben. Merkt sich, wie weit man ist.
 import * as THREE from '../lib/three.module.min.js';
-import { Drive } from '../werkstatt/testfahrt.js?v=0.12';
-import * as Phys from '../shared/physics.js?v=0.12';
-import { Uebungslauf, AUFGABEN } from '../shared/aufgaben.js?v=0.12';
-import { store } from '../werkstatt/speicher.js?v=0.12';
+import { Drive } from '../werkstatt/testfahrt.js?v=0.14';
+import * as Phys from '../shared/physics.js?v=0.14';
+import { Uebungslauf, AUFGABEN } from '../shared/aufgaben.js?v=0.14';
+import { store } from '../werkstatt/speicher.js?v=0.14';
 const FINGER = matchMedia('(pointer: coarse)').matches;
 export const uebungStand = () => Math.min(AUFGABEN.length, store.get('uebung', 0) | 0), ZAHL = AUFGABEN.length;
 
@@ -20,7 +20,7 @@ export class Uebung extends Drive {
   }
   update(dt, input) { super.update(dt, input); const L = this.lauf2, a = L.aufgabe; if (this.gebaut !== L.n) this.baue(); const p = .5 + .5 * Math.sin(performance.now() / 200); this.ringe.children.forEach((m, i) => { if (m.userData.fest) return; const fertig = a?.id === 'fahren' && i < (L.z.n || 0); m.material.opacity = fertig ? .15 : a?.id === 'fahren' && i > (L.z.n || 0) ? .4 : .6 + .35 * p; }); }
   /** Zeigt am Bildrand zum Ziel der Übung */
-  wegweiser() { const L = this.lauf2, a = L.aufgabe, z = L.jubel > 0 ? null : a?.ringe ? a.ringe[Math.min(L.z.n || 0, a.ringe.length - 1)] : a?.mitte; if (!z) return null; const q = new THREE.Vector3(z[0], 1, z[1]).project(this.camera), x = (q.x + 1) / 2, y = (1 - q.y) / 2, m = .09; return { x: Math.min(1 - m, Math.max(m, x)), y: Math.min(.7, Math.max(.16, y)), rand: x < .02 || x > .98 || y < .1 || y > .98, winkel: Math.atan2((y - .5) / (this.camera.aspect || 1), x - .5) }; }
+  wegweiser() { const L = this.lauf2, a = L.aufgabe, z = L.jubel > 0 ? null : a?.ringe ? a.ringe[Math.min(L.z.n || 0, a.ringe.length - 1)] : a?.mitte; if (!z) return null; const q = new THREE.Vector3(z[0], 1, z[1]).project(this.camera), x = (q.x + 1) / 2, y = (1 - q.y) / 2, m = .09; return { x: Math.min(1 - m, Math.max(m, x)), y: Math.min(.55, Math.max(.16, y)), rand: x < .02 || x > .98 || y < .1 || y > .98, winkel: Math.atan2((y - .5) / (this.camera.aspect || 1), x - .5) }; }
   takt(dt) { const L = this.lauf2; if (L.takt(this.car, dt, !!this.fall)) { this.durch++; store.set('uebung', Math.max(uebungStand(), L.n + 1)); } }
   sturz(dt) { this.lauf2.takt(this.car, dt, true); }
   get anzeige() {
