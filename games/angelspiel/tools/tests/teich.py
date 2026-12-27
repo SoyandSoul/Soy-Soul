@@ -1,0 +1,29 @@
+# Eigener Teich: anlegen, einsetzen, Wunsch, Eintritt, Füttern, Ausbau, Platz auf allen Karten. Bilder /tmp/te_*.png
+import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from helfer import run
+SAVE='{"xp":0,"tut":99,"tip2":1,"dryTip":1,"counts":{"roach":9,"carp":20,"perch":12,"rudd":4,"pike":2,"tench":3},"medals":{"roach":2,"carp":1},"records":{},"money":90000,"own":{"rod":["bamboo"],"reel":["r1"],"line":["l1"],"tool":[],"camp":["bed","lights","smoker","board"]},"rodsOwned":["bamboo"],"troph":{"c10":1,"c100":1,"v1":1,"k15":1,"jobs":1,"kall":1},"variants":{"carp":{"gold":1}},"baits":{"worm":20},"cooler":[{"id":"carp","len":62,"weight":5200,"t":1,"v":"gold"},{"id":"perch","len":30,"weight":400,"t":2},{"id":"tench","len":44,"weight":1500,"t":3,"smoked":1},{"id":"rudd","len":24,"weight":200,"t":4,"v":"koi"}]}'
+def ok(n,c,i=''): print('ok  ' if c else 'FEHLT',n,i)
+async def f(pg,L):
+    async def gt(s): await pg.evaluate("s=>new Promise(r=>{const p=window.__play.player,t=p.t;const f=()=>p.t-t>=s?r():setTimeout(f,15);f()})",s)
+    shot=lambda n: pg.screenshot(path=f'/tmp/te_{L}_{n}.png')
+    zu="()=>{const a=mAsk;if(!a.classList.contains('hidden'))[...a.querySelectorAll('button')].at(-1).click()}"
+    await pg.evaluate("()=>{__play.clock.time=11;__play.clock.setWeather('sun',true);__play.clock.paused=true;__play.openTent('cool');document.querySelector('[data-ct=pond]').click()}"); await gt(.3); await shot('leer')
+    await pg.evaluate("()=>document.querySelector('[data-pd=build]').click()"); await pg.wait_for_timeout(4500); await gt(.6); await shot('neu')
+    d=await pg.evaluate("()=>{const P=__play,o=P.pond.o;return [P.save.pond.lv,P.save.money,!!o&&P.player.context,o&&Math.min(...P.map.objects.filter(q=>q.camp&&q!==o).map(q=>Math.hypot(q.x-o.x,q.z-o.z)-o.R))]}"); ok('Teich angelegt, Figur steht davor, Camp hält Abstand',d[0]==1 and d[1]==89750 and d[2]=='pond' and d[3]>.3,d)
+    await pg.evaluate(zu); await gt(1); await pg.evaluate(zu)
+    await pg.evaluate("()=>{const w=__play.save.pond;w.wish={k:'fish',id:'perch',len:20,text:'Test: Barsch',coins:100};__play.openTent('cool');document.querySelector('[data-ct=box]').click()}"); await gt(.2); await shot('box')
+    n=await pg.evaluate("()=>document.querySelectorAll('[data-eco=pond]').length"); ok('Geräucherte Fische dürfen nicht hinein',n==3,n)
+    m=await pg.evaluate("()=>{const s=__play.save,m=s.money;document.querySelectorAll('[data-eco=pond]')[0].click();document.querySelectorAll('[data-eco=pond]')[0].click();document.querySelectorAll('[data-eco=pond]')[0].click();return [s.money-m,s.pond.hearts,s.pond.fish.map(f=>f.id+(f.v||'')),s.cooler.length,s.pond.wish&&s.pond.wish.text]}"); ok('Fische im Teich, Wunsch erfüllt, neuer Wunsch da',m[0]>=100 and m[1]>=1 and len(m[2])==3 and m[3]==1 and m[4],m)
+    await pg.evaluate("()=>document.querySelector('[data-ct=pond]').click()"); await gt(.3); await shot('menue')
+    a=await pg.evaluate("()=>{const s=__play.save;s.pond.paid=0;return s.money}"); await pg.evaluate("()=>document.querySelector('[data-pd=feed]').click()"); await gt(1.6); await shot('fuettern'); await gt(6); ok('Krümel gefressen',await pg.evaluate("()=>__play.pond.crumbs.length<6"),await pg.evaluate("()=>__play.pond.crumbs.length"))
+    await pg.evaluate("()=>{const s=__play.save;s.tasks.day=-5;__play.clock.time=11}"); await gt(.6); i=await pg.evaluate("()=>[__play.save.money,document.querySelector('#mAsk .rwbox')?.innerText]"); ok('Eintritt am Morgen',i[0]>a and i[1],[i[0]-a,i[1]]); await shot('morgen'); await pg.evaluate(zu); await gt(.4)
+    # Direkt beim Fang in den Teich, auch bei voller Kühlbox
+    r=await pg.evaluate("()=>{const P=__play,s=P.save;s.cooler=Array.from({length:12},(_,i)=>({id:'roach',len:20,weight:90,t:900+i}));const n=s.pond.fish.length;P.showCatch({id:'pike',len:70,weight:2500,size:.5,v:'mond'});const b=document.getElementById('cPond'),t=b&&b.textContent;b&&b.click();return [n,s.pond.fish.length,s.pond.fish.at(-1).id+s.pond.fish.at(-1).v,s.cooler.length,t]}"); ok('Vom Fang direkt in den Teich',r[1]==r[0]+1 and r[2]=='pikemond' and r[3]==12,r); await gt(1); await pg.evaluate(zu); await gt(1); await pg.evaluate(zu)
+    # Ausbau bis Stufe 4, je ein Bild
+    for lv in (2,3,4):
+        await pg.evaluate("()=>{const s=__play.save;s.pond.hearts=9;s.money=90000;__play.growPond()}"); await pg.wait_for_timeout(4300); await pg.evaluate("()=>__play.fillPond()"); await pg.evaluate(zu)
+        await pg.evaluate("()=>{const p=__play.player;p.adj.walk.zoom=.6;p.tilt=12;document.querySelectorAll('.toast').forEach(e=>e.classList.add('hidden'))}"); await gt(1.2); await pg.evaluate(zu); await gt(.2); await shot(f'stufe{lv}')
+    if L=='q':
+        await pg.evaluate("()=>{__play.clock.time=22.5}"); await gt(.8); await pg.evaluate(zu); await gt(.5); await shot('nacht'); await pg.evaluate("()=>{__play.clock.time=11}")
+        for m in ('see','fluss','nebelmoor','nordsee','bergsee','ostsee'):
+            await pg.evaluate("m=>{__play.travelTo(m)}",m); await pg.wait_for_timeout(3600); r=await pg.evaluate("""()=>{const P=__play,o=P.pond.o;if(!o)return null;const W=P.world;let hi=-9;for(let i=0;i<24;i++){const a=i/24*6.283;hi=Math.max(hi,W.heightAt(o.x+Math.sin(a)*o.R*.8,o.z+Math.cos(a)*o.R*.8))}const t=P.map.objects.find(q=>q.t=='tent');const p=P.player;p.x=o.x+Math.sin(o.r)*(o.R+1.2);p.z=o.z+Math.cos(o.r)*(o.R+1.2);p.rot=o.r+Math.PI;p.y=W.heightAt(p.x,p.z);p.snapCam=true;p.tilt=14;return [o.R,+(P.pond.y-hi).toFixed(2),+Math.hypot(t.x-o.x,t.z-o.z).toFixed(1)]}"""); ok(f'{m}: Platz da, Wasser über dem Boden',r and r[1]>0,r); await gt(.8); await pg.evaluate(zu); await gt(.2); await shot(m)
+for L,w,h in (('p',390,844),('q',844,390)): print(L); run(lambda pg:f(pg,L),w,h,True,ls={'angelspiel.settings':'{"quality":"mid"}','angelspiel.save':SAVE})
