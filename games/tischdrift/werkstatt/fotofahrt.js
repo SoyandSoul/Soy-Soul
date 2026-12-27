@@ -1,12 +1,12 @@
 // Die Welt aus einem Foto: Das Foto ist Hintergrund und Strecke zugleich. Die 3D-Kamera steht genau dort, wo das Foto
 // aufgenommen wurde. Unsichtbare Körper an der Stelle der echten Gegenstände sorgen dafür, dass Autos dahinter verschwinden.
 import * as THREE from '../lib/three.module.min.js';
-import { Fahrt } from './fahrt.js?v=0.8';
-import { buildCar } from '../shared/car.js?v=0.8';
-import * as Phys from '../shared/physics.js?v=0.8';
-import * as F from '../shared/foto.js?v=0.8';
-import * as S from '../shared/strecke.js?v=0.8';
-import { DriftPunkte, zahl } from '../shared/driftpunkte.js?v=0.8';
+import { Fahrt } from './fahrt.js?v=0.9';
+import { buildCar } from '../shared/car.js?v=0.9';
+import * as Phys from '../shared/physics.js?v=0.9';
+import * as F from '../shared/foto.js?v=0.9';
+import * as S from '../shared/strecke.js?v=0.9';
+import { DriftPunkte, zahl } from '../shared/driftpunkte.js?v=0.9';
 
 const AUTO = 7; // so lang ist ein Auto in der Physik; das echte Maß in cm steht in karte.autocm
 const TIPP = globalThis.matchMedia?.('(pointer: coarse)').matches, HINTEN = 14; // so weit hinter der Startlinie steht das Auto
@@ -98,6 +98,7 @@ export class FotoFahrt extends Fahrt {
     if (this.lauf?.ab > 6 && this.phase === 'los') this.retten();
   }
   marks(dt) { const k = this.car; if (this.brenn > .02 && !k.air && !this.fall) { k.skidR = Math.max(k.skidR, .95 * this.brenn); k.wheelSpin += this.brenn * dt * 60; } super.marks(dt); }
+  gasFuerMotor(input) { return input.gasAn ?? input.throttle ?? 0; }
   countdown(dt) { return this.uhr - dt; }
   sturz(dt) { if (this.phase === 'los') this.zeit += dt; } // die Uhr läuft auch im Fallen weiter
   takt(dt) {

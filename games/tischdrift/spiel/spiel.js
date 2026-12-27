@@ -1,23 +1,24 @@
 // Tischdrift: das Spiel selbst. Auto wählen, Strecke wählen, allein fahren oder einen Freund per Code einladen.
 import * as THREE from '../lib/three.module.min.js';
-import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.8';
-import { normiere, kantenArt } from '../shared/karte.js?v=0.8';
-import * as F from '../shared/foto.js?v=0.8';
-import { EINGEBAUT } from '../shared/strecken/eingebaut.js?v=0.8';
-import { makeStage, makeShoot } from '../werkstatt/buehne.js?v=0.8';
-import { setupDrive, TIPPS } from '../werkstatt/fahren.js?v=0.8';
-import { ZIELE, zahl } from '../shared/driftpunkte.js?v=0.8';
-import { rechne } from '../werkstatt/fotofahrt.js?v=0.8';
-import { store, konto, sync, rpc, SERVER, foto as holeFoto } from '../werkstatt/speicher.js?v=0.8';
-import { ausText, hole } from '../werkstatt/fotos.js?v=0.8';
-import { setupKonto } from '../werkstatt/konto.js?v=0.8';
-import { bestzeit, besteZeit, kennung } from '../werkstatt/bestzeit.js?v=0.8';
-import { Duell } from './duell.js?v=0.8';
-import { Raum } from './raum.js?v=0.8';
-import { Leitung } from './leitung.js?v=0.8';
-import { qrSvg } from './qr.js?v=0.8';
-import { inApp, ANDROID, APK, VERSION, teile, kopiere, adresse, neuere, appLink } from './app.js?v=0.8';
-import * as R from './rangliste.js?v=0.8';
+import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.9';
+import { normiere, kantenArt } from '../shared/karte.js?v=0.9';
+import * as F from '../shared/foto.js?v=0.9';
+import { EINGEBAUT } from '../shared/strecken/eingebaut.js?v=0.9';
+import { makeStage, makeShoot } from '../werkstatt/buehne.js?v=0.9';
+import { setupDrive, TIPPS } from '../werkstatt/fahren.js?v=0.9';
+import { optionen } from '../werkstatt/steuerung.js?v=0.9';
+import { ZIELE, zahl } from '../shared/driftpunkte.js?v=0.9';
+import { rechne } from '../werkstatt/fotofahrt.js?v=0.9';
+import { store, konto, sync, rpc, SERVER, foto as holeFoto } from '../werkstatt/speicher.js?v=0.9';
+import { ausText, hole } from '../werkstatt/fotos.js?v=0.9';
+import { setupKonto } from '../werkstatt/konto.js?v=0.9';
+import { bestzeit, besteZeit, kennung } from '../werkstatt/bestzeit.js?v=0.9';
+import { Duell } from './duell.js?v=0.9';
+import { Raum } from './raum.js?v=0.9';
+import { Leitung } from './leitung.js?v=0.9';
+import { qrSvg } from './qr.js?v=0.9';
+import { inApp, ANDROID, APK, VERSION, teile, kopiere, adresse, neuere, appLink } from './app.js?v=0.9';
+import * as R from './rangliste.js?v=0.9';
 
 const $ = id => document.getElementById(id), stage = $('stage'), panel = $('panel'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), TIPP = matchMedia('(pointer: coarse)').matches;
 const zeit = ms => { const m = Math.floor(ms / 60000), s = (ms % 60000 / 1000).toFixed(2); return (m ? m + ':' + s.padStart(5, '0') : s).replace('.', ','); }, liste = k => { const l = store.get(k, []); return Array.isArray(l) ? l : []; };
@@ -145,13 +146,13 @@ async function beitreten(code) {
 }
 async function betrete(r, k) {
   sitz = { code: r.code, sitz: r.sitz, rolle: r.rolle }; const alt = store.get('sitze', {}), l = Object.entries({ ...alt, [r.code]: r.sitz }).slice(-6); store.set('sitze', Object.fromEntries(l)); history.replaceState(null, '', '?r=' + r.code);
-  raum = new Raum({ daten: { code: r.code, rolle: r.rolle, v: r.v }, ich: { name: meinName() || (r.rolle === 'host' ? 'Gastgeber' : 'Gast'), auto: auto() }, leitung: (auf, zustand) => new Leitung({ url: SERVER.url, key: SERVER.key, kanal: r.kanal, auf, zustand }), melde: vomRaum }); ansicht = 'raum'; karte = welt = null; male(); groesse(); await holeStrecke(k, r.v);
+  raum = new Raum({ daten: { code: r.code, rolle: r.rolle, v: r.v }, ich: { name: meinName() || (r.rolle === 'host' ? 'Gastgeber' : 'Gast'), auto: auto(), get profi() { return !!optionen().profi; } }, leitung: (auf, zustand) => new Leitung({ url: SERVER.url, key: SERVER.key, kanal: r.kanal, auf, zustand }), melde: vomRaum }); ansicht = 'raum'; karte = welt = null; male(); groesse(); await holeStrecke(k, r.v);
 }
 async function holeStrecke(k, v) { if (await lade(k) && raum && raum.v === v) { raum.setzeGeladen(v, kennung(k)); male(); } }
 let malt = false, nachgeladen = ''; function vomRaum(was, x) {
   if (was === 'meldung') return void fahrt.empfange(x);
   if (was === 'neu') { if (run.active) { ergebnis(); return; } if (!malt) { malt = true; setTimeout(() => { malt = false; if (!raum || run.active) return; if (!raum.host && raum.steht && raum.gegner && !raum.gegner.da) nochOffen(); if (!raum.host && raum.geladen === raum.v && !raum.gleich && nachgeladen !== raum.gegner.h) { nachgeladen = raum.gegner.h; neueStrecke(); } if (welt && (raum.gegner?.neuesAuto || !(raum.gegner?.da && raum.gegner.auto) !== !fahrt.anderer)) stelleAuf(); male(); }, 60); } return; }
-  if (was === 'start') { $('dlg').close(); const g = raum.gegner; if (g?.auto && (g.neuesAuto || !fahrt.anderer)) { fahrt.setGegner({ name: g.name, auto: erkennbar(g.auto) }); g.neuesAuto = false; } if (fahrt.anderer) fahrt.anderer.name = g.name; const rm = raum; rm.sofort = !!karte.drift; fahrt.plane({ platz: x.platz, uhr: () => rm.rennzeit, sende: d => rm.meldung(d) }); $('ergebnis').hidden = true; if (run.active) { fahrt.px0 = null; fahrt.start(); } else run.start(); return; }
+  if (was === 'start') { $('dlg').close(); const g = raum.gegner; if (g?.auto && (g.neuesAuto || !fahrt.anderer)) { fahrt.setGegner({ name: g.name, auto: erkennbar(g.auto) }); g.neuesAuto = false; } if (fahrt.anderer) { fahrt.anderer.name = g.name; fahrt.profiGegner(!!g.profi); } const rm = raum; rm.sofort = !!karte.drift; fahrt.plane({ platz: x.platz, uhr: () => rm.rennzeit, sende: d => rm.meldung(d) }); $('ergebnis').hidden = true; if (run.active) { fahrt.px0 = null; fahrt.start(); } else run.start(); return; }
   if (was === 'entschieden') { if (fahrt.duell && fahrt.phase === 'los') fahrt.phase = 'ziel'; return; } // im Drift-Modus ist Schluss, sobald einer die Punkte hat
   if (was === 'stopp') { run.ende(); toast('Dein Freund hat nicht geantwortet. Versuch es noch einmal.'); return; }
   if (was === 'strecke') { run.ende(); neueStrecke(); return; }
@@ -168,7 +169,7 @@ addEventListener('pagehide', () => raum?.kurzWeg()); document.addEventListener('
 // ---------- Rennen ----------
 let wach = null; const wachbleiben = async an => { try { if (an) wach = await navigator.wakeLock?.request('screen'); else { await wach?.release(); wach = null; } } catch { /* egal */ } };
 const run = setupDrive({ stage, renderer, env, getCar: auto, welt: () => fahrt,
-  onStart() { jobs.length = 0; const D = fahrt.duell; if (D) { fahrt.jagd = null; fahrt.onZiel = r => { raum?.ziel(r.zeit); ergebnis(); }; $('hint').textContent = TIPP ? TIPPS.finger : TIPPS.tasten + ', Z zurück auf die Strecke'; } else { bestzeit(fahrt, karte, auto()); fahrt.jagd = jagd; const merk = fahrt.onZiel; fahrt.onZiel = r => { merk(r); if (r.rekord) eintragen(); }; $('hint').textContent = TIPP ? TIPPS.finger : TIPPS.tasten + ', R neu starten'; } $('end').textContent = D ? 'Aufgeben' : 'Fertig'; $('retten').style.left = D ? '124px' : ''; fahrt.px0 = null; fahrt.setModus(true, karte.drift); fahrt.setSicht(fahrt.sicht); groesse(); wachbleiben(true); },
+  onStart() { jobs.length = 0; const D = fahrt.duell; if (D) { fahrt.jagd = null; fahrt.onZiel = r => { raum?.ziel(r.zeit); ergebnis(); }; $('hint').textContent = TIPP ? TIPPS.finger : TIPPS.tasten + ', Z zurück auf die Strecke'; } else { bestzeit(fahrt, karte, auto()); fahrt.jagd = jagd; const merk = fahrt.onZiel; fahrt.onZiel = r => { merk(r); if (r.rekord) eintragen(); }; $('hint').textContent = TIPP ? TIPPS.finger : TIPPS.tasten + ', R startet neu'; } fahrt.px0 = null; fahrt.setModus(true, karte.drift); fahrt.setSicht(fahrt.sicht); groesse(); wachbleiben(true); },
   onEnd() { if (fahrt.duell) raum?.aufgeben(); fahrt.geistModell?.dispose(); fahrt.geistModell = null; fahrt.setModus(false); fahrt.phase = 'frei'; fahrt.plane(null); fahrt.model.body.rotation.set(0, 0, 0); $('ergebnis').hidden = true; $('schild').hidden = true; wachbleiben(false); if (welt) { fahrt.setKarte(karte, welt); setTimeout(() => { stelleAuf(); male(); groesse(); if (!raum) ladeRang(); }); } } });
 function ergebnis() {
   const r = raum?.rennen, e = $('ergebnis'); if (!r || !run.active || !fahrt.duell) return; if (fahrt.anderer) fahrt.anderer.fertig = r.seine; const drift = !!karte?.drift; if (!r.meine && !(drift && !r.laeuft)) { e.hidden = true; return; } const g = raum.gegner, er = g?.name || fahrt.anderer?.name || 'Der andere', offen = r.laeuft, ich = meinName() || 'Du', s = r.sieger, vorn = offen ? r.erster || !r.seine : s !== 'er';
@@ -197,6 +198,6 @@ window.spiel = { fahrt, run, renderer, get raum() { return raum; }, get karte() 
 function appFrage(code, art, los) { $('dtitel').textContent = art === 'raum' ? 'Rennen gegen deinen Freund' : 'Strecke von deinem Freund'; $('dinhalt').innerHTML = `<div class="stapel" style="padding:4px 18px 20px"><a class="knopf o" href="${appLink(art, code)}">In der App öffnen</a><button class="knopf" id="im-browser">Hier im Browser fahren</button><p class="zart">Hast du die App noch nicht, wird sie heruntergeladen. Der Code ist ${code}.</p></div>`; $('dlg').showModal(); $('im-browser').onclick = () => { $('dlg').close(); los(); }; }
 // Zurück-Taste der App. → true, wenn hier etwas zu schließen war
 let zweimal = 0; window.zurueckTaste = () => {
-  for (const d of [$('kdlg'), $('dlg')]) if (d.open) { d.close(); return true; } if (run.active) { if (fahrt.duell && fahrt.phase !== 'ziel' && Date.now() - zweimal > 2500) { zweimal = Date.now(); toast('Noch einmal zurück, um aufzugeben'); return true; } run.ende(); return true; }
+  for (const d of [$('kdlg'), $('dlg')]) if (d.open) { d.close(); return true; } if (run.active) return run.zurueck();
   if (raum) { if (Date.now() - zweimal > 2500) { zweimal = Date.now(); toast('Noch einmal zurück, um den Raum zu verlassen'); return true; } verlasse(); return true; } if (ansicht !== 'start') { AKTION.start(); return true; } return false;
 };

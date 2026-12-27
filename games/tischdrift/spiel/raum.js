@@ -4,7 +4,7 @@
 //   s-Meldung: Rennzeit, Weg, gepacktes Auto, Driftpunkte. Im Drift-Modus (sofort) ist das Rennen vorbei, sobald der Erste am Ziel ist.
 //   p {a}  q {a, b}  Uhrenabgleich    start {n, t, p} / startok {n} / stopp {n}    s [n, …Meldung]    ziel {n, t} / zielok {n}    auf {n}
 export const VORLAUF = 3900, FRIST = 45000;
-export const FASSUNG = 2; // hochzählen, wenn sich die Nachrichten oder die Fahrphysik so ändern, dass alte und neue Apps nicht mehr zusammen fahren können
+export const FASSUNG = 3; // hochzählen, wenn sich die Nachrichten oder die Fahrphysik so ändern, dass alte und neue Apps nicht mehr zusammen fahren können
 
 export class Raum {
   /** daten: { code, rolle: 'host'|'gast', v }, ich: { name, auto }, leitung: (auf, zustand) => Leitung,
@@ -21,7 +21,7 @@ export class Raum {
 
   // ---------- Wer ist da ----------
   verbunden(da) { this.steht = da; if (da) { this.meldeMich(true, !this.warDa); this.warDa = true; this.sende('wer'); for (let i = 0; i < 5; i++) this.dann(100 + i * 180, () => this.ping()); } this.neu(); }
-  meldeMich(ganz, neu) { this.sende('da', { n: this.ich.name, v: this.geladen, k: this.v, h: this.kennung, f: FASSUNG, b: this.bereit, r: this.rennen?.laeuft ? this.rennen.n : 0, ...(this.host ? { s: this.stand } : {}), ...(ganz ? { a: this.ich.auto } : {}), ...(neu ? { neu: 1 } : {}) }); }
+  meldeMich(ganz, neu) { this.sende('da', { n: this.ich.name, v: this.geladen, k: this.v, h: this.kennung, f: FASSUNG, b: this.bereit, p: this.ich.profi ? 1 : 0, r: this.rennen?.laeuft ? this.rennen.n : 0, ...(this.host ? { s: this.stand } : {}), ...(ganz ? { a: this.ich.auto } : {}), ...(neu ? { neu: 1 } : {}) }); }
   setzeIch(ich) { this.ich = ich; this.meldeMich(true); this.neu(); }
   /** Strecke samt Foto liegt vor, v ist ihre Fassung */
   setzeGeladen(v, kennung = '') { this.geladen = v; this.kennung = kennung; this.meldeMich(); this.neu(); }
@@ -49,7 +49,7 @@ export class Raum {
     if (e === 'auf' && this.rennen?.n === d.n) { this.rennen.erAuf = true; this.pruefe(); this.neu(); }
   }
   erIstDa(d) {
-    const alt = this.gegner, erst = !alt || d.neu; if (!alt) this.gegner = { name: '', auto: null, v: 0 }; const g = this.gegner; g.da = true; g.zuletzt = this.uhr(); g.name = String(d.n || (this.host ? 'Gast' : 'Gastgeber')).slice(0, 16); g.v = d.v | 0; g.h = String(d.h || '').slice(0, 12); g.fremd = d.f !== FASSUNG; g.bereit = !!d.b; if (d.a && typeof d.a === 'object') { g.auto = d.a; g.neuesAuto = true; } else if (!g.auto) this.sende('wer');
+    const alt = this.gegner, erst = !alt || d.neu; if (!alt) this.gegner = { name: '', auto: null, v: 0 }; const g = this.gegner; g.da = true; g.zuletzt = this.uhr(); g.name = String(d.n || (this.host ? 'Gast' : 'Gastgeber')).slice(0, 16); g.v = d.v | 0; g.h = String(d.h || '').slice(0, 12); g.fremd = d.f !== FASSUNG; g.profi = !!d.p; g.bereit = !!d.b; if (d.a && typeof d.a === 'object') { g.auto = d.a; g.neuesAuto = true; } else if (!g.auto) this.sende('wer');
     // Der Spielstand des Gastgebers gilt, aber erst wenn auf beiden Seiten gewertet ist, sonst zählte ein Rennen doppelt
     if (!this.host && Array.isArray(d.s) && d.s.length === 2 && !d.r && !this.rennen?.laeuft) this.stand = d.s.map(v => v | 0);
     if (erst) this.meldeMich(true);

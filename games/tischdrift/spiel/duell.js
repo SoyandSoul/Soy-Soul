@@ -1,10 +1,11 @@
 // Rennen zu zweit im Foto: zur Fahrt im Foto kommt das Auto des anderen dazu. Woher seine Meldungen kommen, weiß diese Datei nicht (raum.js).
 import * as THREE from '../lib/three.module.min.js';
-import { FotoFahrt } from '../werkstatt/fotofahrt.js?v=0.8';
-import { buildCar } from '../shared/car.js?v=0.8';
-import * as Phys from '../shared/physics.js?v=0.8';
-import { zahl } from '../shared/driftpunkte.js?v=0.8';
-import { Gegner, packe, eingabe } from './gegner.js?v=0.8';
+import { FotoFahrt } from '../werkstatt/fotofahrt.js?v=0.9';
+import { buildCar } from '../shared/car.js?v=0.9';
+import * as Phys from '../shared/physics.js?v=0.9';
+import { zahl } from '../shared/driftpunkte.js?v=0.9';
+import { Motor, motorId } from '../shared/motor.js?v=0.9';
+import { Gegner, packe, eingabe } from './gegner.js?v=0.9';
 
 const TAKT = .1; // höchstens alle 0,1 s eine Meldung, das Kontingent des Live-Kanals ist begrenzt (100 je Sekunde für alle Rennen)
 
@@ -13,8 +14,10 @@ export class Duell extends FotoFahrt {
   setGegner(g) {
     if (this.anderer) { this.anderer.modell.dispose(); this.anderer.kopie.forEach(m => m.dispose()); } this.anderer = null; if (!g) return; const modell = buildCar(g.auto); modell.group.rotation.order = 'YXZ'; this.scene.add(modell.group);
     const kopie = new Map(); modell.group.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(eigen) : eigen(o.material); }); function eigen(m) { if (!kopie.has(m)) kopie.set(m, m.clone()); return kopie.get(m); } // Autos teilen sich Farben, dieses darf durchsichtig werden
-    const params = Phys.deriveParams(g.auto.stats); this.anderer = { name: g.name, modell, kopie, params, last: [null, null], kraft: g.auto.stats?.power, g: new Gegner(params, (k, i, p) => { this.rolle(k, i, p); this.stosse(k, p); }), klar: 1 };
+    const params = Phys.deriveParams(g.auto.stats, !!g.profi); this.anderer = { name: g.name, modell, kopie, params, last: [null, null], stats: g.auto.stats, motor: new Motor(motorId(g.auto), g.auto.stats?.power), g: new Gegner(params, (k, i, p) => { this.rolle(k, i, p); this.stosse(k, p); }), klar: 1 };
   }
+  /** Fährt der andere mit Profi-Handling? Gehört zu seiner Fahrphysik und muss hier genauso gerechnet werden */
+  profiGegner(p) { const A = this.anderer; if (A) A.params = A.g.params = Phys.deriveParams(A.stats, p); }
   /** Nächster Start wird ein Duell. uhr(): Rennzeit in s, vor dem Start negativ. platz: 0 oder 1. sende(paket): eigene Meldung hinausschicken */
   plane(d) { this.duell = d; }
   // Startplätze: nebeneinander, wenn die Strecke dort breit genug ist, sonst hintereinander
@@ -35,7 +38,7 @@ export class Duell extends FotoFahrt {
   sturz(dt) { if (!this.duell) return super.sturz(dt); const A = this.anderer; if (A && !A.g.fall) { this.rolle(A.g.k, A.g.eingabe, A.params); this.stosse(A.g.k, A.params); } }
   update(dt, input) {
     const D = this.duell; if (!D) return super.update(dt, input); if (this.phase === 'los') this.zeit = Math.max(0, D.uhr() - Math.min(this.acc + dt, .1)); // echte Zeit statt Rechenzeit, sonst wären ruckelnde Geräte im Vorteil
-    super.update(dt, input); const A = this.anderer; if (!A) return; const p = A.g.zeichne(dt), m = A.modell, k = A.g.k; m.group.position.set(p.x, p.y, p.z); m.group.rotation.set(k.slopeRoll || 0, p.yaw, (k.slopePitch || 0) - (A.g.fall ? A.g.fall * 2.4 : 0)); this.bewege(m, k, A.params); this.reifen(k, m, A.last, A.g.fall, dt); this.deckung(A.g.da || !this.rennend ? 1 : .3);
+    super.update(dt, input); const A = this.anderer; if (!A) return; const p = A.g.zeichne(dt), m = A.modell, k = A.g.k; m.group.position.set(p.x, p.y, p.z); m.group.rotation.set(k.slopeRoll || 0, p.yaw, (k.slopePitch || 0) - (A.g.fall ? A.g.fall * 2.4 : 0)); this.bewege(m, k, A.params); this.laeuft(A.motor, m, k, this.phase === 'bereit' ? 0 : A.g.eingabe.throttle, A.g.fall, dt); this.reifen(k, m, A.last, A.g.fall, dt); this.deckung(A.g.da || !this.rennend ? 1 : .3);
     if (this.rennend) this.melde(input);
   }
   melde(input) { const t = this.duell.uhr(), e = eingabe(input), g = t - this.gesendet; if (g < TAKT || (g < .16 && e === this.alt && !this.car.hit)) return; this.gesendet = t; this.alt = e; this.duell.sende([Math.round(t * 1000), +this.lauf.weg.toFixed(1), packe(this.car, this.phase === 'ziel' ? { throttle: 0, brake: 0, steer: 0, handbrake: 0 } : input, this.fall), ...(this.punkte ? [this.punkte.stand] : [])]); }

@@ -1,6 +1,6 @@
 # Übergabe Tischdrift (Arbeitstitel)
 
-Stand: 26.12.2026, v0.8 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
+Stand: 26.12.2026, v0.9 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
 
 ## Idee
 Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch wird zur Strecke, Gegenstände sind Hindernisse. Die Strecke zeigt das echte Foto, kein gezeichneter Look.
@@ -15,7 +15,10 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
 - Arbeitsfotos können Vertrauliches zeigen. Noahs Schreibtischfoto kommt nie ins Repo, auch keine Ausschnitte. Tests nehmen den eingebauten Beispieltisch, Fotos nur über die Umgebungsvariable `TESTFOTO`.
 - Schwere Teile (Fahrphysik, Bilderkennung, Mehrspieler) darf Claude an einen Helfer auf Stufe Extra High geben, damit ist Noah einverstanden.
 
-- Fahrgefühl seit v0.8, Wunsch von Noah: mehr Drift, aber besser kontrollierbar, Autos etwas langsamer (Standardauto 64 statt 75 cm/s). Drift-Taste gedrückt halten = Auto bleibt quer, die Lenkung bestimmt dabei den Bogen: ohne Lenken weit (Radius rund 46 cm), hineinlenken eng (9 cm), leicht gegenlenken fast geradeaus, voll gegenlenken legt um.
+- Kein Boost, nicht zu arcadig (Noah, 27.12.): Man soll stolz sein, wenn man das Auto beherrscht. Nur selbst aufgestellte Pfeilfelder schieben noch an.
+- Fahrgefühl seit v0.9: Drift einleiten mit Handbremse, Anbremsen oder Ausholen. Danach bestimmen Gas und Lenkung den Winkel: mehr Lenkung und mehr Gas = steiler, Gas weg = Reifen greifen, gegenlenken fängt ab oder legt um. Handbremse zu lange = Dreher. „Profi-Handling“ hilft deutlich weniger beim Gegenlenken (`deriveParams(stats, true)`), der andere Spieler bekommt die Einstellung über `p` in der Meldung `da`.
+- Steuerung (v0.9): links Joystick, der unter dem Daumen erscheint, rechts Gas (weiter oben = mehr), Handbremse, Bremse. Selbst Gas geben. Bei fester Kamera zeigt der Stick, wohin das Auto soll, umstellbar auf links/rechts. Knöpfe verschiebbar, alles unter Pause. Dazu Tastatur und Gamepad.
+- Während der Fahrt so wenig Anzeige wie möglich: Pause, Zeit, Neustart.
 - Streckenlinien dezent: zwei dünne Linien mit weichem Schatten, kleine Pfeile, schmales Karoband. Das Foto ist die Hauptsache.
 - Drift-Modus: Wer zuerst die Zielpunktzahl (3.000, 5.000 oder 10.000) hat, gewinnt. Nur auf Rundkursen. Allein zählt die Zeit bis zum Ziel, mit eigener Rangliste je Punktzahl.
 
@@ -37,6 +40,8 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
   - Rangliste (v0.7): `spiel/rangliste.js`, Tabellen `td_strecken` (Code je geteilter Strecke) und `td_zeiten` (beste Zeit je Fahrer, Geist nur für die ersten 10). Jede Strecke hat je Rundenzahl und Fassung eine eigene Liste, die Kennung dafür rechnet `kennung()` in `werkstatt/bestzeit.js`. Ohne Konto zählt eine zufällige Gerätekennung. Prüfung: `node …/rangliste.mjs` und `NUR=zeitfahren python3 …/spiel.py`.
   - `FASSUNG` in `spiel/raum.js` hochzählen, wenn alte und neue Apps nicht mehr zusammen fahren können. Nach Änderungen an der Fahrphysik außerdem `PHYSIK` in `werkstatt/bestzeit.js` hochzählen: Bestzeiten und Ranglisten beginnen dann neu.
   - Drift-Modus (v0.8): `shared/driftpunkte.js` zählt die Punkte (offene Kette, Faktor ×1 bis ×3, Stoß oder Ausflug kostet nur die offenen). `karte.drift` ist die Zielpunktzahl, 0 = Rennen, sie wandert im Raum mit der Strecke zum Gast. `raum.sofort` beendet das Rennen, sobald der Erste am Ziel ist. Die Rangliste braucht dafür nichts Neues in der Datenbank, die Kennung enthält die Punktzahl. Prüfung: `node …/driftpunkte.mjs` und `NUR=drift python3 …/spiel.py`.
+  - `werkstatt/steuerung.js` liest Joystick, Tasten, Tastatur und Gamepad, Einstellungen in `tischdrift.steuerung`. `werkstatt/fahren.js` ist Anzeige und Pausenmenü.
+  - `shared/motor.js` rechnet Gang, Drehzahl, Begrenzer, Ladedruck und Knaller für Ohr und Auge (Sauger, Turbo, V8, Elektro), hat keinen Einfluss aufs Fahren. `klang.js` macht daraus Ton, `fahrt.js` (`laeuft`) Abgase und Flammen am Auspuff.
   - Ton (v0.8): `werkstatt/klang.js` berechnet Motor, Reifen, Stöße und Töne selbst, keine Tondateien. Knopf oben rechts schaltet ihn ab (`tischdrift.ton`). Qualm: `werkstatt/rauch.js`, alle Wolken in einem Zeichenaufruf. Gas im Countdown lässt die Reifen durchdrehen.
   - Eingebaute Strecken: `shared/strecken/eingebaut.js` und `tisch.jpg`, erzeugt von `tools/eingebaut.py` (gerenderter Tisch, kein echtes Foto). Mit ihnen geht das Einladen ohne Konto, mit eigenen Strecken braucht der Gastgeber ein Konto, der Gast nie.
   - `shared/karte.js` hat `normiere()`. Alles, was von anderen kommt (Strecke, Auto, Name), muss dort oder durch `normalize()` in `car.js`.
@@ -54,5 +59,5 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
 - Ideen: Tastatur oder A4-Blatt automatisch als Maß erkennen, Abzeichen auf dem Tisch von selbst unkenntlich machen.
 - Weitergabe an andere bisher nur per Code (TD1 für Autos, TG1 für Gegenstände).
 - Konto löschen oder PIN vergessen: geht nur in Supabase, Projekt „Revier“, Tabelle `td_users`.
-- Das neue Fahrgefühl (v0.8), Lautstärke und Klang hat Noah noch nicht beurteilt. Der Ton ist nur gemessen, nicht gehört. Stellschrauben: `vMax`, `grip`, `slipHold`, `driftWide` in `deriveParams`, Pegel in `klang.js`, Punkte je Sekunde in `driftpunkte.js`.
+- Das neue Fahrgefühl (v0.9), Joystick, Lautstärke und Klang hat Noah noch nicht beurteilt. Der Ton ist nur gemessen, nicht gehört. Stellschrauben: `vMax`, `grip`, `slipHold`, `dreher`, `handbrakeDrag`, `driftWide` in `deriveParams`, Knallneigung in `motor.js`, Pegel in `klang.js`, Punkte je Sekunde in `driftpunkte.js`.
 - Bekannt: Bei 1 von 3240 simulierten Fahrten blieb das schnellste Auto mit Boost auf der Schwungrampe abrupt stehen, Ursache offen. `spruenge.mjs` führt das als „bekannt“.

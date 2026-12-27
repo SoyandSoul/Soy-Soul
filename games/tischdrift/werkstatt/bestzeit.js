@@ -1,6 +1,6 @@
 // Bestzeit und Geist je Strecke und Spielart, gilt nur für dieselbe Linie, Rundenzahl, Autogröße und Fahrphysik. Liegt nur in diesem Browser.
-import { store } from './speicher.js?v=0.8';
-const PHYSIK = 2; // hochzählen, wenn sich die Fahrphysik so ändert, dass alte Zeiten nicht mehr vergleichbar sind. Damit beginnt auch jede Rangliste neu.
+import { store } from './speicher.js?v=0.9';
+const PHYSIK = 3; // hochzählen, wenn sich die Fahrphysik so ändert, dass alte Zeiten nicht mehr vergleichbar sind. Damit beginnt auch jede Rangliste neu.
 const hashe = s => { let a = 7; for (let i = 0; i < s.length; i++) a = Math.imul(a ^ s.charCodeAt(i), 2654435761) >>> 0; return a.toString(36); };
 /** Kennung der Rangliste: ändert sich mit allem, was die Fahrzeit beeinflusst. Auf jedem Gerät gleich, gilt für normiere()-te Karten. k.drift: Zielpunktzahl im Drift-Modus, dann zählen Runden nicht */
 export const kennung = k => hashe(JSON.stringify([PHYSIK, k.linie, k.rund, k.drift ? 'drift' + k.drift : k.runden, k.weite, k.autocm, k.quad, k.mass.b, k.mass.t, k.flaeche, k.dinge.map(d => [d.poly, d.hoehe, d.art]), k.props.map(p => [p.u, p.v, p.yaw, p.p])]));
