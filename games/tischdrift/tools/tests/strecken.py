@@ -10,7 +10,7 @@ def pruef(n,ok,t=''):
 def foto(g,n):
     if BILD:g.screenshot(path=f'{BILD}/{n}.png')
 # Simulierter Fahrer, der die Linie abfährt
-BOT="""()=>{const d=werkstatt.fahrt,o=d.update.bind(d);d.update=(dt,i)=>{const c=d.car,k=d.welt.kurve,L=d.lauf,N=k.p.length,g=j=>k.rund?k.p[(j+N)%N]:k.p[Math.max(0,Math.min(N-1,j))],v=Math.hypot(c.vx,c.vz),z=g(L.i+6+Math.round(v*.12));let w=Math.atan2(-(z.z-c.z),z.x-c.x)-c.yaw;w=Math.atan2(Math.sin(w),Math.cos(w));let kr=0;for(let q=4;q<34;q++)kr=Math.max(kr,Math.abs(g(L.i+q).k));const s=Math.min(75,15+3.1/(kr+.035));o(dt,{throttle:v<s?1:0,brake:v>s+12?1:0,steer:Math.abs(w)<.06?0:Math.sign(w),handbrake:0})}}"""
+BOT="""()=>{const d=werkstatt.fahrt,o=d.update.bind(d);d.update=(dt,i)=>{const c=d.car,k=d.welt.kurve,L=d.lauf,N=k.p.length,g=j=>k.rund?k.p[(j+N)%N]:k.p[Math.max(0,Math.min(N-1,j))],v=Math.hypot(c.vx,c.vz)/d.params.tempo,z=g(L.i+6+Math.round(v*.12));let w=Math.atan2(-(z.z-c.z),z.x-c.x)-c.yaw;w=Math.atan2(Math.sin(w),Math.cos(w));let kr=0;for(let q=4;q<34;q++)kr=Math.max(kr,Math.abs(g(L.i+q).k));const s=Math.min(75,15+3.1/(kr+.035));o(dt,{throttle:v<s?1:0,brake:v>s+12?1:0,steer:Math.abs(w)<.06?0:Math.sign(w),handbrake:0})}}"""
 SPUL="""()=>{const d=werkstatt.fahrt;let n=0;while(d.phase!=='ziel'&&n<60*180){d.update(1/60);n++}return {phase:d.phase,zeit:d.zeit,rekord:d.rekord,geist:d.geist?.length||0}}"""
 def beispiel(g):
     g.click('[data-a=beispiel]');g.wait_for_function("werkstatt.karte.name==='Beispieltisch'&&werkstatt.welt",timeout=60000);g.wait_for_timeout(800)
@@ -21,7 +21,7 @@ def umfahre(g,x,z,r):
     p=[schirm(g,x+r*math.cos(a/12*6.283),z+r*math.sin(a/12*6.283)) for a in range(13)];g.mouse.move(*p[0]);g.mouse.down()
     for q in p[1:]:g.mouse.move(*q,steps=3)
     g.mouse.up();g.wait_for_timeout(250)
-FREI="""()=>{const d=werkstatt.fahrt,o=d.update.bind(d);d.update=(dt,i)=>{const c=d.car,t=d.welt.frei.tore[d.lauf.naechstes],v=Math.hypot(c.vx,c.vz);let w=Math.atan2(-(t.z-c.z),t.x-c.x)-(v>12?Math.atan2(-c.vz,c.vx):c.yaw);w=Math.atan2(Math.sin(w),Math.cos(w));o(dt,{throttle:v<34?1:0,brake:Math.abs(w)>1&&v>26?1:0,steer:Math.max(-1,Math.min(1,w/.5)),handbrake:0})}}"""
+FREI="""()=>{const d=werkstatt.fahrt,o=d.update.bind(d);d.update=(dt,i)=>{const c=d.car,t=d.welt.frei.tore[d.lauf.naechstes],v=Math.hypot(c.vx,c.vz)/d.params.tempo;let w=Math.atan2(-(t.z-c.z),t.x-c.x)-(v>12?Math.atan2(-c.vz,c.vx):c.yaw);w=Math.atan2(Math.sin(w),Math.cos(w));o(dt,{throttle:v<34?1:0,brake:Math.abs(w)>1&&v>26?1:0,steer:Math.max(-1,Math.min(1,w/.5)),handbrake:0})}}"""
 def frei(g): # freie Strecke: Tore antippen, Checkpoint einfügen, fahren
     beispiel(g);g.click('.tabs [data-tab=strecke]');g.click('[data-frei="1"]');g.wait_for_timeout(200)
     for x,z in [(-60,40),(70,-35)]:g.mouse.click(*schirm(g,x,z));g.wait_for_timeout(250)

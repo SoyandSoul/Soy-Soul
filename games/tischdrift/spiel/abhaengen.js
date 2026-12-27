@@ -1,9 +1,9 @@
 // Spielart „Abhängen“: Wer zu weit zurückfällt, verliert die Runde. Dann stellen sich beide dort auf, wo der Vordere war. Drei Runden gewinnen.
 // Reines Rechnen. Jeder prüft nur sich selbst: Der Zurückgefallene erklärt die Runde für verloren, der andere erfährt es mit der nächsten Meldung.
 export const SIEGE = 3, PAUSE = 2.8;
-const WEIT = 58, ENG = 15, AB = 14; // Abstand am Anfang einer Runde, kleinster Abstand, Sekunden bis er zu schrumpfen beginnt
+const WEIT = 58, ENG = 15, AB = 20; // Abstand am Anfang einer Runde, kleinster Abstand, Sekunden bis er zu schrumpfen beginnt
 /** So weit darf man t Sekunden nach dem Start der Runde zurückliegen (Einheiten der Spielwelt, ein Auto ist 7 lang) */
-export const grenze = t => Math.max(ENG, WEIT - Math.max(0, t - AB) * 1.6);
+export const grenze = t => Math.max(ENG, WEIT - Math.max(0, t - AB) * 1.05);
 
 export class Abhaengen {
   constructor() { this.ich = 0; this.er = 0; this.neu = 0; this.weg0 = 0; this.zu = 0; this.abstand = 0; this.passt = true; }

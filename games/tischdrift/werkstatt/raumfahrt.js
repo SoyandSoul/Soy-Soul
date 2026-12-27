@@ -1,9 +1,9 @@
 // Fahren in einer 3D-Karte: Splats als Welt, Hindernisse aus der Höhenkarte, feste Kamera oder Verfolgerkamera.
 import * as THREE from '../lib/three.module.min.js';
-import { Fahrt } from './fahrt.js?v=0.11';
-import { SplatBild } from './splats.js?v=0.11';
-import { Verfolger, Fest } from './verfolger.js?v=0.11';
-import { inPoly } from '../shared/strecke.js?v=0.11';
+import { Fahrt } from './fahrt.js?v=0.12';
+import { SplatBild } from './splats.js?v=0.12';
+import { Verfolger, Fest } from './verfolger.js?v=0.12';
+import { inPoly } from '../shared/strecke.js?v=0.12';
 
 export const skaliere = (P, k) => P.map(([x, z]) => [x * k, z * k]);
 /** Unsichtbarer Körper in der Form eines Hindernisses, für Tiefe und Antippen */

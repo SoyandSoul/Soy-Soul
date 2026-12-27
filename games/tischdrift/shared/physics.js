@@ -69,7 +69,11 @@ const winkel = a => a - ZWEIPI * Math.floor(a / ZWEIPI + 0.5);
 const regler = (s, bei0, bei5, bei10) => s <= 5 ? bei0 + (bei5 - bei0) * s / 5 : bei5 + (bei10 - bei5) * (s - 5) / 5;
 
 // ---------- Auto-Werte ----------
-export function deriveParams(stats = {}, profi = false) {
+// Zwei Fahrarten: 'rennen' klebt auf der Straße und schiebt eher über die Vorderräder, 'drift' lässt das Heck kommen.
+// Ihr tempo ist ein Zeitmaß: Bei 0,6 läuft dieselbe Fahrphysik in 60 % der Geschwindigkeit ab. Alle Bögen und Winkel bleiben gleich,
+// Beschleunigen, Bremsen, Lenken und Flüge dauern länger. So wirkt das Auto schwerer und der Tisch größer. Ohne Fahrart gilt 1.
+export const TEMPO = { rennen: 0.64, drift: 0.6 };
+export function deriveParams(stats = {}, profi = false, art = '') {
   const s = {};
   for (const k of STAT_KEYS) s[k] = Number.isFinite(stats[k]) ? klemme(stats[k], 0, 10) : 5;
   const { power, grip, steer, weight, drift } = s;
@@ -120,7 +124,20 @@ export function deriveParams(stats = {}, profi = false) {
     bounce: regler(weight, 0.42, 0.28, 0.16),
     // Anzeige, unten gemessen
     topSpeed: 0, accel: 0,
+    tempo: TEMPO[art] || 1,
+    wank: art ? 1.4 : 1,                          // so viel stärker neigt sich die Karosserie sichtbar
   };
+  if (art) p.inertia *= 1.12;
+  // Im Drift-Modus kommt das Heck leichter: beim Gaswegnehmen, beim Umlenken und mit viel Gas in der Kurve
+  if (art === 'drift') Object.assign(p, {
+    rearGrip: p.rearGrip * 0.95, transfer: p.transfer * 1.25, pendel: p.pendel * 1.3, kraft: Math.min(0.9, p.kraft * 1.25),
+    slipHold: p.slipHold * 1.08, handbrakeDrag: 26,
+  });
+  if (art === 'rennen') Object.assign(p, {
+    rearGrip: p.rearGrip * 0.45 + 0.64, slideF: 0.95, slideR: p.slideR * 0.5 + 0.47,
+    transfer: p.transfer * 0.35, pendel: p.pendel * 0.2, kraft: p.kraft * 0.45, handbrakeGrip: 0.6,
+    slipHold: p.slipHold * 0.55, slideTurn: 1.15, driftWide: 0.5, dreher: p.dreher * 1.2,
+  });
   // Schwacher Motor + viel Grip würde im Drift verhungern: Bremsanteil teilweise an die Leistung koppeln
   p.slideDrag = regler(drift, 0.75, 0.58, 0.4) * klemme(2.7 * p.engine / p.grip - 0.08, 0.15, 1.6);
   messen(p);
@@ -130,7 +147,7 @@ export function deriveParams(stats = {}, profi = false) {
 // Ehrliche Anzeigewerte: das Auto fährt einmal geradeaus durch dieselbe Simulation.
 function messen(p) {
   const c = createCar(), gas = { throttle: 1, brake: 0, steer: 0, handbrake: 0 }, zeiten = [];
-  for (let i = 0; i < 6 / DT; i++) { step(c, gas, p); zeiten.push(c.speed); }
+  for (let i = 0; i < 6 / p.tempo / DT; i++) { step(c, gas, p); zeiten.push(c.speed); }
   p.topSpeed = c.speed;
   p.accel = (zeiten.findIndex(v => v >= 0.8 * c.speed) + 1) * DT;
 }
@@ -176,6 +193,14 @@ function reifen(s, rest) {
 
 // ---------- Ein Zeitschritt ----------
 export function step(car, input, p, dt = DT, surface = NORMAL) {
+  const T = p.tempo || 1; if (T === 1) return schritt(car, input, p, dt, surface);
+  const vor = car.driftTime; zeitmass(car, 1 / T); schritt(car, input, p, dt * T, surface); zeitmass(car, T);
+  if (car.driftTime > vor) car.driftTime += dt * (1 - T);   // Driftzeit in echten Sekunden
+  return car;
+}
+// Rechnet zwischen echten Geschwindigkeiten und denen der Fahrphysik um
+function zeitmass(car, f) { car.vx *= f; car.vz *= f; car.vy *= f; car.yawRate *= f; car.speed *= f; car.path *= f; }
+function schritt(car, input, p, dt, surface) {
   const gas = car.pedal = car.pedal + klemme(klemme(input.throttle || 0, 0, 1) - car.pedal, -11 * dt, 9 * dt), bremse = klemme(input.brake || 0, 0, 1);
   const lenk = klemme(input.steer || 0, -1, 1), zug = klemme(input.handbrake || 0, 0, 1);
   if (typeof surface === 'string') surface = SURFACES[surface] || NORMAL;
@@ -360,8 +385,8 @@ export function step(car, input, p, dt = DT, surface = NORMAL) {
   const anfahren = (1 - bremse) * gas * (1 - weich(v, 0.12 * p.vMax, 0.42 * p.vMax)) * klemme(2.1 * p.engine / p.grip, 0.3, 1);
   const blockiert = hand * weich(v, 4, 15), durchdrehen = Math.max(klemme(spin / 60, 0, 1), anfahren);
   car.skidR += (Math.max(weich(Math.abs(sR), 1.1, 2.6) * rutscht, blockiert, durchdrehen) - car.skidR) * k8;
-  car.roll += (klemme(car.ay / 2000, -0.14, 0.14) - car.roll) * dt / (dt + 0.07);
-  car.pitch += (klemme(car.ax / 2000, -0.09, 0.09) - car.pitch) * dt / (dt + 0.07);
+  car.roll += (klemme(car.ay * p.wank / 2000, -0.18, 0.18) - car.roll) * dt / (dt + 0.07);
+  car.pitch += (klemme(car.ax * p.wank / 2000, -0.12, 0.12) - car.pitch) * dt / (dt + 0.07);
   car.wheelSpin = winkel(car.wheelSpin + (u + 35 * anfahren) / p.r * dt);
   car.hit = 0;      // collide()/collideCars() tragen danach die Stärke dieses Schritts ein
   return car;
@@ -630,6 +655,12 @@ function abtasten(car, terrain) {
 //   Nase bei +x, linke Seite bei -z. slopePitch > 0 = Nase hoch, slopeRoll > 0 = linke Seite hoch.
 //   (roll/pitch der Karosserie aus step() kommen zusätzlich auf den Aufbau.)
 export function stepHeight(car, terrain, p, dt = DT) {
+  const T = p.tempo || 1; if (T === 1) return hoehenschritt(car, terrain, p, dt);
+  const vor = car.airTime; zeitmass(car, 1 / T); hoehenschritt(car, terrain, p, dt * T); zeitmass(car, T);
+  if (car.air && car.airTime > vor) car.airTime += dt * (1 - T);
+  return car;
+}
+function hoehenschritt(car, terrain, p, dt) {
   const s = abtasten(car, terrain || []), y0 = car.y;
   const co = cos(car.yaw), si = sin(car.yaw), u = car.vx * co - car.vz * si, w = -car.vx * si - car.vz * co;
   const hang = s.steig * u + s.kipp * w;          // so schnell steigt der Boden unter dem Auto

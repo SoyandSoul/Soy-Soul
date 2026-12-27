@@ -1,16 +1,16 @@
 // Die Welt aus einem Foto: Das Foto ist Hintergrund und Strecke zugleich. Die 3D-Kamera steht genau dort, wo das Foto
 // aufgenommen wurde. Unsichtbare Körper an der Stelle der echten Gegenstände sorgen dafür, dass Autos dahinter verschwinden.
 import * as THREE from '../lib/three.module.min.js';
-import { Fahrt } from './fahrt.js?v=0.11';
-import { buildCar } from '../shared/car.js?v=0.11';
-import * as Phys from '../shared/physics.js?v=0.11';
-import * as F from '../shared/foto.js?v=0.11';
-import * as S from '../shared/strecke.js?v=0.11';
-import { baueTore, enden, neuerTorLauf, verfolgeTore } from '../shared/tore.js?v=0.11';
-import { Naehe } from '../shared/naehe.js?v=0.11';
-import { Tandem, lage } from '../shared/tandem.js?v=0.11';
-import { medaille } from '../shared/bezug.js?v=0.11';
-import { DriftPunkte, zahl } from '../shared/driftpunkte.js?v=0.11';
+import { Fahrt } from './fahrt.js?v=0.12';
+import { buildCar } from '../shared/car.js?v=0.12';
+import * as Phys from '../shared/physics.js?v=0.12';
+import * as F from '../shared/foto.js?v=0.12';
+import * as S from '../shared/strecke.js?v=0.12';
+import { baueTore, enden, neuerTorLauf, verfolgeTore } from '../shared/tore.js?v=0.12';
+import { Naehe } from '../shared/naehe.js?v=0.12';
+import { Tandem, lage } from '../shared/tandem.js?v=0.12';
+import { medaille } from '../shared/bezug.js?v=0.12';
+import { DriftPunkte, zahl } from '../shared/driftpunkte.js?v=0.12';
 
 export const TANDEMRUNDEN = 2;
 const AUTO = 7; // so lang ist ein Auto in der Physik; das echte Maß in cm steht in karte.autocm
@@ -93,7 +93,7 @@ export class FotoFahrt extends Fahrt {
 
   // ---------- Rennen ----------
   /** drift: Zielpunktzahl im Drift-Modus, 0 = Rennen über Runden. art: 'tandem' oder 'abhaengen'. Drift und Abhängen gibt es nur auf Rundkursen. */
-  setModus(rennen, drift = 0, art = '') { const rund = !!this.welt?.kurve?.rund; this.rennen = rennen && !!this.welt?.kurve; this.art = this.rennen ? art : ''; this.ziel = this.rennen && rund && !art ? drift : 0; this.runden = this.ziel || art === 'abhaengen' ? 1e9 : art === 'tandem' ? (rund ? TANDEMRUNDEN : 1) : rund ? this.karte.runden : 1; }
+  setModus(rennen, drift = 0, art = '') { const rund = !!this.welt?.kurve?.rund; this.rennen = rennen && !!this.welt?.kurve; this.art = this.rennen ? art : ''; if (rennen) this.setFahrart(drift || art === 'tandem' ? 'drift' : 'rennen'); this.ziel = this.rennen && rund && !art ? drift : 0; this.runden = this.ziel || art === 'abhaengen' ? 1e9 : art === 'tandem' ? (rund ? TANDEMRUNDEN : 1) : rund ? this.karte.runden : 1; }
   pose(i) { const K = this.welt.kurve, n = K.p.length, p = K.p[K.rund ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]; return [p.x, p.z, Math.atan2(-p.tz, p.tx)]; }
   torPose(i, zurueck = 0) { const t = this.welt.frei.tore[i]; let d = zurueck; while (d > 0 && !S.inPoly(this.welt.flaeche, t.x - t.tx * (d + 4), t.z - t.tz * (d + 4))) d -= 1.5; d = Math.max(0, d); return [t.x - t.tx * d, t.z - t.tz * d, t.a]; }
   startPose() { const T = this.rennen && this.art === 'tandem' && !this.duell ? 9 : 0; if (this.welt?.frei) return this.torPose(0, 9 + T); if (T && this.welt.kurve.rund) return this.pose(-HINTEN - T); const K = this.welt?.kurve; if (!K) { const f = this.welt.flaeche; return [f.reduce((a, p) => a + p[0], 0) / f.length, f.reduce((a, p) => a + p[1], 0) / f.length, 0]; } if (K.rund) return this.pose(-HINTEN); const [x, z, y] = this.pose(0); return S.inPoly(this.welt.flaeche, x - Math.cos(y) * 5, z + Math.sin(y) * 5) ? [x - Math.cos(y) * 5, z + Math.sin(y) * 5, y] : [x, z, y]; }
@@ -101,7 +101,7 @@ export class FotoFahrt extends Fahrt {
   /** Auto wieder auf die Strecke setzen */
   retten() { if (this.fall) return; if (this.phase === 'los') this.punkte?.verliere(); Phys.resetCar(this.car, ...this.zurueck()); this.last = [null, null]; if (this.lauf) this.lauf.ab = 0; }
   start() {
-    super.start(); this.model.group.visible = true; const K = this.welt.kurve; this.zeit = 0; this.spur = []; this.lauf = this.welt.frei ? neuerTorLauf() : K && S.neuerLauf(K); if (K?.rund && !this.welt.frei) { const h = HINTEN + (this.art === 'tandem' ? 9 : 0); this.lauf.i = K.p.length - h; this.lauf.weg = -h; } this.tandem = this.art === 'tandem' ? new Tandem() : null; this.geistSpur = [null, null]; this.phase = this.rennen ? 'bereit' : 'frei'; this.uhr = this.rennen ? 3.2 : 0; this.rekord = false; this.zusatz = ''; this.neu = false; this.nachZiel = 0; this.punkte = this.ziel ? new DriftPunkte(this.ziel) : null; this.naehe = this.punkte && new Naehe(this.colliders, this.welt.flaeche.map((a, i, f) => [a, f[(i + 1) % f.length]]).filter((_, i) => this.karte.kanten[i] !== 'wand')); this.brenn = 0;
+    super.start(); this.model.group.visible = true; const K = this.welt.kurve; this.zeit = 0; this.spur = []; this.lauf = this.welt.frei ? neuerTorLauf() : K && S.neuerLauf(K); if (K?.rund && !this.welt.frei) { const h = HINTEN + (this.art === 'tandem' ? 9 : 0); this.lauf.i = K.p.length - h; this.lauf.weg = -h; } this.tandem = this.art === 'tandem' ? new Tandem() : null; this.geistSpur = [null, null]; this.phase = this.rennen ? 'bereit' : 'frei'; this.uhr = this.rennen ? 3.2 : 0; this.rekord = false; this.zusatz = ''; this.neu = false; this.nachZiel = 0; this.punkte = this.ziel ? new DriftPunkte(this.ziel, this.params.tempo) : null; this.naehe = this.punkte && new Naehe(this.colliders, this.welt.flaeche.map((a, i, f) => [a, f[(i + 1) % f.length]]).filter((_, i) => this.karte.kanten[i] !== 'wand')); this.brenn = 0;
     this.geistModell?.dispose(); this.geistModell = null; const G = this.jagd || { geist: this.geist, auto: this.geistAuto }, deck = this.tandem ? .62 : .3; this.faehrt = G.geist; if (this.rennen && G.geist?.length) { const g = this.geistModell = buildCar(G.auto || this.spec, { shadows: false }); g.group.traverse(o => { if (o.isMesh) { o.material = [o.material].flat().map(m => { const c = m.clone(); c.transparent = true; c.opacity = deck; c.depthWrite = deck > .5; return c; }); if (o.material.length === 1) o.material = o.material[0]; o.renderOrder = 6; } }); g.group.rotation.order = 'YXZ'; this.scene.add(g.group); g.group.visible = false; if (this.tandem) this.zeigeGeist(0, 0); }
     const v = this.fenster(); this.setSicht(v); this.look.set(this.car.x, 0, this.car.z);
   }
@@ -158,12 +158,13 @@ export class FotoFahrt extends Fahrt {
   // Bildausschnitt rund um das Auto. Bleibt im Foto und möglichst über dem Tisch, daneben ist alles unscharf.
   fenster() {
     const k = this.car, c = this.welt.cal, [W, H] = this.masse, asp = this.aspekt || 1.6, film = this.phase === 'film', vor = film ? .06 : .2, x = k.x + k.vx * vor, z = k.z + k.vz * vor, m = F.toImage(c, x, 0, z), a = F.toImage(c, x - 1, 0, z), b = F.toImage(c, x + 1, 0, z), px = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
-    const h = (asp < 1 ? 38 / asp : 44) * (film ? .72 : 1) * Math.pow(px, .75) * Math.pow(this.px0 ??= px, .25), w = h * asp; return this.imFoto({ x: m[0] - w / 2, y: m[1] - h * .54, w, h });
+    const h = (asp < 1 ? 35 / asp : 39) * (film ? .72 : 1) * Math.pow(px, .75) * Math.pow(this.px0 ??= px, .25), w = h * asp; return this.imFoto({ x: m[0] - w / 2, y: m[1] - h * .54, w, h });
   }
   imFoto(v) {
     const [W, H] = this.masse, f = Math.min(1, W / v.w, H / v.h), w = v.w * f, h = v.h * f, us = this.karte.flaeche.map(p => p[0]), vs = this.karte.flaeche.map(p => p[1]);
+    const hoch = this.phase !== 'frei' && this.phase !== 'film' && (this.aspekt || 1.6) < 1 ? .26 : 0; // Hochformat: unter dem Foto darf es dunkel werden, dort liegen die Daumen
     const lage = (o, g, von, bis, voll, a, b) => { von = Math.max(0, von - g * a); bis = Math.min(voll, bis + g * b); return bis - von > g ? Math.max(von, Math.min(bis - g, o)) : Math.max(0, Math.min(voll - g, (von + bis - g) / 2)); };
-    return { x: lage(v.x + (v.w - w) / 2, w, Math.min(...us), Math.max(...us), W, .08, .08), y: lage(v.y + (v.h - h) / 2, h, Math.min(...vs), Math.max(...vs), H, .3, .1), w, h };
+    return { x: lage(v.x + (v.w - w) / 2, w, Math.min(...us), Math.max(...us), W, .08, .08), y: lage(v.y + (v.h - h) / 2, h, Math.min(...vs), Math.max(...vs), H + h * hoch, .3, .1 + hoch), w, h };
   }
   kamera(dt) {
     const z = this.fenster(), v = this.sicht, f = 1 - Math.exp(-dt * (this.phase === 'film' ? 11 : 5)), g = 1 - Math.exp(-dt * 1.6), mx = v.x + v.w / 2 + (z.x + z.w / 2 - v.x - v.w / 2) * f, my = v.y + v.h / 2 + (z.y + z.h / 2 - v.y - v.h / 2) * f, h = v.h + (z.h - v.h) * g, w = h * (this.aspekt || 1.6), sh = this.shake * h * .012, t = performance.now();

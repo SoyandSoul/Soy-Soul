@@ -1,5 +1,5 @@
 // Fotos → 3D auf dem eigenen Gerät: Kameras bestimmen und Splats trainieren mit splat.js (lib/splatjs, WebGPU). Es wird nichts hochgeladen.
-import { liesPly, KartenFehler } from '../shared/raumkarte.js?v=0.11';
+import { liesPly, KartenFehler } from '../shared/raumkarte.js?v=0.12';
 
 const warte = ms => new Promise(r => setTimeout(r, ms));
 export const HANDY = matchMedia('(any-pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 820, APP = !!globalThis.Capacitor?.isNativePlatform?.();

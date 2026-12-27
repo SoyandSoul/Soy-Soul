@@ -1,9 +1,10 @@
 // Fahrt mit Anzeige, Pausenmenü und Ton. Werkstatt und Spiel nutzen dieselbe. Eingaben: steuerung.js
-import { Drive } from './testfahrt.js?v=0.11';
-import { Klang } from './klang.js?v=0.11';
-import { Steuerung, TIPPS, optionen, setzeOptionen } from './steuerung.js?v=0.11';
-import { zahl } from '../shared/driftpunkte.js?v=0.11';
-import { medaillenbild } from './medaille.js?v=0.11';
+import { Drive } from './testfahrt.js?v=0.12';
+import { Klang } from './klang.js?v=0.12';
+import { Steuerung, TIPPS, optionen, setzeOptionen } from './steuerung.js?v=0.12';
+import { zahl } from '../shared/driftpunkte.js?v=0.12';
+import { medaillenbild } from './medaille.js?v=0.12';
+import { store } from './speicher.js?v=0.12';
 export { TIPPS };
 
 const I = d => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
@@ -17,10 +18,11 @@ const HUD = `<div class="oben"><button class="rund" id="pause" aria-label="Pause
 export function setupDrive({ stage, renderer, env, getCar, getProps, values, onStart, onEnd, welt }) {
   const hud = document.createElement('div'); hud.className = 'hud'; hud.id = 'hud'; hud.hidden = true; hud.innerHTML = HUD; stage.append(hud);
   const $ = id => document.getElementById(id), live = $('live'), hint = $('hint'), menue = $('menue'), karte = menue.firstChild, st = new Steuerung(hud), klang = new Klang(), finger = matchMedia('(pointer: coarse)').matches;
-  const self = { active: false, drive: null, inp: st.inp, steuerung: st, klang, pausiert: false, start: () => set(true), ende: () => self.active && set(false), frame, pause }; hint.textContent = finger ? TIPPS.finger : TIPPS.tasten + ', R startet neu';
+  const self = { active: false, drive: null, inp: st.inp, steuerung: st, klang, pausiert: false, start: () => set(true), ende: () => self.active && set(false), frame, pause }; 
+  const zeigeArt = () => { const a = self.drive.fahrart; st.setFahrart(a); document.body.dataset.fahrart = a; hint.textContent = finger ? TIPPS[a].finger : TIPPS[a].tasten; }, freieFahrt = d => d && d.phase === undefined && !d.uebt; // Testfahrten: Fahrart frei wählbar
   function set(on) {
     self.active = on; document.body.classList.toggle('driving', on); hud.hidden = !on; live.hidden = true; pause(false); st.umbau(false); $('fertigbau').hidden = true;
-    if (on) { document.activeElement?.blur(); self.drive = welt ? welt(self.drive) : self.drive ?? new Drive(env); self.drive.profi = !!optionen().profi; self.drive.setCar(getCar()); if (getProps) self.drive.setProps(getProps()); self.drive.aspekt = stage.clientWidth / stage.clientHeight; onStart?.(); self.drive.start(); klang.start(); st.start(); plusZeit = zielZeit = 0; hint.hidden = false; $('tune').hidden = !values; $('neu').hidden = !!self.drive.duell; $('blick').hidden = !self.drive.kameras; } else { klang.stopp(); st.stopp(); onEnd?.(); }
+    if (on) { document.activeElement?.blur(); self.drive = welt ? welt(self.drive) : self.drive ?? new Drive(env); self.drive.profi = !!optionen().profi; if (freieFahrt(self.drive)) self.drive.fahrart = store.get('fahrart', 'rennen') === 'drift' ? 'drift' : 'rennen'; self.drive.setCar(getCar()); if (getProps) self.drive.setProps(getProps()); self.drive.aspekt = stage.clientWidth / stage.clientHeight; onStart?.(); zeigeArt(); self.drive.start(); klang.start(); st.start(); plusZeit = zielZeit = 0; hint.hidden = false; $('tune').hidden = !values; $('neu').hidden = !!self.drive.duell; $('blick').hidden = !self.drive.kameras; } else { klang.stopp(); st.stopp(); delete document.body.dataset.fahrart; onEnd?.(); }
   }
   // ---------- Im Ziel: erst kurz Zeitlupe, dann die Karte mit Zeit und Medaille ----------
   const fertig = $('fertig'), LUPE = 1; let zielZeit = 0, karteH = ''; const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -35,13 +37,13 @@ export function setupDrive({ stage, renderer, env, getCar, getProps, values, onS
   const schalter = (id, name, an, info = '') => `<label class="schalter"><span>${name}${info ? `<small>${info}</small>` : ''}</span><input type="checkbox" role="switch" data-o="${id}" ${an ? 'checked' : ''}><i></i></label>`;
   function zeigeMenue() {
     const d = self.drive, o = optionen(), duell = !!d?.duell; karte.innerHTML = `<h2>${duell ? 'Menü' : 'Pause'}</h2><div class="reihe"><button class="knopf o" data-p="weiter">Weiter</button>${duell ? '' : '<button class="knopf hell" data-p="neu">Neu starten</button>'}</div>
-<div class="reihe">${d?.rennen ? '<button class="knopf hell" data-p="retten">Zurück auf die Strecke</button>' : ''}<button class="knopf hell" id="end" data-p="ende">${duell ? 'Aufgeben' : 'Beenden'}</button></div><hr>${schalter('ton', 'Ton', klang.an)}
+<div class="reihe">${d?.rennen ? '<button class="knopf hell" data-p="retten">Zurück auf die Strecke</button>' : ''}<button class="knopf hell" id="end" data-p="ende">${duell ? 'Aufgeben' : 'Beenden'}</button></div>${freieFahrt(d) ? `<div class="zweier" role="group" aria-label="Fahrgefühl"><button data-fa="rennen" aria-pressed="${d.fahrart === 'rennen'}">Rennen</button><button data-fa="drift" aria-pressed="${d.fahrart === 'drift'}">Drift</button></div>` : ''}<hr>${schalter('ton', 'Ton', klang.an)}
 <div class="zweier" role="group" aria-label="Lenkung"><button data-art="richtung" aria-pressed="${o.art === 'richtung'}">Stick zeigt die Richtung</button><button data-art="seiten" aria-pressed="${o.art !== 'richtung'}">Stick lenkt links und rechts</button></div>
 ${duell ? '' : schalter('profi', 'Profi-Handling', o.profi, 'Weniger Hilfe beim Gegenlenken, Gas dosieren, Dreher möglich')}${schalter('links', 'Joystick rechts', o.links)}<button class="knopf hell ganz" data-p="umbau">Knöpfe verschieben</button>`;
   }
   function pause(an) { self.pausiert = an && !self.drive?.duell; menue.hidden = !an; if (an) { zeigeMenue(); st.los(); klang.ruhe(!self.drive?.duell); } else if (self.active) klang.ruhe(false); }
   const P = { weiter: () => pause(false), neu: nochmal, retten: () => { self.drive.retten?.(); pause(false); }, ende: () => set(false), umbau: () => { menue.hidden = true; st.umbau(true); $('fertigbau').hidden = false; } };
-  karte.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) return P[b.dataset.p](); if (b.dataset.art) { setzeOptionen({ art: b.dataset.art }); st.lade(); zeigeMenue(); } });
+  karte.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) return P[b.dataset.p](); if (b.dataset.fa) { store.set('fahrart', b.dataset.fa); self.drive.setFahrart(b.dataset.fa); zeigeArt(); return zeigeMenue(); } if (b.dataset.art) { setzeOptionen({ art: b.dataset.art }); st.lade(); zeigeMenue(); } });
   karte.addEventListener('change', e => { const k = e.target.dataset.o, an = e.target.checked; if (k === 'ton') { klang.schalte(an); if (an) klang.start(); klang.ruhe(self.pausiert); } else { setzeOptionen({ [k]: an }); st.lade(); if (k === 'profi') { self.drive.profi = an; self.drive.setStats(self.drive.spec.stats); self.neustartNoetig = true; } } });
   menue.addEventListener('click', e => { if (e.target === menue) pause(false); }); $('baufertig').onclick = () => { st.umbau(false); $('fertigbau').hidden = true; pause(true); }; $('baulage').onclick = () => { setzeOptionen({ lage: {} }); st.lade(); };
   $('pause').onclick = () => pause(true); $('neu').onclick = e => { nochmal(); e.currentTarget.blur(); }; $('blick').onclick = e => { self.drive.naechsteKamera?.(); e.currentTarget.blur(); }; 

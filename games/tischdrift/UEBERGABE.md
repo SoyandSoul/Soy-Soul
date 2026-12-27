@@ -1,6 +1,6 @@
 # Übergabe Tischdrift (Arbeitstitel)
 
-Stand: 27.12.2026, v0.11 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
+Stand: 27.12.2026, v0.12 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
 
 ## Idee
 Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch wird zur Strecke, Gegenstände sind Hindernisse. Die Strecke zeigt das echte Foto, kein gezeichneter Look.
@@ -47,6 +47,9 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
   - `werkstatt/steuerung.js` liest Joystick, Tasten, Tastatur und Gamepad, Einstellungen in `tischdrift.steuerung`. `werkstatt/fahren.js` ist Anzeige und Pausenmenü.
   - `shared/motor.js` rechnet Gang, Drehzahl, Begrenzer, Ladedruck und Knaller für Ohr und Auge (Sauger, Turbo, V8, Elektro), hat keinen Einfluss aufs Fahren. `klang.js` macht daraus Ton, `fahrt.js` (`laeuft`) Abgase und Flammen am Auspuff.
   - Freie Strecken (v0.10): `karte.frei` mit `karte.tore` ([[Drehung, Breite], …], je Punkt der Linie eins). `shared/tore.js` baut die Tore und zählt sie in fester Reihenfolge, abseits fahren kostet nichts. Im Editor: Schritt Strecke, „Frei mit Toren“, erst Start, dann Ziel antippen, danach Checkpoints dazwischen.
+  - Zwei Modi (v0.12, Wunsch von Noah): **Rennen** (Zeit, wenig Drift, nur Gas und Bremse, orange) und **Drift** (Punkte, Handbremse, violett). `deriveParams(stats, profi, 'rennen' | 'drift')` liefert je Modus eigene Werte, `Fahrt.setFahrart()` schaltet um. Im Rennen gibt es Runden und zu zweit Abhängen, im Drift Punkte und allein Tandem. Die Wahl steht in `tischdrift.spiel`.
+  - Langsamer und schwerer (v0.12): `TEMPO` in `physics.js` ist ein Zeitmaß. Bei 0,6 läuft dieselbe Fahrphysik in 60 % der Geschwindigkeit, Bögen, Winkel und Sprungweiten bleiben gleich. Zum Nachstellen nur diese zwei Zahlen ändern, danach `PHYSIK` in `bestzeit.js` und `FASSUNG` in `raum.js` erhöhen. `modi.mjs` prüft beide Fahrarten.
+  - Aufbau der App (v0.12): Start mit Auto und zwei Modus-Knöpfen, unten die Leiste Fahren, Mit Freund, Werkstatt. Dann Streckenliste, dann eine Strecke mit einem großen Knopf, Rangliste und Teilen eingeklappt. In der Werkstatt liegen die Bereiche auf dem Handy ebenfalls unten.
   - Spielarten (v0.10): `karte.drift` (Punktzahl) oder `karte.art` = `tandem` (allein, `shared/tandem.js`, Ergebnis in Prozent) oder `abhaengen` (zu zweit, `spiel/abhaengen.js`: Wer zu weit zurückliegt, meldet seine Runde selbst als verloren, drei Runden gewinnen). Auswahl und Texte in `SPIELART` in `spiel.js`.
   - Medaillen (v0.10): `shared/bezug.js` lässt einen gerechneten Fahrer mit Reaktionszeit die Strecke fahren, seine Zeit ist „Meister“, Gold × 1,1, Silber × 1,25, Bronze × 1,5. Gerechnet wird im Hintergrund (`werkstatt/rechner.js`), gemerkt in `tischdrift.bezug`. Der Vorfahrer für Tandem kommt auch von dort. Auf reine Zeit ist sauberes Greifen schneller als Driften, der Rechenfahrer driftet dafür nicht.
   - Knapp vorbei (v0.10): `shared/naehe.js`, Bonus im Drift-Modus, wenn das driftende Auto mit weniger als rund 2 cm an einem Gegenstand oder der Tischkante vorbeikommt.

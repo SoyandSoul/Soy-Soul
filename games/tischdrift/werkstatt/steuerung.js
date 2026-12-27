@@ -1,12 +1,12 @@
 // Eingaben: links ein Joystick, der unter dem Daumen erscheint, rechts Gas, Handbremse und Bremse. Dazu Tastatur und Gamepad.
-import { store } from './speicher.js?v=0.11';
+import { store } from './speicher.js?v=0.12';
 
 const TASTEN = { gas: 'Gas', hand: 'Hand&shy;bremse', brems: 'Bremse' }, MAP = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 's', ShiftLeft: 's' };
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v, dreh = w => Math.atan2(Math.sin(w), Math.cos(w)), REICH = 54; // so weit lässt sich der Stick ziehen (px)
 export const GRUND = { art: 'richtung', links: false, gross: 1, lage: {}, profi: false };
 /** Einstellungen des Spielers. art: richtung = das Auto fährt dorthin, wohin der Stick zeigt, seiten = links und rechts */
 export const optionen = () => ({ ...GRUND, ...store.get('steuerung', {}) }), setzeOptionen = o => store.set('steuerung', { ...optionen(), ...o });
-export const TIPPS = { finger: 'Links lenken, rechts Gas. Handbremse kurz ziehen, dann den Drift mit Gas und Lenkung halten', tasten: 'Pfeiltasten fahren, Leertaste ist die Handbremse' };
+export const TIPPS = { rennen: { finger: 'Vor der Kurve bremsen, sauber einlenken, früh wieder ans Gas', tasten: 'Pfeiltasten fahren. Vor der Kurve bremsen, früh wieder ans Gas' }, drift: { finger: 'Einlenken, Handbremse kurz ziehen, dann den Winkel mit Gas halten', tasten: 'Pfeiltasten fahren, Leertaste ist die Handbremse' } };
 
 export class Steuerung {
   constructor(hud) {
@@ -21,6 +21,8 @@ export class Steuerung {
     addEventListener('keydown', e => { const k = MAP[e.code]; if (this.an && k && !e.ctrlKey && !e.metaKey) { this.K[k] = 1; e.preventDefault(); } }); addEventListener('keyup', e => { const k = MAP[e.code]; if (k) this.K[k] = 0; }); addEventListener('blur', () => this.los());
   }
   lade() { const o = this.o = optionen(); this.el.classList.toggle('links', !!o.links); this.el.style.setProperty('--g', klemme(+o.gross || 1, .8, 1.3)); for (const t of this.tk) { const [x, y] = o.lage?.[t.dataset.t] || [0, 0]; t.style.translate = `${klemme(+x || 0, -400, 400)}px ${klemme(+y || 0, -500, 200)}px`; } }
+  /** Im Rennen gibt es nur Gas und Bremse, im Drift dazu die Handbremse */
+  setFahrart(a) { this.ohneHand = a === 'rennen'; this.el.classList.toggle('nurfuss', this.ohneHand); }
   start() { this.an = true; this.los(); this.lade(); }
   stopp() { this.an = false; this.los(); }
   los() { for (const k in this.K) this.K[k] = 0; this.stick = null; this.zeiger.clear(); this.druck = {}; this.tasten(); this.zeigeStick(); }
@@ -40,12 +42,12 @@ export class Steuerung {
     let sx = 0, sy = 0; if (this.stick) { sx = this.stick.dx / REICH; sy = this.stick.dy / REICH; }
     if (pad?.connected) { const b = n => pad.buttons[n]?.value || 0, [ax, ay] = pad.axes; if (Math.hypot(ax, ay) > .14) { sx = ax; sy = ay; } gas = Math.max(gas, b(7)); brems = Math.max(brems, b(6)); if (b(0) > .5 || b(5) > .5) hand = 1; if (gas + brems + hand) this.gepadt = true; }
     if (!steer && (sx || sy)) steer = this.o.art === 'richtung' && !fahrt.hinterher ? this.richtung(fahrt, sx, sy) : -Math.sign(sx) * Math.min(1, Math.max(0, Math.abs(sx) - .08) / .86) ** 1.25;
-    i.steer = klemme(steer, -1, 1); i.throttle = gas; i.brake = brems; i.handbrake = hand; return i;
+    i.steer = klemme(steer, -1, 1); i.throttle = gas; i.brake = brems; i.handbrake = this.ohneHand ? 0 : hand; return i;
   }
   // Das Auto soll dorthin fahren, wohin der Stick auf dem Bildschirm zeigt
   richtung(fahrt, sx, sy) {
     const m = Math.hypot(sx, sy); if (m < .16) return 0; const k = fahrt.car, e = fahrt.camera.matrixWorld.elements; let rx = e[0], rz = e[2], ux = -e[8] + e[4], uz = -e[10] + e[6]; const a = Math.hypot(rx, rz) || 1, b = Math.hypot(ux, uz) || 1; rx /= a; rz /= a; ux /= b; uz /= b;
-    const wx = rx * sx - ux * sy, wz = rz * sx - uz * sy, ziel = Math.atan2(-wz, wx), v = Math.hypot(k.vx, k.vz), rueck = k.speed < -2, fahrtrichtung = v > 12 && !rueck ? Math.atan2(-k.vz, k.vx) : k.yaw, d = dreh(ziel - fahrtrichtung) - (rueck ? 0 : .07 * (k.path || 0)); // etwas vorhalten, sonst schlingert es
+    const wx = rx * sx - ux * sy, wz = rz * sx - uz * sy, ziel = Math.atan2(-wz, wx), v = Math.hypot(k.vx, k.vz), rueck = k.speed < -2, fahrtrichtung = v > 12 && !rueck ? Math.atan2(-k.vz, k.vx) : k.yaw, d = dreh(ziel - fahrtrichtung) - (rueck ? 0 : .07 / (fahrt.params?.tempo || 1) * (k.path || 0)); // etwas vorhalten, sonst schlingert es
     return klemme((rueck ? -d : d) / .62, -1, 1) * Math.min(1, m * 1.5);
   }
 }
