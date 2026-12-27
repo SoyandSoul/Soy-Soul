@@ -1,27 +1,27 @@
 // Tischdrift: das Spiel selbst. Auto wählen, Strecke wählen, allein fahren oder einen Freund per Code einladen.
 import * as THREE from '../lib/three.module.min.js';
-import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.10';
-import { normiere, kantenArt } from '../shared/karte.js?v=0.10';
-import * as F from '../shared/foto.js?v=0.10';
-import { EINGEBAUT } from '../shared/strecken/eingebaut.js?v=0.10';
-import { makeStage, makeShoot } from '../werkstatt/buehne.js?v=0.10';
-import { setupDrive, TIPPS } from '../werkstatt/fahren.js?v=0.10';
-import { optionen } from '../werkstatt/steuerung.js?v=0.10';
-import { ZIELE, zahl } from '../shared/driftpunkte.js?v=0.10';
-import { rechne, TANDEMRUNDEN } from '../werkstatt/fotofahrt.js?v=0.10';
-import { store, konto, sync, rpc, SERVER, foto as holeFoto } from '../werkstatt/speicher.js?v=0.10';
-import { ausText, hole } from '../werkstatt/fotos.js?v=0.10';
-import { setupKonto } from '../werkstatt/konto.js?v=0.10';
-import { bestzeit, besteZeit, kennung } from '../werkstatt/bestzeit.js?v=0.10';
-import { stufenVon, bereite, spur, medailleVon, medaille, tandemBest, merkeTandem } from '../werkstatt/wertung.js?v=0.10';
-import { medaillenbild } from '../werkstatt/medaille.js?v=0.10';
-import { Uebung, uebungStand, ZAHL as UEBUNGEN } from './uebung.js?v=0.10';
-import { Duell } from './duell.js?v=0.10';
-import { Raum } from './raum.js?v=0.10';
-import { Leitung } from './leitung.js?v=0.10';
-import { qrSvg } from './qr.js?v=0.10';
-import { inApp, ANDROID, APK, VERSION, teile, kopiere, adresse, neuere, appLink } from './app.js?v=0.10';
-import * as R from './rangliste.js?v=0.10';
+import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.11';
+import { normiere, kantenArt } from '../shared/karte.js?v=0.11';
+import * as F from '../shared/foto.js?v=0.11';
+import { EINGEBAUT } from '../shared/strecken/eingebaut.js?v=0.11';
+import { makeStage, makeShoot } from '../werkstatt/buehne.js?v=0.11';
+import { setupDrive, TIPPS } from '../werkstatt/fahren.js?v=0.11';
+import { optionen } from '../werkstatt/steuerung.js?v=0.11';
+import { ZIELE, zahl } from '../shared/driftpunkte.js?v=0.11';
+import { rechne, TANDEMRUNDEN } from '../werkstatt/fotofahrt.js?v=0.11';
+import { store, konto, sync, rpc, SERVER, foto as holeFoto } from '../werkstatt/speicher.js?v=0.11';
+import { ausText, hole } from '../werkstatt/fotos.js?v=0.11';
+import { setupKonto } from '../werkstatt/konto.js?v=0.11';
+import { bestzeit, besteZeit, kennung } from '../werkstatt/bestzeit.js?v=0.11';
+import { stufenVon, bereite, spur, medailleVon, medaille, tandemBest, merkeTandem } from '../werkstatt/wertung.js?v=0.11';
+import { medaillenbild } from '../werkstatt/medaille.js?v=0.11';
+import { Uebung, uebungStand, ZAHL as UEBUNGEN } from './uebung.js?v=0.11';
+import { Duell } from './duell.js?v=0.11';
+import { Raum } from './raum.js?v=0.11';
+import { Leitung } from './leitung.js?v=0.11';
+import { qrSvg } from './qr.js?v=0.11';
+import { inApp, ANDROID, APK, VERSION, teile, kopiere, adresse, neuere, appLink } from './app.js?v=0.11';
+import * as R from './rangliste.js?v=0.11';
 
 const $ = id => document.getElementById(id), stage = $('stage'), panel = $('panel'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), TIPP = matchMedia('(pointer: coarse)').matches;
 const zeit = ms => { const m = Math.floor(ms / 60000), s = (ms % 60000 / 1000).toFixed(2); return (m ? m + ':' + s.padStart(5, '0') : s).replace('.', ','); }, liste = k => { const l = store.get(k, []); return Array.isArray(l) ? l : []; };
@@ -111,7 +111,7 @@ async function oeffne(k, live = false) {
 function male() {
   $('wahl').hidden = ansicht !== 'start'; document.body.dataset.ansicht = ansicht; const fokus = document.activeElement?.id, y = panel.firstElementChild?.scrollTop || 0, merk = { code: $('code')?.value, name: $('fname')?.value }, war = panel.dataset.s; let h = '';
   if (ansicht === 'start') h = `<div class="spalte vorn"><button class="knopf o gross1" data-a="strecken">Fahren</button><div class="dreier"><button class="knopf" data-a="freund">Mit Freund</button><button class="knopf" data-a="ueben">Übungsplatz${uebungStand() < UEBUNGEN ? `<small>${uebungStand()} von ${UEBUNGEN}</small>` : ''}</button><a class="knopf" href="./werkstatt/index.html">Werkstatt</a></div>${neu ? `<a class="knopf p" href="${APK}" target="_blank" rel="noopener">Neue Fassung ${neu} laden</a>` : ''}<p class="fuss"><button class="link" data-a="weitersagen">${inApp ? 'App an Freunde schicken' : ANDROID ? 'Android-App laden' : 'Android-App weitergeben'}</button><span>Version ${VERSION}</span></p></div>`;
-  if (ansicht === 'strecken') h = `<div class="spalte">${zurueck('Start')}<div><h2>Strecke wählen</h2></div>${kacheln()}<div class="stapel"><a class="knopf" href="./werkstatt/strecken.html">Eigenen Tisch fotografieren</a><a class="knopf" href="./werkstatt/karte3d.html" id="k3d" hidden>3D-Map aus vielen Fotos</a>${konto.name ? '' : '<button class="link" data-a="konto" style="justify-self:start">Anmelden, um deine Autos und Strecken zu laden</button>'}</div></div>`;
+  if (ansicht === 'strecken') h = `<div class="spalte">${zurueck('Start')}<div><h2>Strecke wählen</h2></div>${kacheln()}<div class="stapel"><a class="knopf" href="./werkstatt/strecken.html">Eigenen Tisch fotografieren</a><a class="knopf" href="./werkstatt/karte3d.html">3D-Map aus vielen Fotos<small>Testfassung</small></a>${konto.name ? '' : '<button class="link" data-a="konto" style="justify-self:start">Anmelden, um deine Autos und Strecken zu laden</button>'}</div></div>`;
   if (ansicht === 'freund') h = `<div class="spalte">${zurueck('Start')}<div class="stapel"><h2>Code vom Freund</h2><form class="zeile" id="rein"><input class="feld codefeld" id="code" maxlength="7" placeholder="ABC234" aria-label="Code vom Freund" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="knopf p fest">Los</button></form></div><div><h2>Selbst einladen</h2><p class="zart" style="margin:3px 0 12px">Wähl eine Strecke, dann bekommst du einen Code zum Verschicken.</p>${kacheln()}</div></div>`;
   if (ansicht === 'strecke' && karte) { const z = besteZeit(karte), code = R.codeZu(karte), a = artVon(karte), T = karte.art === 'tandem', tb = T ? tandemBest(karte) : 0; h = `<div class="spalte">${zurueck('Alle Strecken', 'strecken')}<div><h2>${esc(karte.name)}</h2><p class="zart">${karte.von ? `von ${esc(karte.von)}, ` : ''}${karte.frei ? `freie Fahrt durch ${karte.linie.length} Tore, ` : ''}${Math.round((welt.frei || welt.kurve).laenge / welt.k)} cm${karte.rund ? ' je Runde' : ' bis zum Ziel'}${T ? tb ? `, dein Bestwert ${tb} %` : '' : z && !karte.art ? `, deine Bestzeit ${zeit(z * 1000)} s${karte.drift ? ` bis ${zahl(karte.drift)} Punkte` : ''}` : ''}</p></div>${medaillenHtml()}${spielart()}<div class="stapel">${SPIELART[a].zuzweit ? '' : `<button class="knopf o" data-a="allein">${T ? 'Hinterherfahren' : 'Fahren'}</button>`}${SPIELART[a].solo ? '' : `<button class="knopf${SPIELART[a].zuzweit ? ' o' : ''}" data-a="einladen">Live gegen einen Freund</button>`}</div>${rangHtml()}${karte.eingebaut ? '' : `<div class="stapel">${code ? `<div class="einladen"><p class="zart">Mit diesem Code fährt jeder diese Strecke und steht mit in der Rangliste.</p><div class="code6 klein"><span>${code.slice(0, 3)}</span><span>${code.slice(3)}</span></div><button class="knopf p" data-a="strecketeilen">Link teilen</button></div>` : ''}${karte.von ? '<button class="link" data-a="vergessen" style="justify-self:start">Strecke aus meiner Liste entfernen</button>' : ''}</div>`}</div>`; }
   if (ansicht === 'raum' && raum) h = raumAnsicht();

@@ -1,0 +1,10 @@
+splat.js, https://github.com/arrival-space/splat.js
+Stand: Commit 41659a88a1cc150d35c442d1134c8f629ad60014 (27.12.2026), MIT-Lizenz, siehe LICENSE.
+
+Unverändert übernommen aus src/, nur was für Fotos → Kameras → Gaussian Splatting nötig ist.
+Weggelassen: index.js (lädt auch den Videoteil), io/video.js, io/focus.js, io/qtmeta.js, live/, vendor/mediabunny (663 KB, MPL-2.0),
+synthetic.js, gs/gradcheck.js sowie die ganze App des Projekts. Videos zerlegt Tischdrift selbst (werkstatt/raumrechner.js).
+
+Geprüft bei der Übernahme: keine Netzaufrufe, keine Statistik, kein localStorage, kein eval. Einstieg ist session.js.
+Beim Aktualisieren dieselben Dateien kopieren, die Suche nach fetch/XMLHttpRequest/WebSocket/sendBeacon wiederholen und
+tools/tests/karte3d.py mit WEG=1 laufen lassen.

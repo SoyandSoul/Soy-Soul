@@ -1,8 +1,8 @@
 // Aus einem Bauplan (reines JSON) wird ein fertiges Auto. Spiel und Werkstatt nutzen dieselbe Datei.
 import * as THREE from '../lib/three.module.min.js';
-import { MOTOREN } from './motor.js?v=0.10';
-import * as P from './parts.js?v=0.10';
-import { PAKETE } from './pakete.js?v=0.10';
+import { MOTOREN } from './motor.js?v=0.11';
+import * as P from './parts.js?v=0.11';
+import { PAKETE } from './pakete.js?v=0.11';
 
 export const CATEGORIES = [
   { key: 'front', name: 'Front', list: P.FRONTS, body: true }, { key: 'mid', name: 'Mittelteil', list: P.MIDS, body: true }, { key: 'rear', name: 'Heck', list: P.REARS, body: true }, { key: 'roof', name: 'Dach', list: P.ROOFS },

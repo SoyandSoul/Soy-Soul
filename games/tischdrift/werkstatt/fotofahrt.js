@@ -1,16 +1,16 @@
 // Die Welt aus einem Foto: Das Foto ist Hintergrund und Strecke zugleich. Die 3D-Kamera steht genau dort, wo das Foto
 // aufgenommen wurde. Unsichtbare Körper an der Stelle der echten Gegenstände sorgen dafür, dass Autos dahinter verschwinden.
 import * as THREE from '../lib/three.module.min.js';
-import { Fahrt } from './fahrt.js?v=0.10';
-import { buildCar } from '../shared/car.js?v=0.10';
-import * as Phys from '../shared/physics.js?v=0.10';
-import * as F from '../shared/foto.js?v=0.10';
-import * as S from '../shared/strecke.js?v=0.10';
-import { baueTore, enden, neuerTorLauf, verfolgeTore } from '../shared/tore.js?v=0.10';
-import { Naehe } from '../shared/naehe.js?v=0.10';
-import { Tandem, lage } from '../shared/tandem.js?v=0.10';
-import { medaille } from '../shared/bezug.js?v=0.10';
-import { DriftPunkte, zahl } from '../shared/driftpunkte.js?v=0.10';
+import { Fahrt } from './fahrt.js?v=0.11';
+import { buildCar } from '../shared/car.js?v=0.11';
+import * as Phys from '../shared/physics.js?v=0.11';
+import * as F from '../shared/foto.js?v=0.11';
+import * as S from '../shared/strecke.js?v=0.11';
+import { baueTore, enden, neuerTorLauf, verfolgeTore } from '../shared/tore.js?v=0.11';
+import { Naehe } from '../shared/naehe.js?v=0.11';
+import { Tandem, lage } from '../shared/tandem.js?v=0.11';
+import { medaille } from '../shared/bezug.js?v=0.11';
+import { DriftPunkte, zahl } from '../shared/driftpunkte.js?v=0.11';
 
 export const TANDEMRUNDEN = 2;
 const AUTO = 7; // so lang ist ein Auto in der Physik; das echte Maß in cm steht in karte.autocm
