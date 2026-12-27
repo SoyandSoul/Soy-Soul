@@ -1,7 +1,7 @@
 // Angelspiel – Map-Editor
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
-import { decoKey, decoName, World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, SCENES, ELEV, ELEV_MIN, ELEV_MAX, DOCK_Y, WATER_Y,
+import { decoKey, decoName, WATER_TONES, waterToneOf, World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, SCENES, ELEV, ELEV_MIN, ELEV_MAX, DOCK_Y, WATER_Y,
   createMap, createStarterMap, encodeMap, decodeMap, vnoise } from '../shared/world.js';
 import { Player, cameraPanelHTML, bindCameraPanel, normalizeCam } from '../shared/player.js';
 import { PALETTE_NAMES, normalizeStyle, applyStyle } from '../shared/style.js';
@@ -9,9 +9,10 @@ import { charPanelHTML, bindCharPanel, normalizeChar } from '../shared/character
 import { hasLen, REGION_OBJECTS } from '../shared/region.js';
 import { loadDesign, saveDesign, designFile, parseDesign, KEYS } from '../shared/config.js';
 import { RIM, RIM_KINDS, rimKind, cellOf, ownRim, fillRim } from '../shared/rim.js';
+import { thin } from '../shared/stream.js';
 import { publish, readFile, testKey, getKey, setKey, hash, KEY_URL, REPO_NAME } from './publish.js';
 
-const VERSION = 'v1.3';
+const VERSION = 'v1.4';
 const STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', CUR = 'angelspiel.editor.current', OWN = 'angelspiel.styles.own';
 const TILE_NAMES = ['', 'grob', 'mittel', 'fein', 'feiner', 'feinst'];
 const $ = id => document.getElementById(id);
@@ -37,7 +38,7 @@ const design = await loadDesign('../');
 let map, style = design.style, cam = design.cam, ownStyles = [];
 try { ownStyles = (JSON.parse(localStorage.getItem(OWN)) || []).map(o => ({ name: String(o.name || 'Eigener Stil'), style: normalizeStyle(o.style) })); } catch (e) { }
 const S = { tool: 'ground', brush: { ground: 'meadow', water: 'water', height: 'up', camp: 'tent', region: 'strandkorb', select: 'pick' }, size: 3, esize: 3, eforest: true, force: 5, objLen: 6, regionTab: 'coast', soft: true,
-  ghostRot: 0, ghostScale: 1, dockLen: 4, scatter: false, scatterDens: 0.5, preview: '', testing: false, selected: null };
+  ghostRot: 0, ghostScale: 1, dockLen: 4, scatter: false, scatterDens: 0.5, brookW: 1.6, brookPool: 11, brook: -1, preview: '', testing: false, selected: null };
 
 /* ------------------------------------------------------------------ */
 /* Werkzeuge & Pinsel                                                  */
@@ -113,6 +114,7 @@ const RIM_ICON = {
 };
 const PLANTS = ['raspberry', 'blueberry', 'lavender', 'fern', 'mushrooms', 'sunflower'];
 const TOOL_OBJS = { ground: ['oak', 'pine', 'bush', 'rock', 'stump', 'log', ...PLANTS], water: ['dock', 'boat', 'waterrock'], region: Object.keys(REGION_OBJECTS), camp: ['tent', 'chair', 'campfire', 'lantern', 'cooler', 'rodstand', 'woodpile', 'bucket', 'tackle', 'crate', 'net', 'bench', 'barrel', 'sign', 'pot'] };
+const BACH = sw('#6a8f52', '<path d="M10 0q-3 8 4 12t3 11q-1 5 4 11h9q-6-7-4-13t-5-10-5-11z" fill="#4fb3c4"/><path d="M13 12h8M17 22h8" stroke="#f2fbff" stroke-width="2.6"/><path d="M13 3q-1 4 3 7M19 25q0 4 3 8" stroke="#a9e6ee" stroke-width="1.4" fill="none"/>');
 const TOOL_PAINT = { ground: ['meadow', 'lawn', 'bees', 'path', 'gravel', 'rock', 'dune', 'moor', 'heath', 'firn', 'chalk', 'thicket', 'forest', 'pines'], water: ['water', 'land', 'sand', 'reeds', 'lilies', 'cleardeco'] };
 const isPaint = b => !!PAINT[b];
 const isObj = b => !!OBJECTS[b];
@@ -143,6 +145,31 @@ function styleCards() {
   const on = ownStyles.findIndex(o => sameStyle(o.style, style)), sws = s => `<i style="background:linear-gradient(120deg,${s.light},${s.shade})"></i>`;
   return (on < 0 ? `<div class="osc on">${sws(style)}<b>Aktueller Style<small>noch nicht gesichert</small></b></div>` : '') + ownStyles.map((o, i) => `<div class="osc ${i === on ? 'on' : ''}"><button class="pick" data-own="${i}">${sws(o.style)}<b>${esc(o.name)}<small>${i === on ? 'aktuell' : 'gesichert'}</small></b></button><button class="ic" data-ren="${i}" title="Umbenennen" aria-label="${esc(o.name)} umbenennen">✎</button><button class="ic" data-delown="${i}" title="Löschen" aria-label="${esc(o.name)} löschen">✕</button></div>`).join('');
 }
+/* Bach: Regler gelten für den gewählten Bach und für den nächsten, den man zieht */
+const brookLen = q => Math.round(q.p.reduce((s, a, i) => i ? s + Math.hypot(a[0] - q.p[i - 1][0], a[1] - q.p[i - 1][1]) : 0, 0));
+function brookRows() {
+  const L = map.streams, on = L[S.brook], w = on ? on.w : S.brookW, g = on ? on.pool : S.brookPool;
+  return `<p class="note">Zieh mit gedrückter Maus <b>vom Berg bis ins Wasser</b>. Der Bach sucht sich den Weg nach unten, an steilen Stellen entstehen kleine Wasserfälle. In den runden Becken kann man angeln.</p>
+    <div class="row"><label for="bkw">Breite</label><input type="range" id="bkw" min="0.8" max="3.6" step="0.1" value="${w}"><output id="bkwO">${w.toFixed(1)} m</output></div>
+    <div class="chk"><span>Becken zum Angeln</span><label class="sw"><input type="checkbox" id="bkp" ${g > 0 ? 'checked' : ''}><span></span></label></div>
+    ${g > 0 ? `<div class="row"><label for="bkg">Abstand</label><input type="range" id="bkg" min="7" max="26" step="1" value="${g}"><output id="bkgO">${g} m</output></div>` : ''}
+    ${L.length ? `<h3>Deine Bäche</h3><div class="own">${L.map((q, i) => `<div class="osc ${i === S.brook ? 'on' : ''}"><button class="pick" data-brook="${i}"><i style="background:linear-gradient(120deg,#8fe0ea,#2f8fa8)"></i><b>Bach ${i + 1}<small>${brookLen(q)} m lang</small></b></button><button class="ic" data-delbrook="${i}" title="Löschen" aria-label="Bach ${i + 1} löschen">✕</button></div>`).join('')}</div>` : ''}`;
+}
+let brookT; // Regler: erst zeichnen, wenn kurz Ruhe ist
+function brookEdit(f) { const q = map.streams[S.brook]; if (q) { if (!brookT) pushUndo(); f(q); clearTimeout(brookT); brookT = setTimeout(() => { brookT = null; rebuildWorld(true); save(); }, 180); } }
+const brookLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#7fe6f5', depthTest: false })); brookLine.renderOrder = 9; brookLine.frustumCulled = false; brookLine.visible = false; scene.add(brookLine);
+let brooking = null;
+function brookDraw() { brookLine.geometry.dispose(); brookLine.geometry = new THREE.BufferGeometry().setFromPoints(brooking.map(a => new THREE.Vector3(a[0], Math.max(world.heightAt(a[0], a[1]), WATER_Y) + 0.12, a[1]))); brookLine.visible = brooking.length > 1; }
+function brookEnd() {
+  const p = brooking; brooking = null; brookLine.visible = false; const q = { p: thin(p), w: S.brookW, pool: S.brookPool };
+  if (brookLen(q) < 5) { toast('Zieh den Bach etwas länger, mindestens 5 Meter.'); return; }
+  const h = a => world.waterAt(Math.floor(a[0]), Math.floor(a[1])) ? WATER_Y : world.heightAt(a[0], a[1]), fall = Math.abs(h(p[0]) - h(p[p.length - 1]));
+  pushUndo(); map.streams.push(q); S.brook = map.streams.length - 1; rebuildWorld(true);
+  const n = map.objects.length; if (world.brook) map.objects = map.objects.filter(o => !(OBJECTS[o.t].natural && world.brook.isBed(Math.floor(o.x), Math.floor(o.z)))); // Bäume und Büsche im Bachbett machen Platz
+  if (map.objects.length !== n) world.rebuildProps(); save(); renderPanel();
+  toast(fall < 0.6 ? 'Hier ist es fast flach, der Bach fließt ruhig. Für Wasserfälle erst mit „Höhe“ einen Hang bauen.' : 'Bach angelegt');
+}
+function brookDel(i) { pushUndo(); map.streams.splice(i, 1); S.brook = -1; rebuildWorld(true); save(); renderPanel(); toast('Bach gelöscht'); }
 function renderPanel() {
   const t = S.tool, b = S.brush[t];
   let h = '';
@@ -154,11 +181,12 @@ function renderPanel() {
       ${OBJECTS[b]?.natural ? scatterRows() : ''}`;
   } else if (t === 'water') {
     h = `<h2>Wasser</h2><p class="lead">Mal ein Gewässer, die Tiefe und das Ufer entstehen automatisch. Danach Schilf, Seerosen und einen Steg setzen.</p>
-      <h3>Magischer Pinsel</h3><div class="grid">${TOOL_PAINT.water.map(k => tile(k, PAINT[k].name, PAINT[k].icon, b === k)).join('')}</div>${brushRows()}
+      <h3>Magischer Pinsel</h3><div class="grid">${TOOL_PAINT.water.map(k => tile(k, PAINT[k].name, PAINT[k].icon, b === k)).join('')}${tile('bach', 'Bach', BACH, b === 'bach')}</div>${b === 'bach' ? brookRows() : brushRows()}
       <h3>Objekte</h3><div class="grid">${TOOL_OBJS.water.map(k => tile(k, OBJECTS[k].name, OBJ_ICON[k], b === k)).join('')}</div>
       <div class="row ${b === 'dock' ? '' : 'hidden'}" id="dockRow"><label for="dlen">Steglänge</label><input type="range" id="dlen" min="2" max="12" step="1" value="${S.dockLen}"><output id="dlenO">${S.dockLen} m</output></div>
       <h3>Gewässertyp</h3><div class="row"><select class="sel" id="wtype">${WATER_TYPES.map(w => `<option value="${w.key}" ${map.waterType === w.key ? 'selected' : ''}>${w.name}</option>`).join('')}</select></div>
       ${map.waterType === 'river' ? flowRows() : ''}
+      <h3>Wasserfarbe</h3><div class="row"><select class="sel" id="wtone"><option value="">Automatisch: ${WATER_TONES[waterToneOf({ ...map, tone: '' })].name}</option>${Object.entries(WATER_TONES).map(([k, v]) => `<option value="${k}" ${map.tone === k ? 'selected' : ''}>${v.name}</option>`).join('')}</select></div>
       <p class="note">Der Typ bestimmt, welche Fische hier beißen.${map.waterType === 'river' ? ' Beim Fluss legst du zusätzlich fest, wohin und wie schnell das Wasser fließt.' : ''}${map.waterType === 'sea' ? ' Das Meer geht hinter dem Kartenrand bis zum Horizont weiter.' : ''}</p>`;
   } else if (t === 'height') {
     h = `<h2>Höhe</h2><p class="lead">Form Hügel, Dünen, Felswände und Mulden. Im Wasser machst du die Stelle damit tiefer oder flacher.</p>
@@ -257,6 +285,8 @@ panel.addEventListener('click', e => {
   const tb = e.target.closest('[data-b]');
   if (tb && S.tool === 'rim') { pushUndo(); map.rimKind = tb.dataset.b; fillRim(map); rebuildWorld(true); world.rebuildProps(); save(); renderPanel(); toast('Rand gefüllt: ' + RIM_KINDS[tb.dataset.b]); return; }
   if (tb) { S.brush[S.tool] = tb.dataset.b; S.ghostRot = 0; S.ghostScale = 1; if (OBJECTS[tb.dataset.b]?.natural) randomizeGhost(); renderPanel(); return; }
+  const bk = e.target.closest('[data-brook]'); if (bk) { S.brook = +bk.dataset.brook === S.brook ? -1 : +bk.dataset.brook; renderPanel(); return; }
+  const bd = e.target.closest('[data-delbrook]'); if (bd) { brookDel(+bd.dataset.delbrook); return; }
   const lb = e.target.closest('[data-light]');
   if (lb) { pushUndo(); world.applyLight(lb.dataset.light); world._fliesPlaced = false; changed(); renderPanel(); return; }
   const dl = e.target.closest('[data-delown]'); if (dl) { const [o] = ownStyles.splice(+dl.dataset.delown, 1); S.askName = undefined; saveOwn(); renderPanel(); toast(`„${o.name}“ gelöscht`); return; }
@@ -285,16 +315,20 @@ panel.addEventListener('input', e => {
   const id = e.target.id, v = +e.target.value;
   if (id === 'bsize') { S.size = v; $('bsizeO').textContent = v; }
   if (id === 'soft') S.soft = e.target.checked;
+  if (id === 'bkw') { S.brookW = v; $('bkwO').textContent = v.toFixed(1) + ' m'; brookEdit(q => { q.w = v; }); }
+  if (id === 'bkg') { S.brookPool = v; $('bkgO').textContent = v + ' m'; brookEdit(q => { q.pool = v; }); }
+  if (id === 'bkp') { S.brookPool = e.target.checked ? 11 : 0; brookEdit(q => { q.pool = S.brookPool; }); renderPanel(); }
   if (id === 'force') { S.force = v; $('forceO').textContent = v; }
   if (id === 'olen') { S.objLen = v; $('olenO').textContent = v + ' m'; updateGhost(); }
   if (id === 'scene2') setScene(e.target.value);
   if (id === 'rimLine') S.noLine = !e.target.checked;
   if (id === 'sdens') { S.scatterDens = v / 100; $('sdensO').textContent = v + ' %'; }
   if (id === 'dlen') { S.dockLen = v; $('dlenO').textContent = v + ' m'; updateGhost(); }
+  if (id === 'wtone') { pushUndo(); map.tone = e.target.value; rebuildWorld(true); save(); }
   if (id === 'wtype') {
-    map.waterType = e.target.value;
+    pushUndo(); map.waterType = e.target.value;
     if (map.waterType === 'river' && !(Math.hypot(map.flow?.x || 0, map.flow?.z || 0) > 1e-4)) setFlow(flowState().dir, 0.6); // Startwert: 0,6 m/s
-    changed(); renderPanel();
+    rebuildWorld(true); changed(); renderPanel();
   }
   if (id === 'fdir' || id === 'fspd') {
     const dir = +$('fdir').value, sp = +$('fspd').value; setFlow(dir, sp);
@@ -321,13 +355,14 @@ function updateHints() {
   else if (S.tool === 'light') h = '<b>Licht wählen</b> · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
   else if (S.tool === 'camera') h = '<b>Spielkamera einstellen</b> · Vorschau starten, dann <kbd>Mausrad</kbd> für näher oder weiter weg';
   else if (S.tool === 'look') h = '<b>Stil einstellen</b> · Regler ziehen, bis es dir gefällt · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
+  else if (S.brush[S.tool] === 'bach') h = '<b>Bach</b> · Linke Maus gedrückt halten und vom Berg ins Wasser ziehen · <kbd>Rechte Maus</kbd> auf den Bach löscht ihn';
   else if (S.tool === 'rim') h = '<b>Kartenrand</b> · links eine Landschaft wählen oder mit den anderen Werkzeugen über die Linie malen';
   else if (S.tool === 'height') h = `<b>${H_BRUSH[b].name}</b> · gedrückt halten · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Mittlere Maus</kbd> drehen <span id="hAt"></span>`;
   else if (S.tool === 'select') h = '<b>Klicken</b> auswählen, auch Pflanzen und Steine · ziehen verschieben · <kbd>Q</kbd>/<kbd>E</kbd> drehen · <kbd>Entf</kbd> löschen';
   else if (isPaint(b)) h = `<b>${PAINT[b].name}</b> · Linke Maus malen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen`;
   else if (isObj(b) && S.scatter && OBJECTS[b].natural) h = `<b>${OBJECTS[b].name} verstreuen</b> · Linke Maus ziehen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße`;
   else if (isObj(b)) h = `<b>${OBJECTS[b].name}</b> · Klicken platzieren · <kbd>Q</kbd>/<kbd>E</kbd> drehen` + (hasLen(b) ? ' · <kbd>+</kbd>/<kbd>−</kbd> ' + (OBJECTS[b].unit || 'Länge') : ' · <kbd>+</kbd>/<kbd>−</kbd> Größe');
-  $('hints').innerHTML = h + (S.preview || ['light', 'camera', 'look', 'char', 'rim'].includes(S.tool) ? '' : ' · <kbd>Rechte Maus</kbd> löschen');
+  $('hints').innerHTML = h + (S.preview || ['light', 'camera', 'look', 'char', 'rim'].includes(S.tool) || b === 'bach' ? '' : ' · <kbd>Rechte Maus</kbd> löschen');
 }
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.classList.add('hidden'), 300); }, 1800); }
@@ -438,7 +473,7 @@ async function pubRun(ids, force = false) {
 const stepWorld = d => { const i = WORLDS.findIndex(w => w.id === cur); goWorld(WORLDS[(i + d + WORLDS.length) % WORLDS.length].id); };
 
 function loadMap(m, frame = true) {
-  map = m; select(null); world.setLook(style.look); world.decoDensity = style.deco; world.tile = style.tile; world.setMap(map); drawBorder(); useStyle();
+  map = m; S.brook = -1; world.setWaves(0.034, 0.06); select(null); world.setLook(style.look); world.decoDensity = style.deco; world.tile = style.tile; world.setMap(map); drawBorder(); useStyle();
   $('mapName').value = map.name; $('mapScene').value = map.scene;
   if (frame) frameCamera();
 }
@@ -618,7 +653,9 @@ function rebuildWorld(final) {
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
   if (S.testing || S.preview || e.altKey) return;
-  if (e.button === 2) { const p = pick(e); if (!p || painting || dragging || scattering || sculpt) return; pushUndo(); erasing = { last: p, n: 0 }; hit = p; eraseAt(p); canvas.setPointerCapture(e.pointerId); return; }
+  if (e.button === 2) { const p = pick(e); if (!p || painting || dragging || scattering || sculpt || brooking) return;
+    if (S.tool === 'water' && world.brook && world.brook.isBed(Math.floor(p.x), Math.floor(p.z))) { let bi = -1, bd = 1e9; world.brook.runs.forEach(q => q.P.forEach(a => { const d = Math.hypot(a[0] - p.x, a[1] - p.z); if (d < bd) { bd = d; bi = q.n; } })); if (bi >= 0) { brookDel(bi); return; } }
+    pushUndo(); erasing = { last: p, n: 0 }; hit = p; eraseAt(p); canvas.setPointerCapture(e.pointerId); return; }
   if (e.button !== 0 || erasing) return;
   const p = pick(e); if (!p) return;
   if (S.tool === 'height') { pushUndo(); sculptStart(p); canvas.setPointerCapture(e.pointerId); return; }
@@ -631,6 +668,7 @@ canvas.addEventListener('pointerdown', e => {
     renderPanel(); return;
   }
   if (!(S.tool in TOOL_OBJS)) return;
+  if (b === 'bach') { brooking = [[p.x, p.z]]; canvas.setPointerCapture(e.pointerId); return; }
   if (isPaint(b)) { pushUndo(); painting = true; strokeSeed = (Math.random() * 1e6) | 0; lastCell = p; paintAt(p); canvas.setPointerCapture(e.pointerId); }
   else if (isObj(b) && S.scatter && OBJECTS[b].natural) { pushUndo(); scattering = { last: p }; scatterAt(b, p); canvas.setPointerCapture(e.pointerId); }
   else if (isObj(b)) placeObject(b, p);
@@ -650,6 +688,7 @@ canvas.addEventListener('pointermove', e => {
   if (S.testing) return;
   hit = pick(e);
   if (erasing) { if (hit) eraseTo(hit); return; }
+  if (brooking) { if (hit) { const l = brooking[brooking.length - 1]; if (Math.hypot(hit.x - l[0], hit.z - l[1]) > 0.35) { brooking.push([hit.x, hit.z]); brookDraw(); } } return; }
   if (sculpt) { if (hit) sculpt.p = hit; return; }
   if (scattering && hit) { if (Math.hypot(hit.x - scattering.last.x, hit.z - scattering.last.z) > brushRadius() * 0.9) { scatterAt(S.brush[S.tool], hit); scattering.last = hit; } }
   if (painting && hit) {
@@ -664,6 +703,7 @@ canvas.addEventListener('pointermove', e => {
 });
 const endStroke = () => {
   if (erasing) { const n = erasing.n; erasing = null; if (!n) { undoStack.pop(); updUndo(); } else { if (dirty) rebuildWorld(true); world.rebuildProps(); save(); if (S.tool === 'camp') renderPanel(); } }
+  if (brooking) brookEnd();
   if (sculpt) { sculpt = null; rebuildWorld(true); save(); }
   if (scattering) { scattering = null; save(); }
   if (painting) { painting = false; rebuildWorld(true); save(); }

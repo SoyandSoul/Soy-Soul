@@ -8,6 +8,7 @@ import { neverHide, part, merge, Cyl, Tube, Cone, Box, Ico, Dode, Oct, leafBlob,
 import { classicDecoModels, classicPropGeometry, classicWaterMaterial, classicTerrain } from './classic.js';
 import { classicGroundTexture, patchClassicTerrain } from './classicground.js';
 import { RIM, emptyRim, fillRim, cellOf } from './rim.js';
+import { Streams, streamMaterial } from './stream.js';
 import { regionDeco, regionProp, REGION_OBJECTS, regionExtras, updateRegion, isDeck, deckW } from './region.js';
 
 // Weiche Schattenkanten mit 4 statt 17 Abfragen je Bildpunkt; zum Rand der Schattenkarte hin blenden Schatten aus, statt abzureißen
@@ -54,6 +55,13 @@ export const decoName = k => DECO_NAMES[k] || (/^pine/.test(k) ? 'Nadelbaum' : /
 export const MARGIN = 24;         // Randstreifen um die Karte (gleich RIM in rim.js): bemalbar, aber nicht begehbar
 export const WATER_Y = 0;
 export const DOCK_Y = 0.42;
+/* Wasserfarben: s = flach, d = tief, k = wie stark. Ohne eigene Wahl entscheidet das Gewässer. Tageszeit und Wetter färben zusätzlich. */
+export const WATER_TONES = {
+  teich: { name: 'Teichgrün', s: '#5f9468', d: '#1d4a40', k: 0.5 }, see: { name: 'Seeblau', s: '#4f9fae', d: '#12486a', k: 0.45 }, fluss: { name: 'Flussgrün', s: '#7aa98c', d: '#27594f', k: 0.55 },
+  alpin: { name: 'Gletschertürkis', s: '#6fdcd0', d: '#0d6f8c', k: 0.75 }, moor: { name: 'Moorbraun', s: '#a8823e', d: '#4d3818', k: 0.88 },
+  nordsee: { name: 'Nordsee', s: '#9aae8c', d: '#164352', k: 0.7 }, ostsee: { name: 'Ostsee', s: '#6fd0bc', d: '#0c5068', k: 0.7 }, suedsee: { name: 'Karibik', s: '#7ff0dc', d: '#0a6fae', k: 0.85 }
+};
+export const waterToneOf = m => WATER_TONES[m.tone] ? m.tone : m.waterType === 'sea' ? (m.scene === 'baltic' ? 'ostsee' : 'nordsee') : m.scene === 'moor' ? 'moor' : { river: 'fluss', alpine: 'alpin', lake: 'see' }[m.waterType] || 'teich';
 
 export const WATER_TYPES = [
   { key: 'puddle', name: 'Tümpel' }, { key: 'pond', name: 'Teich' }, { key: 'lake', name: 'See' },
@@ -73,6 +81,7 @@ export function createMap(w = 48, h = 48) {
     elev: new Int8Array(w * h), // Höhe je Zelle in 10 cm: an Land hoch oder runter, im Wasser flacher oder tiefer
     gone: new Set(), // entfernte Einzelpflanzen, siehe decoKey
     scene: 'forest', // Umgebung hinter dem Kartenrand: forest | coast | mountain | moor
+    streams: [], tone: '', // Bäche (stream.js) und eigene Wasserfarbe (WATER_TONES)
     rim: null, rimKind: '', // Randstreifen, siehe rim.js; rimKind: andere Landschaft im Rand als hinter der Karte
     objects: [], light: 'noon',
     camera: { yaw: 35, pitch: 46, dist: 17, fov: 35 },
@@ -120,6 +129,7 @@ export function encodeMap(m) {
     w: m.w, h: m.h, seed: m.seed, light: m.light, camera: m.camera, look: m.look,
     ground: rle(m.ground), water: rle(m.water), deco: rle(m.deco),
     ...(m.elev && m.elev.some(v => v) ? { elev: rle(m.elev) } : {}), ...(m.scene && m.scene !== 'forest' ? { scene: m.scene } : {}), ...(m.gone && m.gone.size ? { gone: [...m.gone].join(' ') } : {}),
+    ...(m.streams && m.streams.length ? { streams: m.streams } : {}), ...(m.tone ? { tone: m.tone } : {}),
     ...(m.rimKind && m.rimKind !== m.scene ? { rimKind: m.rimKind } : {}), ...(m.rim && m.rim.own ? { rim: { r: RIM, ground: rle(m.rim.ground), water: rle(m.rim.water), deco: rle(m.rim.deco), elev: rle(m.rim.elev) } } : {}),
     objects: m.objects.map(o => { const c = { ...o }; for (const k of ['x', 'z', 'r', 's']) if (typeof c[k] === 'number') c[k] = +c[k].toFixed(3); return c; })
   });
@@ -135,6 +145,8 @@ export function decodeMap(json) {
   m.ground = unrle(d.ground, d.w * d.h); m.water = unrle(d.water, d.w * d.h); m.deco = unrle(d.deco, d.w * d.h);
   if (d.elev) m.elev = unrle(d.elev, d.w * d.h, Int8Array); if (SCENES[d.scene]) m.scene = d.scene; if (typeof d.gone === 'string' && d.gone) m.gone = new Set(d.gone.split(' '));
   if (typeof d.rimKind === 'string') m.rimKind = d.rimKind;
+  if (WATER_TONES[d.tone]) m.tone = d.tone;
+  if (Array.isArray(d.streams)) m.streams = d.streams.filter(q => q && Array.isArray(q.p) && q.p.length > 1 && q.p.every(a => Number.isFinite(a[0]) && Number.isFinite(a[1]))).map(q => ({ p: q.p.map(a => [a[0], a[1]]), w: +q.w || 1.6, pool: Number.isFinite(q.pool) ? q.pool : 11 }));
   if (d.rim && d.rim.r === RIM) { const R = m.rim = emptyRim(m), n = R.ground.length; R.own = true; R.ground = unrle(d.rim.ground, n); R.water = unrle(d.rim.water, n); R.deco = unrle(d.rim.deco, n); R.elev = unrle(d.rim.elev, n, Int8Array); for (let i = 0; i < n; i++) if (R.ground[i] >= GROUND.length) R.ground[i] = 0; }
   for (let i = 0; i < m.ground.length; i++) if (m.ground[i] >= GROUND.length) m.ground[i] = 0; // ältere App, neuere Karte: Unbekanntes weglassen
   m.objects = (d.objects || []).filter(o => OBJECTS[o.t]).map(o => ({ ...o }));
@@ -502,20 +514,26 @@ function makeWaterMaterial() {
     uTime: { value: 0 }, uColor: { value: new THREE.Color('#3d8db0') }, uLight: { value: new THREE.Color(1, 1, 1) },
     uSky: { value: new THREE.Color('#9fd0f0') }, uSpark: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uAlpha: { value: 0.66 },
     uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.5).normalize() }, uFlow: { value: new THREE.Vector2() }, uFlowOff: { value: new THREE.Vector2() },
-    uStyle: { value: 0 }, uWSize: { value: new THREE.Vector2(1, 1) }
+    uStyle: { value: 0 }, uWSize: { value: new THREE.Vector2(1, 1) },
+    uTS: { value: new THREE.Color() }, uTD: { value: new THREE.Color() }, uTK: { value: 0 }, uSea: { value: 0 }, uWave: { value: new THREE.Vector2() }
   }]);
-  uniforms.uWData = { value: blank };
+  uniforms.uWData = { value: blank }; uniforms.uWAmp = { value: blank };
   return new THREE.ShaderMaterial({
     transparent: true, fog: true, uniforms,
     vertexShader: `
-      varying vec3 vW;
+      varying vec3 vW; varying vec4 vWv; uniform float uSea, uTime; uniform vec2 uWave, uWSize; uniform sampler2D uWAmp;
       #include <fog_pars_vertex>
-      void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;
+      void main(){ vec4 w = modelMatrix*vec4(position,1.0); vWv = vec4(0.0, 0.0, 1.0, 0.0);
+      if (uSea > 0.5) { // gleiche Rechnung wie World.waveAt
+        vec4 A = texture2D(uWAmp, (w.xz + ${MARGIN}.5) / uWSize); float ds = A.b * 24.0;
+        float p1 = w.x * 0.62 + w.z * 0.34 - uTime * 1.1, p2 = -w.x * 0.5 + w.z * 1.15 - uTime * 1.7 + 1.3, sw = 0.62 * sin(p1) + 0.38 * sin(p2), b = max(0.0, sin(ds * 0.85 + uTime * 1.25 + 0.8 * sin(w.x * 0.11 + w.z * 0.13)));
+        b *= b; b *= b; vWv = vec4(sw * uWave.x * A.r * 2.5 + b * uWave.y * A.g, b * A.g, A.b, (0.41 * cos(p1) + 0.17 * cos(p2)) * uWave.x * A.r * 2.5); w.y += vWv.x; } // w: Neigung zum Licht, färbt Wellenberge hell und Täler dunkel
+      vW = w.xyz; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;
       #include <fog_vertex>
       }`,
     fragmentShader: `
       uniform vec3 uColor, uLight, uSky, uSpark, uSunDir; uniform float uTime, uRain, uAlpha, uStyle;
-      uniform vec2 uFlow, uFlowOff, uWSize; uniform sampler2D uWData; varying vec3 vW;
+      uniform vec2 uFlow, uFlowOff, uWSize, uWave; uniform sampler2D uWData; varying vec3 vW; varying vec4 vWv; uniform vec3 uTS, uTD; uniform float uTK, uSea;
       #include <fog_pars_fragment>
       float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
       float vn(vec2 x){ vec2 i = floor(x), f = fract(x), u = f*f*(3.0-2.0*f);
@@ -539,7 +557,8 @@ function makeWaterMaterial() {
       void main(){
         float t = uTime;
         vec4 wd = texture2D(uWData, (vW.xz + ${MARGIN}.5) / uWSize);
-        float shore = wd.r, mask = wd.g, depth = wd.b * 4.0 - 0.5; if (mask < 0.004) discard;
+        float shore = wd.r, mask = wd.g, depth = wd.b * 4.0 - 0.5 + vWv.x; if (mask < 0.004) discard;
+        float dc = mix(depth, min(depth, vWv.z * 24.0 * 0.115), uSea); // Farbe: Am Meer wird es über gut 20 m langsam dunkler
         float sG = 1.0 - step(0.5, abs(uStyle - 1.0)), sK = step(1.5, uStyle);
         float fl = length(uFlow), flowK = clamp(fl * 1.5, 0.0, 1.0);
         vec2 p = vW.xz - uFlowOff;   // Muster treibt mit der Strömung
@@ -548,34 +567,35 @@ function makeWaterMaterial() {
         vec3 V = normalize(cameraPosition - vW), L = normalize(uSunDir);
 
         // Farbe nach Tiefe: flach heller/türkis, tief dunkler blau
-        float deepK = smoothstep(0.08, 0.8, shore), shalK = 1.0 - smoothstep(0.0, 0.8, depth);
+        float deepK = smoothstep(0.08, 0.8, shore), shalK = 1.0 - smoothstep(0.0, 0.8, dc); deepK = mix(deepK, smoothstep(0.1, 0.95, vWv.z), uSea);
         float lum = dot(uColor, vec3(0.3, 0.59, 0.11));
         vec3 shal = mix(uColor, vec3(lum) * vec3(0.5, 1.5, 1.05), 0.6) * 1.22;
         vec3 teal = vec3(lum) * vec3(0.22, 1.42, 1.22), base0 = mix(uColor, teal, 0.72);
         vec3 col = mix(mix(base0, shal, 0.4), base0 * vec3(0.5, 0.72, 0.84), deepK);
         col = mix(col, shal * 1.1, shalK * 0.75);
+        col = mix(col, mix(uTS, uTD, max(deepK * 0.85, smoothstep(0.2, 2.5, dc))) * lum / 0.188, uTK); // Farbe des Gewässers
         col = mix(col, uSky, 0.1 * sK) * uLight;
 
-        col *= mix(1.0, 0.68, smoothstep(0.35, 1.5, depth)); // nach unten hin verschluckt das Wasser das Licht
+        col *= mix(1.0, 0.68, smoothstep(0.35, 1.5, dc)); // nach unten hin verschluckt das Wasser das Licht
         // sanfte, großflächige Farbbewegung + weiche helle Wellenbänder
         float hgt = wv.x;
         // gemalte Tiefenstufen mit unruhigem Rand + geschwungene helle Wellenstriche (im Pixelraster der Welt)
         vec2 pg = (floor(p * 26.0) + 0.5) / 26.0;
-        float kd = clamp(depth / 2.6, 0.0, 1.0) + (vn(pg * 1.3 + t * 0.03) - 0.5) * 0.22 + (h12(floor(p * 13.0)) - 0.5) * 0.035, st4 = floor(kd * 4.0) / 3.0;
+        float kd = clamp(dc / 2.6, 0.0, 1.0) + (vn(pg * 1.3 + t * 0.03) - 0.5) * 0.22 + (h12(floor(p * 13.0)) - 0.5) * 0.035, st4 = floor(kd * 4.0) / 3.0;
         col *= mix(vec3(1.24, 1.26, 1.12), vec3(0.72, 0.8, 0.9), clamp(st4, 0.0, 1.0));
         vec2 lw = pg * vec2(0.55, 0.95) + vec2(vn(pg * 0.7 + t * 0.05), vn(pg * 0.7 + 31.0 - t * 0.04)) * 1.5 + vec2(t * 0.02, t * 0.045);
         float ridge = abs(vn(lw * 1.6) - 0.5), lmask = smoothstep(0.52, 0.6, vn(pg * 0.8 + vec2(-t * 0.03, 9.0)));
         float wline = step(ridge, 0.017) * lmask, wsh = step(ridge, 0.045) * (1.0 - step(ridge, 0.017)) * lmask;
         float vd = length(cameraPosition - vW), lfade = 1.0 - smoothstep(14.0, 34.0, vd);
         col *= 0.9 + 0.2 * smoothstep(0.2, 0.8, big.x);
-        col *= 0.96 + 0.08 * clamp(dot(N, L), 0.0, 1.0);
+        col *= 0.96 + 0.08 * clamp(dot(N, L), 0.0, 1.0); col *= 1.0 + (clamp(vWv.x * 0.8, -0.25, 0.35) - clamp(vWv.w * 2.6, -0.42, 0.42)) * uSea;
         float crest = smoothstep(0.56, 0.64, hgt) * (1.0 - smoothstep(0.66, 0.8, hgt)) * (1.0 - sK);
         col += (uSpark * 0.6 + uSky * uLight * 0.4) * crest * (0.045 + 0.02 * sG);
 
         // Himmelsspiegelung bei flachem Blickwinkel (Fresnel)
         float ndv = clamp(dot(N, V), 0.0, 1.0);
         float fr = clamp(0.02 + 0.8 * pow(1.0 - ndv, 3.4), 0.0, 0.6);
-        col = mix(col, mix(uSky, uSky * vec3(0.42, 0.92, 0.95), 0.8) * (0.66 + 0.2 * uLight), fr * 0.52);
+        col = mix(col, mix(uSky, uSky * mix(vec3(0.42, 0.92, 0.95), uTS / max(dot(uTS, vec3(0.3, 0.59, 0.11)), 0.02) * 0.75, uTK * 0.75), 0.8) * (0.66 + 0.2 * uLight), fr * 0.52);
 
         col = mix(col, mix(shal * 1.5, uSky, 0.35) * uLight, wline * 0.7 * lfade); col *= 1.0 - wsh * 0.14 * lfade;
 
@@ -640,11 +660,14 @@ function makeWaterMaterial() {
         float lp = fract(t * 0.09 + fn * 0.35), d2 = 0.1 + lp * 0.24;
         float lap = (1.0 - step(0.018, abs(depth + fj * 0.8 - d2))) * step(0.28, vn(pg * 2.2 + 5.0)) * (1.0 - lp) * 0.75; // auslaufende Welle
         foam = max(foam, lap) * smoothstep(0.0, 0.2, mask);
+        if (uSea > 0.5) { // Brecher vor dem Strand, bei Wind auch Schaumkronen draußen
+          float nz = vn(pg * 2.6 + vec2(t * 0.25, -t * 0.2)) * 0.6 + vn(pg * 6.5) * 0.4; foam = max(foam, step(1.02 - 0.5 * smoothstep(0.02, 0.16, uWave.y), vWv.y * 0.62 + nz * 0.55) * 0.95);
+          foam = max(foam, step(0.66, vn(pg * vec2(0.8, 1.7) + vec2(-t * 0.35, t * 0.2)) * 0.62 + clamp(vWv.x / max(uWave.x, 0.02) * 0.2, 0.0, 0.42) * smoothstep(0.07, 0.2, uWave.x) + (h12(floor(p * 13.0)) - 0.5) * 0.06) * smoothstep(0.07, 0.14, uWave.x) * 0.8); }
         vec3 foamCol = mix(vec3(0.9, 0.95, 1.0), uSky, 0.15) * uLight;
         col = mix(col, foamCol, foam * 0.85);
 
         // Transparenz: flach durchsichtiger, tief satter
-        float a = mix(0.3, 0.985, smoothstep(0.0, 0.95, depth)) * min(1.0, uAlpha / 0.66);
+        float a = mix(0.3, 0.985, smoothstep(0.0, mix(0.95, 1.5, uSea), dc)) * min(1.0, uAlpha / 0.66);
         a += (wline * 0.35 + wsh * 0.06) * lfade;
         a = mix(a, 0.95, fr * 0.5 + foam * 0.55);
         a += gl * 0.5 + spark * 0.3 + band * 0.12 + rings * uRain * 0.1 + streak * 0.05;
@@ -747,6 +770,7 @@ export class PixelPass {
 /* Welt                                                                */
 /* ------------------------------------------------------------------ */
 const DEPTHS = [0.46, 0.92, 1.6, 2.2, 2.7, 3.0]; // Wassertiefe je Kachel Abstand zum Ufer: erst flach, dann steil
+const clampN = (v, a, b) => v < a ? a : v > b ? b : v;
 export const WADE = 0.6; // so tief darf die Figur hinein (Hüfthöhe)
 const MAX_FIRE = 4, BATCH = new Set(['strandhafer', 'treibholz', 'findling', 'steinmann', 'latsche', 'enzian', 'toterbaum', 'birke', 'wollgras', 'wurzel', 'lavender', 'mushrooms', 'fern', 'bush', 'rock', 'waterrock', 'pine', 'oak', 'stump', 'log', 'sunflower', 'raspberry', 'blueberry']);
 export class World {
@@ -880,7 +904,7 @@ export class World {
   _in(x, z) { const m = this.map; return x >= 0 && z >= 0 && x < m.w && z < m.h; }
   _clamp(x, z) { const m = this.map; return Math.max(0, Math.min(m.h - 1, z)) * m.w + Math.max(0, Math.min(m.w - 1, x)); }
   groundAt(x, z) {
-    const m = this.map;
+    const m = this.map; if (this.brook && this.brook.isBed(x, z)) return G.GRAVEL;
     return this._in(x, z) ? m.ground[z * m.w + x] : m.rim ? m.rim.ground[this._ext(x, z)] : m.ground[this._clamp(x, z)];
   }
   // Karte samt Randstreifen (rim.js): Index in dessen Feldern, außerhalb zählt die äußerste Zelle
@@ -888,7 +912,7 @@ export class World {
   // Meter außerhalb der Karte, 0 = im Spielbereich
   outside(x, z) { const m = this.map; return Math.max(0, -x, x - m.w + 1, -z, z - m.h + 1); }
   // Das Meer geht auch hinter dem Randstreifen weiter, andere Gewässer enden dort
-  waterAt(x, z) { const m = this.map; return this._in(x, z) ? m.water[z * m.w + x] === 1 : !!m.rim && (m.waterType === 'sea' || this.outside(x, z) <= MARGIN) && m.rim.water[this._ext(x, z)] === 1; }
+  waterAt(x, z) { const m = this.map; if (this.brook && this.brook.level.has(this._ext(x, z))) return true; return this._in(x, z) ? m.water[z * m.w + x] === 1 : !!m.rim && (m.waterType === 'sea' || this.outside(x, z) <= MARGIN) && m.rim.water[this._ext(x, z)] === 1; }
   decoAt(x, z) { const c = cellOf(this.map, x, z); return c ? c.A.deco[c.i] : 0; }
   nearWaterCell(x, z) { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (this.waterAt(x + dx, z + dz)) return true; return false; }
 
@@ -911,7 +935,7 @@ export class World {
 
   rebuildTerrain() {
     const m = this.map, M = MARGIN, W = m.w + 2 * M, H = m.h + 2 * M, sd = m.seed;
-    if (!m.rim || !m.rim.own) fillRim(m);
+    this.brook = null; if (!m.rim || !m.rim.own) fillRim(m);
     // Uferabstand über Karte und Rand (distE), dist ist der Ausschnitt der Karte
     const wetE = Uint8Array.from(m.rim.water); for (let z = 0; z < m.h; z++) wetE.set(m.water.subarray(z * m.w, (z + 1) * m.w), (z + M) * W + M);
     this.distE = waterDistance({ w: W, h: H, water: wetE, waterType: m.waterType }); this.dist = new Float32Array(m.w * m.h); for (let z = 0; z < m.h; z++) this.dist.set(this.distE.subarray((z + M) * W + M, (z + M) * W + M + m.w), z * m.w);
@@ -921,6 +945,7 @@ export class World {
     const cell = (x, z) => cells[Math.min(H - 1, Math.max(0, z)) * W + Math.min(W - 1, Math.max(0, x))];
     for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) ch[z * cw + x] = (cell(x - 1, z - 1) + cell(x, z - 1) + cell(x - 1, z) + cell(x, z)) / 4;
     this.corner = ch; this.cornerW = cw;
+    if (m.streams && m.streams.length) { const b = new Streams(m, (x, z) => this.heightAt(x, z), (x, z) => this.waterAt(Math.floor(x), Math.floor(z))); if (!b.empty) this.brook = b; }
 
     // grobes, unsichtbares Netz zum Anklicken im Editor
     const pp = new Float32Array(W * H * 18); let q = 0;
@@ -938,7 +963,12 @@ export class World {
     else {
       geos = this._meshChunks(GW, GH, st, F, (x, z) => vh[Math.min(GH, Math.max(0, z)) * vw + Math.min(GW, Math.max(0, x))], 16 * SUB, null);
       const o0 = M - F, o1x = M + m.w + F, o1z = M + m.h + F, rh = new Float32Array(cw * (H + 1)); for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) rh[z * cw + x] = this.heightAt(x - M, z - M);
-      geos.push(...this._meshChunks(W, H, 1, M, (x, z) => rh[Math.min(H, Math.max(0, z)) * cw + Math.min(W, Math.max(0, x))], 24, (x, z) => x < o0 || z < o0 || x >= o1x || z >= o1z));
+      geos.push(...this._meshChunks(W, H, 1, M, (x, z) => rh[Math.min(H, Math.max(0, z)) * cw + Math.min(W, Math.max(0, x))], 24, (x, z) => (x < o0 || z < o0 || x >= o1x || z >= o1z) && !(this.brook && this.brook.cells.has(z * W + x))));
+      if (this.brook) { // Bachbett im Randstreifen fein, die Kanten passen sich dem groben Netz an
+        const B = this.brook.cells, S3 = 3, out = (x, z) => x < o0 || z < o0 || x >= o1x || z >= o1z, on = (x, z) => out(x, z) && B.has(z * W + x);
+        const hv = (gx, gz) => { const X = gx / S3, Z = gz / S3, ix = Math.floor(X), iz = Math.floor(Z), ex = gx % S3 === 0, ez = gz % S3 === 0, x = X - M, z = Z - M; if (ex && !ez && !(on(ix, iz) && on(ix - 1, iz))) return lerpZ(x, z); if (ez && !ex && !(on(ix, iz) && on(ix, iz - 1))) return lerpX(x, z); return this.heightAt(x, z); };
+        geos.push(...this._meshChunks(W * S3, H * S3, 1 / S3, M, hv, 48, (x, z) => on(Math.floor(x / S3), Math.floor(z / S3))));
+      }
     }
     this._updateGroundData();
     if (!this.terrain) {
@@ -951,11 +981,40 @@ export class World {
     for (const geo of geos) { const mesh = new THREE.Mesh(geo, this.classic ? this.matTerrainC : this.matTerrain); mesh.receiveShadow = true; this.terrain.add(mesh); }
     const pg = this.terrainPick.geometry; pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.computeBoundingSphere(); pg.computeBoundingBox();
     // Wasser & Außenflächen
-const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + sea, 1); this.water.position.set(m.w / 2, WATER_Y, m.h / 2);
+    this._buildWater(W, H); this._buildBrook();
     this._buildOuter(W, H, cw, ch);
     const sc = this.sun.shadow.camera, r = (Math.max(m.w, m.h) + 18) * 0.75;
     sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = 200; sc.updateProjectionMatrix();
     this._updateWaterData();
+  }
+
+  // Meer: 1-m-Netz für echte Wellen, außen herum glatte Flächen bis zum Horizont. Andere Gewässer: eine glatte Fläche
+  _buildWater(W, H) {
+    const m = this.map, w = this.water, sea = m.waterType === 'sea' && !this.classic, key = sea ? W + 'x' + H : '';
+    if (!sea) { const far = m.waterType === 'sea' ? 440 : 0; if (this._seaKey) { w.geometry.dispose(); w.geometry = new THREE.PlaneGeometry(1, 1); w.rotation.x = -Math.PI / 2; w.frustumCulled = true; } w.scale.set(W + far, H + far, 1); w.position.set(m.w / 2, WATER_Y, m.h / 2); this._seaKey = ''; }
+    else if (this._seaKey !== key) {
+      const M = MARGIN, pos = new Float32Array(((W + 1) * (H + 1) + 16) * 3), idx = []; let p = 0; for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) { pos[p++] = x - M; pos[p++] = 0; pos[p++] = z - M; }
+      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const a = z * (W + 1) + x, c = a + W + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
+      const F = 220, q = (x0, z0, x1, z1) => { const b = p / 3; for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z1]]) { pos[p++] = x; pos[p++] = 0; pos[p++] = z; } idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }, x0 = -M, z0 = -M, x1 = W - M, z1 = H - M;
+      q(x0 - F, z0 - F, x1 + F, z0); q(x0 - F, z1, x1 + F, z1 + F); q(x0 - F, z0, x0, z1); q(x1, z0, x1 + F, z1);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); w.geometry.dispose(); w.geometry = g; w.rotation.x = 0; w.scale.set(1, 1, 1); w.position.set(0, WATER_Y, 0); w.frustumCulled = false; this._seaKey = key;
+    }
+    this._water(u => { const T = WATER_TONES[waterToneOf(m)]; u.uSea.value = sea ? 1 : 0; u.uTS.value.set(T.s); u.uTD.value.set(T.d); u.uTK.value = T.k; });
+  }
+  _water(f) { f((this.waterFine || this.water.material).uniforms); }
+  setWaves(swell, surf) { this._water(u => u.uWave.value.set(swell, surf)); }
+  // Wellenhöhe des Meeres, gleiche Rechnung wie im Vertex-Shader
+  waveAt(x, z) {
+    const u = (this.waterFine || this.water.material).uniforms; if (!u.uSea.value || !this._ampTex) return 0; const { data, width: w, height: h } = this._ampTex.image, gx = clampN(x + MARGIN, 0, w - 1.001), gz = clampN(z + MARGIN, 0, h - 1.001), ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, t = this.time;
+    const s = k => { const a = (iz * w + ix) * 4 + k, b = a + w * 4; return ((data[a] * (1 - fx) + data[a + 4] * fx) * (1 - fz) + (data[b] * (1 - fx) + data[b + 4] * fx) * fz) / 255; }, W = u.uWave.value;
+    const sw = 0.62 * Math.sin(x * 0.62 + z * 0.34 - t * 1.1) + 0.38 * Math.sin(-x * 0.5 + z * 1.15 - t * 1.7 + 1.3), b = Math.max(0, Math.sin(s(2) * 24 * 0.85 + t * 1.25 + 0.8 * Math.sin(x * 0.11 + z * 0.13)));
+    return sw * W.x * s(0) * 2.5 + b ** 4 * W.y * s(1);
+  }
+  /* Höhe der Wasseroberfläche: Becken im Bach liegen höher, auf dem Meer kommen die Wellen dazu */
+  surfaceAt(x, z) { const p = this.brook && this.brook.poolAt(x, z); return p ? p.y : WATER_Y + this.waveAt(x, z); }
+  _buildBrook() {
+    if (this.brookMesh) { this.scene.remove(this.brookMesh); this.brookMesh.geometry.dispose(); this.brookMesh = null; } if (!this.brook) return;
+    this.matBrook = this.matBrook || streamMaterial((this.waterFine || this.water.material).uniforms); this.brookMesh = new THREE.Mesh(this.brook.geometry(), this.matBrook); this.scene.add(this.brookMesh);
   }
 
   // Gelände in Blöcken: hv(x, z) Höhe am Rasterpunkt, use(x, z) welche Zellen gezeichnet werden
@@ -1040,6 +1099,15 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
       a[o + 3] = 255;
     }
     tex.needsUpdate = true;
+    // Wellen: R = Dünung (draußen stärker, an Stegen und Buhnen gedämpft), G = Brecher vor dem Ufer, B = Uferabstand bis 24 m
+    let at = this._ampTex; if (!at || at.image.width !== tw || at.image.height !== th) { if (at) at.dispose(); at = this._ampTex = new THREE.DataTexture(new Uint8Array(tw * th * 4), tw, th); at.minFilter = at.magFilter = THREE.LinearFilter; at.generateMipmaps = false; } u.uWAmp.value = at;
+    if (sea) { const A = at.image.data, sm = (p, q, v) => { v = clampN((v - p) / (q - p), 0, 1); return v * v * (3 - 2 * v); }, decks = m.objects.filter(o => isDeck(o.t) || o.t === 'buhne');
+      for (let z = 0; z < th; z++) for (let x = 0; x < tw; x++) {
+        let d = 0; for (let k = 0; k < 4; k++) d += dist[Math.max(0, Math.min(H - 1, z - 1 + (k >> 1))) * W + Math.max(0, Math.min(W - 1, x - 1 + (k & 1)))]; d /= 4; const wx = x - M, wz = z - M, o = (z * tw + x) * 4; let near = 99;
+        for (const q of decks) { const l = q.len || 5, sx = Math.sin(q.r || 0), cz = Math.cos(q.r || 0), t = clampN((wx - q.x) * sx + (wz - q.z) * cz, 0, l); near = Math.min(near, Math.hypot(wx - q.x - sx * t, wz - q.z - cz * t)); }
+        const edge = sm(0, 6, Math.min(x, z, W - x, H - z)), calm = 0.32 + 0.68 * sm(1.5, 8, near);
+        A[o] = 255 * edge * sm(0.2, 5, d) * (0.32 + 0.68 * sm(5, 16, d)) * calm; A[o + 1] = 255 * edge * sm(0.1, 2, d) * (1 - sm(5, 11, d)) * calm; A[o + 2] = Math.min(255, d / 24 * 255); A[o + 3] = 255;
+      } } at.needsUpdate = true;
   }
   // Strömung in m/s (Welt-x/z), z. B. für Flüsse; 0,0 = stehendes Wasser
   setWaterFlow(x = 0, z = 0) { this.water.material.uniforms.uFlow.value.set(x, z); this._buildEddies(); }
@@ -1131,7 +1199,7 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
     const BEE = ['#e8402e', '#e8402e', '#4f7de0', '#f4f1ea', '#f4f1ea', '#f5c542', '#b680e6', '#ff8f62', '#e86fb0'];
     for (let cz = -M; cz < m.h + M; cz++) for (let cx = -M; cx < m.w + M; cx++) {
       const g = this.groundAt(cx, cz), wet = this.waterAt(cx, cz), dc = this.decoAt(cx, cz);
-      if (dc & DECO.BARE) continue;
+      if (dc & DECO.BARE || this.brook && this.brook.isBed(cx, cz)) continue;
       const far = this.outside(cx, cz) > 7; // im hinteren Rand nur, was man von Weitem sieht
       const r = k => hash(cx, cz, k, s);
       const hy = (x, z) => this.heightAt(x, z);
@@ -1158,6 +1226,7 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
         continue;
       }
       if (dc & DECO.REEDS) for (let i = 0; i < 3; i++) { const x = cx + 0.1 + r(50 + i) * 0.8, z = cz + 0.1 + r(60 + i) * 0.8; add('reeds', x, z, hy(x, z), r(70 + i) * 6.28, 0.9 + r(80 + i) * 0.6); }
+      if (this.brook && BLOCKING.has(g) && r(95) < 0.55 && this.brook.cells.has(this._ext(cx, cz))) continue; // am Bach etwas lichter
       if (far) { this._farDeco(cx, cz, g, r, hy, add); continue; }
       const jx = () => cx + 0.5 + (r(91) - 0.5) * 0.7, jz = () => cz + 0.5 + (r(92) - 0.5) * 0.7;
       const D = this.decoDensity, dn = (n, k) => { const v = n * D, f = Math.floor(v); return f + (r(k) < v - f ? 1 : 0); };
@@ -1211,6 +1280,7 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
         }
       }
     }
+    if (this.brook) for (const [k, x, z, sc] of this.brook.stones()) add(k, x, z, this.heightAt(x, z) - 0.05, x * 7 + z * 3, sc);
     if (!(SE === 'winter' && m.waterType !== 'river' && m.waterType !== 'sea')) for (const o of m.objects) { // Schaumringe an Pfosten und Felsen
       const c = Math.cos(o.r || 0), q = Math.sin(o.r || 0), ring = (lx, lz, sc) => { const x = o.x + lx * c + lz * q, z = o.z - lx * q + lz * c; if (this.waterAt(Math.floor(x), Math.floor(z))) add('foam', x, z, 0.014, x * 7 + z, sc); };
       if (o.t === 'dock') { const len = o.len || 4; for (let z = 0.2; z <= len; z += 1.6) for (const x of [-0.72, 0.72]) ring(x, Math.min(z, len - 0.15), 0.36); }
@@ -1301,7 +1371,7 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
     const fx = Math.min(1, Math.max(0, gx - ix)), fz = Math.min(1, Math.max(0, gz - iz)), c = this.corner;
     const a = c[iz * cw + ix], b = c[iz * cw + ix + 1], d = c[(iz + 1) * cw + ix], e = c[(iz + 1) * cw + ix + 1];
     const h = (a * (1 - fx) + b * fx) * (1 - fz) + (d * (1 - fx) + e * fx) * fz;
-    return h > 0.05 ? h + (vnoise(x * 1.7, z * 1.7, this.map.seed + 40) - 0.5) * 0.06 * Math.min(1, (h - 0.05) * 10) : h;
+    const n = h > 0.05 ? h + (vnoise(x * 1.7, z * 1.7, this.map.seed + 40) - 0.5) * 0.06 * Math.min(1, (h - 0.05) * 10) : h; return this.brook ? this.brook.carve(x, z, n) : n;
   }
   // Steigung an dieser Stelle (1 = 45 Grad)
   slopeAt(x, z) { const e = 0.45; return Math.hypot(this.heightAt(x + e, z) - this.heightAt(x - e, z), this.heightAt(x, z + e) - this.heightAt(x, z - e)) / (2 * e); }
@@ -1314,27 +1384,27 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
     return false;
   }
   // Tiefe des Wassers an dieser Stelle in Metern, 0 an Land, auf dem Steg und auf Eis
-  wadeDepth(x, z) { return this.isWaterPoint(x, z) ? Math.max(0, WATER_Y - this.heightAt(x, z)) : 0; }
+  wadeDepth(x, z) { const p = this.brook && this.brook.poolAt(x, z); return p ? Math.max(0, p.y - this.heightAt(x, z)) : this.isWaterPoint(x, z) ? Math.max(0, WATER_Y - this.heightAt(x, z)) : 0; }
   // Nur der Untergrund, ohne Gegenstände (die Figur läuft um sie herum)
   tileOK(x, z) {
     if (this.onDock(x, z)) return true;
     const cx = Math.floor(x), cz = Math.floor(z), m = this.map; if (cx < 0 || cz < 0 || cx >= m.w || cz >= m.h) return false;
-    if (m.water[cz * m.w + cx] && !this.frozen) return this.heightAt(x, z) > -WADE;
-    return GROUND[m.ground[cz * m.w + cx]].walk && this.slopeAt(x, z) < STEEP;
+    const pool = this.brook && this.brook.poolAt(x, z); if (pool) return this.heightAt(x, z) > pool.y - WADE; if (m.water[cz * m.w + cx] && !this.frozen) return this.heightAt(x, z) > -WADE;
+    return GROUND[this.groundAt(cx, cz)].walk && this.slopeAt(x, z) < STEEP;
   }
   walkable(x, z) {
     if (this.onDock(x, z)) return true;
     const cx = Math.floor(x), cz = Math.floor(z), m = this.map;
     if (cx < 0 || cz < 0 || cx >= m.w || cz >= m.h) return false;
-    if (m.water[cz * m.w + cx] && !this.frozen) return this.heightAt(x, z) > -WADE;
-    if (!GROUND[m.ground[cz * m.w + cx]].walk || this.slopeAt(x, z) >= STEEP) return false;
+    const pool = this.brook && this.brook.poolAt(x, z); if (pool) return this.heightAt(x, z) > pool.y - WADE; if (m.water[cz * m.w + cx] && !this.frozen) return this.heightAt(x, z) > -WADE;
+    if (!GROUND[this.groundAt(cx, cz)].walk || this.slopeAt(x, z) >= STEEP) return false;
     for (const o of m.objects) { const r = OBJECTS[o.t].radius * (o.s || 1); if (r && (x - o.x) ** 2 + (z - o.z) ** 2 < r * r) return false; }
     return true;
   }
-  isWaterPoint(x, z) { const cx = Math.floor(x), cz = Math.floor(z); return !this.frozen && this._in(cx, cz) && this.waterAt(cx, cz) && !this.onDock(x, z); }
+  isWaterPoint(x, z) { if (this.brook) { if (this.brook.poolAt(x, z)) return !this.frozen; if (this.brook.isBed(Math.floor(x), Math.floor(z)) && !this.map.water[Math.floor(z) * this.map.w + Math.floor(x)]) return false; } const cx = Math.floor(x), cz = Math.floor(z); return !this.frozen && this._in(cx, cz) && this.waterAt(cx, cz) && !this.onDock(x, z); }
   // Auswerfen darf man auch über den Kartenrand hinaus, wo das Wasser weitergeht (Seebrücke, Buhnen, Fluss)
   castWater(x, z) { const cx = Math.floor(x), cz = Math.floor(z); return this._in(cx, cz) ? this.isWaterPoint(x, z) : this.waterAt(cx, cz); }
-  isIcePoint(x, z) { return this.frozen && this.waterAt(Math.floor(x), Math.floor(z)) && !this.onDock(x, z); }
+  isIcePoint(x, z) { return this.frozen && !(this.brook && this.brook.poolAt(x, z)) && this.waterAt(Math.floor(x), Math.floor(z)) && !this.onDock(x, z); }
 
   /* ---------- Licht ---------- */
   applyLight(key) {
@@ -1501,14 +1571,14 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
     const SE = this.season, mode = SE === 'autumn' ? 'leaves' : SE === 'winter' ? 'snow' : SE === 'spring' ? 'petals' : (this.windy || 0) > 0.25 ? 'green' : '';
     if (!mode) { this.fx.visible = false; return; }
     const g = this.fx.geometry, p = g.attributes.position.array, c = g.attributes.color.array;
-    const n = mode === 'snow' ? this.fxN : mode === 'leaves' ? 160 : mode === 'green' ? 70 : 60;
+    const n = mode === 'snow' ? Math.round(this.fxN * (0.3 + 0.7 * (this.snowK ?? 1))) : mode === 'leaves' ? 160 : mode === 'green' ? 70 : 60;
     if (mode !== this._fxMode) {
       this._fxMode = mode; this.fx.material.size = mode === 'snow' ? 2 : 3;
       const pal = mode === 'leaves' ? AUT_LEAVES : mode === 'petals' ? PETALS : mode === 'green' ? ['#7fae4a', '#a8c65a', '#5f9440'] : null;
       for (let i = 0; i < this.fxN; i++) { const col = pal ? _tmpC.set(pal[i % pal.length]) : _tmpC.setRGB(0.95, 0.97, 1); c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
       g.attributes.color.needsUpdate = true; g.setDrawRange(0, n);
     }
-    this.fx.visible = true;
+    this.fx.visible = true; if (mode === 'snow') g.setDrawRange(0, n);
     const wind = this.uWind ? this.uWind.value : 1, fall = mode === 'snow' ? 1.1 : mode === 'leaves' || mode === 'green' ? 0.8 : 0.35, t = this.time, gale = (this.windy || 0) * 3.2;
     for (let i = 0; i < n; i++) {
       const d = this.fxData[i];
@@ -1545,20 +1615,22 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
     }
     if (camera && this.light) { const d = camera.position.distanceTo(camTarget); this.uGround.uCaus.value = Math.max(0.08, this.daylight ?? 0.85) * 0.75; this.scene.fog.density = Math.min(0.055, this.light.fogD * this.fogMul * (SCENES[this.map.scene] || SCENES.forest).fog) * Math.max(0.12, Math.min(1, 16 / d)); }
     if (this.matEddy) this.matEddy.uniforms.uFg.value = this.scene.fog.density;
+    if (this.brookMesh) { const u = this.matBrook.uniforms; u.uTime.value = t; u.uFg.value = this.scene.fog.density; u.uFogC.value.copy(this.scene.fog.color); }
     this.water.material.uniforms.uTime.value = t; this.matFoam.color.set('#dff4f2').multiply(this.water.material.uniforms.uLight.value);
     for (let i = 0; i < this.flames.length; i++) { const f = this.flames[i], k = 0.8 + Math.sin(t * 13 + i * 2) * 0.12 + Math.sin(t * 7.3 + i) * 0.1; f.scale.set(1, k, 1); f.rotation.y = t * 2 + i; }
     if (this.light) this._updateFire(camTarget);
     if (this.rain.visible) {
-      const p = this.rain.geometry.attributes.position, a = p.array, cx = camTarget.x, cz = camTarget.z;
+      const gale = this.gale || 0, p = this.rain.geometry.attributes.position, a = p.array, cx = camTarget.x, cz = camTarget.z;
       for (let i = 0; i < this.rainN; i++) {
         const o = i * 6, by = Math.max(0, camTarget.y - 1.3); let y = a[o + 1] - dt * 18;
-        let x = a[o], z = a[o + 2];
+        let x = a[o] + dt * 9 * gale, z = a[o + 2];
         if (y < by - 1.2 || y > by + 18 || Math.abs(x - cx) > 20 || Math.abs(z - cz) > 20) { y = by + 10 + Math.random() * 6; x = cx + Math.random() * 40 - 20; z = cz + Math.random() * 40 - 20; }
-        a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = x + 0.06; a[o + 4] = y + 0.45; a[o + 5] = z + 0.03;
+        a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = x - 0.22 * gale + 0.06; a[o + 4] = y + 0.45; a[o + 5] = z + 0.03;
       }
       p.needsUpdate = true;
     }
     this._lodT = (this._lodT || 0) - dt; if (camera && this._lodT <= 0) { this._lodT = 0.3; this._updateLod(camera.position.x, camera.position.z); }
+    if (this.water.material.uniforms.uSea?.value) for (const g of this.propGroup.children) { const o = g.userData.prop; if (o && (o.t === 'boat' || o.t === 'boje')) { const h = this.waveAt(o.x, o.z); g.position.y = h - (o.t === 'boat' ? 0.08 : 0); g.rotation.z = Math.sin(t * 1.2 + o.x) * (0.03 + 0.08 * (this.gale || 0)); } }
     this._updateSeasonFx(dt, camTarget); updateRegion(this, dt);
     this._updateLife(dt, camTarget);
     if (this.beeLight && this.season !== 'winter') {

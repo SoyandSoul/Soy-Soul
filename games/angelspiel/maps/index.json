@@ -136,38 +136,6 @@
   ]
  },
  {
-  "id": "delta",
-  "name": "Wildes Delta",
-  "file": "delta.json",
-  "level": 7,
-  "waterType": "pond",
-  "desc": "Weites, verzweigtes Flussdelta mit vielen Armen und kleinen Inseln. Sanfte Strömung, Lavendelfelder, Pilzwald und ein Boot am Steg. Tipp: Hinter Wasserpflanzen ist es ruhig, dort stehen die Fische.",
-  "at": "im Wilden Delta",
-  "stars": 44,
-  "species": [
-   "roach",
-   "silverbream",
-   "bleak",
-   "chub",
-   "ide",
-   "bream",
-   "asp",
-   "vimba",
-   "barbel",
-   "carp",
-   "perch",
-   "zander",
-   "pike",
-   "wels",
-   "eel",
-   "smelt",
-   "flounder",
-   "seatrout",
-   "salmon",
-   "sturgeon"
-  ]
- },
- {
   "id": "bergsee",
   "name": "Bergsee",
   "file": "bergsee.json",
@@ -175,7 +143,7 @@
   "waterType": "alpine",
   "desc": "Eiskaltes, klares Wasser unter Felswänden. Ein Wasserfall, eine Almhütte und ein Gipfelkreuz mit Aussicht. Heimat der Saiblinge.",
   "at": "am Bergsee",
-  "stars": 54,
+  "stars": 44,
   "species": [
    "brooktrout",
    "char",
@@ -196,7 +164,7 @@
   "waterType": "sea",
   "desc": "Weiße Kreidefelsen, ein Buchenwald und eine lange Seebrücke. Das Wasser ist nur wenig salzig, deshalb schwimmen Hering und Hornhecht hier neben Hecht und Barsch. Tipp: Vom Kopf der Seebrücke wirfst du ins Tiefe.",
   "at": "an der Ostseebucht",
-  "stars": 64,
+  "stars": 54,
   "species": [
    "cod",
    "herring",

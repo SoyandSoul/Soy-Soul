@@ -14,7 +14,11 @@ export const WEATHER = {
   cloud: { name: 'Bewölkt', cloud: 1,    rain: 0, fog: 0, wind: 0 },
   rain:  { name: 'Schauer', cloud: 1,    rain: 1, fog: 0, wind: 0.2 },
   fog:   { name: 'Neblig',  cloud: 0.3,  rain: 0, fog: 1, wind: 0 },
-  wind:  { name: 'Windig',  cloud: 0.25, rain: 0, fog: 0, wind: 1 }
+  wind:  { name: 'Windig',  cloud: 0.25, rain: 0, fog: 0, wind: 1 },
+  // Seltene Ereignisse: bolt = Gewitter, storm = Sturm, snow = Schneefall
+  thunder: { name: 'Gewitter',  cloud: 1,   rain: 1,   fog: 0,   wind: 0.6, bolt: 1 },
+  storm:   { name: 'Sturm',     cloud: 1,   rain: 0.6, fog: 0,   wind: 1, storm: 1 },
+  snow:    { name: 'Schneefall', cloud: 0.8, rain: 0,  fog: 0.12, wind: 0.2, snow: 1 }
 };
 export const PHASE_NAMES = { dawn: 'Morgendämmerung', day: 'Tag', dusk: 'Abend', night: 'Nacht' };
 
@@ -25,7 +29,8 @@ export const MAX_CHANGES = 2;
 export function planChanges(plan, prev = null) { let n = prev && plan[0][1] !== prev ? 1 : 0; for (let i = 1; i < plan.length; i++) if (plan[i][1] !== plan[i - 1][1]) n++; return n; }
 export function rollPlan(rand = Math.random, { season = 'summer', prev = null } = {}) {
   const at = (a, b) => +(a + (b - a) * rand() - DAY_START).toFixed(2), base = () => rand() < 0.72 ? 'sun' : 'cloud';
-  const W = { calm: 30, turn: 14, mist: season === 'autumn' ? 20 : 12, mistWind: season === 'autumn' ? 12 : 8, eveMist: season === 'autumn' ? 12 : 8, windy: 12, shower: season === 'winter' ? 0 : 14 };
+  const W = { calm: 30, turn: 14, mist: season === 'autumn' ? 20 : 12, mistWind: season === 'autumn' ? 12 : 8, eveMist: season === 'autumn' ? 12 : 8, windy: 12, shower: season === 'winter' ? 0 : 14,
+    thunder: { spring: 4, summer: 8, autumn: 3, winter: 0 }[season] ?? 4, storm: { spring: 4, summer: 3, autumn: 9, winter: 4 }[season] ?? 4, snow: season === 'winter' ? 22 : 0 }; // Gewitter und Sturm: zusammen etwa jeder zehnte Tag
   for (let tries = 0; tries < 12; tries++) {
     let r = rand() * Object.values(W).reduce((a, b) => a + b, 0), k = 'calm'; for (const n in W) { r -= W[n]; if (r < 0) { k = n; break; } }
     const b = base(), p = [[0, b]];
@@ -35,9 +40,12 @@ export function rollPlan(rand = Math.random, { season = 'summer', prev = null } 
     else if (k === 'eveMist') p.push([at(18, 19.5), 'fog']);
     else if (k === 'windy') p.push([at(12, 17), 'wind']);
     else if (k === 'shower') { const t = at(8, 18); p.push([t, 'rain'], [+(t + 1.1 + rand() * 0.6).toFixed(2), b]); }
+    else if (k === 'thunder') { const t = at(11, 18); p.push([t, 'thunder'], [+(t + 1.8 + rand() * 0.8).toFixed(2), b]); }
+    else if (k === 'storm') { const t = at(8, 17); p.push([t, 'storm'], [+(t + 2.6 + rand() * 1.2).toFixed(2), b]); }
+    else if (k === 'snow') { const t = at(6.5, 16); p.push([t, 'snow'], [+(t + 3 + rand() * 2).toFixed(2), b]); }
     if (planChanges(p, prev) <= MAX_CHANGES) return p;
   }
-  return [[0, prev && prev !== 'rain' ? prev : 'sun']];
+  return [[0, prev && ['sun', 'cloud', 'fog', 'wind'].includes(prev) ? prev : 'sun']];
 }
 const cleanPlan = p => Array.isArray(p) && p.length && p.length <= 3 && p.every((e, i) => Array.isArray(e) && Number.isFinite(e[0]) && WEATHER[e[1]] && (i ? e[0] > p[i - 1][0] : e[0] === 0)) ? p.map(e => [e[0], e[1]]) : null;
 
@@ -96,7 +104,7 @@ export class DayClock {
   }
 
   /* Wetter sofort übernehmen (nach Laden oder Schlafen) */
-  snapWeather() { const w = WEATHER[this.weather]; this.cloudK = w.cloud; this.rainK = w.rain; this.fogK = w.fog; this.windK = w.wind; }
+  snapWeather() { const w = WEATHER[this.weather]; this.cloudK = w.cloud; this.rainK = w.rain; this.fogK = w.fog; this.windK = w.wind; this.boltK = w.bolt || 0; this.stormK = w.storm || 0; this.snowK = w.snow || 0; }
   setWeather(w, snap = false) { if (!WEATHER[w]) return; this.weather = w; if (snap) this.snapWeather(); }
   /* Aktuelles Wetter laut Tagesplan. Von außen gesetzt gilt es für den ganzen Tag. */
   get weather() { const t = (this.time - DAY_START + 24) % 24; let w = this.plan[0][1]; for (const e of this.plan) if (t >= e[0]) w = e[1]; return w; }
@@ -109,10 +117,10 @@ export class DayClock {
   }
   /* Schlüssel aus LIGHTS – für Audio und alten Code */
   get lightKey() {
-    if (this.weather === 'rain') return 'rain';
+    if (['rain', 'thunder', 'storm'].includes(this.weather)) return 'rain';
     const t = this.time, night = t < DAY_START || t >= DAY_END;
     if (night) return 'night';
-    if (this.weather === 'cloud' || this.weather === 'fog') return 'overcast';
+    if (this.weather === 'cloud' || this.weather === 'fog' || this.weather === 'snow') return 'overcast';
     return t < 10 ? 'morning' : t < 17.5 ? 'noon' : 'sunset';
   }
   get isNight() { return this.time < DAY_START || this.time >= DAY_END; }
@@ -131,7 +139,7 @@ export class DayClock {
   }
   _easeWeather(h) {
     const step = h * this.weatherRate, w = WEATHER[this.weather], go = (k, to, s) => { this[k] += clamp(to - this[k], -s, s); };
-    go('cloudK', w.cloud, step); go('rainK', w.rain, step * 2.2); go('fogK', w.fog, step * 0.8); go('windK', w.wind, step);
+    go('cloudK', w.cloud, step); go('rainK', w.rain, step * 2.2); go('fogK', w.fog, step * 0.8); go('windK', w.wind, step); go('boltK', w.bolt || 0, step * 1.4); go('stormK', w.storm || 0, step * 1.2); go('snowK', w.snow || 0, step);
   }
 }
 
@@ -211,23 +219,23 @@ export function applyEnvironment(world, clock) {
   const t = ((clock.time % 24) + 24) % 24;
   const cl = clock.cloudK ?? (clock.weather && clock.weather !== 'sun' ? 1 : 0);
   const rn = clock.rainK ?? (clock.weather === 'rain' ? 1 : 0);
-  const k = smooth(0, 1, cl), r = smooth(0, 1, rn), fg = smooth(0, 1, clock.fogK || 0), wd = smooth(0, 1, clock.windK || 0);
+  const k = smooth(0, 1, cl), r = smooth(0, 1, rn), fg = smooth(0, 1, clock.fogK || 0), wd = smooth(0, 1, clock.windK || 0), dk = Math.max(0.85 * (clock.boltK || 0), 0.6 * (clock.stormK || 0));
   const p = samplePalette(t), kl = keyLight(t), day = p.day;
 
   // Wetter: Wolken entsättigen und dämpfen, Regen macht dunkler und dichter
   _tint.setRGB(1 - 0.03 * k, 1, 1 + 0.04 * k);
-  const dSky = 0.72 * k + 0.15 * r, mSky = (1 - 0.24 * k) * (1 - 0.32 * r);
+  const dSky = 0.72 * k + 0.15 * r, mSky = (1 - 0.24 * k) * (1 - 0.32 * r) * (1 - 0.34 * dk);
   weatherize(p.sky, dSky, mSky, _tint); weatherize(p.fog, dSky, mSky, _tint);
   weatherize(p.sun, 0.8 * k, 1, _tint);
   weatherize(p.hemi, 0.6 * k, 1 - 0.38 * r, _tint);
   weatherize(p.hemiG, 0.35 * k, 1 - 0.25 * r, _tint);
-  weatherize(p.water, 0.5 * k, (1 - 0.12 * k) * (1 - 0.25 * r), _tint);
+  weatherize(p.water, 0.5 * k, (1 - 0.12 * k) * (1 - 0.25 * r) * (1 - 0.18 * dk), _tint);
   if (fg > 0) { // Nebel: Himmel und Ferne werden zu einem hellen, milchigen Ton, nachts bleibt er blau und dunkel
     _c.copy(p.fog).lerp(_c2.setRGB(0.5, 0.6, 0.66), 0.85 * day); p.fog.lerp(_c, fg); p.sky.lerp(p.fog, fg * 0.92);
   }
-  const sunI = p.sunI * kl.fade * (1 - 0.62 * k) * (1 - 0.35 * r) * (1 - 0.45 * fg);
+  const sunI = p.sunI * kl.fade * (1 - 0.62 * k) * (1 - 0.35 * r) * (1 - 0.45 * fg) * (1 - 0.3 * dk);
   const hemiI = p.hemiI * (1 + k * (0.3 * day - 0.12)) * (1 + 0.1 * r);
-  const fogD = p.fogD + 0.009 * k + 0.01 * r + 0.034 * fg;
+  const fogD = p.fogD + 0.009 * k + 0.01 * r + 0.034 * fg + 0.012 * (clock.snowK || 0) + 0.004 * dk;
 
   // Sonne / Mond
   const el = kl.el * Math.PI / 180, az = kl.az * Math.PI / 180, sun = world.sun;
@@ -258,7 +266,7 @@ export function applyEnvironment(world, clock) {
   }
 
   // Effekte
-  if (world.uWind) world.uWind.value = 1 + 0.3 * k + 0.5 * r + 1.7 * wd; world.windy = wd;
+  if (world.uWind) world.uWind.value = 1 + 0.3 * k + 0.5 * r + 1.7 * wd + 1.3 * (clock.stormK || 0); world.windy = wd;
   if (world.rain) { world.rain.visible = r > 0.03; world.rain.material.opacity = 0.55 * Math.min(1, r * 1.4); }
   const flies = p.flies * (1 - r) * (1 - 0.3 * k);
   if (world.flies) world.flies.visible = flies > 0.02;

@@ -582,7 +582,6 @@ for (const def of MAPS) {
 }
 // Von Hand im Map-Editor gebaute Maps: Datei bleibt unangetastet, nur der Eintrag kommt ins Verzeichnis
 const HANDMADE = [
-  { file: 'delta.json', desc: 'Weites, verzweigtes Flussdelta mit vielen Armen und kleinen Inseln. Sanfte Strömung, Lavendelfelder, Pilzwald und ein Boot am Steg. Tipp: Hinter Wasserpflanzen ist es ruhig, dort stehen die Fische.', at: 'im Wilden Delta' }
 ];
 for (const h of HANDMADE) { const m = JSON.parse(readFileSync(join(outDir, h.file), 'utf8')); index.push({ id: m.id, name: m.name, file: h.file, level: m.level, waterType: m.waterType, desc: h.desc, at: h.at }); }
 if (!CHECK_ONLY) writeFileSync(join(outDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');

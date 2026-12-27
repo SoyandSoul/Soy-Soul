@@ -81,7 +81,7 @@ export class School {
       f.a = Math.min(1, f.a + dt * 0.8); f.beat = 4 + Math.min(16, Math.abs(f.sp) * 7);
       if (n < MAXN) {
         const dep = this.depth(f.x, f.z), al = f.a * this.strength * (f.state === 'wander' ? Math.max(0.55, 1 - dep * 0.09) : 1);
-        _q.setFromAxisAngle(_up, f.h); _m.compose(_p.set(f.x, WATER_Y + 0.012, f.z), _q, _s.set(f.len * f.w, 1, f.len)); this.mesh.setMatrixAt(n, _m); this.aA.setXYZW(n, al, f.beat, f.shape, f.ph); this.aB.setXYZ(n, f.back.r, f.back.g, f.back.b); this.aS.setXYZ(n, f.side.r, f.side.g, f.side.b); n++;
+        _q.setFromAxisAngle(_up, f.h); _m.compose(_p.set(f.x, WATER_Y + 0.012 + this.world.waveAt(f.x, f.z), f.z), _q, _s.set(f.len * f.w, 1, f.len)); this.mesh.setMatrixAt(n, _m); this.aA.setXYZW(n, al, f.beat, f.shape, f.ph); this.aB.setXYZ(n, f.back.r, f.back.g, f.back.b); this.aS.setXYZ(n, f.side.r, f.side.g, f.side.b); n++;
       }
     }
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.aA.needsUpdate = this.aB.needsUpdate = this.aS.needsUpdate = true;

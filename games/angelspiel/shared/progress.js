@@ -8,9 +8,8 @@ export const BIG = 0.45, HUGE = 0.8;
 export const tierOf = size => size >= HUGE ? 2 : size >= BIG ? 1 : 0;
 export const starsOf = (save, id) => save.counts && save.counts[id] ? 1 + (save.medals?.[id] ?? 0) : 0;
 export const bigLen = f => Math.ceil(f.len[0] + (f.len[1] - f.len[0]) * BIG), hugeLen = f => Math.ceil(f.len[0] + (f.len[1] - f.len[0]) * HUGE);
-export const totalStars = save => FISH.reduce((s, f) => s + starsOf(save, f.id), 0) + Object.keys(save.legends || {}).length * 3;
+export const totalStars = save => FISH.reduce((s, f) => s + starsOf(save, f.id), 0) + legendsCaught(save) * 3;
 export const mapStars = (save, m) => (m.species || []).reduce((s, id) => s + starsOf(save, id), 0);
-export const MAX_STARS = FISH.length * 3 + 24; // 8 Legenden
 
 /* ---------------- Legenden ----------------
    when: Bedingungen; der Fisch kommt dann mit etwa einem Drittel Wahrscheinlichkeit */
@@ -25,16 +24,16 @@ export const LEGENDS = [
     story: 'So lang wie ein Kind groß ist und schwarz wie das Wasser. Wer ihn sieht, hört kurz auf zu atmen.', hints: ['Ein Aal, der erst kommt, wenn du eigentlich längst schlafen solltest.', 'Zwischen elf Uhr nachts und vier Uhr früh.', 'Wurm oder Köderfisch. Und genug Mut.'] },
   { map: 'nordsee', id: 'sturgeon', name: 'Störtebeker', len: 318, weight: 172000, reward: 1500, when: { phase: ['dusk', 'night'], bait: ['lugworm', 'worm'], deep: 4 },
     story: 'Benannt nach dem Piraten. Er zieht seit vielen Jahrzehnten die Küste entlang und trägt noch einen alten Haken im Maul.', hints: ['Der größte Fisch der Küste. Er kommt, wenn die Badegäste weg sind.', 'Wattwurm oder Wurm, am Abend oder in der Nacht.', 'Nur im Tiefen, also von den Buhnen aus. Ohne sehr starke Schnur brauchst du es nicht zu versuchen.'] },
-  { map: 'delta', id: 'wels', name: 'Der Bürgermeister', len: 262, weight: 128000, reward: 1800, when: { phase: ['night'], bait: ['deadbait', 'boilie'], deep: 3 },
-    story: 'Im Delta passiert nichts, ohne dass er es merkt. Bootsleute grüßen ihn, sicher ist sicher.', hints: ['Ein gewaltiger Wels, dem das ganze Delta gehört.', 'Er frisst nur nachts und nur große Happen: Köderfisch oder Boilie.', 'Tiefe Stellen, weit weg vom Ufer. Das Boot hilft.'] },
   { map: 'bergsee', id: 'char', name: 'Firngeist', len: 76, weight: 5100, reward: 2000, when: { phase: ['dawn'], bait: ['spinner', 'maggot'], deep: 4, weather: ['sun', 'fog'] },
     story: 'Fast weiß und beinahe durchsichtig. Er lebt so tief, dass ihn kaum jemand je gesehen hat.', hints: ['Ein heller Saibling, der zum Sonnenaufgang aufsteigt.', 'Klarer Himmel oder Nebel, Spinner oder Made.', 'Ganz weit draußen, wo der See am tiefsten ist.'] },
   { map: 'ostsee', id: 'seatrout', name: 'Die Kreidekönigin', len: 118, weight: 17200, reward: 2400, when: { phase: ['dawn', 'dusk'], bait: ['spinner', 'lure'], weather: ['wind', 'cloud', 'rain'], shallow: 3 },
     story: 'Eine Meerforelle, so hell wie die Felsen. Tausend Würfe reichen für sie nicht, sagt man auf der Seebrücke.', hints: ['Eine silberne Wanderin, die unter den Kreidefelsen jagt.', 'Sie mag es ungemütlich: Wind, Wolken oder Regen, morgens oder abends.', 'Spinner oder Gummifisch, aber nicht ins Tiefe. Sie zieht dicht am Ufer entlang.'] }
 ];
+export const MAX_STARS = FISH.length * 3 + LEGENDS.length * 3;
+export const legendsCaught = save => LEGENDS.filter(l => (save.legends || {})[l.map]).length;
 export const legendOf = map => LEGENDS.find(l => l.map === map);
 export function legendReady(l, ctx, time) {
-  const w = l.when; if (w.phase && !w.phase.includes(ctx.phase)) return false; if (w.bait && !w.bait.includes(ctx.bait)) return false; if (w.weather && !w.weather.includes(ctx.weather)) return false;
+  const w = l.when, sky = { thunder: 'rain', storm: 'wind', snow: 'cloud' }[ctx.weather] || ctx.weather; if (w.phase && !w.phase.includes(ctx.phase)) return false; if (w.bait && !w.bait.includes(ctx.bait)) return false; if (w.weather && !w.weather.includes(sky)) return false;
   if (w.deep && ctx.depth < w.deep) return false; if (w.shallow && ctx.depth > w.shallow) return false; if (w.reeds && !ctx.nearReeds) return false; if (w.hours && !(time >= w.hours[0] || time < w.hours[1])) return false; return true;
 }
 export const legendFish = l => ({ id: l.id, len: l.len, weight: l.weight, size: 1, power: Math.min(1.7, FISH_BY_ID[l.id].fight * 1.25), legend: l.map });

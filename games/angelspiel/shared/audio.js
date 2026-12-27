@@ -12,17 +12,13 @@ const MUSIC = {
   waldteich: { bpm: 64, per: 16, even: 0.3, odd: 0.12, scale: [60, 62, 64, 67, 69, 72, 74, 76, 79], chords: [[41, [53, 57, 60, 64, 67]], [40, [52, 55, 59, 62, 67]], [38, [53, 57, 60, 62, 64]], [36, [52, 55, 59, 62, 64]]], night: [33, 69, 72, 75, 76, 81] },
   see: { bpm: 72, per: 12, even: 0.3, odd: 0.1, arp: [0, null, 2, null, 3, null, 1, null, 3, null, 2, null], scale: [62, 64, 67, 69, 71, 74, 76, 79, 81], chords: [[43, [55, 59, 62, 66]], [40, [52, 55, 59, 62]], [36, [55, 60, 64, 67]], [38, [54, 57, 62, 66]]], night: [31, 67, 70, 74, 75, 79] },
   fluss: { bpm: 88, per: 16, even: 0.26, odd: 0.16, arp: [0, 2, 1, 3, 0, 2, 1, 3, 0, 2, 1, 3, 0, 2, 4, 3], scale: [57, 60, 62, 64, 67, 69, 72, 74, 76], chords: [[45, [57, 60, 64, 67, 69]], [38, [57, 62, 66, 69, 74]], [43, [55, 59, 62, 67, 71]], [41, [53, 57, 60, 64, 69]]], night: [33, 64, 69, 70, 76, 77] },
-  delta: { bpm: 96, per: 16, even: 0.32, odd: 0.2, cut: 900, arp: [0, null, 1, 2, null, 1, 3, null, 0, null, 1, 2, null, 3, 1, null], scale: [59, 61, 64, 66, 68, 71, 73, 76, 78], chords: [[40, [56, 59, 64, 66]], [38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [40, [56, 59, 62, 68]]], night: [28, 64, 65, 71, 76, 77] },
-  nebelmoor: { bpm: 50, per: 16, even: 0.17, odd: 0.05, lead: 'bell', cut: 760, scale: [62, 65, 67, 69, 72, 74, 77, 81], chords: [[38, [53, 57, 62, 64]], [34, [53, 58, 62, 65]], [36, [52, 55, 60, 67]], [33, [52, 57, 61, 64]]], night: [26, 62, 65, 68, 69, 73, 74] },
-  nordsee: { bpm: 80, per: 12, even: 0.36, odd: 0.1, lead: 'reed', arp: [0, null, 1, null, 2, null, 0, null, 1, null, 2, null], scale: [62, 64, 66, 69, 71, 74, 76, 78], chords: [[38, [54, 57, 62]], [43, [55, 59, 62]], [35, [54, 59, 62]], [45, [52, 57, 61]]], night: [26, 57, 62, 63, 69, 70] },
-  ostsee: { bpm: 68, per: 12, even: 0.34, odd: 0.12, cut: 1250, arp: [0, null, 2, null, 1, null, 3, null, 2, null, 1, null], scale: [64, 65, 67, 71, 72, 74, 76, 79, 83], chords: [[36, [55, 59, 64, 67]], [41, [57, 60, 64, 69]], [33, [55, 57, 60, 64]], [43, [55, 59, 62, 65]]], night: [28, 60, 64, 65, 71, 72] },
   bergsee: { bpm: 58, per: 16, even: 0.27, odd: 0.07, lead: 'bell', cut: 1500, scale: [64, 69, 71, 73, 75, 76, 80, 81, 83], chords: [[45, [57, 64, 69, 71]], [47, [59, 63, 66, 71]], [42, [57, 61, 64, 68]], [40, [56, 59, 64, 71]]], night: [33, 64, 69, 75, 76, 81] }
 };
 
 /* Wasser je Karte: lap = Wellen am Ufer, drop = Glucksen, stream = Rauschen fließenden Wassers, low = tiefer, duck = Enten */
 const WATERS = {
   waldteich: { lap: 0.7, lapRate: 0.8, drop: 1, dropRate: 1, duck: true }, see: { lap: 1, lapRate: 1.2, drop: 0.8, dropRate: 0.8, duck: true },
-  fluss: { lap: 0.8, lapRate: 1.3, drop: 0.9, dropRate: 4.5, stream: 0.028, duck: true }, delta: { lap: 0.8, lapRate: 1, drop: 0.9, dropRate: 2.6, stream: 0.018, duck: true },
+  fluss: { lap: 0.8, lapRate: 1.3, drop: 0.9, dropRate: 4.5, stream: 0.028, duck: true },
   nebelmoor: { lap: 0.4, lapRate: 0.5, drop: 1.3, dropRate: 1.5, low: 0.55 }, nordsee: { lap: 0.9, lapRate: 0.8, drop: 0.5, dropRate: 0.5 }, ostsee: { lap: 1, lapRate: 1.1, drop: 0.6, dropRate: 0.6 }, bergsee: { lap: 0.9, lapRate: 1, drop: 0.8, dropRate: 0.9 }
 };
 
@@ -100,6 +96,8 @@ export class GameAudio {
     this.water = { g: ag };
     // Brandung am Meer, Wasserfall am Bergsee
     const sn = this._noiseSrc(true), sf = c.createBiquadFilter(), sg = c.createGain(); sf.type = 'lowpass'; sf.frequency.value = 600; sg.gain.value = 0; sn.connect(sf).connect(sg).connect(this.ambBus); sn.start(c.currentTime + 0.4); this.sea = { g: sg, f: sf, next: 0 };
+    // Bach: helles Rauschen, das beim Näherkommen lauter wird
+    const bn = this._noiseSrc(true), bf = c.createBiquadFilter(), bg = c.createGain(); bf.type = 'bandpass'; bf.frequency.value = 1150; bf.Q.value = 0.55; bg.gain.value = 0; bn.connect(bf).connect(bg).connect(this.ambBus); bn.start(c.currentTime + 1.7); this.brook = { g: bg };
     this.nextLap = c.currentTime + 1; this.nextDrop = c.currentTime + 3; this.nextJump = c.currentTime + 8; this.nextDuck = c.currentTime + 12; this.nextGull = c.currentTime + 5; this.nextBird = c.currentTime + 2; this.nextCricket = c.currentTime + 1; this.nextFrog = c.currentTime + 4;
   }
   /* Karte wechseln: eigene Musik und eigene Geräusche */
@@ -109,8 +107,8 @@ export class GameAudio {
     this.light = key; if (weather) this.weather = weather; if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.windBase = { morning: 0.014, noon: 0.016, sunset: 0.014, night: 0.012, overcast: 0.024, rain: 0.026 }[key] ?? 0.016; // Wind bleibt im Hintergrund
-    if (this.weather === 'wind') this.windBase = 0.045; else if (this.weather === 'fog') this.windBase = 0.008;
-    this.rain.g.gain.setTargetAtTime(key === 'rain' ? 0.085 : 0, t, 1.5);
+    if (this.weather === 'wind') this.windBase = 0.045; else if (this.weather === 'storm') this.windBase = 0.1; else if (this.weather === 'thunder') this.windBase = 0.04; else if (this.weather === 'fog') this.windBase = 0.008;
+    this.rain.g.gain.setTargetAtTime(key === 'rain' ? (this.weather === 'thunder' ? 0.13 : 0.085) : 0, t, 1.5);
     this.birdRate = { morning: 1, noon: 0.45, sunset: 0.55, night: 0, overcast: 0.3, rain: 0.05 }[key] ?? 0.4;
     if (this.place === 'nordsee') this.birdRate *= 0.12; if (this.place === 'ostsee') this.birdRate *= 0.6; if (this.place === 'nebelmoor') this.birdRate *= 0.3; if (this.place === 'bergsee') this.birdRate *= 0.45;
     this.sea.g.gain.setTargetAtTime(this.place === 'bergsee' ? 0.035 : 0, t, 1);
@@ -130,12 +128,21 @@ export class GameAudio {
     if (this.birdRate > 0 && t > this.nextBird) { this._bird(t + 0.05); this.nextBird = t + rnd(1.2, 5.5) / this.birdRate; }
     if (this.cricketOn && t > this.nextCricket) { this._cricket(t + 0.02); this.nextCricket = t + rnd(0.5, 1.1); }
     if (this.place === 'nordsee' || this.place === 'ostsee') { const calm = this.place === 'ostsee' ? 0.6 : 1; // die Ostsee ist ruhiger
-      if (t > this.sea.next) { const up = rnd(1.6, 2.6), down = rnd(3, 4.6), a = rnd(0.09, 0.17) * calm, G = this.sea.g.gain, F = this.sea.f.frequency; G.setTargetAtTime(a, t, up / 2.4); F.setTargetAtTime(rnd(900, 1500), t, up / 2.4); G.setTargetAtTime(0.03, t + up, down / 2.6); F.setTargetAtTime(380, t + up, down / 2.2); this.sea.next = t + up + down * 0.8; }
+      if (t > this.sea.next) { const wild = this.weather === 'storm' ? 2.3 : this.weather === 'wind' || this.weather === 'thunder' ? 1.4 : 1, up = rnd(1.6, 2.6), down = rnd(3, 4.6) / Math.sqrt(wild), a = rnd(0.09, 0.17) * calm * wild, G = this.sea.g.gain, F = this.sea.f.frequency; G.setTargetAtTime(a, t, up / 2.4); F.setTargetAtTime(rnd(900, 1500), t, up / 2.4); G.setTargetAtTime(0.03, t + up, down / 2.6); F.setTargetAtTime(380, t + up, down / 2.2); this.sea.next = t + up + down * 0.8; }
       if (this.birdRate > 0 && t > this.nextGull) { this._gull(t + 0.05); this.nextGull = t + rnd(6, 17) / calm; }
     }
     if (this.frogRate > 0 && !['nordsee', 'bergsee'].includes(this.place) && t > this.nextFrog) { this._frog(t + 0.02); this.nextFrog = t + rnd(3, 9) / this.frogRate; }
   }
   /* Wasser: near 0 (weit weg) bis 1 (am Ufer), frozen = Eis. Je Gewässer eigene Mischung */
+  setBrook(k) { if (this.ctx && Math.abs(k - (this.brookK || 0)) > 0.01) { this.brookK = k; this.brook.g.gain.setTargetAtTime(k * k * 0.075, this.ctx.currentTime, 0.5); } }
+  jump(k) { if (this.ctx && this.s.amb && k > 0.05) this._jump(this.ctx.currentTime + 0.02, k * 0.7); }
+  /* Donner: near 0 (fern, nur Grollen) bis 1 (nah, mit Krachen) */
+  thunder(near = 0.5) {
+    if (!this.ctx || !this.s.amb) return; const c = this.ctx, t = c.currentTime + 0.02, pan = rnd(-0.5, 0.5);
+    if (near > 0.55) this._burst(t, { type: 'bandpass', f0: 1500, f1: 260, q: 0.5, dur: 0.5, amp: 0.13 * near, attack: 0.01, pan, bus: this.ambBus });
+    const n = this._noiseSrc(true), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), D = rnd(3.2, 5); f.type = 'lowpass'; f.frequency.setValueAtTime(190 + near * 220, t); f.frequency.exponentialRampToValueAtTime(70, t + D); p.pan.value = pan; g.gain.setValueAtTime(0.0001, t);
+    let a = t; const amp = 0.2 + near * 0.35; for (let i = 0; i < 6; i++) { g.gain.linearRampToValueAtTime(amp * rnd(0.45, 1) * (1 - i / 7), a + rnd(0.08, 0.25)); a += D / 6; } g.gain.linearRampToValueAtTime(0.0001, t + D); n.connect(f).connect(g).connect(p).connect(this.ambBus); n.start(t); n.stop(t + D + 0.1);
+  }
   setWater(near, frozen) { this.near = frozen ? 0 : near; }
   _waterUpdate(t) {
     const W = WATERS[this.place] || WATERS.waldteich, n = this.near ?? 0.6, night = this.light === 'night'; this.water.g.gain.setTargetAtTime((W.stream || 0) * (0.25 + 0.75 * n), t, 0.8); if (n < 0.04) return;

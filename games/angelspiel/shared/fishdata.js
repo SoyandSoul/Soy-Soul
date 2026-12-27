@@ -452,7 +452,8 @@ export function unlocksAt(l) { return [...RODS.filter(r => r.lvl === l).map(r =>
 const LIGHT_TO_PHASE = { morning: 'dawn', noon: 'day', sunset: 'dusk', night: 'night', overcast: 'day', rain: 'day' };
 const LIGHT_TO_WEATHER = { overcast: 'cloud', rain: 'rain' };
 const PHASE_RATE = { dawn: 1.3, day: 0.8, dusk: 1.35, night: 1.0 };
-const WEATHER_RATE = { sun: 1.0, cloud: 1.12, rain: 1.25, fog: 1.15, wind: 1.05 };
+const WEATHER_RATE = { sun: 1.0, cloud: 1.12, rain: 1.25, fog: 1.15, wind: 1.05, thunder: 1.35, storm: 1.2, snow: 1.05 };
+const hunts = f => Math.max(f.bait.lure || 0, f.bait.spinner || 0, f.bait.deadbait || 0) >= 0.6; // jagt andere Fische
 
 /* Fehlende Felder ergänzen; alte ctx.light-Werte werden übersetzt */
 function norm(ctx) {
@@ -467,7 +468,7 @@ function norm(ctx) {
    Rückgabe: [[fish, gewicht], ...] */
 // ctx.species: feste Artenliste einer Karte, sonst zählt der Gewässertyp
 export function speciesWeights(ctx) {
-  const c = norm(ctx), out = [];
+  const c = norm(ctx), out = [], wild = c.weather === 'thunder' || c.weather === 'storm';
   for (const f of FISH) {
     if (ctx.species ? !ctx.species.includes(f.id) : !f.waters.includes(c.waterType)) continue;
     if (c.iced && !f.ice) continue;
@@ -477,6 +478,7 @@ export function speciesWeights(ctx) {
     if (f.habitat === 'deep') w *= c.depth >= 3 ? 1.5 : c.depth === 2 ? 0.8 : 0.35;
     if (f.habitat === 'current') w *= c.current ? 1.8 : ctx.species ? 0.8 : 0.3;
     if (c.nearReeds) w *= f.reeds;
+    if (wild) w *= hunts(f) ? 2 : 0.85; // vor Gewitter und bei Sturm sind die Räuber unterwegs
     if (w > 0) out.push([f, w]);
   }
   return out;
@@ -492,7 +494,7 @@ export function pickFish(ctx, rnd = Math.random) {
   if (!total) return null;
   let x = rnd() * total, f = ws[0][0];
   for (const [ff, w] of ws) { x -= w; if (x <= 0) { f = ff; break; } }
-  const t = Math.pow(rnd(), 1.9), len = f.len[0] + (f.len[1] - f.len[0]) * t;
+  const t = Math.pow(rnd(), ctx.weather === 'thunder' || ctx.weather === 'storm' ? 1.5 : 1.9), len = f.len[0] + (f.len[1] - f.len[0]) * t;
   const weight = f.a * Math.pow(len, f.b) * (0.9 + rnd() * 0.2);
   const size = (len - f.len[0]) / (f.len[1] - f.len[0]);
   return { id: f.id, len: Math.round(len * 10) / 10, weight: Math.round(weight), size, power: f.fight * (0.55 + 0.6 * size) };

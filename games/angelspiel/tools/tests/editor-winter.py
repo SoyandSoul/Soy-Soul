@@ -7,6 +7,6 @@ async def f(pg):
 run(f,1280,760,url='games/angelspiel/editor/')
 async def g(pg):
     await pg.wait_for_timeout(1500)
-    for i,(m,s) in enumerate((('bergsee','winter'),('nordsee','winter'),('delta','autumn'))):
+    for i,(m,s) in enumerate((('bergsee','winter'),('nordsee','winter'),('ostsee','autumn'))):
         await pg.evaluate("([m,s])=>{const P=window.__play;P.settings.seasonMode=s;P.clock.time=12;return P.travelTo(m)}",[m,s]); await pg.wait_for_timeout(1800); await pg.screenshot(path=f'/tmp/k_{i}.png')
 run(g,900,500,ls={'angelspiel.settings':'{"admin":true,"quality":"mid","look":"klassisch"}'})

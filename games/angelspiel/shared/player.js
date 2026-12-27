@@ -116,7 +116,7 @@ export class Player {
   stepOver() {
     if (this.ghost <= 0) return 0; let h = 0; for (const o of this.world.map.objects) { const r = OBJECTS[o.t].radius * (o.s || 1); if (!r || OBJECTS[o.t].hard || OBJECTS[o.t].natural && r > 0.55) continue; const d = Math.hypot(o.x - this.x, o.z - this.z); if (d < r + 0.12) { this.ghost = Math.max(this.ghost, 0.25); h = Math.max(h, (STEP[o.t] ?? 0.3) * (o.s || 1) * clamp((r + 0.12 - d) / 0.2, 0, 1)); } } return h;
   }
-  ripple(s) { const r = this.ripples.find(q => q.t >= 1) || this.ripples[0]; r.t = 0; r.s = s; r.m.position.set(this.x, WATER_Y + 0.022, this.z); r.m.visible = true; }
+  ripple(s) { const r = this.ripples.find(q => q.t >= 1) || this.ripples[0]; r.t = 0; r.s = s; r.m.position.set(this.x, this.world.surfaceAt(this.x, this.z) + 0.022, this.z); r.m.visible = true; }
   update(dt, camera, cam) {
     this.t += dt;
     let ix = this.lock ? 0 : this.input.x, iz = this.lock ? 0 : this.input.z; const l = Math.hypot(ix, iz), moving = l > 0.08;
@@ -135,9 +135,9 @@ export class Player {
     const w = this.world;
     let gy = w.onDock(this.x, this.z) ? DOCK_Y + 0.04 : w.frozen && w.waterAt(Math.floor(this.x), Math.floor(this.z)) ? Math.max(0.04, w.heightAt(this.x, this.z)) : w.heightAt(this.x, this.z);
     if (this.boat) { // Boot schaukelt mit, Figur sitzt darin
-      const b = this.boat, bob = Math.sin(this.t * 1.6) * 0.025;
+      const b = this.boat, bob = Math.sin(this.t * 1.6) * 0.025 + this.world.waveAt(this.x, this.z), g0 = this.world.gale || 0, sw = 1 + g0 * 1.6;
       b.o.x = this.x; b.o.z = this.z; b.o.r = this.rot;
-      b.g.position.set(this.x, WATER_Y - 0.08 + bob, this.z); b.g.rotation.set(Math.sin(this.t * 1.3) * 0.03, this.rot, Math.sin(this.t * 1.1) * 0.04);
+      b.g.position.set(this.x, WATER_Y - 0.08 + bob, this.z); b.g.rotation.set(Math.sin(this.t * 1.3) * 0.03 * sw, this.rot, Math.sin(this.t * 1.1) * 0.04 * sw);
       gy = WATER_Y - 0.22 + bob;
     }
     if (!this.boat) { const h = this.stepOver(); this.hop += (h - this.hop) * Math.min(1, dt * 10); gy += this.hop; }
