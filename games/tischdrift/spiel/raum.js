@@ -4,7 +4,7 @@
 //   s-Meldung: Rennzeit, Weg, gepacktes Auto, Driftpunkte. Im Drift-Modus (sofort) ist das Rennen vorbei, sobald der Erste am Ziel ist.
 //   p {a}  q {a, b}  Uhrenabgleich    start {n, t, p} / startok {n} / stopp {n}    s [n, …Meldung]    ziel {n, t} / zielok {n}    auf {n}
 export const VORLAUF = 3900, FRIST = 45000;
-export const FASSUNG = 5; // hochzählen, wenn sich die Nachrichten oder die Fahrphysik so ändern, dass alte und neue Apps nicht mehr zusammen fahren können
+export const FASSUNG = 6; // hochzählen, wenn sich die Nachrichten oder die Fahrphysik so ändern, dass alte und neue Apps nicht mehr zusammen fahren können
 
 export class Raum {
   /** daten: { code, rolle: 'host'|'gast', v }, ich: { name, auto }, leitung: (auf, zustand) => Leitung,

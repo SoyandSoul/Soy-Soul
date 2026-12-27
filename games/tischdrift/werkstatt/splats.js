@@ -2,8 +2,8 @@
 // Autos sind vorher schon gezeichnet, ihre Tiefe verdeckt Splats dahinter. Dafür bekommt jede Ecke die Tiefe der Fläche, auf der der Splat liegt:
 // Splats der Tischplatte liegen genau auf der Platte, flache Splats auf ihrer eigenen Ebene, runde auf ihrem Mittelpunkt. So schneidet nichts in die Räder.
 import * as THREE from '../lib/three.module.min.js';
-import { matrix } from '../shared/raumkarte.js?v=0.12';
-import { inPoly } from '../shared/strecke.js?v=0.12';
+import { matrix } from '../shared/raumkarte.js?v=0.13';
+import { inPoly } from '../shared/strecke.js?v=0.13';
 
 const BREIT = 2048, half = THREE.DataUtils.toHalfFloat;
 const VS = `precision highp float; precision highp int; precision highp usampler2D;

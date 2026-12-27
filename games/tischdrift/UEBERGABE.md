@@ -1,6 +1,6 @@
 # Übergabe Tischdrift (Arbeitstitel)
 
-Stand: 27.12.2026, v0.12 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
+Stand: 27.12.2026, v0.13 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
 
 ## Idee
 Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch wird zur Strecke, Gegenstände sind Hindernisse. Die Strecke zeigt das echte Foto, kein gezeichneter Look.
@@ -68,16 +68,23 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
 - Android-App: `apps/tischdrift-android` (Capacitor, wie beim Angelspiel). Jeder Push auf `main` baut die APK: Release `tischdrift-latest`, Dateien `Tischdrift-v<Version>.apk` und `Tischdrift.apk`. Version kommt aus `shared/version.js`, das `tools/version.sh` mitschreibt. App-Besonderheiten im Spiel: `spiel/app.js` (Teilen, Update-Hinweis, Links `tischdrift://raum/CODE`), `window.zurueckTaste` für die Zurück-Taste. Links zwischen Seiten immer mit Dateinamen, die App kennt keine Ordner. Noah nach jedem Update die neue APK schicken.
 - Springen: Prüfung mit `node games/tischdrift/tools/tests/spruenge.mjs`. Bedienung: `python3 games/tischdrift/tools/tests/werkstatt.py` (Playwright, Chrome).
 
-## 3D-Map aus vielen Fotos (Testseite, noch kein Teil des Spiels)
-Seite `werkstatt/karte3d.html`, im Spiel unter Fahren → Strecke wählen als „Testfassung“ verlinkt (v0.11). Fotos oder Video → 3D (Gaussian Splatting) auf dem eigenen Gerät → Tisch ausrichten → Hindernisse → fahren, feste Kamera oder Verfolger. Nichts wird hochgeladen, keine laufenden Kosten.
+## 3D-Strecken (v0.13)
+- Stehen in der normalen Streckenliste: zwei eingebaute auf dem Beispieltisch (`shared/raeume/eingebaut.js`, geschrieben von `tools/raumstrecken.mjs`) und eigene 3D-Maps, sobald sie Start und Ziel haben. Rennen, Drift, Tandem, Medaillen, Geist, Wiederholung wie im Foto. Rangliste nur für die eingebauten. Rennen zu zweit gibt es dort noch nicht.
+- `info.tore` [[x, z, Drehung, Breite]] in cm, `info.rund`, `info.runden`, begrenzt in `normiereRaum()`. `shared/raumstrecke.js` macht daraus dieselbe `karte` und `welt`, die `FotoFahrt` kennt. `RaumFahrt` erweitert `FotoFahrt` und ersetzt nur Bild und Kamera. In `spiel.js` erkennt man sie an `karte.raum`, `fahrt` ist dann `imRaum` statt `imFoto`.
+- Editor: `karte3d.html`, Schritt „Strecke“: erst Start, dann Ziel antippen, danach Checkpoints. Tore ziehen, antippen zum Drehen. `?m=<id>` öffnet eine gespeicherte Map.
+- Prüfung: `node …/karte3d.mjs`, `NUR=raum3d python3 …/spiel.py`.
+- Behoben in v0.13: Im Countdown rollte das Auto rückwärts, weil Bremse im Stand der Rückwärtsgang ist. Betraf auch die Foto-Strecken in v0.12, darum neue Ranglisten (`PHYSIK` 5) und `FASSUNG` 6.
+
+## 3D-Map aus vielen Fotos
+Seite `werkstatt/karte3d.html`, im Spiel in der Streckenliste unter „Neue 3D-Strecke“. Fotos oder Video → 3D (Gaussian Splatting) auf dem eigenen Gerät → Tisch ausrichten → Hindernisse → fahren, feste Kamera oder Verfolger. Nichts wird hochgeladen, keine laufenden Kosten.
 - `lib/splatjs` (MIT, Quelle und Stand in `QUELLE.txt`): Kamerastandorte und Training per WebGPU. Nur zum Rechnen nötig, zum Anzeigen reicht WebGL2. `werkstatt/raumrechner.js` ist die Hülle darum (Geräteprüfung, Stufen, Speichergrenzen, Restzeit, Abbrechen, Bilder aus Video).
 - `shared/raumkarte.js` ist der ganze Rechenkern ohne DOM: Dateien lesen (.tdraum, .ply, .splat, .spz bis Fassung 3), Tischebene, Maßstab, Fläche, Höhenkarte, Hindernisse, Packen (17 Byte je Splat, dann gzip). Karte = `{ splats, info }`, `info` in echten cm, immer durch `normiereRaum()`.
 - `werkstatt/splats.js` zeichnet die Splats (eigener kleiner Zeichner, weil Spark 2,9 MB groß ist und three ab r180 braucht). Verdeckung: Autos zuerst mit Tiefe, dann Splats, jede Ecke bekommt die Tiefe ihrer Fläche, Tischsplats die der Platte.
-- `werkstatt/verfolger.js` hat beide Kameras, unabhängig von der Karte: `takt(dt, auto, camera, hoehe)`. `werkstatt/raumfahrt.js` erweitert `Fahrt`.
+- `werkstatt/verfolger.js` hat beide Kameras, unabhängig von der Karte: `takt(dt, auto, camera, hoehe)`. `werkstatt/raumfahrt.js` erweitert `FotoFahrt`.
 - Beispieltisch `shared/raeume/schreibtisch.tdraum`: künstlich, gebaut von `tools/beispielkarte.py` aus `tools/tischszene.js`.
 - Prüfung: `node …/karte3d.mjs`, `python3 …/karte3d.py`, ganzer Weg mit `WEG=<Fotoordner> python3 …/karte3d.py` (ohne Grafikkarte sehr langsam).
 - Stand der Probe (31 gerenderte Fotos, Training nur auf dem Prozessor, 700 Schritte mit 200 px): alle Standorte gefunden, Platte 0,4 cm daneben, Bild verwaschen aber erkennbar, alle 6 Gegenstände gefunden und dazu 5 falsche. Regler „Hindernis ab“ und Antippen räumen die weg.
-- Ungeprüft: echte Fotos, echte Handys, Tempo und Speicher dort. Beim Fahren steht links oben die Bildrate, die hilft bei der Rückmeldung.
+- Ungeprüft: echte Fotos, echte Handys, Tempo und Speicher dort. Beim Fahren auf der 3D-Seite steht links oben die Bildrate, die hilft bei der Rückmeldung. Offen: Rennen zu zweit auf 3D-Strecken, eigene 3D-Maps an Freunde schicken (Dateien mehrere MB).
 
 ## Offen
 - Breite Radhäuser stehen an kurzen Fronten und Hecks etwas über (z. B. Breitbau oder Driftbalken an Kompakt und Steilheck). Mit dem Regler Überhang auf kurz enden sie bündig, alte Autos bleiben absichtlich, wie sie sind.

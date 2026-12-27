@@ -1,27 +1,30 @@
 // Tischdrift: das Spiel selbst. Auto wählen, Strecke wählen, allein fahren oder einen Freund per Code einladen.
 import * as THREE from '../lib/three.module.min.js';
-import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.12';
-import { normiere, kantenArt } from '../shared/karte.js?v=0.12';
-import * as F from '../shared/foto.js?v=0.12';
-import { EINGEBAUT } from '../shared/strecken/eingebaut.js?v=0.12';
-import { makeStage, makeShoot } from '../werkstatt/buehne.js?v=0.12';
-import { setupDrive } from '../werkstatt/fahren.js?v=0.12';
-import { optionen } from '../werkstatt/steuerung.js?v=0.12';
-import { ZIELE, zahl } from '../shared/driftpunkte.js?v=0.12';
-import { rechne, TANDEMRUNDEN } from '../werkstatt/fotofahrt.js?v=0.12';
-import { store, konto, sync, rpc, SERVER, foto as holeFoto } from '../werkstatt/speicher.js?v=0.12';
-import { ausText, hole } from '../werkstatt/fotos.js?v=0.12';
-import { setupKonto } from '../werkstatt/konto.js?v=0.12';
-import { bestzeit, besteZeit, kennung } from '../werkstatt/bestzeit.js?v=0.12';
-import { stufenVon, bereite, spur, medaille, tandemBest, merkeTandem } from '../werkstatt/wertung.js?v=0.12';
-import { medaillenbild } from '../werkstatt/medaille.js?v=0.12';
-import { Uebung, uebungStand, ZAHL as UEBUNGEN } from './uebung.js?v=0.12';
-import { Duell } from './duell.js?v=0.12';
-import { Raum } from './raum.js?v=0.12';
-import { Leitung } from './leitung.js?v=0.12';
-import { qrSvg } from './qr.js?v=0.12';
-import { inApp, ANDROID, APK, VERSION, teile, kopiere, adresse, neuere, appLink } from './app.js?v=0.12';
-import * as R from './rangliste.js?v=0.12';
+import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.13';
+import { normiere, kantenArt } from '../shared/karte.js?v=0.13';
+import * as F from '../shared/foto.js?v=0.13';
+import { EINGEBAUT } from '../shared/strecken/eingebaut.js?v=0.13';
+import { makeStage, makeShoot } from '../werkstatt/buehne.js?v=0.13';
+import { setupDrive } from '../werkstatt/fahren.js?v=0.13';
+import { optionen } from '../werkstatt/steuerung.js?v=0.13';
+import { ZIELE, zahl } from '../shared/driftpunkte.js?v=0.13';
+import { rechne, TANDEMRUNDEN } from '../werkstatt/fotofahrt.js?v=0.13';
+import { store, konto, sync, rpc, SERVER, foto as holeFoto } from '../werkstatt/speicher.js?v=0.13';
+import { ausText, hole } from '../werkstatt/fotos.js?v=0.13';
+import { setupKonto } from '../werkstatt/konto.js?v=0.13';
+import { bestzeit, besteZeit, kennung } from '../werkstatt/bestzeit.js?v=0.13';
+import { stufenVon, bereite, spur, medaille, tandemBest, merkeTandem } from '../werkstatt/wertung.js?v=0.13';
+import { medaillenbild } from '../werkstatt/medaille.js?v=0.13';
+import { Uebung, uebungStand, ZAHL as UEBUNGEN } from './uebung.js?v=0.13';
+import { Duell } from './duell.js?v=0.13';
+import { Raum } from './raum.js?v=0.13';
+import { Leitung } from './leitung.js?v=0.13';
+import { qrSvg } from './qr.js?v=0.13';
+import { inApp, ANDROID, APK, VERSION, teile, kopiere, adresse, neuere, appLink } from './app.js?v=0.13';
+import * as R from './rangliste.js?v=0.13';
+import { raumStrecke } from '../shared/raumstrecke.js?v=0.13';
+import { RAEUME } from '../shared/raeume/eingebaut.js?v=0.12';
+import * as Regal from '../werkstatt/raumspeicher.js?v=0.13';
 
 const $ = id => document.getElementById(id), stage = $('stage'), panel = $('panel'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), TIPP = matchMedia('(pointer: coarse)').matches;
 const zeit = ms => { const m = Math.floor(ms / 60000), s = (ms % 60000 / 1000).toFixed(2); return (m ? m + ':' + s.padStart(5, '0') : s).replace('.', ','); }, liste = k => { const l = store.get(k, []); return Array.isArray(l) ? l : []; };
@@ -29,7 +32,7 @@ let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.ad
 const busy = t => { $('busy').hidden = !t; $('busy').children[1].style.setProperty('--p', '45%'); if (t) $('busy').children[0].textContent = t; };
 
 // ---------- Bühne: vorn das eigene Auto auf der Matte, danach die Strecke ----------
-const { renderer, env, scene, cam, orbit, resize: gross } = makeStage(stage), fahrt = new Duell(env); const MATTE = new THREE.Color('#17534a'), NACHT = new THREE.Color('#15171a'); fahrt.scene.background = MATTE; orbit.enableZoom = false; orbit.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; orbit.autoRotateSpeed = 1.1; cam.position.set(9, 6.5, 12); let hoch = 0; // schmales Bild: Kamera weiter weg, damit das ganze Auto hineinpasst
+const { renderer, env, scene, cam, orbit, resize: gross } = makeStage(stage), imFoto = new Duell(env); let fahrt = imFoto; /* oder imRaum, auf 3D-Strecken */ const MATTE = new THREE.Color('#17534a'), NACHT = new THREE.Color('#15171a'); fahrt.scene.background = MATTE; orbit.enableZoom = false; orbit.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; orbit.autoRotateSpeed = 1.1; cam.position.set(9, 6.5, 12); let hoch = 0; // schmales Bild: Kamera weiter weg, damit das ganze Auto hineinpasst
 function stelleKamera() { const a = stage.clientWidth / Math.max(1, stage.clientHeight), f = a < 1.05 ? Math.min(1.75, 1.12 / a) : 1; if (Math.abs(f - hoch) < .02) return; cam.position.sub(orbit.target).multiplyScalar(f / (hoch || 1)).add(orbit.target); hoch = f; }
 let ansicht = 'start', karte = null, welt = null, raum = null, sitz = null, zug = 0, model = null, need = true; const dirty = () => { need = true; };
 const jobs = [], shoot = makeShoot({ renderer, env, stage, after: dirty }), portrait = (canvas, auto) => { jobs.push([canvas, auto]); dirty(); };
@@ -57,7 +60,17 @@ const gewaehlt = () => { const g = store.get('spiel', {}); return { m: g.m === '
 const imModus = (k, live = false) => { const g = gewaehlt(); if (g.m !== 'drift' || live && !k.rund) return { ...k, drift: 0, art: '' }; return !live && (g.tandem || !k.rund) ? { ...k, drift: 0, art: 'tandem' } : { ...k, drift: g.ziel, art: '' }; };
 
 // ---------- Strecken ----------
-const eingebaut = id => { const e = EINGEBAUT.find(q => q.karte.id === id); return e && { ...normiere(e.karte), eingebaut: id }; }, meine = () => liste('strecken').map(normiere).filter(k => k.linie.length > (k.rund ? 2 : 1) && k.foto.id), schluessel = k => k.von ? 'f-' + k.geteilt : k.id, finde = id => !id ? null : id.startsWith('f-') ? R.freunde().find(k => schluessel(k) === id) : eingebaut(id) || meine().find(k => k.id === id);
+const eingebaut = id => { const e = EINGEBAUT.find(q => q.karte.id === id); return e && { ...normiere(e.karte), eingebaut: id }; }, meine = () => liste('strecken').map(normiere).filter(k => k.linie.length > (k.rund ? 2 : 1) && k.foto.id), schluessel = k => k.von ? 'f-' + k.geteilt : k.id, finde = id => !id ? null : id.startsWith('f-') ? R.freunde().find(k => schluessel(k) === id) : id.startsWith('raum-') ? raeume.find(k => k.id === id) : eingebaut(id) || meine().find(k => k.id === id);
+// 3D-Strecken: eingebaute und die auf diesem Gerät gespeicherten mit Start und Ziel. karte.raum: { info, datei }
+const alsRaum = (info, bild, datei = '') => { const { karte, welt } = raumStrecke(info); return welt.frei && !welt.engen.length ? { ...karte, bild, raum: { info, datei }, ...(datei ? { eingebaut: info.id } : {}) } : null; }, festeRaeume = RAEUME.map(e => alsRaum(e.info, e.bild, e.datei));
+let raeume = festeRaeume; const ladeRaeume = async () => { const l = (await Regal.liste()).filter(e => e.info?.tore?.length > 1).map(e => { try { return alsRaum(e.info, e.bild); } catch { return null; } }).filter(Boolean); raeume = [...l, ...festeRaeume]; };
+let imRaum = null, splats = null, fein = 1.4; // splats: { id, S, bild }, nur die zuletzt gefahrene Map bleibt im Speicher
+async function ladeRaum(k, gilt) {
+  const id = k.raum.datei || k.raum.info.id, [{ RaumFahrt }, { SplatBild }, { liesDatei }] = await Promise.all([import('../werkstatt/raumfahrt.js?v=0.13'), import('../werkstatt/splats.js?v=0.13'), import('../shared/raumkarte.js?v=0.13')]);
+  if (splats?.id !== id) { let b; if (k.raum.datei) { const r = await fetch(new URL('../shared/raeume/' + k.raum.datei, import.meta.url)); if (!r.ok) throw new Error('raum'); b = await r.arrayBuffer(); } else b = await Regal.lies(k.raum.info.id); if (!b) throw new Error('raum'); const { splats: S } = await liesDatei(new Uint8Array(b), 'map.tdraum'); if (!gilt()) return false; splats?.bild.dispose(); splats = { id, S, bild: new SplatBild(S, k.raum.info.flaeche) }; splats.bild.nachSort = dirty; }
+  if (!imRaum) { imRaum = new RaumFahrt(env); imRaum.kam = store.get('kamera3d', '') === 'fest' ? 'fest' : 'verfolger'; imRaum.nachKamera = a => store.set('kamera3d', a); }
+  imRaum.setRaum({ splats: splats.S, info: k.raum.info }, splats.bild); fahrt = imRaum; return true;
+}
 const leinwand = async blob => { const b = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); b.close?.(); return c; }, bilder = new Map();
 async function bildZu(k) {
   const id = k.eingebaut ? 'fest-' + k.eingebaut : k.foto.id; if (bilder.has(id)) return bilder.get(id); let blob;
@@ -68,8 +81,9 @@ async function bildZu(k) {
 }
 async function lade(k) {
   const mein = ++zug; busy('Strecke wird geladen'); try {
-    const b = await bildZu(k); if (mein !== zug) return false; karte = { ...k, kanten: kantenArt(k), ...(({ drift, art }) => ({ drift, art }))(raum || sitz ? { drift: k.rund ? k.drift || 0 : 0, art: k.rund ? k.art || '' : '' } : imModus(k)) }; k.drift = karte.drift; k.art = karte.art; welt = rechne(karte); if (!welt?.kurve) throw new Error('strecke'); fahrt.setCar(auto()); fahrt.setFoto(b); fahrt.setKarte(karte, welt); stelleAuf(); return true;
-  } catch (e) { console.error(e); if (mein === zug) toast(e.message === 'bild' ? 'Das Foto zu dieser Strecke ist gerade nicht erreichbar.' : 'Diese Strecke lässt sich nicht laden.'); return false; } finally { if (mein === zug) busy(''); }
+    if (k.raum) { if (!await ladeRaum(k, () => mein === zug) || mein !== zug) return false; karte = { ...k, ...(({ drift, art }) => ({ drift, art }))(imModus(k)) }; fahrt.setKarte(karte); welt = fahrt.welt; fahrt.setCar(auto()); stelleAuf(); return true; }
+    const b = await bildZu(k); if (mein !== zug) return false; karte = { ...k, kanten: kantenArt(k), ...(({ drift, art }) => ({ drift, art }))(raum || sitz ? { drift: k.rund ? k.drift || 0 : 0, art: k.rund ? k.art || '' : '' } : imModus(k)) }; k.drift = karte.drift; k.art = karte.art; welt = rechne(karte); if (!welt?.kurve) throw new Error('strecke'); fahrt = imFoto; fahrt.setCar(auto()); fahrt.setFoto(b); fahrt.setKarte(karte, welt); stelleAuf(); return true;
+  } catch (e) { console.error(e); if (mein === zug) toast(e.message === 'raum' ? 'Diese 3D-Map lädt gerade nicht.' : e.message === 'bild' ? 'Das Foto zu dieser Strecke ist gerade nicht erreichbar.' : 'Diese Strecke lässt sich nicht laden.'); return false; } finally { if (mein === zug) busy(''); }
 }
 // Fahren beide dasselbe Auto in derselben Farbe, wird das andere hier umlackiert, sonst verwechselt man sie
 const farbig = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), nah = (a, b) => farbig(a).reduce((s, v, i) => s + Math.abs(v - farbig(b)[i]), 0) < 110;
@@ -79,12 +93,12 @@ function stelleAuf() {
   if (!welt || run.active) return; fahrt.setCar(auto()); const g = raum?.gegner?.da && raum.gegner.auto ? raum.gegner : null; if (g?.neuesAuto || !g !== !fahrt.anderer) { fahrt.setGegner(g && { name: g.name, auto: erkennbar(g.auto) }); if (g) g.neuesAuto = false; } if (g && fahrt.anderer) fahrt.anderer.name = g.name;
   const platz = raum && !raum.host ? 1 : 0, stell = (m, [x, z, y]) => { m.group.visible = true; m.group.rotation.set(0, y, 0, 'YXZ'); m.group.position.set(x, 0, z); }, A = raum ? fahrt.startplatz(platz).pose : fahrt.startPose(); stell(fahrt.model, A); if (fahrt.anderer) stell(fahrt.anderer.modell, fahrt.startplatz(1 - platz).pose); fahrt.sonne(A[0], A[1]); totale();
 }
-function totale() { if (!welt || run.active) return; const l = welt.kurve.p.map(p => F.toImage(welt.cal, p.x, 0, p.z)), us = l.map(p => p[0]), vs = l.map(p => p[1]), a = Math.min(...us), b = Math.max(...us), c = Math.min(...vs), d = Math.max(...vs), asp = stage.clientWidth / Math.max(1, stage.clientHeight); let w = (b - a) * 1.16, h = (d - c) * 1.24; if (w / h < asp) w = h * asp; else h = w / asp; const v = { x: (a + b) / 2 - w / 2, y: (c + d) / 2 - h / 2, w, h }, { W, H } = karte.foto; if (w <= W && h <= H) Object.assign(v, fahrt.imFoto(v)); else { v.x = w > W ? (W - w) / 2 : Math.max(0, Math.min(W - w, v.x)); v.y = h > H ? (H - h) / 2 : Math.max(0, Math.min(H - h, v.y)); } fahrt.setSicht(v); dirty(); }
+function totale() { if (!welt || run.active) return; if (karte.raum) { fahrt.totale(stage.clientWidth / Math.max(1, stage.clientHeight)); return dirty(); } const l = welt.kurve.p.map(p => F.toImage(welt.cal, p.x, 0, p.z)), us = l.map(p => p[0]), vs = l.map(p => p[1]), a = Math.min(...us), b = Math.max(...us), c = Math.min(...vs), d = Math.max(...vs), asp = stage.clientWidth / Math.max(1, stage.clientHeight); let w = (b - a) * 1.16, h = (d - c) * 1.24; if (w / h < asp) w = h * asp; else h = w / asp; const v = { x: (a + b) / 2 - w / 2, y: (c + d) / 2 - h / 2, w, h }, { W, H } = karte.foto; if (w <= W && h <= H) Object.assign(v, fahrt.imFoto(v)); else { v.x = w > W ? (W - w) / 2 : Math.max(0, Math.min(W - w, v.x)); v.y = h > H ? (H - h) / 2 : Math.max(0, Math.min(H - h, v.y)); } fahrt.setSicht(v); dirty(); }
 
 // ---------- Anzeige rechts oder unten ----------
 const bestwert = k => k.art === 'tandem' ? tandemBest(k) : k.art ? 0 : besteZeit(k), wertText = (k, w) => k.art === 'tandem' ? w + ' %' : zeit(w * 1000) + ' s';
-const kachel = q => { const k = imModus(q), w = bestwert(k), st = w && stufenVon(k), m = st ? medaille(st, w).hat : null; return `<button data-strecke="${esc(schluessel(q))}">${q.bild ? `<img alt="" src="${q.bild}">` : ''}<span><b>${esc(q.name)}</b><small>${w ? wertText(k, w) : 'Noch nicht gefahren'}${q.von ? `, von ${esc(q.von)}` : ''}</small></span>${m ? medaillenbild(m) : ''}</button>`; };
-const kacheln = () => `<div class="strecken">${meine().map(kachel).join('')}${R.freunde().map(kachel).join('')}${EINGEBAUT.map(e => kachel(eingebaut(e.karte.id))).join('')}</div>`;
+const kachel = q => { const k = imModus(q), w = bestwert(k), st = w && stufenVon(k), m = st ? medaille(st, w).hat : null; return `<button data-strecke="${esc(schluessel(q))}">${q.bild ? `<img alt="" src="${q.bild}">` : ''}<span><b>${esc(q.name)}</b><small>${w ? wertText(k, w) : 'Noch nicht gefahren'}${q.raum ? ', 3D' : ''}${q.von ? `, von ${esc(q.von)}` : ''}</small></span>${m ? medaillenbild(m) : ''}</button>`; };
+const kacheln = (raum = false) => `<div class="strecken">${raum ? raeume.filter(k => !k.eingebaut).map(kachel).join('') : ''}${meine().map(kachel).join('')}${R.freunde().map(kachel).join('')}${raum ? festeRaeume.map(kachel).join('') : ''}${EINGEBAUT.map(e => kachel(eingebaut(e.karte.id))).join('')}</div>`;
 const gruppe = (l, an, was, name) => `<div class="spielart" style="--n:${l.length}" role="group" aria-label="${name}">${l.map(([id, n]) => `<button data-${was}="${id}" aria-pressed="${id === an}">${n}</button>`).join('')}</div>`;
 // Auswahl zur Strecke. live: im Raum wählt der Gastgeber auch den Modus
 const spielart = live => { const a = artVon(karte), m = SPIELART[a].modus, l = Object.keys(SPIELART).filter(q => SPIELART[q].modus === m && geht(q, karte, live)), t = SPIELART[a].text; return `<div class="stapel">${live && karte.rund ? gruppe([['rennen', 'Rennen'], ['drift', 'Drift']], m, 'art', 'Modus') : ''}${l.length > 1 ? gruppe(l.map(q => [q, SPIELART[q].name]), a, 'art', 'Spielart') : ''}${karte.art ? '' : rundenwahl()}${t ? `<p class="zart">${t}</p>` : ''}</div>`; },
@@ -98,7 +112,7 @@ function medaillenHtml() {
   return `<div class="medaillen ${st ? '' : 'warten'}"><div>${st ? [...st].reverse().map(s => medaillenbild(s).replace('class="med', `class="med${st.indexOf(s) >= i ? '' : ' offen'}`)).join('') : ''}</div><p><b>${w ? wertText(karte, w) : 'Noch keine Zeit'}</b><span>${!st ? 'Medaillen werden berechnet …' : fehlt ? `${fehlt.name} ab ${fehlt.ab ? fehlt.ab + ' %' : zeit(fehlt.zeit * 1000) + ' s'}` : 'Alle Medaillen geholt'}</span></p></div>`.replace('Noch keine Zeit', karte.art === 'tandem' ? 'Noch kein Wert' : 'Noch keine Zeit');
 }
 function rangHtml() {
-  if (karte.art === 'abhaengen') return '';
+  if (karte.art === 'abhaengen' || karte.raum && !karte.eingebaut) return '';
   const r = rang; if (!karte.eingebaut && !R.codeZu(karte)) return `<div class="rang"><p class="zart">Teile diese Strecke, dann fahren deine Freunde sie auf Zeit und ihr steht zusammen in der Rangliste.</p><button class="knopf" data-a="strecketeilen">Strecke teilen</button></div>`;
   const l = r?.d?.liste || [], frage = !meinName() ? '<form class="zeile" id="name-rein"><input class="feld" id="fname" maxlength="16" placeholder="Dein Name" aria-label="Dein Name für die Rangliste" autocomplete="off" spellcheck="false"><button class="knopf p fest">Eintragen</button></form>' : '';
   return `<div class="rang">${karte.drift ? `<p class="zart">Zeit bis ${zahl(karte.drift)} Driftpunkte</p>` : ''}${frage}${l.length ? `<ol>${l.map((z, i) => `<li class="${z.ich ? 'ich' : ''}"><button data-geist="${z.nr}" ${z.g ? '' : 'disabled'}><b>${i + 1}</b><span>${esc(z.n)}</span><i>${zeit(z.ms)}</i></button></li>`).join('')}${r.d.ich && r.d.ich.platz > l.length ? `<li class="ich"><button disabled><b>${r.d.ich.platz}</b><span>${esc(meinName())}</span><i>${zeit(r.d.ich.ms)}</i></button></li>` : ''}</ol><p class="zart">${l.some(z => z.g) ? karte.art === 'tandem' ? 'Tipp auf einen Namen, um hinter ihm herzufahren.' : 'Tipp auf einen Namen, um gegen seinen Geist zu fahren.' : ''}</p>` : `<p class="zart">${r?.fehler ? 'Die Rangliste ist gerade nicht erreichbar. Deine Bestzeit wird später nachgetragen.' : r?.d ? 'Noch keine Zeit. Fahr die erste!' : 'Lädt …'}</p>`}</div>`;
@@ -128,9 +142,9 @@ $('back').onclick = () => zurueckTaste(); $('leiste').addEventListener('click', 
 function male() {
   kopf(); const fokus = document.activeElement?.id, y = panel.firstElementChild?.scrollTop || 0, merk = { code: $('code')?.value, name: $('fname')?.value }, war = panel.dataset.s; let h = '';
   if (ansicht === 'start') h = `<div class="spalte vorn"><div class="modi">${Object.entries(MODI).map(([id, m]) => `<button class="modus ${id}" data-a="${id}"><svg class="i" viewBox="0 0 24 24">${m.bild}</svg><b>${m.name}</b><span>${m.info}</span></button>`).join('')}</div>${neu ? `<a class="knopf p" href="${APK}" target="_blank" rel="noopener">Neue Fassung ${neu} laden</a>` : ''}</div>`;
-  if (ansicht === 'strecken') h = `<div class="spalte">${gewaehlt().m === 'drift' ? `<button class="zeilenknopf" data-a="ueben"><svg class="i" viewBox="0 0 24 24"><path d="M12 4 5 20h14z"/><path d="M9.200 11h5.600M7.500 15.500h9"/></svg><span><b>Übungsplatz</b><small>${uebungStand() < UEBUNGEN ? `Driften lernen, ${uebungStand()} von ${UEBUNGEN} geschafft` : 'Alle Übungen geschafft'}</small></span></button>` : ''}${kacheln()}<a class="zeilenknopf" href="./werkstatt/strecken.html"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span><b>Neue Strecke</b><small>Tisch fotografieren und Linie ziehen</small></span></a><p class="fuss"><a class="link" href="./werkstatt/karte3d.html">3D-Map aus vielen Fotos (Test)</a>${konto.name ? '' : '<button class="link" data-a="konto">Anmelden</button>'}</p></div>`;
+  if (ansicht === 'strecken') h = `<div class="spalte">${gewaehlt().m === 'drift' ? `<button class="zeilenknopf" data-a="ueben"><svg class="i" viewBox="0 0 24 24"><path d="M12 4 5 20h14z"/><path d="M9.200 11h5.600M7.500 15.500h9"/></svg><span><b>Übungsplatz</b><small>${uebungStand() < UEBUNGEN ? `Driften lernen, ${uebungStand()} von ${UEBUNGEN} geschafft` : 'Alle Übungen geschafft'}</small></span></button>` : ''}${kacheln(true)}<a class="zeilenknopf" href="./werkstatt/strecken.html"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span><b>Neue Strecke</b><small>Ein Foto vom Tisch, Start und Ziel antippen</small></span></a><a class="zeilenknopf" href="./werkstatt/karte3d.html"><svg class="i" viewBox="0 0 24 24"><path d="m12 3 8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg><span><b>Neue 3D-Strecke</b><small>Viele Fotos rundherum, am besten am PC</small></span></a><p class="fuss">${konto.name ? '' : '<button class="link" data-a="konto">Anmelden</button>'}</p></div>`;
   if (ansicht === 'freund') h = `<div class="spalte"><div class="einladen"><b class="kopf">Du hast einen Code?</b><form class="zeile" id="rein"><input class="feld codefeld" id="code" maxlength="7" placeholder="ABC234" aria-label="Code vom Freund" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="knopf p fest">Los</button></form></div><div><b class="kopf">Selbst einladen</b><p class="zart" style="margin:2px 0 12px">Tipp auf eine Strecke, dann bekommst du einen Code zum Verschicken.</p>${kacheln()}</div><p class="fuss"><button class="link" data-a="weitersagen">${inApp ? 'App an Freunde schicken' : ANDROID ? 'Android-App laden' : 'Android-App weitergeben'}</button><span>Version ${VERSION}</span></p></div>`;
-  if (ansicht === 'strecke' && karte) { const code = R.codeZu(karte), T = karte.art === 'tandem'; h = `<div class="spalte strecke">${medaillenHtml()}${spielart()}<div class="los"><button class="knopf o" data-a="allein">Fahren</button>${T && !karte.rund ? '' : '<button class="knopf" data-a="einladen">Mit Freund</button>'}</div><details class="klapp" data-k="rang" ${auf.rang ? 'open' : ''}><summary>Rangliste${rang?.d?.liste?.length ? `<i>${rang.d.liste.length}</i>` : ''}</summary>${rangHtml()}</details>${karte.eingebaut || !code && !karte.von ? '' : `<details class="klapp" data-k="mehr" ${auf.mehr ? 'open' : ''}><summary>Teilen</summary>${code ? `<div class="einladen"><p class="zart">Mit diesem Code fährt jeder diese Strecke und steht mit in der Rangliste.</p><div class="code6 klein"><span>${code.slice(0, 3)}</span><span>${code.slice(3)}</span></div><button class="knopf p" data-a="strecketeilen">Link teilen</button></div>` : ''}${karte.von ? '<button class="link" data-a="vergessen" style="justify-self:start">Strecke aus meiner Liste entfernen</button>' : ''}</details>`}</div>`; }
+  if (ansicht === 'strecke' && karte) { const code = R.codeZu(karte), T = karte.art === 'tandem'; h = `<div class="spalte strecke">${medaillenHtml()}${spielart()}<div class="los"><button class="knopf o" data-a="allein">Fahren</button>${karte.raum || T && !karte.rund ? '' : '<button class="knopf" data-a="einladen">Mit Freund</button>'}</div>${karte.raum && !karte.eingebaut ? `<a class="knopf" href="./werkstatt/karte3d.html?m=${esc(karte.raum.info.id)}">Strecke ändern</a>` : `<details class="klapp" data-k="rang" ${auf.rang ? 'open' : ''}><summary>Rangliste${rang?.d?.liste?.length ? `<i>${rang.d.liste.length}</i>` : ''}</summary>${rangHtml()}</details>`}${karte.eingebaut || !code && !karte.von ? '' : `<details class="klapp" data-k="mehr" ${auf.mehr ? 'open' : ''}><summary>Teilen</summary>${code ? `<div class="einladen"><p class="zart">Mit diesem Code fährt jeder diese Strecke und steht mit in der Rangliste.</p><div class="code6 klein"><span>${code.slice(0, 3)}</span><span>${code.slice(3)}</span></div><button class="knopf p" data-a="strecketeilen">Link teilen</button></div>` : ''}${karte.von ? '<button class="link" data-a="vergessen" style="justify-self:start">Strecke aus meiner Liste entfernen</button>' : ''}</details>`}</div>`; }
   if (ansicht === 'raum' && raum) h = raumAnsicht();
   panel.dataset.s = ansicht; panel.innerHTML = h; if (war === ansicht) { if (panel.firstElementChild) panel.firstElementChild.scrollTop = y; for (const [id, v] of [['code', merk.code], ['fname', merk.name]]) if ($(id) && v !== undefined) $(id).value = v; if (fokus) $(fokus)?.focus(); }
   if (ansicht === 'raum' && raum) { const c = panel.querySelectorAll('.fahrer canvas'); if (c[0]) portrait(c[0], auto()); if (c[1] && raum.gegner?.auto) portrait(c[1], erkennbar(raum.gegner.auto)); }
@@ -179,7 +193,7 @@ async function beitreten(code) {
   catch (e) { console.error(e); busy(''); toast('Der Server ist gerade nicht erreichbar. Prüf deine Verbindung.'); }
 }
 async function betrete(r, k) {
-  sitz = { code: r.code, sitz: r.sitz, rolle: r.rolle }; const alt = store.get('sitze', {}), l = Object.entries({ ...alt, [r.code]: r.sitz }).slice(-6); store.set('sitze', Object.fromEntries(l)); history.replaceState(null, '', '?r=' + r.code);
+  fahrt = imFoto; sitz = { code: r.code, sitz: r.sitz, rolle: r.rolle }; const alt = store.get('sitze', {}), l = Object.entries({ ...alt, [r.code]: r.sitz }).slice(-6); store.set('sitze', Object.fromEntries(l)); history.replaceState(null, '', '?r=' + r.code);
   raum = new Raum({ daten: { code: r.code, rolle: r.rolle, v: r.v }, ich: { name: meinName() || (r.rolle === 'host' ? 'Gastgeber' : 'Gast'), auto: auto(), get profi() { return !!optionen().profi; } }, leitung: (auf, zustand) => new Leitung({ url: SERVER.url, key: SERVER.key, kanal: r.kanal, auf, zustand }), melde: vomRaum }); ansicht = 'raum'; karte = welt = null; male(); groesse(); await holeStrecke(k, r.v);
 }
 async function holeStrecke(k, v) { if (await lade(k) && raum && raum.v === v) { raum.setzeGeladen(v, kennung(k)); male(); } }
@@ -203,8 +217,8 @@ addEventListener('pagehide', () => raum?.kurzWeg()); document.addEventListener('
 // ---------- Rennen ----------
 let uebung = null, platz = null; /* platz: Übungsplatz statt der Strecke */ let wach = null; const wachbleiben = async an => { try { if (an) wach = await navigator.wakeLock?.request('screen'); else { await wach?.release(); wach = null; } } catch { /* egal */ } };
 const run = setupDrive({ stage, renderer, env, getCar: auto, welt: () => platz || fahrt,
-  onStart() { jobs.length = 0; if (platz) { groesse(); wachbleiben(true); return; } fahrt.stufen = null; const D = fahrt.duell; if (D) { fahrt.jagd = null; fahrt.onZiel = r => { raum?.ziel(r.zeit); ergebnis(); }; } else { bestzeit(fahrt, karte, auto()); fahrt.jagd = jagd; fahrt.stufen = stufenVon(karte); ladeMedaillen(); const merk = fahrt.onZiel, k = karte; fahrt.onZiel = r => { if (r.prozent !== undefined) { fahrt.neu = merkeTandem(k, r.prozent); return; } merk(r); if (r.rekord) eintragen(); }; } fahrt.px0 = null; fahrt.scene.background = NACHT; fahrt.setModus(true, karte.drift, karte.art); fahrt.setSicht(fahrt.sicht); groesse(); wachbleiben(true); },
-  onEnd() { if (platz) { platz = null; wachbleiben(false); setTimeout(() => { male(); groesse(); }); return; } if (fahrt.duell) raum?.aufgeben(); fahrt.geistModell?.dispose(); fahrt.geistModell = null; fahrt.setModus(false); fahrt.scene.background = MATTE; fahrt.phase = 'frei'; fahrt.plane(null); fahrt.model.body.rotation.set(0, 0, 0); $('ergebnis').hidden = true; $('schild').hidden = true; wachbleiben(false); if (welt) { fahrt.setKarte(karte, welt); setTimeout(() => { stelleAuf(); male(); groesse(); if (!raum) ladeRang(); }); } } });
+  onStart() { jobs.length = 0; if (platz) { groesse(); wachbleiben(true); return; } fahrt.stufen = null; const D = fahrt.duell; if (D) { fahrt.jagd = null; fahrt.onZiel = r => { raum?.ziel(r.zeit); ergebnis(); }; } else { bestzeit(fahrt, karte, auto()); fahrt.jagd = jagd; fahrt.stufen = stufenVon(karte); ladeMedaillen(); const merk = fahrt.onZiel, k = karte; fahrt.onZiel = r => { if (r.prozent !== undefined) { fahrt.neu = merkeTandem(k, r.prozent); return; } merk(r); if (r.rekord) eintragen(); }; } fahrt.px0 = null; if (!karte.raum) fahrt.scene.background = NACHT; else { fein = Math.min(devicePixelRatio || 1, TIPP ? 1.4 : 1.75); proben = []; } fahrt.setModus(true, karte.drift, karte.art); fahrt.setSicht(fahrt.sicht); groesse(); wachbleiben(true); },
+  onEnd() { if (platz) { platz = null; wachbleiben(false); setTimeout(() => { male(); groesse(); }); return; } if (fahrt.duell) raum?.aufgeben(); fahrt.geistModell?.dispose(); fahrt.geistModell = null; fahrt.setModus(false); if (!fahrt.info) fahrt.scene.background = MATTE; fahrt.phase = 'frei'; fahrt.plane(null); fahrt.model.body.rotation.set(0, 0, 0); $('ergebnis').hidden = true; $('schild').hidden = true; wachbleiben(false); if (welt) { fahrt.setKarte(karte, welt); setTimeout(() => { stelleAuf(); male(); groesse(); if (!raum) ladeRang(); }); } } });
 function ergebnis() {
   const r = raum?.rennen, e = $('ergebnis'); if (!r || !run.active || !fahrt.duell) return; if (fahrt.filmLaeuft) { e.hidden = true; return; } const abh = karte?.art === 'abhaengen', X = fahrt.ab; if (fahrt.anderer) fahrt.anderer.fertig = r.seine; const drift = !!karte?.drift; if (!r.meine && !((drift || abh) && !r.laeuft) || abh && r.laeuft) { e.hidden = true; return; } const g = raum.gegner, er = g?.name || fahrt.anderer?.name || 'Der andere', offen = r.laeuft, ich = meinName() || 'Du', s = r.sieger, vorn = offen ? r.erster || !r.seine : s !== 'er';
   const zeilen = [{ n: ich, t: r.meine, p: abh ? X?.er : fahrt.punkte?.stand, ich: true }, { n: er, t: r.seine, p: abh ? X?.ich : fahrt.anderer?.punkte }].sort((a, b) => abh ? (r.sieger === 'er') === !!a.ich ? 1 : -1 : (a.t || 1e12) - (b.t || 1e12)), titel = offen ? r.erster ? 'Erster!' : 'Im Ziel' : s === 'beide' ? 'Unentschieden' : s === 'ich' ? 'Gewonnen!' : s === 'keiner' ? 'Kein Sieger' : abh ? 'Abgehängt' : drift ? `${esc(er)} war schneller` : 'Zweiter Platz';
@@ -215,19 +229,21 @@ $('ergebnis').addEventListener('click', e => { const w = e.target.closest('[data
 function beschilder() { const s = !platz && fahrt.duell && fahrt.phase !== 'bereit' && !fahrt.filmLaeuft ? fahrt.schild() : null, el = $('schild'); el.hidden = !s || !$('ergebnis').hidden; if (el.hidden) return; const n = fahrt.anderer.name; if (el.firstChild.textContent !== n) el.firstChild.textContent = n; el.classList.toggle('rand', s.rand); el.style.setProperty('--w', s.winkel + 'rad'); const w = stage.clientWidth, h = stage.clientHeight, rand = s.rand ? el.firstChild.offsetWidth / 2 + 8 : 0; el.style.transform = `translate(${Math.max(rand, Math.min(w - rand, s.x * w))}px, ${Math.min(h - (s.rand && TIPP ? 140 : 0), s.y * h)}px)`; }
 
 // ---------- Takt ----------
-function groesse() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; gross(run.active && platz); if (!run.active && !welt) stelleKamera(); if (platz) platz.aspekt = w / h; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, run.active ? 1.75 : 2)); fahrt.aspekt = w / h; if (!run.active && welt) totale(); bild(); }
+function groesse() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; gross(run.active && platz); if (!run.active && !welt) stelleKamera(); if (platz) platz.aspekt = w / h; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, run.active ? karte?.raum && !platz ? fein : 1.75 : karte?.raum ? 1.5 : 2)); fahrt.aspekt = w / h; if (fahrt.info) { fahrt.camera.aspect = w / h; fahrt.camera.updateProjectionMatrix(); } if (!run.active && welt) totale(); bild(); }
 const bild = () => { need = false; if (run.active) return; if (!welt) renderer.render(scene, cam); else renderer.render(fahrt.scene, fahrt.camera); };
 new ResizeObserver(groesse).observe(stage); orbit.addEventListener('change', dirty); let lt = 0;
+// Eine 3D-Map ist für kleine Grafikchips viel Arbeit: ruckelt es, wird gröber gezeichnet
+let proben = [], vt = 0; function messe(ms) { proben.push(ms); if (proben.length < 45) return; const m = proben.sort((a, b) => a - b)[22]; proben = []; if (m > 23 && fein > .6) { fein = Math.max(.6, fein * .85); groesse(); } }
 function takt(t) {
-  requestAnimationFrame(takt); const dt = Math.min(.05, (t - lt) / 1000 || 0); lt = t; if (run.active) { const film = fahrt.filmLaeuft; run.frame(dt); beschilder(); if (film && !fahrt.filmLaeuft) ergebnis(); return; }
+  requestAnimationFrame(takt); const dt = Math.min(.05, (t - lt) / 1000 || 0); lt = t; if (run.active) { const film = fahrt.filmLaeuft; run.frame(dt); if (karte?.raum && !platz) messe(t - vt); vt = t; beschilder(); if (film && !fahrt.filmLaeuft) ergebnis(); return; }
   if (jobs.length) { const [c, a] = jobs.shift(); if (c.isConnected) { const m = buildCar(a, { shadows: false }); shoot(c, m.group, new THREE.Box3().setFromObject(m.group)); m.dispose(); } } if (!welt) orbit.update(); if (need) bild();
 }
 store.listen(w => { if (w.has('garage') || w.has('entwurf')) { const j = JSON.stringify(auto()); alle = autos(); nr = Math.max(0, alle.findIndex(a => JSON.stringify(a.c) === j)); if (!run.active) zeigeAuto(); } if (!run.active && (ansicht !== 'raum' || w.size)) male(); });
 setupKonto({ toast, open: () => $('kdlg').showModal(), vor: $('konto-auf'), platz: $('mine'), knopf: $('konto-auf'), dlg: $('kdlg') }); $('konto-auf').addEventListener('click', () => { if (!$('kdlg').open) $('kdlg').showModal(); });
 zeigeAuto(); male(); groesse(); requestAnimationFrame(takt); const frage = new URLSearchParams(location.search), rein = (frage.get('r') || frage.get('t') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), los = () => frage.get('t') ? (history.replaceState(null, '', location.pathname), nimmStrecke(rein).then(ok => ok || toast(FEHLER.weg))) : beitreten(rein);
 if (rein && ANDROID && !store.get('sitze', {})[rein]) appFrage(rein, frage.get('t') ? 'strecke' : 'raum', los); else if (rein) los();
-else { const s = finde(new URLSearchParams(location.search).get('s')); if (s) { history.replaceState(null, '', location.pathname); oeffne(s); } } // aus der Werkstatt hierher
-window.spiel = { fahrt, run, renderer, get raum() { return raum; }, get karte() { return karte; }, get welt() { return welt; }, get ansicht() { return ansicht; } };
+else { const w = frage.get('s'); if (w?.startsWith('raum-')) await ladeRaeume(); else ladeRaeume().then(() => { if (ansicht === 'strecken') male(); }); const s = finde(w); if (s) { history.replaceState(null, '', location.pathname); oeffne(s); } } // aus der Werkstatt hierher
+window.spiel = { get fahrt() { return fahrt; }, run, renderer, get raum() { return raum; }, get karte() { return karte; }, get welt() { return welt; }, get ansicht() { return ansicht; } };
 // Auf Android-Handys im Browser: erst fragen, ob es in der App weitergehen soll
 function appFrage(code, art, los) { $('dtitel').textContent = art === 'raum' ? 'Rennen gegen deinen Freund' : 'Strecke von deinem Freund'; $('dinhalt').innerHTML = `<div class="stapel" style="padding:4px 18px 20px"><a class="knopf o" href="${appLink(art, code)}">In der App öffnen</a><button class="knopf" id="im-browser">Hier im Browser fahren</button><p class="zart">Hast du die App noch nicht, wird sie heruntergeladen. Der Code ist ${code}.</p></div>`; $('dlg').showModal(); $('im-browser').onclick = () => { $('dlg').close(); los(); }; }
 // Zurück-Taste der App. → true, wenn hier etwas zu schließen war

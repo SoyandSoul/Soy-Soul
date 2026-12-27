@@ -1,16 +1,16 @@
 // Die Welt aus einem Foto: Das Foto ist Hintergrund und Strecke zugleich. Die 3D-Kamera steht genau dort, wo das Foto
 // aufgenommen wurde. Unsichtbare Körper an der Stelle der echten Gegenstände sorgen dafür, dass Autos dahinter verschwinden.
 import * as THREE from '../lib/three.module.min.js';
-import { Fahrt } from './fahrt.js?v=0.12';
-import { buildCar } from '../shared/car.js?v=0.12';
-import * as Phys from '../shared/physics.js?v=0.12';
-import * as F from '../shared/foto.js?v=0.12';
-import * as S from '../shared/strecke.js?v=0.12';
-import { baueTore, enden, neuerTorLauf, verfolgeTore } from '../shared/tore.js?v=0.12';
-import { Naehe } from '../shared/naehe.js?v=0.12';
-import { Tandem, lage } from '../shared/tandem.js?v=0.12';
-import { medaille } from '../shared/bezug.js?v=0.12';
-import { DriftPunkte, zahl } from '../shared/driftpunkte.js?v=0.12';
+import { Fahrt } from './fahrt.js?v=0.13';
+import { buildCar } from '../shared/car.js?v=0.13';
+import * as Phys from '../shared/physics.js?v=0.13';
+import * as F from '../shared/foto.js?v=0.13';
+import * as S from '../shared/strecke.js?v=0.13';
+import { baueTore, enden, neuerTorLauf, verfolgeTore } from '../shared/tore.js?v=0.13';
+import { Naehe } from '../shared/naehe.js?v=0.13';
+import { Tandem, lage } from '../shared/tandem.js?v=0.13';
+import { medaille } from '../shared/bezug.js?v=0.13';
+import { DriftPunkte, zahl } from '../shared/driftpunkte.js?v=0.13';
 
 export const TANDEMRUNDEN = 2;
 const AUTO = 7; // so lang ist ein Auto in der Physik; das echte Maß in cm steht in karte.autocm
@@ -120,7 +120,7 @@ export class FotoFahrt extends Fahrt {
   filme(dt, gas) { if (this.phase === 'bereit' && !this.filmPause || this.phase === 'ziel' && (this.nachZiel += dt) > 1.5) return; super.filme(dt, gas); }
   update(dt, input) {
     if (this.phase === 'film') { if (!this.filmBild(dt * .7)) return this.filmSchluss(); this.zeigeGeist(this.spielt.a.zeit, dt * .7); this.leuchte(); return; }
-    if (this.phase === 'bereit') { this.uhr = this.countdown(dt); if (this.uhr <= 0) this.phase = 'los'; else input = { gasAn: input.throttle, throttle: 0, brake: 1, steer: input.steer, handbrake: 1 }; }
+    if (this.phase === 'bereit') { this.uhr = this.countdown(dt); if (this.uhr <= 0) this.phase = 'los'; else input = { gasAn: input.throttle, throttle: 0, brake: this.car.speed > 1 ? 1 : 0, steer: input.steer, handbrake: 1 }; } // Bremse im Stand hieße Rückwärtsgang
     if (this.phase === 'ziel') input = { throttle: 0, brake: this.car.speed > 4 ? .6 : 0, steer: input.steer, handbrake: 0 };
     // Gas im Countdown: Die Reifen drehen im Stand durch, das Auto bleibt stehen
     this.brenn += ((input.gasAn && this.uhr < 2.2 ? 1 : 0) - this.brenn) * (1 - Math.exp(-dt * 6)); super.update(dt, input);

@@ -139,3 +139,4 @@ dialog { border: 0; padding: 0; margin: auto; width: min(720px, 100vw); max-widt
   .modes { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; margin: 0; gap: 0; border-radius: 0; border-top: 1px solid var(--line); background: var(--bg); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); } .modes a { flex: 1; height: 48px; font-size: 14px; border-radius: 12px; color: var(--ink3); } .modes [aria-current] { background: var(--bg2); box-shadow: none; }
   body:not(.driving) .app:has(.modes) { padding-bottom: calc(57px + env(safe-area-inset-bottom)); } .driving .modes { display: none; } .app:has(.modes) header .home { margin-right: auto; } .app:has(.modes) .ib { width: 42px; } .app:has(.modes) .go { font-size: 15px; padding: 0 16px; }
 }
+@media (orientation: portrait) { .hud.raum .hint { top: calc(100px + env(safe-area-inset-top)); bottom: auto; } .hud.raum .uhr { padding-inline: 12px; min-width: 116px; } .hud.raum .balken { width: 124px; } }
