@@ -32,7 +32,6 @@ jobs:
         working-directory: apps/rallye-android
     env:
       RELEASE_TAG: rallye-latest
-      VERSION_CODE: ${{ github.run_number }}
 
     steps:
       - name: Repository auschecken
@@ -43,6 +42,7 @@ jobs:
           V=$(sed -nE "s/^export const VERSION = '([0-9]+(\.[0-9]+)+)';.*/\1/p" ../../games/rallye/shared/version.js)
           test -n "$V"
           echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV" # immer höher als die von Hand verschickten APKs, sonst weigert sich Android
           echo "APK=Nordschotter-v$V.apk" >> "$GITHUB_ENV"
 
       - name: Node.js einrichten

@@ -1,0 +1,19 @@
+// Formensammler für Auto, Motor und Innenraum. Je Ecke: Lage und aM = (Art, u, v). Art 15 trägt eine freie Farbe in u und v.
+import * as THREE from '../lib/three.module.min.js';
+import { HOEHE } from './physik.js';
+const V = THREE.Vector3, F = new THREE.Color();
+export class Blech {
+  constructor() { this.p = []; this.m = []; this.i = []; this.fest = null; this.warp = null; }
+  /** Freie Farbe für alles Folgende (Art 15). glanz 0..9 */
+  farbe(hex, glanz = 3) { F.setStyle(hex, THREE.LinearSRGBColorSpace); const r = Math.round(F.r * 255), g = Math.round(F.g * 255), b = Math.round(F.b * 255); this.fest = [r + 256 * g, b + 256 * glanz]; return this; }
+  ecke(p, a, u = 0, v = 0) { if (this.warp) p = this.warp(p); this.p.push(p[0], p[1], p[2]); if (a === 15) this.m.push(15, this.fest[0], this.fest[1]); else this.m.push(a, u, v); return this.p.length / 3 - 1; }
+  /** Raster nu×nv. f(u, v) → [x, y, z], um: Drehsinn umkehren */
+  feld(nu, nv, art, f, um = false) { const b = this.p.length / 3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) this.ecke(f(i / nu, j / nv), art, i / nu, j / nv); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = b + j * (nu + 1) + i, c = a + 1, d = a + nu + 1, e = d + 1; um ? this.i.push(a, d, c, c, d, e) : this.i.push(a, c, d, c, e, d); } return this; }
+  /** Linke Seite bauen, rechte spiegeln */
+  paar(nu, nv, art, f, um = false) { this.feld(nu, nv, art, f, um); return this.feld(nu, nv, art, (u, v) => { const p = f(u, v); return [-p[0], p[1], p[2]]; }, !um); }
+  quader(x, y, z, a, b, c, art = 15, rx = 0, ry = 0, rz = 0) { const M = new THREE.Matrix4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new V(1, 1, 1)), q = new V(), s = (o, e1, e2) => this.feld(1, 1, art, (u, v) => { q.set(...o).addScaledVector(e1, u - .5).addScaledVector(e2, v - .5).applyMatrix4(M); return [q.x, q.y, q.z]; }), X = new V(a, 0, 0), Y = new V(0, b, 0), Z = new V(0, 0, c), n = v => v.clone().negate(); s([0, 0, c / 2], X, Y); s([0, 0, -c / 2], n(X), Y); s([a / 2, 0, 0], n(Z), Y); s([-a / 2, 0, 0], Z, Y); s([0, b / 2, 0], X, n(Z)); return s([0, -b / 2, 0], X, Z); }
+  rohr(a, b, r1, r2, n, art = 15, deckel = art) { const A = new V(...a), B = new V(...b), d = B.clone().sub(A).normalize(), u = (Math.abs(d.y) < .9 ? new V(0, 1, 0) : new V(1, 0, 0)).cross(d).normalize(), w = d.clone().cross(u), P = (o, r, t) => { const k = o.clone().addScaledVector(u, Math.cos(t) * r).addScaledVector(w, Math.sin(t) * r); return [k.x, k.y, k.z]; }; this.feld(n, 1, art, (s, v) => P(v ? B : A, v ? r2 : r1, s * 6.28319)); if (deckel !== null) { this.feld(n, 1, deckel, (s, v) => P(B, r2 * (1 - v), s * 6.28319)); this.feld(n, 1, art, (s, v) => P(A, r1 * v, s * 6.28319)); } return this; }
+  /** Schlauch durch mehrere Punkte, weich gebogen */
+  schlauch(pts, r, art = 15, n = 7, teile = 5) { const K = new THREE.CatmullRomCurve3(pts.map(p => new V(...p)), false, 'catmullrom', .4), m = teile * (pts.length - 1), fr = K.computeFrenetFrames(m, false), R = typeof r === 'function' ? r : () => r; return this.feld(n, m, art, (s, v) => { const i = Math.round(v * m), p = K.getPoint(v), t = s * 6.28319, a = fr.normals[i], b = fr.binormals[i], q = R(v); return [p.x + (a.x * Math.cos(t) + b.x * Math.sin(t)) * q, p.y + (a.y * Math.cos(t) + b.y * Math.sin(t)) * q, p.z + (a.z * Math.cos(t) + b.z * Math.sin(t)) * q]; }); }
+  geo(hoehe = HOEHE) { const g = new THREE.BufferGeometry(), p = new Float32Array(this.p); for (let i = 1; i < p.length; i += 3) p[i] -= hoehe; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aO', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(this.m), 3)); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
+}
