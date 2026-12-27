@@ -4,7 +4,7 @@
 // Splats S = { n, pos: Float32Array(3n), skal: Float32Array(3n), dreh: Float32Array(4n) als (w,x,y,z), farbe: Uint8Array(4n) RGBA }.
 // skal sind die Halbachsen (1 Sigma), farbe ist fertiges sRGB. Blickabhängige Farben (Kugelfunktionen) werden nicht benutzt.
 // Ausgerichtete Karte: Tischplatte auf y = 0, y nach oben, echte Zentimeter, Mitte des Tischs im Ursprung.
-import { inPoly } from './strecke.js?v=0.13';
+import { inPoly } from './strecke.js?v=0.14';
 
 const { min, max, abs, hypot, floor, ceil, sqrt, exp, log, PI, round, sign } = Math, klemme = (v, a, b) => v < a ? a : v > b ? b : v;
 export const MAX_SPLATS = 1200000, MAX_LESEN = 6000000, C0 = 0.28209479177387814;

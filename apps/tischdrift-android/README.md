@@ -27,6 +27,7 @@ Autos und Strecken in der App sind getrennt vom Browser. Mit demselben Konto (Na
 Aufbau wie `apps/angelspiel-android` (Capacitor, Projektordner `android/` entsteht bei jedem Bau neu).
 
 - `scripts/prepare-www.mjs` kopiert das Spiel nach `www/` und prüft, dass kein Link auf einen Ordner zeigt.
+- Beim Fahren stellt `native/AusrichtungPlugin.java` das Handy quer, sonst dreht es frei.
 - `scripts/patch-android.mjs` setzt Drehung, Links `tischdrift://`, Kamera-Abfrage, Icons, Startbild und Signatur.
 - `native/MainActivity.java`: Vollbild, Bildschirm bleibt an, Zurück-Taste geht erst ans Spiel (`window.zurueckTaste`), Einladungslinks. `native/TeilenPlugin.java`: Teilen-Menü.
 - `resources/make_icons.py` zeichnet die Icons. `signing/debug.keystore` ist bewusst öffentlich und nur für die private Weitergabe gedacht.

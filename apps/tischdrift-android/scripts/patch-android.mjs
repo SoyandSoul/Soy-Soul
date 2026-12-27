@@ -1,5 +1,5 @@
 // Passt das von "npx cap add android" erzeugte Android-Projekt an:
-//  - Bildschirmdrehung frei (Hoch- und Querformat, folgt der Auto-Drehen-Einstellung)
+//  - Bildschirmdrehung frei (Hoch- und Querformat, folgt der Auto-Drehen-Einstellung), beim Fahren quer (native/AusrichtungPlugin.java)
 //  - Teilen-Menü (native/TeilenPlugin.java), Kamera-App finden, Links tischdrift://raum/CODE und tischdrift://strecke/CODE
 //  - Vollbild, Zurück-Taste, Bildschirm bleibt an (eigene MainActivity aus native/)
 //  - App-Icon (adaptiv + klassisch) und grüner Startbildschirm
@@ -79,7 +79,7 @@ if (!existsSync(join(MAIN, 'AndroidManifest.xml'))) fail('android/ fehlt – zue
   if (!pkg) fail('package-Zeile in MainActivity.java nicht gefunden');
   const src = read(join(APP, 'native/MainActivity.java')).replace(/^package\s+[\w.]+;/m, `package ${pkg};`);
   writeFileSync(target, src);
-  writeFileSync(join(dirname(target), 'TeilenPlugin.java'), read(join(APP, 'native/TeilenPlugin.java')).replace(/^package\s+[\w.]+;/m, `package ${pkg};`));
+  for (const f of ['TeilenPlugin.java', 'AusrichtungPlugin.java']) writeFileSync(join(dirname(target), f), read(join(APP, 'native', f)).replace(/^package\s+[\w.]+;/m, `package ${pkg};`));
   log(`MainActivity ersetzt (${pkg}): Vollbild mit Wisch-Einblendung`);
 }
 

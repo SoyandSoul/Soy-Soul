@@ -1,10 +1,10 @@
 // Fahren in einer 3D-Karte: Splats als Welt, Hindernisse aus der Höhenkarte, feste Kamera oder Verfolgerkamera.
 import * as THREE from '../lib/three.module.min.js';
-import { FotoFahrt } from './fotofahrt.js?v=0.13';
-import { raumStrecke } from '../shared/raumstrecke.js?v=0.13';
-import { SplatBild } from './splats.js?v=0.13';
-import { Verfolger, Fest } from './verfolger.js?v=0.13';
-import { inPoly } from '../shared/strecke.js?v=0.13';
+import { FotoFahrt } from './fotofahrt.js?v=0.14';
+import { raumStrecke } from '../shared/raumstrecke.js?v=0.14';
+import { SplatBild } from './splats.js?v=0.14';
+import { Verfolger, Fest } from './verfolger.js?v=0.14';
+import { inPoly } from '../shared/strecke.js?v=0.14';
 
 export const skaliere = (P, k) => P.map(([x, z]) => [x * k, z * k]);
 /** Unsichtbarer Körper in der Form eines Hindernisses, für Tiefe und Antippen */
@@ -65,7 +65,7 @@ export class RaumFahrt extends FotoFahrt {
   /** Hinter dem Auto liegt das nächste Tor oft im Rücken: dann zeigt der Pfeil zur Seite, zu der man wenden muss */
   wegweiser() {
     const L = this.lauf; if (!this.welt?.frei || !this.rennen || !L || this.phase === 'ziel') return null; const t = this.welt.frei.tore[L.naechstes], q = new THREE.Vector3(t.x, 1.5, t.z).applyMatrix4(this.camera.matrixWorldInverse), m = .09; if (q.z > -1) return { x: q.x < 0 ? m : 1 - m, y: .42, rand: true, winkel: q.x < 0 ? Math.PI : 0 };
-    const p = this.imBild(t.x, 1.5, t.z); return { x: Math.min(1 - m, Math.max(m, p.x)), y: Math.min(.62, Math.max(.16, p.y)), rand: p.x < .03 || p.x > .97 || p.y < .08 || p.y > .95, winkel: Math.atan2((p.y - .5) / (this.camera.aspect || 1), p.x - .5) };
+    const p = this.imBild(t.x, 1.5, t.z); return { x: Math.min(1 - m, Math.max(m, p.x)), y: Math.min(.5, Math.max(.16, p.y)), rand: p.x < .03 || p.x > .97 || p.y < .08 || p.y > .95, winkel: Math.atan2((p.y - .5) / (this.camera.aspect || 1), p.x - .5) };
   }
   takt(dt) { super.takt(dt); const k = this.car; if ((this.uhr2 += dt) < .25) return; this.uhr2 = 0; if (this.fall || k.air) return; const rand = [[6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => inPoly(this.flaeche, k.x + a, k.z + b) && !this.hoehe(k.x + a, k.z + b)); if (rand) { this.sichere.push([k.x, k.z, k.yaw]); if (this.sichere.length > 5) this.sichere.shift(); this.sicher = this.sichere[0]; } }
   update(dt, input) { const f = this.fall; super.update(dt, input); if (f && !this.fall) { this.sichere = []; this.kameraNeu(); } }
