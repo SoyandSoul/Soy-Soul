@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { DOCK_Y, WATER_Y, OBJECTS } from './world.js';
 
-import { makeAngler, normalizeChar, LEG, charFill } from './character.js';
+import { makeAngler, normalizeChar, charFill } from './character.js';
 import { makeBait } from './tackle.js';
 export { makeAngler };
 
@@ -31,19 +31,16 @@ export function gameCamPos(target, c, out) {
 }
 const wrap = d => ((d % 360) + 540) % 360 - 180;
 
-/* Gangarten. v/run: Tempo (m/s), cad: Schritte je Minute, st: Anteil am Boden, drop: Einsinken beim Auftreten, sway/roll: Gewicht auf das Standbein,
-   lean: Vorbeugen, lift: Fuß heben, arm: Armschwung, wide: breitbeinig, acc: Anlaufen (klein = träge) */
-export const GAITS = {
-  a: { name: 'Gemächlich', v: 1.5, run: 3.6, cad: 126, st: 0.5, drop: 0.042, sway: 0.03, roll: 0.045, lean: 0.045, lift: 0.075, arm: 0.42, wide: 0.012, acc: 5.2, twist: 0.13 },
-  b: { name: 'Kräftig', v: 1.65, run: 3.8, cad: 122, st: 0.5, drop: 0.05, sway: 0.024, roll: 0.035, lean: 0.085, lift: 0.085, arm: 0.6, wide: 0.0, acc: 5.6, twist: 0.2 },
-  c: { name: 'Stapfend', v: 1.45, run: 3.4, cad: 114, st: 0.52, drop: 0.062, sway: 0.055, roll: 0.095, lean: 0.06, lift: 0.1, arm: 0.34, wide: 0.04, acc: 4.4, twist: 0.1 }
-};
+/* Gang „Gemächlich“ (von Noah gewählt). v/run: Tempo (m/s), cad: Schritte je Minute, st: Anteil am Boden, drop: Einsinken beim Auftreten,
+   sway/roll: Gewicht auf das Standbein, lean: Vorbeugen, lift: Fuß heben, arm: Armschwung, acc: Anlaufen (klein = träge) */
+export const GAIT = { v: 1.5, run: 3.6, cad: 126, st: 0.5, drop: 0.042, sway: 0.03, roll: 0.045, lean: 0.045, lift: 0.075, arm: 0.42, wide: 0.012, acc: 5.2, twist: 0.13 };
+export const KIT0 = { rod: 'bamboo', reel: 'r1', lantern: true };
 const ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
 /* Spielfigur mit Bewegung, Kollision und Kamera */
 export class Player {
   constructor(world, scene, grad, char) {
-    this.world = world; this.scene = scene; this.grad = grad; this.char = normalizeChar(char); this.skin = null; this.kit = null; this.mesh = makeAngler(grad, this.char); this.mesh.visible = false; scene.add(this.mesh);
+    this.world = world; this.scene = scene; this.grad = grad; this.char = normalizeChar(char); this.skin = null; this.kit = { ...KIT0 }; this.mesh = makeAngler(grad, this.char, null, this.kit); this.mesh.visible = false; scene.add(this.mesh);
     this.view = { yaw: 0, pitch: 17, dist: 6, fov: 52, vYaw: 0 }; this.mode = 'walk'; this.look = 0; this.adj = normalizeAdj(null);
     this.x = 0; this.z = 0; this.y = 0; this.rot = 0; this.walk = 0; this.speed = 0; this.t = 0;
     this.vx = 0; this.vz = 0; this.phase = 0; this.gait = 0; this.wade = 0; this.ghost = 0; this.stuck = 0; this.hop = 0; this.J = null; this.input = { x: 0, z: 0, run: false }; this.lock = false; this.pose = null; this.camFocus = null; this.context = '';
@@ -65,6 +62,8 @@ export class Player {
     this.mesh.visible = true; this.camT.set(this.x, this.y + 0.8, this.z); this.snapCam = true;
   }
   hide() { this.mesh.visible = false; }
+  /* Sichtbare Ausrüstung wechseln; neu gebaut wird nur, wenn sich etwas geändert hat. Der Köder hängt lose an der Schnur */
+  setKit(k) { const key = q => ['rod', 'reel', 'lamp', 'lantern', 'net', 'thermos', 'waders'].map(n => q[n] || '').join(); const old = this.kit; if (this.mesh.userData.stood) return; this.kit = { ...KIT0, ...k }; if (key(old) !== key(this.kit)) this.setChar(this.char); }
   setChar(c) { const old = this.mesh, vis = old.visible; this.char = normalizeChar(c); this.mesh = makeAngler(this.grad, this.char, this.skin, this.kit); this.mesh.visible = vis; this.mesh.position.copy(old.position); this.mesh.rotation.copy(old.rotation); this.scene.add(this.mesh); this.scene.remove(old); old.userData.dispose(); }
   canStand(x, z) {
     const w = this.world, r = 0.22;
@@ -105,7 +104,7 @@ export class Player {
       } else if (this.avoid) this.avoid.t -= dt;
     }
     // Geschwindigkeit als Vektor glätten: weiches Anlaufen, Bögen statt Haken, weiches Auslaufen
-    const k = 1 - Math.exp(-dt * (this.gaitV ? this.gaitV.acc * (speed > 0.05 ? 1 : 1.25) : speed > 0.05 ? 7.5 : 9)); this.vx += (wx * speed - this.vx) * k; this.vz += (wz * speed - this.vz) * k;
+    const k = 1 - Math.exp(-dt * GAIT.acc * (speed > 0.05 ? 1 : 1.25)); this.vx += (wx * speed - this.vx) * k; this.vz += (wz * speed - this.vz) * k;
     const sp = Math.hypot(this.vx, this.vz); if (sp < 0.02) { this.vx = this.vz = 0; this.stuck = 0; return 0; }
     const x0 = this.x, z0 = this.z, sx = this.vx * dt, sz = this.vz * dt;
     if (this.ground(x0 + sx, z0 + sz)) { this.x += sx; this.z += sz; }
@@ -138,7 +137,7 @@ export class Player {
       if (this.speed > 0.02 && this.dir) { const nx = this.x + D[0] * this.speed * dt, nz = this.z + D[1] * this.speed * dt; if (this.boatMove(nx, this.z)) this.x = nx; if (this.boatMove(this.x, nz)) this.z = nz; if (moving) this.rot += Math.atan2(Math.sin(Math.atan2(D[0], D[1]) - this.rot), Math.cos(Math.atan2(D[0], D[1]) - this.rot)) * Math.min(1, dt * 3); }
     } else {
       const dep = this.world.wadeDepth(this.x, this.z); this.wade += (dep - this.wade) * Math.min(1, dt * 8);
-      const target = moving ? (this.input.run ? this.gaitV?.run || 4.2 : this.gaitV?.v || 2.05) * Math.min(1, l) * (1 - 0.55 * clamp(this.wade / 0.5, 0, 1)) * this.uphill(D) : 0;
+      const target = moving ? (this.input.run ? GAIT.run : GAIT.v) * Math.min(1, l) * (1 - 0.55 * clamp(this.wade / 0.5, 0, 1)) * this.uphill(D) : 0;
       const real = this.walkMove(dt, D[0], D[1], target); this.speed += (real - this.speed) * Math.min(1, dt * 12);
       const v = Math.hypot(this.vx, this.vz); if (moving && v > 0.15) { let d = Math.atan2(this.vx, this.vz) - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); const q = d * (1 - Math.exp(-dt * 9)); this.rot += q; this.turnV = (this.turnV || 0) + (q / dt - (this.turnV || 0)) * Math.min(1, dt * 6); } else this.turnV = (this.turnV || 0) * Math.max(0, 1 - dt * 6);
     }
@@ -154,7 +153,7 @@ export class Player {
     this.y += (gy - this.y) * Math.min(1, dt * 14);
     if (this.wade > 0.06 && !this.boat) { this.ripT -= dt * (0.7 + this.speed * 1.5); if (this.ripT <= 0) { this.ripT = 1; this.ripple(0.5 + Math.min(0.5, this.speed * 0.3)); } }
     for (const r of this.ripples) if (r.t < 1) { r.t = Math.min(1, r.t + dt * 0.75); const k = 0.17 + r.t * r.s * 0.75; r.m.scale.set(k, 1, k); r.m.material.opacity = (1 - r.t) * 0.55 * Math.max(0.25, this.world.daylight ?? 1); if (r.t >= 1) r.m.visible = false; }
-    this.animate(dt); if (this.kit) this._gear(dt);
+    this.animate(dt); this._gear(dt);
     this.updateCam(dt, camera, cam, moving ? this.input.x : 0);
     return this.prompt(this.texts);
   }
@@ -182,10 +181,10 @@ export class Player {
     const ease = tau => snap ? 1 : 1 - Math.exp(-dt / Math.max(0.001, tau));
     if (snap) { v.yaw = this.rot / D + 180; v.vYaw = 0; this.tilt = this.center = this.manual = 0; }
     let pitch = clamp(c.pitch + A.walk.pitch + this.tuneP() + (this.tilt || 0), 3, 78), dist = c.dist * A.walk.zoom, fov = c.fov, side = c.side, tau = 0.03 + c.lag * 0.42;
-    const f = this.focus.set(this.x, this.y + c.height, this.z);
+    let low = false; const f = this.focus.set(this.x, this.y + c.height, this.z); // low: die Fangkarte liegt unten im Bild, die Figur gehört darüber
     if (this.mode === 'show' || this.mode === 'free') {
       const sh = this.mode === 'show'; pitch = sh ? 7 : 9; fov = 42; side = 0; tau = 0.22; dist = portrait ? (sh ? 6.5 : 4.6) : sh ? 5.2 : 4.4; f.y = this.y + (portrait ? (sh ? 0.7 : 0.1) : sh ? 1.32 : 1.05);
-      if (this.boat) { dist += 0.6; f.y -= 0.1; } if (!portrait) side = sh ? 1.05 : this.freeSide ?? -0.9; else if (sh) side = -0.52; if (sh && this.mesh.userData.F) { const G = !!this.pose?.grip; dist = portrait ? (G ? 5.1 : 5.5) : G ? 4.7 : 5; f.y = this.y + (portrait ? 0.75 : 1.3); if (portrait) side = G ? 0 : -0.45; tau = 0.14; } // hochkant: Figur rechts, links Platz für den Fisch
+      if (this.boat) { dist += 0.6; f.y -= 0.1; } if (!portrait) side = sh ? 1.05 : this.freeSide ?? -0.9; else if (sh) side = -0.52; low = sh && (portrait || (innerHeight > 560 && innerWidth < 900)); if (sh) { const G = !!this.pose?.grip; dist = low ? (G ? 5.1 : 5.5) : G ? 4.7 : 5; f.y = this.y + (low ? 0.75 : 1.3); side = low ? (G ? 0 : -0.45) : 1.05; tau = 0.14; } // hochkant: Figur rechts, links Platz für den Fisch
       if (this.mode === 'free') { const want = this.rot / D + (this.freeYaw || 0); v.yaw += wrap(want - v.yaw) * ease(0.18); } v.vYaw = 0;
     } else if (this.mode === 'fish') {
       const want = this.rot / D + 180 + c.fishAngle + A.fish.yaw; v.yaw += wrap(want - v.yaw) * ease(0.55); v.vYaw = 0;
@@ -211,8 +210,8 @@ export class Player {
       if (this.speed > 3.4) { dist += 0.5; fov += 3; }
     }
     v.yaw = ((v.yaw % 360) + 360) % 360;
-    if (portrait) fov += 9;
-    const qk = this.mode === 'show' && this.mesh.userData.F ? 0.2 : 0.3; v.pitch += (pitch - v.pitch) * ease(qk); v.dist += (dist - v.dist) * ease(this.mode === 'walk' ? 0.35 : qk === 0.2 ? 0.24 : 0.4); v.fov += (fov - v.fov) * ease(0.35); v.side = (v.side || 0) + (side - (v.side || 0)) * ease(0.35);
+    if (portrait || low) fov += 9;
+    const qk = this.mode === 'show' ? 0.2 : 0.3; v.pitch += (pitch - v.pitch) * ease(qk); v.dist += (dist - v.dist) * ease(this.mode === 'walk' ? 0.35 : qk === 0.2 ? 0.24 : 0.4); v.fov += (fov - v.fov) * ease(0.35); v.side = (v.side || 0) + (side - (v.side || 0)) * ease(0.35);
     this.camT.x += (f.x - this.camT.x) * ease(tau); this.camT.z += (f.z - this.camT.z) * ease(tau); this.camT.y += (f.y - this.camT.y) * ease(Math.max(0.18, tau));
     const y = v.yaw * D, tx = this.camT.x + Math.cos(y) * v.side, tz = this.camT.z - Math.sin(y) * v.side; this.lookAt = this.lookAt || new THREE.Vector3(); this.lookAt.set(tx, this.camT.y, tz);
     gameCamPos(this.lookAt, v, camera.position);
@@ -226,29 +225,12 @@ export class Player {
   /* Laufzyklus: Jeder Fuß hat eine Bahn (aufsetzen, abrollen, abstoßen, nach vorn schwingen), Hüfte und Knie rechnen sich daraus.
      Alle Gelenke laufen gedämpft auf ihr Ziel zu, dadurch gibt es zwischen Stehen, Gehen, Rennen und Angeln keine Sprünge. */
   animate(dt) {
-    const u = this.mesh.userData, LG = u.LEG || LEG, GV = this.gaitV, v = this.speed, run = clamp((v - 2.4) / 1.6, 0, 1), W = clamp(this.wade / 0.5, 0, 1), sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2;
+    const u = this.mesh.userData, LG = u.LEG, v = this.speed, run = clamp((v - 2.4) / 1.6, 0, 1), W = clamp(this.wade / 0.5, 0, 1), sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2;
     this.gait += (clamp(v / 0.9, 0, 1) - this.gait) * (1 - Math.exp(-dt * 8)); const g = this.boat ? 0 : this.gait, amt = Math.min(1, v / 2.1);
-    const cyc = GV ? this._cycle(v, run, W, GV) : 1.36 + run * 0.72 - W * 0.45, p0 = this.phase; if (v > 0.03 && !this.boat) this.phase += v / cyc * dt; const ph = this.phase;
+    const cyc = this._cycle(v, run, W, GAIT), p0 = this.phase; if (v > 0.03 && !this.boat) this.phase += v / cyc * dt; const ph = this.phase;
     if (this.onStep && v > 0.3 && !this.boat && Math.floor(ph * 2) !== Math.floor(p0 * 2)) this.onStep(this.surface());
-    const T = {}, st = 0.62 - run * 0.16, S = (0.16 + 0.3 * amt + run * 0.24) * g * (1 - W * 0.25), lift = (0.05 + 0.03 * amt + run * 0.12 + W * 0.05) * g, idle = 1 - g, br = sin(this.t * 1.7), sway = sin(this.t * 0.55);
-    const bob = -cos(ph * TAU * 2 + run * 1.6) * (0.012 + run * 0.022) * g; let hipY = LG.hip - 0.004 - 0.028 * g - run * 0.03 - (this.pose ? 0.012 : 0) + bob + br * 0.003 * idle; const stance = this.pose ? 1 : 0;
-    const leg = (q, side, name) => {
-      q -= Math.floor(q); let z, y = 0, pit;
-      if (q < st) { const k = q / st; z = S * (0.5 - k); pit = k < 0.16 ? -0.3 * (1 - k / 0.16) : k > 0.62 ? (k - 0.62) / 0.38 * 0.62 : 0; y = Math.max(0, pit) * 0.085; pit *= g; y *= g; }
-      else { const k = (q - st) / (1 - st), e = k * k * (3 - 2 * k); z = S * (-0.5 + e); y = sin(Math.PI * Math.pow(k, 0.85)) * lift + (1 - k) * (1 - k) * 0.05 * g; pit = (0.62 * (1 - e) - 0.3 * e) * g; }
-      z += (side * 0.035 * stance + 0.012) * idle; // im Stand ein Fuß leicht vor dem anderen
-      const dy = hipY - LG.ankle - y, D = Math.min(LG.l1 + LG.l2 - 0.002, Math.hypot(dy, z)), a = Math.atan2(z, dy), B = Math.acos(clamp((LG.l1 ** 2 + D * D - LG.l2 ** 2) / (2 * LG.l1 * D), -1, 1)), K = Math.PI - Math.acos(clamp((LG.l1 ** 2 + LG.l2 ** 2 - D * D) / (2 * LG.l1 * LG.l2), -1, 1));
-      T[name] = -(a + B); T[name + 'k'] = K; T[name + 'f'] = a + B - K + pit; T[name + 'z'] = side * (0.025 + 0.03 * idle + 0.05 * W);
-    };
-    leg(ph, 1, 'lL'); leg(ph + 0.5, -1, 'lR');
-    const c1 = cos(ph * TAU), s1 = sin(ph * TAU); // c1 = +1: linker Fuß vorn
-    T.by = hipY; T.bx = (s1 * 0.012 * g) + sway * 0.009 * idle * (1 - stance); T.brz = s1 * 0.028 * g - sway * 0.018 * idle * (1 - stance); T.bry = -c1 * (0.1 + run * 0.08) * g * amt;
-    T.trx = 0.03 + 0.035 * amt * g + run * 0.17 + br * 0.008 * idle + W * 0.05; T.try = c1 * (0.17 + run * 0.13) * g * amt; T.trz = -s1 * 0.022 * g + sway * 0.014 * idle - clamp((this.turnV || 0) * 0.02, -0.1, 0.1) * g;
-    T.hrx = -0.02 - run * 0.13 + bob * 0.8 + sin(this.t * 0.37) * 0.03 * idle; T.hry = -T.try * 0.6 - T.bry * 0.6 + clamp((this.turnV || 0) * 0.07, -0.3, 0.3) * g + (sin(this.t * 0.31) * 0.3 + sin(this.t * 0.83) * 0.1) * idle * (1 - stance); T.hrz = 0;
-    const sw = 0.4 * amt + run * 0.42; // Arme gegengleich zu den Beinen, der Unterarm schwingt etwas nach
-    T.aLx = c1 * sw * g + 0.05 * idle * br - W * 0.5; T.aLz = 0.11 + run * 0.06 + W * 0.42; T.eLx = -0.22 - 0.16 * g - run * 0.95 - Math.max(0, -cos((ph - 0.06) * TAU)) * 0.3 * g; T.aRx = -c1 * sw * 0.42 * g - 0.16 - W * 0.35; T.aRz = -0.1 - W * 0.25; T.eRx = -0.62 - run * 0.35 - Math.max(0, cos((ph - 0.06) * TAU)) * 0.1 * g;
-    T.rx = 1.15 + 0.12 * (T.aRx + 0.16) * -1; T.rz = 0; T.sL = T.sR = 1; let hop = 0;
-    if (GV) this._gait(T, { v, run, W, g, ph, cyc, idle, br, sway, LG, G: GV, dt });
+    const T = { rz: 0, sL: 1, sR: 1 }, idle = 1 - g, br = sin(this.t * 1.7), sway = sin(this.t * 0.55); let hop = 0;
+    this._gait(T, { v, run, W, g, ph, cyc, idle, br, sway, LG, G: GAIT, dt });
     if (this.boat) { // sitzen und rudern
       T.by = 0.36; T.lL = T.lR = -1.42; T.lLk = T.lRk = 1.2; T.lLf = T.lRf = 0.15; T.lLz = 0.12; T.lRz = -0.12;
       if (!this.pose) { const o = v > 0.05 ? this.t * 3.4 : 0, row = v > 0.05 ? sin(o) : 0; T.aLx = T.aRx = -0.85 + row * 0.5; T.eLx = T.eRx = -0.55 - (v > 0.05 ? cos(o) * 0.35 : 0); T.trx = 0.05 + row * 0.2; T.aLz = 0.2; T.aRz = -0.2; T.hrx = -row * 0.12; }
@@ -256,7 +238,7 @@ export class Player {
     if (this.pose) { // Angel-Haltung: Arm nach vorn, Rute schräg nach oben, linke Hand an der Rolle
       const p = this.pose; T.aRx = p.arm; T.aRz = -0.04; T.eRx = p.elbow ?? -0.35; T.rx = p.rod; T.rz = p.rodZ || 0; T.aLx = p.armL ?? -0.86; T.eLx = -0.95; T.aLz = -0.4; T.trx = (p.lean || 0.05) + br * 0.008; T.try = 0.1; T.trz = 0; T.hry = -0.05; T.hrx = 0.04;
       if (p.hold != null) { // Fang zeigen: Rute aufrecht in der rechten Hand, der Fisch hängt daran, linke Faust hoch
-        const h = p.hold, c = p.cheer || 0; T.aRx = -0.75 * h; T.aRz = -0.42 * h; T.eRx = -0.95; T.rx = 1.7 + 0.32 * h; T.rz = (this.tall ? 0.6 : 0.72) * h; T.trx = -0.05; T.try = 0; T.trz = 0.03 * h; T.hrx = -0.12; T.hry = -0.2 * h; T.hrz = sin(this.t * 3) * 0.05 * c;
+        const h = p.hold, c = p.cheer || 0; T.aRx = -0.75 * h; T.aRz = -0.42 * h; T.eRx = -0.95; T.rx = 1.7 + 0.32 * h; T.rz = (this.tall ? 0.6 : 0.72) * h * Math.min(1.25, 1.75 / u.rodL); T.trx = -0.05; T.try = 0; T.trz = 0.03 * h; T.hrx = -0.12; T.hry = -0.2 * h; T.hrz = sin(this.t * 3) * 0.05 * c;
         if (p.grip) { T.trx = p.lean || 0; T.try = 0; T.trz = 0; T.hrx = p.look || 0; T.hry = 0; T.rx = 0; T.rz = 0; } else if (p.look) { T.hrx = -0.1; T.hry = -p.look; }
         T.aLx = -0.25 - 2.45 * Math.min(1, c * 1.6) * h; T.aLz = 0.35 + sin(this.t * 9) * 0.12 * c; T.eLx = -1.1 + 0.55 * Math.min(1, c * 1.6); hop = Math.abs(sin(this.t * 7)) * 0.05 * c;
       }
@@ -302,10 +284,10 @@ export class Player {
   }
   /* Köder baumelt an kurzer Schnur unter der Rutenspitze, Lampen glühen im Dunkeln */
   _gear(dt) {
-    const u = this.mesh.userData, dark = 1 - Math.min(1, this.world.daylight ?? 1), id = this.kit.bait; u.glow.emissiveIntensity = 0.15 + dark * 1.6;
+    const u = this.mesh.userData, dark = 1 - Math.min(1, this.world.daylight ?? 1), id = this.kit.bait; u.glow.emissiveIntensity = 0.15 + dark * 1.6; for (const h of u.halos) { h.visible = dark > 0.05; h.material.opacity = dark * (0.8 + Math.sin(this.t * 7.3) * 0.05); } if (this.crankV) u.crank.rotation.x += this.crankV * dt;
     if (this._baitId !== id) { if (this.dangle) this.scene.remove(this.dangle); this._baitId = id; this.dangle = null; if (id) { const mats = {}, M = c => mats[c] || (mats[c] = new THREE.MeshToonMaterial({ color: c, gradientMap: this.grad })), g = this.dangle = new THREE.Group(), b = makeBait(M, id, 1.15), l = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 4), new THREE.MeshBasicMaterial({ color: '#eef2f4' })); g.add(l, b); g.userData = { l, b, a: 0, v: 0, c: 0, w: 0 }; this.scene.add(g); } }
-    const g = this.dangle; if (!g) return; const q = g.userData, on = this.mode === 'walk' || this.mode === 'free'; g.visible = on && this.mesh.visible; if (!on) return;
-    const T = this.rodTip(this._tp || (this._tp = new THREE.Vector3())), L = 0.3, P = this._tq || (this._tq = T.clone()), ax = clamp((T.x - P.x) / Math.max(dt, 1e-3), -5, 5), az = clamp((T.z - P.z) / Math.max(dt, 1e-3), -5, 5); P.copy(T);
+    const g = this.dangle; if (!g) return; const q = g.userData, H = this.hook; g.visible = H !== 'weg' && this.mesh.visible; if (!g.visible) return; // hook: null = an der Rutenspitze, Punkt = unter dem Schwimmer
+    const T = H ? (this._tp || (this._tp = new THREE.Vector3())).copy(H) : this.rodTip(this._tp || (this._tp = new THREE.Vector3())), L = H ? 0.18 : 0.3, P = this._tq || (this._tq = T.clone()), ax = clamp((T.x - P.x) / Math.max(dt, 1e-3), -5, 5), az = clamp((T.z - P.z) / Math.max(dt, 1e-3), -5, 5); P.copy(T);
     q.v += (-q.a * 24 - q.v * 2.2 - (ax - (q.px || 0)) * 2.2) * Math.min(dt, 0.04); q.w += (-q.c * 24 - q.w * 2.2 + (az - (q.pz || 0)) * 2.2) * Math.min(dt, 0.04); q.px = ax; q.pz = az; q.a = clamp(q.a + q.v * dt, -0.9, 0.9); q.c = clamp(q.c + q.w * dt, -0.9, 0.9);
     g.position.copy(T); g.rotation.set(-q.c, 0, -q.a); q.l.scale.y = L; q.l.position.y = -L / 2; q.b.position.y = -L; q.b.rotation.y = this.rot;
   }
@@ -322,8 +304,8 @@ export class Player {
   }
   /* Rute neben sich in den Boden stecken, solange beide Hände den Fisch halten */
   standRod(on) {
-    const m = this.mesh, u = m.userData; if (!u.F || !!m.userData.stood === on) return; m.userData.stood = on;
-    if (on) { m.add(u.rod); u.rod.position.set(-0.72, 0.16 + (u.rodB || 0), -0.12); u.rod.rotation.set(-0.05, Math.PI, 0.09); } else { u.armR.userData.elbow.add(u.rod); u.rod.position.set(0, -u.F.f - 0.012, 0.012); this.J = null; }
+    const m = this.mesh, u = m.userData; if (!!u.stood === on) return; m.userData.stood = on;
+    if (on) { m.add(u.rod); u.rod.position.set(this.boat ? -0.4 : -0.72, (this.boat ? 0.24 : 0.16) + u.rodB, this.boat ? -0.3 : -0.12); u.rod.rotation.set(-0.05, Math.PI, 0.09); } else { u.armR.userData.elbow.add(u.rod); u.rod.position.set(0, -u.F.f - 0.012, 0.012); this.J = null; }
   }
   surface() {
     const w = this.world; if (w.onDock(this.x, this.z)) return 'wood'; if (w.wadeDepth(this.x, this.z) > 0.04) return 'water';
@@ -353,7 +335,7 @@ export class Player {
     return true;
   }
   exitBoat() { const s = this.boat && this.shoreSpot(); if (!s) return false; this.boat = null; [this.x, this.z] = s; this.speed = 0; return true; }
-  rodTip(out) { const { pole, tipY } = this.mesh.userData; this.mesh.updateMatrixWorld(true); return pole.localToWorld(out.set(0, tipY, 0)); }
+  rodTip(out) { this.mesh.updateMatrixWorld(true); return this.mesh.userData.pole.localToWorld(out.set(0, 0, 0)); }
   prompt(texts = {}) {
     const m = this.world.map, tent = m.objects.find(o => o.t === 'tent');
     this.context = ''; this.canExit = false;
