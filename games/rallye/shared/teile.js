@@ -42,9 +42,9 @@ export const FLUEGEL = [
   { id: 3, name: 'Doppeldecker', preis: 2600, ab: .95, cw: .11, info: 'Viel Abtrieb, kostet Spitze.' },
 ];
 export const LICHT = [
-  { id: 0, name: 'Serienlicht', preis: 0, weit: 34, hell: 1, breit: .82, info: 'Reicht für die Dämmerung.' },
-  { id: 1, name: 'Vier Zusatzlampen', preis: 500, weit: 62, hell: 1.7, breit: .86, info: 'Leuchten weit voraus.' },
-  { id: 2, name: 'Dachbalken', preis: 1200, weit: 78, hell: 2.1, breit: .72, info: 'Weit und breit, auch in der Kurve.' },
+  { id: 0, name: 'Serienlicht', preis: 0, weit: 42, hell: 1, breit: .82, info: 'Reicht für die Dämmerung.' },
+  { id: 1, name: 'Vier Zusatzlampen', preis: 500, weit: 66, hell: 1.7, breit: .86, info: 'Leuchten weit voraus.' },
+  { id: 2, name: 'Dachbalken', preis: 1200, weit: 84, hell: 2.1, breit: .72, info: 'Weit und breit, auch in der Kurve.' },
 ];
 export const BREMSEN = [{ id: 0, name: 'Serie', preis: 0, w: 3500, info: 'Für kleine Motoren genug.' }, { id: 1, name: 'Sport', preis: 600, w: 4500, info: 'Kürzerer Weg, bessere Dosierung.' }, { id: 2, name: 'Rennen', preis: 1700, w: 5600, info: 'Beißt sofort, auch bergab.' }];
 export const GETRIEBE = [{ id: 'normal', name: 'Normal', preis: 0, m: 1, schalt: .20, info: 'Passt überall.' }, { id: 'kurz', name: 'Kurz', preis: 500, m: 1.14, schalt: .17, info: 'Schießt aus Kehren, weniger Spitze.' }, { id: 'lang', name: 'Lang', preis: 500, m: .90, schalt: .17, info: 'Mehr Spitze, träger aus Kehren.' }, { id: 'renn', name: 'Sequentiell', preis: 2600, m: 1.06, schalt: .06, info: 'Schaltet ohne Pause, der Lader bleibt auf Druck.' }];

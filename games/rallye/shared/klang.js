@@ -56,6 +56,7 @@ export class Klang {
   stoss(w, art) { const da = art === 'schild' || art === 'fahne' ? this.probe('plastik', .5 * w + .15, .9 + Math.random() * .3, .6) : art === 'stein' ? this.probe('stein', .4 + .6 * w, .8 + Math.random() * .3, .5) : w > .16 && this.probe('blech', .25 + .8 * w, 1.05 - w * .35 + Math.random() * .1, .5 + w * .7); this.zisch(700 + 1800 * w, 80, .14 + .16 * w, (da ? .14 : .25) + .5 * w); this.piep(95, .16, .45 * w, 'sine', 0, 40); }
   /** Scheibenwischer: vier Züge */
   wischer() { for (let i = 0; i < 4; i++) setTimeout(() => { this.zisch(900 + (i & 1) * 300, 420, .30, .055, 1.4, 'bandpass'); this.piep(68, .07, .10, 'sine', .42, 50); }, i * 520); }
+  buerste(n) { this.zisch(n & 1 ? 2600 : 1900, n & 1 ? 1900 : 2500, .13, .075, .9, 'bandpass'); }
   spritz() { this.zisch(3200, 1800, .16, .10, .7, 'bandpass'); }
   ruhe(an) { this.fahrt?.gain.setTargetAtTime(an ? 0 : 1, this.ctx.currentTime, .06); }
   /** Einmal je Bild während der Fahrt. a: Auto oder ein Ersatz mit u, gas, lader, druck, raeder */
