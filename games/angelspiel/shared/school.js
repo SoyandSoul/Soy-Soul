@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { WATER_Y } from './world.js';
 import { BAITS, FISH_BY_ID, pickFish } from './fishdata.js';
+import { VARIANTS, pickKind } from './variants.js';
 import { shadowMesh, shadowTint, shapeOf, widthOf } from './shadows.js';
-const MAXN = 22, rnd = (a, b) => a + Math.random() * (b - a);
+const GL = 24, MAXN = 22, rnd = (a, b) => a + Math.random() * (b - a);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const angD = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 export const shadowLen = d => 0.66 + d.len / 100 * 1.25;
@@ -13,6 +14,9 @@ export class School {
   constructor(world, scene) {
     this.world = world; this.list = []; this.count = 14; this.getEnv = () => ({}); this.t = 0; this.strength = 0.74;
     Object.assign(this, shadowMesh(MAXN)); scene.add(this.mesh);
+    // Funkeln auf seltenen Fischen. rare() = Chance, onRare = einer ist aufgetaucht
+    this.rare = () => 0; const g = new THREE.BufferGeometry(); for (const n of ['position', 'color']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(GL * 3), 3));
+    this.glint = new THREE.Points(g, new THREE.PointsMaterial({ size: 2.6, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glint.frustumCulled = false; this.glint.visible = false; this.glint.renderOrder = 6; scene.add(this.glint);
   }
   reset() { this.list.length = 0; this.cells = null; }
   env() { const e = this.getEnv() || {}; return { species: this.world.map.species, waterType: this.world.map.waterType || 'pond', phase: e.phase, season: e.season, weather: e.weather, current: this.world.map.waterType === 'river' }; }
@@ -21,10 +25,13 @@ export class School {
   _cells() { const m = this.world.map, c = []; for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) if (m.water[z * m.w + x] && this.world.dist[z * m.w + x] >= 1.5) c.push([x + 0.5, z + 0.5]);
     this.calm = []; const [fx, fz] = this.world.eddyDir || [0, 0]; for (const e of this.world.eddies || []) { const x = e.x + fx * e.len * 0.4, z = e.z + fz * e.len * 0.4; if (this.free(x, z)) this.calm.push([x, z]); }
     return c; }
-  spawn(x, z, data) {
+  /* Aus einem normalen Fisch wird eine Variante. Er bleibt nur eine Weile und ist weg, wenn er entwischt */
+  makeRare(f, kind = pickKind(this.getEnv() || {})) { const V = VARIANTS[kind]; f.data = { ...f.data, v: kind, power: Math.min(1.7, f.data.power * 1.2) }; f.back.set(V.back); f.side.set(V.side); f.vCol = [new THREE.Color(V.side), new THREE.Color('#ffffff')]; f.life = rnd(100, 150); if (this.onRare) this.onRare(f, kind); return f; }
+  roll(data) { return data && !data.v && !data.legend && !this.list.some(f => f.data.v) && Math.random() < this.rare(); }
+  spawn(x, z, data, quiet) {
     if (!data) { const b = BAITS[(Math.random() * BAITS.length) | 0]; data = pickFish({ ...this.env(), bait: b.id, depth: Math.min(6, this.depth(x, z)) }); if (!data) return null; }
     const f = { x, z, h: Math.random() * 6.28, sp: 0.4, data, len: shadowLen(data), w: widthOf(data.id) * rnd(0.93, 1.07), shape: shapeOf(data.id), ph: rnd(0, 6.28), back: new THREE.Color(), side: new THREE.Color(), state: 'wander', t: 0, a: 0, tx: x, tz: z, beat: 6 };
-    shadowTint(data.id, rnd(-1, 1), f.back, f.side); this.list.push(f); return f;
+    shadowTint(data.id, rnd(-1, 1), f.back, f.side); this.list.push(f); if (!quiet && this.roll(f.data)) this.makeRare(f); return f;
   }
   /* Welcher Fisch interessiert sich für den Köder? pos = Pose, ctx = Angel-Kontext */
   choose(pos, ctx) {
@@ -50,16 +57,17 @@ export class School {
 
   update(dt, px, pz) {
     const w = this.world; this.t += dt; this.mat.uniforms.uT.value = this.t; this.mat.uniforms.uL.value = 0.3 + 0.7 * Math.min(1, w.daylight ?? 1); // nachts dunkler
-    if (w.frozen || !w.map) { this.mesh.visible = false; return; } this.mesh.visible = true;
+    if (w.frozen || !w.map) { this.mesh.visible = this.glint.visible = false; return; } this.mesh.visible = true;
     if (!this.cells) this.cells = this._cells();
     const want = Math.min(this.count, Math.ceil(this.cells.length / 9));
     if (this.list.length < want && this.cells.length) {
-      const first = this.list.length < want * 0.6;
-      for (let k = 0; k < 6; k++) { const src = this.calm.length && Math.random() < 0.35 ? this.calm : this.cells, c = src[(Math.random() * src.length) | 0], d = Math.hypot(c[0] - px, c[1] - pz); if (d < 26 && (first || d > 7)) { this.spawn(c[0], c[1]); break; } }
+      const first = this.list.length < want * 0.6; // die Erstfüllung bringt keine Varianten, sonst lohnte sich ständiges Reisen
+      for (let k = 0; k < 6; k++) { const src = this.calm.length && Math.random() < 0.35 ? this.calm : this.cells, c = src[(Math.random() * src.length) | 0], d = Math.hypot(c[0] - px, c[1] - pz); if (d < 26 && (first || d > 7)) { this.spawn(c[0], c[1], null, first); break; } }
     }
-    let n = 0;
+    let n = 0, gl = 0; const GP = this.glint.geometry.attributes.position, GC = this.glint.geometry.attributes.color;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const f = this.list[i]; f.t += dt; const far = Math.hypot(f.x - px, f.z - pz);
+      if (f.life > 0 && f.state === 'wander' && (f.life -= dt) <= 0) f.gone = true; if (f.gone && f.state === 'wander') { f.a -= dt * 1.6; if (f.a <= 0) { this.list.splice(i, 1); continue; } }
       if (f.state === 'wander' && far > 34) { this.list.splice(i, 1); continue; }
       let sp = 0.35 + f.len * 0.22, turn = 1.6;
       if (f.state === 'wander') {
@@ -80,10 +88,12 @@ export class School {
       }
       f.a = Math.min(1, f.a + dt * 0.8); f.beat = 4 + Math.min(16, Math.abs(f.sp) * 7);
       if (n < MAXN) {
-        const dep = this.depth(f.x, f.z), al = f.a * this.strength * (f.state === 'wander' ? Math.max(0.55, 1 - dep * 0.09) : 1);
-        _q.setFromAxisAngle(_up, f.h); _m.compose(_p.set(f.x, WATER_Y + 0.012 + this.world.waveAt(f.x, f.z), f.z), _q, _s.set(f.len * f.w, 1, f.len)); this.mesh.setMatrixAt(n, _m); this.aA.setXYZW(n, al, f.beat, f.shape, f.ph); this.aB.setXYZ(n, f.back.r, f.back.g, f.back.b); this.aS.setXYZ(n, f.side.r, f.side.g, f.side.b); n++;
+        const dep = this.depth(f.x, f.z), rare = f.data.v ? 1 : 0, al = rare ? f.a * 0.95 : f.a * this.strength * (f.state === 'wander' ? Math.max(0.55, 1 - dep * 0.09) : 1);
+        _q.setFromAxisAngle(_up, f.h); _m.compose(_p.set(f.x, WATER_Y + 0.012 + this.world.waveAt(f.x, f.z), f.z), _q, _s.set(f.len * f.w, 1, f.len)); this.mesh.setMatrixAt(n, _m); this.aA.setXYZW(n, al, f.beat, f.shape, f.ph); const lit = rare ? (f.data.v === 'mond' ? 1 : 0.8) / this.mat.uniforms.uL.value : 1; this.aB.setXYZ(n, f.back.r * lit, f.back.g * lit, f.back.b * lit); this.aS.setXYZ(n, f.side.r * lit, f.side.g * lit, f.side.b * lit); n++;
+        if (rare) for (let q = 0; q < 7 && gl < GL; q++, gl++) { const c = this.t * 0.9 + q * 0.37, T = Math.floor(c), u = c - T, h = Math.sin((T * 13 + q * 7.7) * 12.9898) * 43758.5, r1 = h - Math.floor(h), r2 = (h * 7.13) - Math.floor(h * 7.13), l = (r1 - 0.5) * f.len * 0.95, s = (r2 - 0.5) * f.len * 0.34, k = Math.sin(u * Math.PI) ** 2 * f.a, C = f.vCol[q & 1]; GP.setXYZ(gl, f.x + Math.sin(f.h) * l + Math.cos(f.h) * s, WATER_Y + 0.05 + this.world.waveAt(f.x, f.z) + u * 0.12, f.z + Math.cos(f.h) * l - Math.sin(f.h) * s); GC.setXYZ(gl, C.r * k, C.g * k, C.b * k); }
       }
     }
+    this.glint.visible = gl > 0; if (gl) { this.glint.geometry.setDrawRange(0, gl); GP.needsUpdate = GC.needsUpdate = true; }
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.aA.needsUpdate = this.aB.needsUpdate = this.aS.needsUpdate = true;
   }
 }

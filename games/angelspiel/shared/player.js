@@ -33,7 +33,7 @@ const wrap = d => ((d % 360) + 540) % 360 - 180;
 /* Spielfigur mit Bewegung, Kollision und Kamera */
 export class Player {
   constructor(world, scene, grad, char) {
-    this.world = world; this.scene = scene; this.grad = grad; this.char = normalizeChar(char); this.mesh = makeAngler(grad, this.char); this.mesh.visible = false; scene.add(this.mesh);
+    this.world = world; this.scene = scene; this.grad = grad; this.char = normalizeChar(char); this.skin = null; this.mesh = makeAngler(grad, this.char); this.mesh.visible = false; scene.add(this.mesh);
     this.view = { yaw: 0, pitch: 17, dist: 6, fov: 52, vYaw: 0 }; this.mode = 'walk'; this.look = 0; this.adj = normalizeAdj(null);
     this.x = 0; this.z = 0; this.y = 0; this.rot = 0; this.walk = 0; this.speed = 0; this.t = 0;
     this.vx = 0; this.vz = 0; this.phase = 0; this.gait = 0; this.wade = 0; this.ghost = 0; this.stuck = 0; this.hop = 0; this.J = null; this.input = { x: 0, z: 0, run: false }; this.lock = false; this.pose = null; this.camFocus = null; this.context = '';
@@ -55,7 +55,7 @@ export class Player {
     this.mesh.visible = true; this.camT.set(this.x, this.y + 0.8, this.z); this.snapCam = true;
   }
   hide() { this.mesh.visible = false; }
-  setChar(c) { const old = this.mesh, vis = old.visible; this.char = normalizeChar(c); this.mesh = makeAngler(this.grad, this.char); this.mesh.visible = vis; this.mesh.position.copy(old.position); this.mesh.rotation.copy(old.rotation); this.scene.add(this.mesh); this.scene.remove(old); old.userData.dispose(); }
+  setChar(c) { const old = this.mesh, vis = old.visible; this.char = normalizeChar(c); this.mesh = makeAngler(this.grad, this.char, this.skin); this.mesh.visible = vis; this.mesh.position.copy(old.position); this.mesh.rotation.copy(old.rotation); this.scene.add(this.mesh); this.scene.remove(old); old.userData.dispose(); }
   canStand(x, z) {
     const w = this.world, r = 0.22;
     return w.walkable(x, z) && w.walkable(x + r, z) && w.walkable(x - r, z) && w.walkable(x, z + r) && w.walkable(x, z - r);

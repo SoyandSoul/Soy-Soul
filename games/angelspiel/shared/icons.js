@@ -16,6 +16,10 @@ const A = {
   cooler: ['....kkkk....', '...kw..wk...', '.kkkkkkkkkk.', '.kwwwwwwwwk.', '.kwwwwwwwwk.', '.kkkkkkkkkk.', '.kCCCCCCCCk.', '.kCccccccCk.', '.kCCCCCCCCk.', '.kCCCCCCCCk.', '.kkkkkkkkkk.', '............'],
   star: ['.....kk.....', '....kyyk....', '....kyyk....', 'kkkkyyyykkkk', 'kyyywwyyyyYk', '.kyyyyyyyYk.', '..kyyyyyYk..', '..kyyyyyYk..', '.kyyyYYyyYk.', '.kyYYkkYYYk.', '.kkk....kkk.', '............'],
   task: ['.kkkkkkkkk..', '.kwwwwwwwk..', '.kwnwkkkwk..', '.kwnwwwwwk..', '.kwwwwwwwk..', '.kwnwkkkwk..', '.kwnwwwwwk..', '.kwwwwwwwk..', '.kwgwkkwwk..', '.kwgwwwwwk..', '.kwwwwwwwk..', '.kkkkkkkkk..'],
+  cup: ['............', '.kkkkkkkkkk.', '.kXwXXXXXXk.', 'kkXwXXXXXXkk', 'k.kXwXXXXk.k', '.kkXXXXXXkk.', '...kXXXXk...', '....kXXk....', '.....kk.....', '....kXXk....', '...kXXXXk...', '...kkkkkk...'],
+  hat: ['............', '............', '...kkkkkk...', '..kXXwXXXk..', '..kXXXXXXk..', '..kXXXXXXk..', '..kkkkkkkk..', '.kXXXXXXXXk.', 'kXXXXXXXXXXk', 'kkkkkkkkkkkk', '............', '............'],
+  rodx: ['..........kk', '.........kXk', '........kXk.', '.......kwk.w', '......kXk..w', '.....kXk...w', '....kwk....w', '...kXk.....w', '..kXGk....kr', '.kXkGgk...kw', 'kXk.kk.....k', 'kk..........'],
+  flag: ['..kk........', '..kbkkkkkk..', '..kbXXXXXXk.', '..kbXwXXXXk.', '..kbXXXXXk..', '..kbXXXXXXk.', '..kbkkkkkk..', '..kbk.......', '..kbk.......', '..kbk.......', '..kbk.......', '..kkk.......'],
   bait: ['............', '.....kkk....', '.....kGk....', '.....kGk....', '....kXXk....', '...kXwXXk...', '...kXXXXk...', '...kXXXXk...', '....kXXk.k..', '.....kk.kGk.', '......kkGk..', '.......kk...']
 };
 const cache = {};
