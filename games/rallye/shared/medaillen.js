@@ -6,7 +6,7 @@ export const MED = [{ name: 'Gold', mal: 1.04, farbe: '#f2c14b', punkte: 3 }, { 
 export const PREIS = { C: [700, 420, 240, 90], B: [1150, 700, 400, 130], A: [1800, 1100, 620, 180], S: [2600, 1600, 900, 240] };
 const GRIP = { schotter: 'schotter1', asphalt: 'asphalt1', sand: 'stollen', rasen: 'schotter1', schnee: 'winter', matsch: 'stollen' };
 /** Das Auto, an dem eine Strecke gemessen wird */
-export const MASSAUTO = d => normiere({ C: { modell: 'kiesel' }, B: { modell: 'dachs' }, A: { modell: 'varg', reifen: GRIP[d.grund] || 'schotter1', motor: { id: 'r4t', stufe: 2 } }, S: { modell: 'komet', reifen: GRIP[d.grund] || 'schotter1', motor: { id: 'r5t', stufe: 1 } } }[d.klasse || 'C']);
+export const MASSAUTO = d => normiere({ C: { modell: 'mess_c' }, B: { modell: 'mess_b' }, A: { modell: 'mess_a', reifen: GRIP[d.grund] || 'schotter1', motor: { id: 'r4t', stufe: 2 } }, S: { modell: 'mess_s', reifen: GRIP[d.grund] || 'schotter1', motor: { id: 'r5t', stufe: 1 } } }[d.klasse || 'C']);
 export const messe = S => { const a = MASSAUTO(S.d), b = bestfahrt(S, werte(a)); return b && { ...b, auto: a }; };
 export const medaille = (ref, ms) => MED.findIndex(m => ms <= ref * m.mal); export const punkte = st => Object.entries(st.medaillen).reduce((s, [, m]) => s + (MED[m]?.punkte || 0), 0);
 /** Lohn für eine Fahrt. Beim ersten Mal je Medaille voll, danach ein gutes Drittel. Wer mit einem Auto über der Klasse der Strecke antritt, bekommt weniger, eigene Strecken zahlen ein Drittel, damit sich niemand eine Geldmaschine baut */

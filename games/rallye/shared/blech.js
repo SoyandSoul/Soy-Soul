@@ -6,7 +6,7 @@ export class Blech {
   constructor() { this.p = []; this.m = []; this.i = []; this.fest = null; this.warp = null; }
   /** Freie Farbe für alles Folgende (Art 15). glanz 0..9 */
   farbe(hex, glanz = 3) { F.setStyle(hex, THREE.LinearSRGBColorSpace); const r = Math.round(F.r * 255), g = Math.round(F.g * 255), b = Math.round(F.b * 255); this.fest = [r + 256 * g, b + 256 * glanz]; return this; }
-  ecke(p, a, u = 0, v = 0) { if (this.warp) p = this.warp(p); this.p.push(p[0], p[1], p[2]); if (a === 15) this.m.push(15, this.fest[0], this.fest[1]); else this.m.push(a, u, v); return this.p.length / 3 - 1; }
+  ecke(p, a, u = 0, v = 0) { if (this.warp) p = this.warp(p); this.p.push(p[0], p[1], p[2]); if (a === 15 || a === 31) this.m.push(a, this.fest[0], this.fest[1]); else this.m.push(a, u, v); return this.p.length / 3 - 1; }
   /** Raster nu×nv. f(u, v) → [x, y, z], um: Drehsinn umkehren */
   feld(nu, nv, art, f, um = false) { const b = this.p.length / 3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) this.ecke(f(i / nu, j / nv), art, i / nu, j / nv); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = b + j * (nu + 1) + i, c = a + 1, d = a + nu + 1, e = d + 1; um ? this.i.push(a, d, c, c, d, e) : this.i.push(a, c, d, c, e, d); } return this; }
   /** Linke Seite bauen, rechte spiegeln */
@@ -15,6 +15,14 @@ export class Blech {
   rohr(a, b, r1, r2, n, art = 15, deckel = art) { const A = new V(...a), B = new V(...b), d = B.clone().sub(A).normalize(), u = (Math.abs(d.y) < .9 ? new V(0, 1, 0) : new V(1, 0, 0)).cross(d).normalize(), w = d.clone().cross(u), P = (o, r, t) => { const k = o.clone().addScaledVector(u, Math.cos(t) * r).addScaledVector(w, Math.sin(t) * r); return [k.x, k.y, k.z]; }; this.feld(n, 1, art, (s, v) => P(v ? B : A, v ? r2 : r1, s * 6.28319)); if (deckel !== null) { this.feld(n, 1, deckel, (s, v) => P(B, r2 * (1 - v), s * 6.28319)); this.feld(n, 1, art, (s, v) => P(A, r1 * v, s * 6.28319)); } return this; }
   /** Schlauch durch mehrere Punkte, weich gebogen */
   schlauch(pts, r, art = 15, n = 7, teile = 5) { const K = new THREE.CatmullRomCurve3(pts.map(p => new V(...p)), false, 'catmullrom', .4), m = teile * (pts.length - 1), fr = K.computeFrenetFrames(m, false), R = typeof r === 'function' ? r : () => r; return this.feld(n, m, art, (s, v) => { const i = Math.round(v * m), p = K.getPoint(v), t = s * 6.28319, a = fr.normals[i], b = fr.binormals[i], q = R(v); return [p.x + (a.x * Math.cos(t) + b.x * Math.sin(t)) * q, p.y + (a.y * Math.cos(t) + b.y * Math.sin(t)) * q, p.z + (a.z * Math.cos(t) + b.z * Math.sin(t)) * q]; }); }
+  /** Ebene Fläche aus beliebig vielen Punkten. aussen: Richtung, in die sie zeigt */
+  poly(P, art, aussen) { const [a, b, c] = [P[0], P[1], P[P.length - 1]], u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], um = n[0] * aussen[0] + n[1] * aussen[1] + n[2] * aussen[2] < 0, q = P.map(p => this.ecke(p, art)); for (let i = 1; i < q.length - 1; i++) um ? this.i.push(q[0], q[i + 1], q[i]) : this.i.push(q[0], q[i], q[i + 1]); return this; }
+  /** Körper mit ebener Grundfläche P, um d verschoben. Seiten zeigen von selbst nach außen */
+  prisma(P, d, art = 15) { const n = P.length, Q = P.map(p => p.map((v, i) => v + d[i])), m = [0, 1, 2].map(i => P.reduce((s, p, k) => s + p[i] + Q[k][i], 0) / n / 2), weg = L => [0, 1, 2].map(i => L.reduce((s, p) => s + p[i], 0) / L.length - m[i]); this.poly(P, art, d.map(v => -v)).poly(Q, art, d); for (let i = 0; i < n; i++) { const L = [P[i], P[(i + 1) % n], Q[(i + 1) % n], Q[i]]; this.poly(L, art, weg(L)); } return this; }
+  /** Beidseitig gespiegelt: f(s) baut mit s = 1 links, s = -1 rechts */
+  beide(f) { f(1); f(-1); return this; }
+  /** Kantiges Gestänge durch mehrere Punkte */
+  zug(P, r, art = 15, n = 6) { for (let i = 0; i < P.length - 1; i++) { const d = P[i + 1].map((v, k) => v - P[i][k]), l = Math.hypot(...d), e = d.map(v => v / l * r * .45), v = i ? 1 : 0, h = i < P.length - 2 ? 1 : 0; this.rohr(P[i].map((q, k) => q - e[k] * v), P[i + 1].map((q, k) => q + e[k] * h), r, r, n, art); } return this; }
   geo(hoehe = HOEHE) { const g = new THREE.BufferGeometry(), p = new Float32Array(this.p); for (let i = 1; i < p.length; i += 3) p[i] -= hoehe; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aO', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(this.m), 3)); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
 }
 

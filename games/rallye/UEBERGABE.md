@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, v0.3.1.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, v0.4.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -22,7 +22,10 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Motoren (v0.3): Noah fand Geminis Motorbilder schöner. `shared/motorbild.js` baut sie aus `motorbilder.js`, füllt den ganzen Motorraum und passt sie je Ausbaustufe an. Motoren ohne `bild` im Katalog (1.3 Vergaser, 3.0 V6) zeichnet weiter `motor3d.js`. `holeBilder()` holt beim Start Fassungen, die Noah in der Autowerkstatt unter „Modelle“ mit „Ins Spiel“ veröffentlicht hat, ohne neue App.
 - Mit Gemini bauen (v0.3): `shared/autobau.js`, Anleitung `gemini/auto.txt`. `spec.anbau` sind freie 3D-Teile am Auto, begrenzt in `normAnbau()` (`ANBAU_MAX` Zeichen, damit Spielstand und Rangliste nicht überlaufen). Sie ändern nur das Aussehen.
 - `shared/modell.js`, `gemini.js`, `geminiapi.js`, `motorbilder.js`, `gemini.css` sind Kopien aus `games/tischdrift`. Nur dort ändern, dann `node games/tischdrift/tools/nach-rallye.mjs`.
-- Sechs Autos und fünf Motoren aus Geminis Dateien (v0.3), Preise und Gewichte auf dieses Spiel umgerechnet, eigene Namen und Formen statt echter Modelle. Der Raid-Laster fehlt, die Fahrphysik kennt nur Pkw. Er steht in der Autowerkstatt unter „Modelle“.
+- Sechs Autos und fünf Motoren aus Geminis Dateien, Preise und Gewichte auf dieses Spiel umgerechnet. Der Raid-Laster fehlt, die Fahrphysik kennt nur Pkw. Er steht in der Autowerkstatt unter „Modelle“.
+- Autos nach Geminis Bildern (v0.4): Noah hat alle alten Autos ersetzen lassen. Drei nach Bildern (Nachtfalke, Nordlicht, Wüstenluchs), sechs nach der Fahrzeugdatei (dazu kamen nie Bilder). Alte Spielstände, Rangliste und Codes übersetzt `NACHFOLGER` in `teile.js`, nicht entfernen. Eigene Namen, keine Marken, keine Nachbauten.
+- `shared/karosserie.js` baut Blech, Räder und alle Anbauteile aus `form.js`, `shared/lack.js` zeichnet die Lackierungen ab Muster 7, `BAU` in `teile.js` ist die Liste der Anbauteile (nur Aussehen, gratis, Reihenfolge nie ändern). `MESSWAGEN` und `MESSFORMEN` sind unsichtbar und halten die Medaillenzeiten fest.
+- `shared/cockpit.js`: fünf Innenräume nach Geminis Cockpitbildern, Instrumente und Tablet laufen mit. Kamera 3 „Cockpit, hinten“ ist der Blick aus den Bildern, `uSchnitt` blendet dafür das Heck aus.
 - `shared/teile.js` Katalog (Autos, Motoren, Stufen, Reifen, Flügel, Licht, Bremsen, Getriebe, Antrieb), `normiere()` für alle fremden Autodaten, `werte()` macht Fahrwerte daraus, `klasse()` die Leistungsklasse.
 - `shared/physik.js` Fahrphysik, fester Takt 1/120 s. Motor mit Drosselklappe, Schwungmasse und Lader (`_motor`), Drift-Zustand `drift` 0..1, `STUETZE` Stabilitätshilfe.
 - `shared/strecke.js` Strecke aus Punkten: Höhen, Beläge (`BELAG`), Landschaften (`LANDSCHAFT`), Ansagen, Bewuchs, `normStrecke()` für fremde Daten, `maengel()` für den Editor. `shared/strecken/index.js` die sechs mitgelieferten.
@@ -42,10 +45,12 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - `python3 tools/tests/ablauf.py`: Konto, Fahrt mit echten Fingern, Ziel, Werkstatt, beide Editoren, zweites Gerät. Vorher `node tools/tests/datenbank.mjs 8767` im Hintergrund. Ohne Grafikkarte: Seite mit `?halt`, dann `__spiel.schritt(dt)`, `__spiel.versetze(s, tempo)`, in den Editoren `__editor.male()`.
 - `python3 tools/tests/gemini.py`: Gemini im Auto-Editor mit nachgestelltem Google, Motorraum in allen Autos.
 - `python3 tools/tests/grafik.py`: Ausfall der 3D-Grafik, Schonstufen, Neustart am selben Ort.
+- `node tools/tests/umstieg.mjs`: alte Spielstände auf die neuen Autos.
 - Testmodus für Noah: im Menü siebenmal auf die Versionsnummer tippen, alles frei und 50.000 kr. Nochmal siebenmal schaltet ihn aus.
 - APK: Push auf `main` baut sie (`.github/workflows/rallye-apk.yml`, Release `rallye-latest`). `tools/`, `server/` und diese Datei kommen nicht in die App. Noah nach jedem Update die neue APK schicken.
 
 ## Offen
+- Geminis Hybrid-Boost und die Grip-Werte je Untergrund aus der Fahrzeugdatei sind nicht eingebaut. Der Raid-Laster fehlt weiter.
 - **Datenbank:** seit 27.12.2026 im Supabase-Projekt „Revier“ angelegt (`server/rallye.sql`, Migration `rallye_konten_inhalte_rangliste`) und über die öffentliche Schnittstelle geprüft: Rangliste, Geist, Passwortprüfung, Tabellen von außen zu. Ein echtes Konto hat noch niemand angelegt. Die Hinweise des Supabase-Prüfers (Tabellen ohne Regeln, Funktionen mit erhöhten Rechten) sind so gewollt: Zugriff nur über die freigegebenen Funktionen.
 - Ob v0.3.1 auf Noahs Arbeitsrechner läuft, steht noch aus. Dort war die Ursache nur aus dem Bildschirmfoto zu schließen.
 - Gemini lief noch nie mit einem echten Schlüssel, Preise und Balance der neuen Autos hat noch niemand gespielt.

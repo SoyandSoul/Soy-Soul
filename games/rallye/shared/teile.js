@@ -1,5 +1,5 @@
 // Katalog: Autos, Motoren, Reifen, Flügel, Licht, Fahrwerk, Aussehen. Dazu die Umrechnung einer Autobeschreibung in Fahrwerte und Leistungsklasse.
-import { normForm, FORMEN } from './form.js';
+import { normForm, FORMEN, MESSFORMEN, GRUND } from './form.js';
 import { normalisiere } from './modell.js';
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v, zahl = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? klemme(+v, a, b) : d, ganz = (v, a, b, d) => Math.round(zahl(v, a, b, d));
 
@@ -51,29 +51,39 @@ export const GETRIEBE = [{ id: 'normal', name: 'Normal', preis: 0, m: 1, schalt:
 export const ANTRIEB = [{ id: 'front', name: 'Vorderrad', preis: 0, v: 1, kg: -10, info: 'Zieht sich aus der Kurve, dreht nur mit Lastwechsel.' }, { id: 'heck', name: 'Hinterrad', preis: 0, v: 0, kg: 0, info: 'Leicht und quer.' }, { id: 'allrad', name: 'Allrad', preis: 2800, v: .36, kg: 70, info: 'Traktion auf jedem Boden.' }];
 export const TECHNIK = { reifen: ['Reifen', REIFEN], bremse: ['Bremsen', BREMSEN], getriebe: ['Getriebe', GETRIEBE], antrieb: ['Antrieb', ANTRIEB], fluegel: ['Heckflügel', FLUEGEL], licht: ['Licht', LICHT] };
 export const OPTIK = {
-  muster: ['Muster', [[0, 'Uni'], [1, 'Keil'], [2, 'Zweiton'], [3, 'Blöcke'], [4, 'Balken'], [5, 'Rennstreifen'], [6, 'Welle']]],
-  felge: ['Felgen', [[0, 'Stern'], [1, 'Acht Speichen'], [2, 'Scheibe'], [3, 'Stahl'], [4, 'Gitter']]],
+  muster: ['Muster', [[0, 'Uni'], [1, 'Keil'], [2, 'Zweiton'], [3, 'Blöcke'], [4, 'Balken'], [5, 'Rennstreifen'], [6, 'Welle'], [7, 'Doppelstreifen'], [8, 'Schrägband'], [9, 'Safari'], [10, 'Pfeil'], [11, 'Schwung'], [12, 'Splitter'], [13, 'Stufen'], [14, 'Eisband'], [15, 'Kante']]],
+  felge: ['Felgen', [[0, 'Stern'], [1, 'Acht Speichen'], [2, 'Scheibe'], [3, 'Langloch'], [4, 'Gitter']]],
+};
+/** Anbauteile, nur fürs Aussehen und ohne Preis. Reihenfolge der Werte nicht ändern, sie stehen in den Spielständen */
+export const BAU = {
+  vorbau: ['Front', ['Ohne', 'Splitter', 'Rammschutz', 'Splitter und Flügelchen']], backen: ['Kotflügel', ['Glatt', 'Genietet', 'Genietet, schwarz']], leisten: ['Schweller', ['Ohne', 'Seitenleisten', 'Trittrohr']],
+  einlass: ['Luftschächte', ['Ohne', 'Mit']], lamellen: ['Heckscheibe', ['Frei', 'Lamellen']], diffusor: ['Diffusor', ['Ohne', 'Mit']], traeger: ['Dachträger', ['Ohne', 'Mit Ersatzrad']], schnorchel: ['Schnorchel', ['Ohne', 'Mit']],
+  fluegelfarbe: ['Farbe des Flügels', ['Lack', 'Schwarz']], spiegel: ['Spiegel', ['Lack', 'Schwarz']], lappen: ['Schmutzfänger', ['Ohne', 'Rot', 'Gelb', 'Schwarz']], oese: ['Abschleppösen', ['Ohne', 'Rot', 'Schwarz', 'Gelb']], zahl: ['Startnummer', ['Auf hellem Feld', 'Direkt auf dem Lack']],
 };
 export const LACKE = ['#f2ead8', '#c8452b', '#eaa23a', '#2f6f7d', '#1f3a4d', '#5f7f3a', '#8d3f63', '#d97fa0', '#24262b', '#7fb3b5', '#6a4a35', '#e8d24a', '#3c5fa8', '#d9d9d6', '#7a1f24', '#b7c77a'];
 
-/** Käufliche Autos. Der erste ist der Einstieg */
+/** Käufliche Autos nach Geminis Bildern und Fahrzeugdatei. Das erste ist der Einstieg. bau: Anbauteile ab Werk */
 export const MODELLE = [
-  { id: 'kiesel', name: 'Kiesel 1300', preis: 0, kg: 830, motor: 'r4a', antrieb: 'heck', bremse: 0, licht: 0, fluegel: 0, cw: .40, gaenge: 4, farben: ['#eaa23a', '#f2ead8', '#24262b'], muster: 0, felge: 3, info: 'Klein, leicht, ehrlich. Hinterradantrieb zum Lernen.' },
-  { id: 'falke', name: 'Falke GT', preis: 2600, kg: 940, motor: 'r4b', antrieb: 'heck', bremse: 0, licht: 0, fluegel: 1, cw: .38, gaenge: 5, farben: ['#f2ead8', '#3c5fa8', '#c8452b'], muster: 5, felge: 1, info: 'Limousine mit willigem Heck. Der Lehrer für lange Drifts.' },
-  { id: 'jungfuchs', name: 'Jungfuchs', preis: 3600, kg: 990, motor: 'r3t', antrieb: 'front', bremse: 0, licht: 0, fluegel: 1, cw: .34, gaenge: 5, farben: ['#f0f2f5', '#23262b', '#e8662e'], muster: 2, felge: 1, info: 'Fünf Türen, Vorderradantrieb, gutmütig bis zum Schluss.' },
-  { id: 'dachs', name: 'Dachs Kombi', preis: 4800, kg: 1190, motor: 'r4t', antrieb: 'allrad', bremse: 1, licht: 0, fluegel: 0, cw: .39, gaenge: 5, farben: ['#5f7f3a', '#f2ead8', '#eaa23a'], muster: 2, felge: 2, info: 'Allrad im Familienkleid. Unbeirrbar auf Schnee und Matsch.' },
-  { id: 'varg', name: 'Varg Turbo 4', preis: 7600, kg: 1080, motor: 'r4t', antrieb: 'allrad', bremse: 1, licht: 1, fluegel: 2, cw: .37, gaenge: 5, farben: ['#f2ead8', '#c8452b', '#eaa23a'], muster: 1, felge: 0, info: 'Der Rallyewagen vom Titelbild. Kann alles gut.' },
-  { id: 'bison', name: 'Bison V8', preis: 9200, kg: 1240, motor: 'v8', antrieb: 'heck', bremse: 1, licht: 0, fluegel: 1, cw: .42, gaenge: 4, farben: ['#7a1f24', '#24262b', '#f2ead8'], muster: 5, felge: 4, info: 'Lange Haube, viel Hubraum, Heckantrieb. Nichts für nervöse Daumen.' },
-  { id: 'schotterstern', name: 'Schotterstern', preis: 8400, kg: 1130, motor: 'b4t', antrieb: 'allrad', bremse: 1, licht: 0, fluegel: 2, cw: .37, gaenge: 5, farben: ['#1c56b5', '#22252a', '#e9d132'], muster: 2, felge: 1, info: 'Tiefer Boxer, Allrad, Stufenheck. Ruhig auf Schotter und Schnee.' },
-  { id: 'boxerfeile', name: 'Boxerfeile Safari', preis: 12800, kg: 1090, motor: 'r6s', antrieb: 'heck', bremse: 1, licht: 1, fluegel: 1, cw: .35, gaenge: 5, farben: ['#eceef1', '#d62d27', '#2d78bc'], muster: 2, felge: 0, info: 'Hochgelegt, kurz, viel Druck auf der Hinterachse. Lastwechsel verzeiht es nicht.' },
-  { id: 'keilblitz', name: 'Keilblitz', preis: 14600, kg: 880, motor: 'r5t', antrieb: 'heck', bremse: 2, licht: 1, fluegel: 2, cw: .36, gaenge: 5, farben: ['#e9ecef', '#1d3254', '#d6342f'], muster: 5, felge: 3, info: 'Flacher Keil unter 900 Kilo. Auf Asphalt eine Waffe, im Regen eine Prüfung.' },
-  { id: 'komet', name: 'Komet S', preis: 15500, kg: 960, motor: 'r5t', antrieb: 'allrad', bremse: 2, licht: 1, fluegel: 3, cw: .40, gaenge: 5, farben: ['#f2ead8', '#eaa23a', '#6a4a35'], muster: 3, felge: 1, info: 'Kurz, breit, brutal. Der Gipfel der alten Zeit.' },
-  { id: 'eisblitz', name: 'Eisblitz', preis: 19500, kg: 1040, motor: 'r5t', antrieb: 'allrad', bremse: 2, licht: 0, fluegel: 3, cw: .40, gaenge: 5, farben: ['#a8c1da', '#1e3160', '#df3f38'], muster: 1, felge: 0, info: 'Breite Backen, viel Flügel, beißt sich in jede Kurve.' },
-  { id: 'blitz', name: 'Blitz Rally1', preis: 29500, kg: 1040, motor: 'v6t', antrieb: 'allrad', bremse: 2, licht: 0, fluegel: 3, cw: .39, gaenge: 5, farben: ['#1c6fd1', '#f2c529', '#d92626'], muster: 3, felge: 1, info: 'Das Neueste, was der Wald gesehen hat. Klebt auf jedem Belag.' },
+  { id: 'jungfuchs', name: 'Jungfuchs', preis: 0, kg: 930, motor: 'r3t', antrieb: 'front', bremse: 0, licht: 0, fluegel: 1, cw: .34, gaenge: 5, farben: ['#eef0f2', '#23262b', '#e8662e'], muster: 15, felge: 1, bau: { backen: 2, lappen: 3, spiegel: 1, oese: 1, zahl: 1 }, cockpit: 0, info: 'Fünf Türen, Vorderradantrieb, gutmütig. Verzeiht fast alles.' },
+  { id: 'nachtfalke', name: 'Nachtfalke', preis: 2600, kg: 940, motor: 'r4b', antrieb: 'heck', bremse: 0, licht: 1, fluegel: 1, cw: .38, gaenge: 5, farben: ['#1b2a3d', '#f0b429', '#b9b8ae'], muster: 7, felge: 1, bau: { backen: 1, lamellen: 1, diffusor: 1, lappen: 2, oese: 3, zahl: 1 }, cockpit: 4, info: 'Coupé mit willigem Heck und vier großen Lampen. Der Lehrer für lange Drifts.' },
+  { id: 'wuestenluchs', name: 'Wüstenluchs', preis: 5200, kg: 1150, motor: 'r4t', antrieb: 'allrad', bremse: 1, licht: 2, fluegel: 1, cw: .42, gaenge: 5, farben: ['#cfb088', '#ee7420', '#f6ecd6'], muster: 9, felge: 3, reifen: 'stollen', hoehe: .85, bau: { vorbau: 2, backen: 2, leisten: 2, traeger: 1, schnorchel: 1, spiegel: 1, lappen: 1 }, cockpit: 1, info: 'Hochgelegt, mit Rammschutz, Schnorchel und Ersatzrad. Unbeirrbar in Sand und Matsch.' },
+  { id: 'schotterstern', name: 'Schotterstern', preis: 8400, kg: 1130, motor: 'b4t', antrieb: 'allrad', bremse: 1, licht: 0, fluegel: 2, cw: .37, gaenge: 5, farben: ['#1c56b5', '#22252a', '#e9d132'], muster: 11, felge: 4, felgenfarbe: '#bfa043', bau: { vorbau: 1, leisten: 1, lappen: 3, oese: 1, zahl: 1 }, cockpit: 2, info: 'Tiefer Boxer, Allrad, Stufenheck. Ruhig auf Schotter und Schnee.' },
+  { id: 'boxerfeile', name: 'Boxerfeile Safari', preis: 12800, kg: 1090, motor: 'r6s', antrieb: 'heck', bremse: 1, licht: 1, fluegel: 1, cw: .35, gaenge: 5, farben: ['#eceef1', '#d62d27', '#2d78bc'], muster: 12, felge: 0, bau: { backen: 1, lamellen: 1, lappen: 3, oese: 1 }, cockpit: 0, info: 'Hochgelegt, kurz, viel Druck auf der Hinterachse. Lastwechsel verzeiht es nicht.' },
+  { id: 'keilblitz', name: 'Keilblitz', preis: 14600, kg: 880, motor: 'r5t', antrieb: 'heck', bremse: 2, licht: 1, fluegel: 2, cw: .36, gaenge: 5, farben: ['#e9ecef', '#1d3254', '#d6342f'], muster: 13, felge: 3, felgenfarbe: '#8a8d92', bau: { einlass: 1, lamellen: 1, lappen: 3, oese: 1, spiegel: 1, zahl: 1 }, cockpit: 1, info: 'Flacher Keil unter 900 Kilo. Auf Asphalt eine Waffe, im Regen eine Prüfung.' },
+  { id: 'nordlicht', name: 'Nordlicht', preis: 16500, kg: 960, motor: 'r5t', antrieb: 'allrad', bremse: 2, licht: 0, fluegel: 3, cw: .40, gaenge: 5, farben: ['#f3ead6', '#d8302a', '#2c5aa8'], muster: 8, felge: 2, felgenfarbe: '#efe7d6', bau: { vorbau: 3, leisten: 1, einlass: 1, lappen: 1, oese: 1, zahl: 1 }, cockpit: 1, info: 'Kurz, breit, brutal. Der Gipfel der alten Zeit.' },
+  { id: 'eisblitz', name: 'Eisblitz', preis: 19500, kg: 1040, motor: 'r5t', antrieb: 'allrad', bremse: 2, licht: 0, fluegel: 3, cw: .40, gaenge: 5, farben: ['#a8c1da', '#1e3160', '#df3f38'], muster: 14, felge: 0, felgenfarbe: '#d92626', bau: { vorbau: 3, leisten: 1, diffusor: 1, fluegelfarbe: 1, lappen: 3, oese: 1, spiegel: 1 }, cockpit: 3, info: 'Breite Backen, viel Flügel, beißt sich in jede Kurve.' },
+  { id: 'blitz', name: 'Blitz Rally1', preis: 29500, kg: 1040, motor: 'v6t', antrieb: 'allrad', bremse: 2, licht: 0, fluegel: 3, cw: .39, gaenge: 5, farben: ['#1c6fd1', '#f2c529', '#d92626'], muster: 10, felge: 1, bau: { vorbau: 3, leisten: 1, einlass: 1, diffusor: 1, fluegelfarbe: 1, lappen: 3, oese: 1 }, cockpit: 3, info: 'Das Neueste, was der Wald gesehen hat. Klebt auf jedem Belag.' },
 ];
+/** Unsichtbar: Mit diesen Wagen sind die Medaillenzeiten gerechnet. Nicht ändern, sonst müssen alle Zeiten neu */
+export const MESSWAGEN = [
+  { id: 'mess_c', name: 'Messwagen C', kg: 830, motor: 'r4a', antrieb: 'heck', bremse: 0, licht: 0, fluegel: 0, cw: .40, gaenge: 4 }, { id: 'mess_b', name: 'Messwagen B', kg: 1190, motor: 'r4t', antrieb: 'allrad', bremse: 1, licht: 0, fluegel: 0, cw: .39, gaenge: 5 }, { id: 'mess_a', name: 'Messwagen A', kg: 1080, motor: 'r4t', antrieb: 'allrad', bremse: 1, licht: 1, fluegel: 2, cw: .37, gaenge: 5 }, { id: 'mess_s', name: 'Messwagen S', kg: 960, motor: 'r5t', antrieb: 'allrad', bremse: 2, licht: 1, fluegel: 3, cw: .40, gaenge: 5 },
+].map(m => ({ preis: 0, farben: ['#7fb3b5', '#f2ead8', '#1f3a4d'], muster: 2, felge: 0, info: '', ...m }));
+/** Autos aus v0.1 bis v0.3 → ihr Nachfolger. Wer eins besaß, fährt mit dem neuen weiter */
+export const NACHFOLGER = { kiesel: 'jungfuchs', falke: 'nachtfalke', dachs: 'wuestenluchs', varg: 'schotterstern', bison: 'boxerfeile', komet: 'nordlicht' }, ALTMOTOR = { kiesel: 'r4a', falke: 'r4b', dachs: 'r4t', varg: 'r4t', bison: 'v8', komet: 'r5t' };
+export const COCKPITS = ['Holz und Chrom', 'Gruppe Rot', 'Winterrallye', 'Bergrennen', 'Nachtfahrt'];
 export const BAUSATZ = 900; // Preis, um einen eigenen Entwurf als Auto zu bauen
 const drin = (l, id, d) => l.some(w => w.id === id) ? id : d, hex = (h, d) => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : d;
-export const modell = id => MODELLE.find(m => m.id === id) || MODELLE[0], motor = id => MOTOREN.find(m => m.id === id) || MOTOREN[0];
+export const modell = id => MODELLE.find(m => m.id === id) || MESSWAGEN.find(m => m.id === id) || MODELLE[0], motor = id => MOTOREN.find(m => m.id === id) || MOTOREN[0];
 /** Anbauten eines Entwurfs: Bausteine aus modell.js in Autokoordinaten (z ab Mitte des Radstands, y ab Straße). Klein gehalten, weil sie mit dem Auto gespeichert und verschickt werden */
 export const ANBAU_MAX = 5200; const fertigerAnbau = new Map();
 export function normAnbau(l, melde) {
@@ -83,12 +93,14 @@ export function normAnbau(l, melde) {
 export const neuesAuto = id => normiere({ modell: modell(id).id });
 /** Jede Autobeschreibung, auch fremde aus Rangliste oder Editor, läuft hier durch */
 export function normiere(o) {
-  o = o && typeof o === 'object' ? o : {}; const M = modell(o.modell), eigen = o.modell === 'eigen', r = { v: 2, modell: eigen ? 'eigen' : M.id, name: String(o.name || (eigen ? 'Eigenbau' : M.name)).replace(/[<>&"]/g, '').slice(0, 24) }; r.form = eigen ? normForm(o.form) : null; r.kg = eigen ? ganz(o.kg, 760, 1350, 950) : M.kg; const an = eigen && normAnbau(o.anbau); if (an) r.anbau = an;
-  const m = o.motor && typeof o.motor === 'object' ? o.motor : {}; r.motor = { id: drin(MOTOREN, m.id, M.motor), stufe: ganz(m.stufe, 0, 3, 0) }; r.reifen = drin(REIFEN, o.reifen, 'serie'); r.bremse = drin(BREMSEN, o.bremse, M.bremse); r.getriebe = drin(GETRIEBE, o.getriebe, 'normal'); r.antrieb = drin(ANTRIEB, o.antrieb, M.antrieb); r.fluegel = drin(FLUEGEL, o.fluegel, M.fluegel); r.licht = drin(LICHT, o.licht, M.licht);
-  const f = o.fahrwerk && typeof o.fahrwerk === 'object' ? o.fahrwerk : {}; r.fahrwerk = { haerte: zahl(f.haerte, 0, 1, .4), daempf: zahl(f.daempf, 0, 1, .5), hoehe: zahl(f.hoehe, 0, 1, .55), stabi: zahl(f.stabi, 0, 1, .5) };
-  const l = Array.isArray(o.farben) ? o.farben : []; r.farben = [0, 1, 2].map(i => hex(l[i], M.farben[i])); r.muster = ganz(o.muster, 0, 6, M.muster); r.felge = ganz(o.felge, 0, 4, M.felge); r.felgenfarbe = hex(o.felgenfarbe, '#e8e2d2'); r.nr = ganz(o.nr, 1, 99, 27); return r;
+  o = o && typeof o === 'object' ? o : {}; const nach = typeof o.modell === 'string' && Object.hasOwn(NACHFOLGER, o.modell) ? NACHFOLGER[o.modell] : null; if (nach) { const { farben, muster, felge, felgenfarbe, fluegel, licht, bau, name, ...rest } = o; if (rest.motor?.id === ALTMOTOR[o.modell]) rest.motor = { ...rest.motor, id: modell(nach).motor }; if (rest.antrieb && nach === 'jungfuchs') delete rest.antrieb; o = { ...rest, modell: nach }; } // alte Autos
+  const M = modell(o.modell), eigen = o.modell === 'eigen', r = { v: 2, modell: eigen ? 'eigen' : M.id, name: String(o.name || (eigen ? 'Eigenbau' : M.name)).replace(/[<>&"]/g, '').slice(0, 24) }; r.form = eigen ? normForm(o.form) : null; r.kg = eigen ? ganz(o.kg, 760, 1350, 950) : M.kg; const an = eigen && normAnbau(o.anbau); if (an) r.anbau = an;
+  const m = o.motor && typeof o.motor === 'object' ? o.motor : {}; r.motor = { id: drin(MOTOREN, m.id, M.motor), stufe: ganz(m.stufe, 0, 3, 0) }; r.reifen = drin(REIFEN, o.reifen, M.reifen || 'serie'); r.bremse = drin(BREMSEN, o.bremse, M.bremse); r.getriebe = drin(GETRIEBE, o.getriebe, 'normal'); r.antrieb = drin(ANTRIEB, o.antrieb, M.antrieb); r.fluegel = drin(FLUEGEL, o.fluegel, M.fluegel); r.licht = drin(LICHT, o.licht, M.licht);
+  const f = o.fahrwerk && typeof o.fahrwerk === 'object' ? o.fahrwerk : {}; r.fahrwerk = { haerte: zahl(f.haerte, 0, 1, .4), daempf: zahl(f.daempf, 0, 1, .5), hoehe: zahl(f.hoehe, 0, 1, M.hoehe ?? .55), stabi: zahl(f.stabi, 0, 1, .5) };
+  const l = Array.isArray(o.farben) ? o.farben : []; r.farben = [0, 1, 2].map(i => hex(l[i], M.farben[i])); r.muster = ganz(o.muster, 0, 15, M.muster); r.felge = ganz(o.felge, 0, 4, M.felge); r.felgenfarbe = hex(o.felgenfarbe, M.felgenfarbe || '#e8e2d2'); r.nr = ganz(o.nr, 1, 99, 27);
+  const b = o.bau && typeof o.bau === 'object' ? o.bau : {}, Mb = eigen ? { lappen: 1 } : M.bau || {}; r.bau = {}; for (const k in BAU) { const n = ganz(b[k], 0, BAU[k][1].length - 1, Mb[k] || 0); r.bau[k] = n; } r.cockpit = ganz(o.cockpit, 0, 4, eigen ? 1 : M.cockpit || 0); return r;
 }
-export const formVon = a => a.form || FORMEN[a.modell] || FORMEN.kiesel;
+export const formVon = a => a.form || FORMEN[a.modell] || MESSFORMEN[a.modell] || GRUND;
 
 /** Drehmomentkurve des Saugmotors */
 export function saug(m, u) { const U = m.u, N = m.nm; if (u <= U[0]) return N[0] * Math.max(.4, u / U[0]); for (let i = 1; i < U.length; i++) if (u < U[i]) { const t = (u - U[i - 1]) / (U[i] - U[i - 1]), s = t * t * (3 - 2 * t); return N[i - 1] + (N[i] - N[i - 1]) * (t * .5 + s * .5); } return N[N.length - 1] * Math.max(0, 1 - (u - U[U.length - 1]) / 900); }
