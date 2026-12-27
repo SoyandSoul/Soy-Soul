@@ -306,6 +306,7 @@ export const ANKER = {
 const VOR = Object.fromEntries(FORMEN.map(k => [k, Object.fromEntries(Object.entries(FELDER[k]).filter(([, q]) => 'd' in q).map(([n, q]) => [n, q.d]))]));
 function setze(N, t, was) {
   if (was && !was(t)) return; const bau = () => t.f === 'gruppe' ? t.teile.forEach(q => setze(N, q, null)) : B[t.f](N, { ...VOR[t.f], ...t });
+  if (N.drehteile && (t.f === 'scheibe' || t.f === 'luefter') && !t.reihe && !t.kreis && !t.spiegel) { N.in(t.p, t.rot, t.gross, () => { const o = N.stapel.at(-1), K = new Netz(); B[t.f](K, { ...VOR[t.f], ...t }); N.drehteile.push({ netz: K, m: o.m, p: o.p, s: o.s, r: t.r || VOR[t.f].r }); }); return; } // drehen sich im Spiel mit dem Motor
   const einmal = d => N.in(add(t.p, d), t.rot, t.gross, bau), alle = () => { const n = t.reihe?.n || 1, w = t.reihe?.d || [0, 0, 0]; for (let i = 0; i < n; i++) { if (!t.kreis) { einmal(mal(w, i)); continue; } const { n: k, r, achse } = t.kreis; for (let j = 0; j < k; j++) { const a = j / k * 360, R = achse === 'x' ? [a, 0, 0] : achse === 'z' ? [0, 0, a] : [0, a, 0], v = achse === 'x' ? [0, r, 0] : [r, 0, 0]; N.in(add(t.p, mal(w, i)), R, 1, () => N.in(v, t.rot, t.gross, bau)); } } };
   alle(); if (t.spiegel) N.gespiegelt(alle);
 }
@@ -313,7 +314,7 @@ function setze(N, t, was) {
 export const teil = (N, t) => setze(N, { p: [0, 0, 0], ...t }, null);
 /** Modell bauen. opt.ohneUmfeld lässt Batterie, Behälter usw. weg, opt.tief dunkelt nach unten ab (Motorraum). */
 export function baue(modell, opt = {}) {
-  const N = opt.netz || new Netz(), was = opt.ohneUmfeld ? t => !t.umfeld : null; for (const t of modell.teile) { setze(N, t, was); if (N.n > GRENZE.dreiecke) break; }
+  const N = opt.netz || new Netz(), was = opt.nur || (opt.ohneUmfeld ? t => !t.umfeld : null); for (const t of modell.teile) { setze(N, t, was); if (N.n > GRENZE.dreiecke) break; }
   if (opt.netz) return N; const g = N.fertig(); if (opt.tief ?? modell.art === 'motor') for (let i = 0; i < g.pos.length; i += 3) { const k = misch(.42, 1, max(0, min(1, (g.pos[i + 1] + .02) / .36)) ** .9); g.col[i] *= k; g.col[i + 1] *= k; g.col[i + 2] *= k; }
   return g;
 }

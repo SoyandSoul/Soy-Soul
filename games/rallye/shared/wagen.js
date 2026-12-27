@@ -4,8 +4,10 @@ import * as THREE from '../lib/three.module.min.js';
 import { autoMat, scheibeMat } from './bild.js';
 import { normiere, formVon, werte, motorwerte } from './teile.js';
 import { HOEHE } from './physik.js';
-import { Blech } from './blech.js';
+import { Blech, ausNetz } from './blech.js';
 import { motorTeile, motorraum } from './motor3d.js';
+import { bildDa, bildTeile, schlichterRaum } from './motorbild.js';
+import { Netz as Modellnetz, baue as baueModell } from './modell.js';
 import { innenMat } from './innen.js';
 export { HOEHE };
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v, misch = (a, b, t) => a + (b - a) * t, weich = (a, b, v) => { const t = klemme((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -112,15 +114,24 @@ export class Wagen {
     const neu = (k, key, f) => { const g0 = einmal(key + fk, () => f().geo()); let g = g0; if (!geist) { g = g0.clone(); g.attributes.aO = g0.attributes.aO; g.attributes.aM = g0.attributes.aM; } const M = new THREE.Mesh(g, m); M.heil = g0.attributes.position.array; this.k.add(M); this.teile[k] = M; };
     neu('rumpf', 'rumpf' + s.licht, () => rumpf(L, s)); neu('haube', 'haube', () => haube(L)); neu('stossV', 'stossV', () => stossV(L)); neu('stossH', 'stossH', () => stossH(L)); if (s.fluegel) neu('spoiler', 'spoiler' + s.fluegel, () => fluegel(L, s.fluegel)); neu('spiegelL', 'spiegelL', () => spiegel(L, 1)); neu('spiegelR', 'spiegelR', () => spiegel(L, -1));
     const rg = einmal(`rad${s.felge}|${F.r}|${F.rb}`, () => rad(s.felge, F.r, F.rb)); this.raeder = [0, 1, 2, 3].map(i => { const h = new THREE.Group(), M = new THREE.Mesh(rg, m); if (i & 1) M.scale.x = -1; h.add(M); h.rad = M; h.rotation.order = 'YXZ'; h.position.set((i & 1 ? -1 : 1) * P.spur, F.r - HOEHE, i < 2 ? P.vorn : P.hinten); this.g.add(h); return h; });
-    if (geist) return; const u = this.u, Lg = L.N0 - L.K0; u.uForm.value.set(.915 / F.haube[1], (L.N0 + L.K0) / 2, 3.93 / Lg, F.b * .84); const us = z => (L.SV - z) / (L.SV - L.SH); u.uTuer.value.set(L.T0, L.T1, L.T2, F.haube[1] - .215); u.uFenster.value.set(...(F.tueren === 4 ? [us(L.T1), us(L.T2) - .02, L.steil ? .93 : .82, 0] : [us(L.T2) - .02, 9, L.steil ? .92 : .81, 0])); u.uNrP.value.set((L.T0 + (F.tueren === 4 ? L.T1 : L.T2)) / 2, (L.sch + F.haube[1]) / 2 + .02); this.farbe(); if (this.o.motor !== false) this.motorBau(); if (this.o.innen) this.cockpit(); for (const t of this.treffer) this._beule(t);
+    if (geist) return; const u = this.u, Lg = L.N0 - L.K0; u.uForm.value.set(.915 / F.haube[1], (L.N0 + L.K0) / 2, 3.93 / Lg, F.b * .84); const us = z => (L.SV - z) / (L.SV - L.SH); u.uTuer.value.set(L.T0, L.T1, L.T2, F.haube[1] - .215); u.uFenster.value.set(...(F.tueren === 4 ? [us(L.T1), us(L.T2) - .02, L.steil ? .93 : .82, 0] : [us(L.T2) - .02, 9, L.steil ? .92 : .81, 0])); u.uNrP.value.set((L.T0 + (F.tueren === 4 ? L.T1 : L.T2)) / 2, (L.sch + F.haube[1]) / 2 + .02); this.farbe(); if (this.o.motor !== false) this.motorBau(); this.anbauen(); if (this.o.innen) this.cockpit(); for (const t of this.treffer) this._beule(t);
   }
   farbe() { const s = this.spec, u = this.u; u.uLack1.value.set(s.farben[0]); u.uLack2.value.set(s.farben[1]); u.uLack3.value.set(s.farben[2]); u.uFelge.value.set(s.felgenfarbe); u.uMuster.value = s.muster; u.uNummer.value = nummer(s.nr); if (this.innenU) this.innenU.uLack1.value.copy(u.uLack1.value); }
   /** Neue Beschreibung anwenden. Baut nur neu, wenn sich etwas an der Form ändert */
-  aendere(spec) { const alt = this.spec, n = this.spec = normiere(spec), a = q => JSON.stringify([q.modell, q.form, q.felge, q.fluegel, q.licht, q.motor, q.antrieb]); if (a(alt) !== a(n)) this.baue(); else this.farbe(); this.P = werte(n); }
+  aendere(spec) { const alt = this.spec, n = this.spec = normiere(spec), a = q => JSON.stringify([q.modell, q.form, q.felge, q.fluegel, q.licht, q.motor, q.antrieb, q.anbau]); if (a(alt) !== a(n)) this.baue(); else this.farbe(); this.P = werte(n); }
+
+  /** Anbauten aus dem Auto-Editor, zum Beispiel von Gemini gebaut */
+  anbauen() { this.anbau?.removeFromParent(); this.anbau = null; const l = this.spec.anbau; if (!l) return; const g = einmal('anbau' + JSON.stringify(l), () => ausNetz(baueModell({ art: 'frei', teile: l }, { netz: new Modellnetz() }), HOEHE)); this.anbau = new THREE.Mesh(g, this.mat); this.k.add(this.anbau); }
 
   // ---------- Motor ----------
+  /** Motor nach Geminis Bildern: füllt den ganzen Motorraum, nur der Motor selbst zittert */
+  motorAusBild(m) {
+    const L = this.L, G = this.motor, za = L.SV + .05, zb = L.N0 - .07, zc = (za + zb) / 2, l = zb - za, b = L.fuss(misch(L.SV, L.N0, .7)) - .05, rand = Math.min(L.gurt(zc) - .015, L.gurt(zb - .06) + .05), h = rand - .30, T = einmal(`bild${m.bild}|${m.stufe}|${bildDa.fassung}`, () => { const t = bildTeile(m); return { motor: ausNetz(t.motor), umfeld: ausNetz(t.umfeld), dreh: t.dreh.map(d => ({ ...d, g: ausNetz(d.netz) })), dispose() { } }; }), su = Math.min(l / 1.0, b / .64, h / .47), sx = Math.min(b / .64, su * 1.14), sz = Math.min(l / 1.0, su * 1.14), sy = Math.min(h / .47, su * 1.08), y0 = rand - .47 * sy;
+    const M = this.motorM = new THREE.Group(), S = new THREE.Group(); M.add(new THREE.Mesh(T.motor, this.mat)); S.add(M, new THREE.Mesh(T.umfeld, this.mat)); S.position.set(0, y0 - HOEHE, zc); S.scale.set(sx, sy, sz); this.dreht = T.dreh.map(d => { const o = new THREE.Group(), q = new THREE.Mesh(d.g, this.mat); o.matrixAutoUpdate = false; o.matrix.set(d.m[0] * d.s, d.m[1] * d.s, d.m[2] * d.s, d.p[0], d.m[3] * d.s, d.m[4] * d.s, d.m[5] * d.s, d.p[1], d.m[6] * d.s, d.m[7] * d.s, d.m[8] * d.s, d.p[2], 0, 0, 0, 1); q.mal = .06 / d.r; o.add(q); M.add(o); return q; }); G.add(S);
+    const R = new THREE.Mesh(einmal(`braum${JSON.stringify(this.form)}|${m.bild}`, () => schlichterRaum({ b, l: l + .06, h: L.gurt(zc) - y0, dx: .53 * sx, dy: .42 * sy, dz: -.16 * sz }).geo(0)), this.mat); R.position.set(0, y0 - HOEHE, zc); G.add(R); G.visible = false; this.k.add(G); this.motorOrt = [y0, zc, su];
+  }
   motorBau() {
-    this.motor?.removeFromParent(); const m = motorwerte(this.spec), L = this.L, G = this.motor = new THREE.Group(), T = einmal(`motor${m.id}|${m.stufe}`, () => { const t = motorTeile(m); return { L: t.L, fest: t.fest.geo(0), dreh: t.dreh.map(d => ({ g: d.blech.geo(0), ort: d.ort, mal: d.mal, turbo: d.turbo })), dispose() { } }; }), za = L.SV + .07, zb = L.N0 - .09, vor = T.L / 2 + (m.turbo ? .345 : .15), hin = T.L / 2 + .02, s = Math.min(1.24, (zb - za) / (vor + hin)) * (1 - .02 * (3 - m.stufe)), zc = za + hin * s, y0 = L.gurt(zc) - .045 - .52 * s;
+    this.motor?.removeFromParent(); const mw = motorwerte(this.spec); if (bildDa(mw)) { this.motor = new THREE.Group(); return this.motorAusBild(mw); } const m = motorwerte(this.spec), L = this.L, G = this.motor = new THREE.Group(), T = einmal(`motor${m.id}|${m.stufe}`, () => { const t = motorTeile(m); return { L: t.L, fest: t.fest.geo(0), dreh: t.dreh.map(d => ({ g: d.blech.geo(0), ort: d.ort, mal: d.mal, turbo: d.turbo })), dispose() { } }; }), za = L.SV + .07, zb = L.N0 - .09, vor = T.L / 2 + (m.turbo ? .345 : .15), hin = T.L / 2 + .02, s = Math.min(1.24, (zb - za) / (vor + hin)) * (1 - .02 * (3 - m.stufe)), zc = za + hin * s, y0 = L.gurt(zc) - .045 - .52 * s;
     const M = this.motorM = new THREE.Group(); M.add(new THREE.Mesh(T.fest, this.mat)); M.position.set(0, y0 - HOEHE, zc); M.scale.setScalar(s); this.dreht = T.dreh.map(d => { const q = new THREE.Mesh(d.g, this.mat); q.position.set(...d.ort); q.mal = d.mal; q.turbo = d.turbo; M.add(q); return q; }); G.add(M); const l = zb - za + .08, h = L.gurt(zc) - .28; const R = new THREE.Mesh(einmal(`raum${JSON.stringify(this.form)}|${m.stufe}`, () => motorraum({ b: L.fuss(misch(L.SV, L.N0, .7)) - .05, l, h }, m.stufe).geo(0)), this.mat); R.position.set(0, .27 - HOEHE, (za + zb) / 2); G.add(R); G.visible = false; this.k.add(G); this.motorOrt = [y0, zc, s];
   }
   /** Motor drehen und zittern lassen. u: Drehzahl, last 0..1 */
@@ -153,7 +164,7 @@ export class Wagen {
   }
   haubeTakt(dt, v = 0) {
     const H = this.teile.haube, ziel = this.offen ? 1.12 : this.auf ? Math.min(1.1, this.auf * (.25 + v * .028) + Math.sin((this.tz = (this.tz || 0) + dt) * 31) * .02 * Math.min(1, v / 15) * this.auf * 3) : 0; this.klapp += (ziel - this.klapp) * (dt ? Math.min(1, dt * (this.offen ? 4 : 9)) : 1); if (!this.offen && !this.auf && this.klapp < .004) this.klapp = 0;
-    const w = this.klapp, y0 = this.L.SY - HOEHE, z0 = this.L.SV; H.rotation.x = -w; H.position.set(0, y0 - (y0 * Math.cos(w) + z0 * Math.sin(w)), z0 - (z0 * Math.cos(w) - y0 * Math.sin(w))); if (this.motor) this.motor.visible = H.ab || w > .05;
+    const w = this.klapp, y0 = this.L.SY - HOEHE, z0 = this.L.SV; H.rotation.x = -w; H.position.set(0, y0 - (y0 * Math.cos(w) + z0 * Math.sin(w)), z0 - (z0 * Math.cos(w) - y0 * Math.sin(w))); if (this.motor) this.motor.visible = H.ab || w > .05; if (this.anbau) this.anbau.visible = !this.offen || w < .05;
   }
   /** Steht auf ebenem Boden der Höhe y, mit der Bodenfreiheit aus dem Fahrwerk */
   steh(y = 0, lenk = 0, hub = 0) { const P = this.P, h = HOEHE + P.hoehe - .40 + hub; this.g.position.y = y + h; this.k.rotation.set(0, 0, 0); this.raeder.forEach((r, i) => { r.position.y = this.form.r - h; r.rotation.set(0, i < 2 ? lenk : 0, 0); }); }

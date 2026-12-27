@@ -10,3 +10,4 @@ Kantige Low-Poly-Modelle als reine Daten. Noah lässt sie in der Autowerkstatt u
 - 12.000 bis 20.000 Dreiecke je Motor: für die Garage gedacht, während der Fahrt nicht mitzeichnen.
 - Namen: Geminis Fahrzeugdatei nannte echte Modelle und Marken. Hier stehen eigene Namen und Formen, in Noahs Reihenfolge (order_index 1 bis 7). So lassen, wegen Marken- und Designrechten.
 - Bekannt: Bei allen 7 Fahrzeugen passt `recommended_body_preset` nicht ganz zu `compatible_body_slots`. Beim Anbauen unpassende Teile weglassen.
+- Nordschotter hat Motoren und sechs der Fahrzeuge seit v0.3 übernommen (`games/rallye/shared/motorbild.js`, Katalog in `teile.js`). Nach Änderungen an `modell.js`, `gemini.js`, `geminiapi.js` oder `motoren.json`: `node games/tischdrift/tools/nach-rallye.mjs`. Offen für Nordschotter: Cockpits, Teile, Raid-Laster.

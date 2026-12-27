@@ -57,5 +57,6 @@ export function geminiDialog(o) {
     if ('besser' in q || 'besserkopie' in q) { const t = $('.gn').value.trim(); if (!t) return $('.gn').focus(); return 'besser' in q ? (LISTE ||= await modelle(schluessel()).catch(() => null), LISTE && verlauf.length ? baue(t) : LISTE ? (verlauf = [{ rolle: 'user', text: await auftrag() }, { rolle: 'model', text: JSON.stringify(E.ergebnis) }], baue(t)) : meld('Keine Verbindung zu Google.')) : kopiere(t + '\n\nGib das vollständige, geänderte JSON noch einmal in einem Code-Block zurück.' + (E.hinweise.length ? '\nBeachte außerdem:\n- ' + E.hinweise.join('\n- ') : ''), b); }
     if ('nimm' in q) { const r = o.nimm(E.ergebnis, art); if (typeof r === 'string') return meld(r); zu(); }
   });
+  for (const n of ['click', 'input', 'change', 'paste', 'drop', 'keydown']) d.addEventListener(n, e => e.stopPropagation()); // die Seite darunter soll nichts davon hören
   form(); d.showModal(); return { zu };
 }

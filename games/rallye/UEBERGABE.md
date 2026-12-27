@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, v0.2.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, v0.3.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -10,7 +10,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Steuerung: Joystick ist Standard (Lenktasten waren umständlich). Lenktasten, automatisches Gas und Neigen bleiben wählbar.
 - Driften: kurz vom Gas, stark einlenken, dann Vollgas. Turboloch soll spürbar sein.
 - Aufstieg: Start mit dem schwächsten Auto, Preisgeld nach Bronze, Silber, Gold, damit Autos, Motoren, Reifen, Flügel, Licht. Rangliste getrennt nach Leistungsklasse C, B, A, S.
-- Auto-Editor: Karosserie durch Ziehen, Foto als Vorlage mit Erkennung im Gerät, kostenlos, keine KI-Schnittstelle. Motor steht modelliert im Motorraum und verändert sich beim Tuning.
+- Auto-Editor: Karosserie durch Ziehen, Foto als Vorlage mit Erkennung im Gerät. Seit v0.3 zusätzlich „Mit Gemini bauen“ (Noahs Wunsch, ersetzt „keine KI-Schnittstelle“): mit eigenem Schlüssel oder über die Gemini-App, ohne laufende Kosten für das Spiel. Motor steht modelliert im Motorraum und verändert sich beim Tuning.
 - Strecken-Editor: neue Strecken stehen ohne neue APK im Spiel.
 - Startbildschirm mit Anmeldung. Umgesetzt: Name und Passwort oder als Gast. Google oder E-Mail wäre möglich, dafür müsste Noah im Google- und Supabase-Konto etwas einrichten.
 - Updates dieses Spiels dürfen direkt auf `main`.
@@ -19,6 +19,10 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - `spiel.js` Ablauf, Kameras, Menüs, Kameraprobe. `shared/laden.js` Bedienung der Werkstatt, `shared/werkstatt.js` die Halle.
 - `auto-editor.html/.js`, `strecken-editor.html/.js`, `editor.css`. Beide legen Entwürfe über `shared/inhalte.js` ab (Gerät, mit Konto auch online, dazu Text-Code `NS2.…` zum Weitergeben).
 - `shared/form.js` Karosserie als Zahlen samt Grenzen, `shared/wagen.js` biegt daraus Blech (`linien()`), Schaden, Cockpit, Scheibe mit Wischer. `shared/motor3d.js` alle Motoren mit vier Ausbaustufen, `shared/blech.js` Baukasten dafür. `shared/autofoto.js` Foto → Umriss, Räder, Form, Farben (Modelle liegen beim Tischdrift, rund 25 MB, erst beim ersten Foto).
+- Motoren (v0.3): Noah fand Geminis Motorbilder schöner. `shared/motorbild.js` baut sie aus `motorbilder.js`, füllt den ganzen Motorraum und passt sie je Ausbaustufe an. Motoren ohne `bild` im Katalog (1.3 Vergaser, 3.0 V6) zeichnet weiter `motor3d.js`. `holeBilder()` holt beim Start Fassungen, die Noah in der Autowerkstatt unter „Modelle“ mit „Ins Spiel“ veröffentlicht hat, ohne neue App.
+- Mit Gemini bauen (v0.3): `shared/autobau.js`, Anleitung `gemini/auto.txt`. `spec.anbau` sind freie 3D-Teile am Auto, begrenzt in `normAnbau()` (`ANBAU_MAX` Zeichen, damit Spielstand und Rangliste nicht überlaufen). Sie ändern nur das Aussehen.
+- `shared/modell.js`, `gemini.js`, `geminiapi.js`, `motorbilder.js`, `gemini.css` sind Kopien aus `games/tischdrift`. Nur dort ändern, dann `node games/tischdrift/tools/nach-rallye.mjs`.
+- Sechs Autos und fünf Motoren aus Geminis Dateien (v0.3), Preise und Gewichte auf dieses Spiel umgerechnet, eigene Namen und Formen statt echter Modelle. Der Raid-Laster fehlt, die Fahrphysik kennt nur Pkw. Er steht in der Autowerkstatt unter „Modelle“.
 - `shared/teile.js` Katalog (Autos, Motoren, Stufen, Reifen, Flügel, Licht, Bremsen, Getriebe, Antrieb), `normiere()` für alle fremden Autodaten, `werte()` macht Fahrwerte daraus, `klasse()` die Leistungsklasse.
 - `shared/physik.js` Fahrphysik, fester Takt 1/120 s. Motor mit Drosselklappe, Schwungmasse und Lader (`_motor`), Drift-Zustand `drift` 0..1, `STUETZE` Stabilitätshilfe.
 - `shared/strecke.js` Strecke aus Punkten: Höhen, Beläge (`BELAG`), Landschaften (`LANDSCHAFT`), Ansagen, Bewuchs, `normStrecke()` für fremde Daten, `maengel()` für den Editor. `shared/strecken/index.js` die sechs mitgelieferten.
@@ -35,11 +39,13 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 ## Tests und APK
 - `node tools/tests/fahrphysik.mjs [auto]`, `node tools/tests/daumen.mjs` (Daumen mit 0,16 s Verzögerung), `node tools/tests/datenbank.mjs`.
 - `python3 tools/tests/ablauf.py`: Konto, Fahrt mit echten Fingern, Ziel, Werkstatt, beide Editoren, zweites Gerät. Vorher `node tools/tests/datenbank.mjs 8767` im Hintergrund. Ohne Grafikkarte: Seite mit `?halt`, dann `__spiel.schritt(dt)`, `__spiel.versetze(s, tempo)`, in den Editoren `__editor.male()`.
+- `python3 tools/tests/gemini.py`: Gemini im Auto-Editor mit nachgestelltem Google, Motorraum in allen Autos.
 - Testmodus für Noah: im Menü siebenmal auf die Versionsnummer tippen, alles frei und 50.000 kr. Nochmal siebenmal schaltet ihn aus.
 - APK: Push auf `main` baut sie (`.github/workflows/rallye-apk.yml`, Release `rallye-latest`). `tools/`, `server/` und diese Datei kommen nicht in die App. Noah nach jedem Update die neue APK schicken.
 
 ## Offen
 - **Datenbank:** seit 27.12.2026 im Supabase-Projekt „Revier“ angelegt (`server/rallye.sql`, Migration `rallye_konten_inhalte_rangliste`) und über die öffentliche Schnittstelle geprüft: Rangliste, Geist, Passwortprüfung, Tabellen von außen zu. Ein echtes Konto hat noch niemand angelegt. Die Hinweise des Supabase-Prüfers (Tabellen ohne Regeln, Funktionen mit erhöhten Rechten) sind so gewollt: Zugriff nur über die freigegebenen Funktionen.
-- Noch nicht auf einem echten Handy gelaufen: v0.2 insgesamt, vor allem Joystickgefühl, Drift, Klang, Bildrate in Winter und Nacht, Foto-Auswahl in der App.
+- Gemini lief noch nie mit einem echten Schlüssel, Preise und Balance der neuen Autos hat noch niemand gespielt.
+- Noch nicht auf einem echten Handy gelaufen: v0.2 und v0.3 insgesamt, vor allem Joystickgefühl, Drift, Klang, Bildrate in Winter und Nacht, Foto-Auswahl in der App.
 - Fotoerkennung klappt bei geraden Seitenfotos (10 von 12 Testfotos sauber), schräge Bilder brauchen Handarbeit.
 - Ideen: Google-Anmeldung, Regen, Wiederholung nach dem Ziel, Rennen gegen mehrere Geister, weitere Karosserieteile.
