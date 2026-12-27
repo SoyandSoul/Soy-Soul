@@ -21,6 +21,17 @@ def umfahre(g,x,z,r):
     p=[schirm(g,x+r*math.cos(a/12*6.283),z+r*math.sin(a/12*6.283)) for a in range(13)];g.mouse.move(*p[0]);g.mouse.down()
     for q in p[1:]:g.mouse.move(*q,steps=3)
     g.mouse.up();g.wait_for_timeout(250)
+FREI="""()=>{const d=werkstatt.fahrt,o=d.update.bind(d);d.update=(dt,i)=>{const c=d.car,t=d.welt.frei.tore[d.lauf.naechstes],v=Math.hypot(c.vx,c.vz);let w=Math.atan2(-(t.z-c.z),t.x-c.x)-(v>12?Math.atan2(-c.vz,c.vx):c.yaw);w=Math.atan2(Math.sin(w),Math.cos(w));o(dt,{throttle:v<34?1:0,brake:Math.abs(w)>1&&v>26?1:0,steer:Math.max(-1,Math.min(1,w/.5)),handbrake:0})}}"""
+def frei(g): # freie Strecke: Tore antippen, Checkpoint einfügen, fahren
+    beispiel(g);g.click('.tabs [data-tab=strecke]');g.click('[data-frei="1"]');g.wait_for_timeout(200)
+    for x,z in [(-60,40),(70,-35)]:g.mouse.click(*schirm(g,x,z));g.wait_for_timeout(250)
+    pruef('Start und Ziel getippt',g.evaluate('werkstatt.karte.linie.length')==2 and not g.evaluate('werkstatt.karte.rund'))
+    for x,z in [(-60,-35),(15,-35)]:g.mouse.click(*schirm(g,x,z));g.wait_for_timeout(250)
+    r=g.evaluate("()=>werkstatt.welt.frei.tore.map(t=>[Math.round(t.x),Math.round(t.z)])");pruef('Checkpoints liegen dazwischen',len(r)==4 and r[0][0]<-50 and r[3][0]>60 and r[1][1]<-25,r);foto(g,'f1-tore')
+    g.mouse.click(*schirm(g,15,-35));g.wait_for_timeout(250);pruef('Tor gewählt',g.locator('[data-s=tdreh]').count()==1);g.evaluate("()=>{const i=document.querySelector('[data-s=tdreh]');i.value=30;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}");g.wait_for_timeout(300);pruef('Tor gedreht',g.evaluate('werkstatt.karte.tore[2][0]')==30);foto(g,'f2-gewaehlt')
+    g.click('#drive');g.wait_for_timeout(500);g.evaluate(FREI);g.evaluate("()=>{const d=werkstatt.fahrt;while(d.phase!=='los')d.update(1/60);for(let i=0;i<70;i++)d.update(1/60)}");g.wait_for_timeout(300);foto(g,'f3-fahrt');q=g.evaluate(SPUL);pruef('Vom Start durch alle Tore ins Ziel',q['phase']=='ziel' and q['zeit']<30,f"{q['zeit']:.1f} s");pruef('Bestzeit mit Geist',q['rekord'] and q['geist']>40);g.wait_for_timeout(300);foto(g,'f4-ziel')
+    g.keyboard.press('Escape');g.click('[data-p=ende]');g.wait_for_timeout(500);g.click('[data-a=speichern]');g.wait_for_function("document.querySelector('#toast').textContent.includes('gespeichert')");k=g.evaluate("()=>JSON.parse(localStorage['tischdrift.strecken'])[0]");pruef('Gespeichert mit Toren',k.get('frei') is True and len(k['tore'])==4)
+    g.click('[data-frei="0"]');g.wait_for_timeout(400);pruef('Zurück zur Strecke mit Linien',g.evaluate("()=>!werkstatt.karte.frei&&!!werkstatt.welt.kurve"))
 def ablauf(g):
     foto(g,'1-leer');beispiel(g);k=g.evaluate('werkstatt.welt.k');pruef('Beispieltisch vermessen',abs(k-1)<.02,f'k={k:.3f}');foto(g,'2-dinge')
     g.click('[data-w=umfahren]')
@@ -55,6 +66,7 @@ def geraete():
         B.click('#garage');B.click(f'.carc:has-text("{nameA}") .del');B.click('#dclose');B.wait_for_timeout(2500);da(B);A.reload();A.wait_for_function('window.werkstatt');da(A);A.wait_for_timeout(500);pruef('Gelöscht auf beiden',not A.evaluate("n=>JSON.parse(localStorage['tischdrift.strecken']||'[]').some(s=>s.name===n)",nameA))
         b.close()
 if __name__=='__main__':
-    ui.go(ablauf,1400,860,False,'strecken.html')
+    for f in (ablauf,frei):
+        if os.environ.get('NUR','') in ('',f.__name__):ui.go(f,1400,860,False,'strecken.html')
     if os.environ.get('KONTO'):geraete()
     print(f'{gut} von {gut+schlecht} Prüfungen bestanden');sys.exit(schlecht>0)

@@ -36,7 +36,7 @@ Lass Listen weg, die du nicht brauchst.
   "format": "tischdrift-paket",
   "v": 1,
   "karosserie": { "front": [], "mid": [], "rear": [] },
-  "anbauteile": { "head": [], "tail": [], "exhaust": [], "spoiler": [], "fender": [], "wheel": [] },
+  "anbauteile": { "head": [], "tail": [], "exhaust": [], "spoiler": [], "fender": [], "wheel": [], "roof": [] },
   "autos": [],
   "gegenstaende": []
 }
@@ -71,11 +71,23 @@ Zwischen den Stationen wird weich verbunden. Für eine harte Kante zwei Statione
 ### Mittelteil
 
 - `len` 2.2 bis 3.0
-- `ws` Fuß der Frontscheibe, gemessen von der vorderen Naht nach hinten: -0.25 bis 0.1 (negativ = weiter vorn)
-- `rf` Beginn des Dachs, ebenso gemessen: 0.5 bis 1.15. Je größer der Abstand zu `ws`, desto flacher die Scheibe.
-- `h` Dachhöhe 1.9 bis 2.6 · `zb` halbe Breite unten 1.12 bis 1.35 · `zr` halbe Breite am Dach 0.6 bis 1.1, immer kleiner als `zb`
-- `n` Form von oben: 2.6 = rund wie eine Kanzel, 5.5 = eckig
-- `doors` 1 oder 2 Türen pro Seite · `"open": 1` macht einen offenen Roadster
+- `ws` Fuß der Frontscheibe, gemessen von der vorderen Naht nach hinten: -0.6 bis 0.35 (negativ = weiter vorn)
+- `rf` Beginn des Dachs, ebenso gemessen: 0 bis 1.15, mindestens 0.15 größer als `ws`. Kleiner Abstand = steile Scheibe wie beim Oldtimer, großer Abstand = flache Keilscheibe.
+- `h` Dachhöhe 1.9 bis 3.0 · `zb` halbe Breite unten 0.85 bis 1.4 · `zr` halbe Breite am Dach 0.5 bis 1.3, immer kleiner als `zb`
+- `n` Form von oben: 2.4 = rund wie eine Kanzel, 5 = üblich, 8 = Kasten
+- `doors` 0, 1 oder 2 Türen pro Seite · `"open": 1` macht einen offenen Roadster
+
+Damit sich Mittelteile deutlich unterscheiden, gibt es freiwillige Angaben. Nimm 2 bis 4 davon und entscheide dich für eine klare Silhouette (Kasten, Tropfen, Oldtimer, Keil):
+
+- `vor` Kabine ragt über die Haube, Anteil der Frontlänge: 0.2 bis 0.6 (Kleinbus). `ws` und `rf` zählen dann ab dort.
+- `hinten` [Dachende, Fuß der Heckscheibe] in cm hinter der hinteren Naht statt der Werte vom Heck: zum Beispiel [-0.24, -0.08] = kurze Kabine mit steiler Rückwand, [0.5, 1.7] = langes Dach. Der zweite Wert ist immer größer.
+- `"ende": 1` Dach bis ganz ans Heck (Kasten, Bus). Nicht zusammen mit `hinten`.
+- `wv`, `wh` Wölbung der Linie vorn und hinten: 1 = gerade, 1.9 = bauchig
+- `kuppe` Wölbung des Dachs: 0.5 flach bis 2.2 rund · `fall` Dach fällt nach hinten ab: 0 bis 0.35
+- `fenster` 1 bis 4 Seitenfenster je Seite · `spalt` Breite der Säulen an den Ecken: 0.05 bis 0.1 (bei neuen Teilen immer angeben)
+- `rahmen` "chrome" oder "black": Fensterrahmen · `saeule` "black": dunkle Säulen zwischen den Seitenfenstern · `haut` "vinyl": schwarzes Dach
+- `taille` {"w": -0.2} schmalere Flanke, {"w": 0.08} breitere, dazu optional "belt" und "top" (-0.25 bis 0.05) für niedrigere Schultern in der Mitte
+- `"tritt": 1` Trittbretter · `"finne": 1` Finne vom Dach bis zum Heck
 
 ### Heck
 
@@ -100,7 +112,8 @@ Zwischen den Stationen wird weich verbunden. Für eine harte Kante zwei Statione
       "decals": [{ "y": [0.76, 0.98], "z": [-0.5, 0.5], "m": "black", "r": 0.1 }, { "y": [0.52, 0.66], "z": [0.62, 1.1], "m": "black", "twin": 1 }],
       "bars": [{ "y": 0.47, "z": 1.26, "h": 0.07, "out": 0.16, "m": "black" }]
     }],
-    "mid": [{ "id": "panorama", "name": "Panorama", "len": 2.5, "ws": -0.2, "rf": 0.95, "h": 2.26, "zb": 1.3, "zr": 0.92, "n": 3.4, "doors": 1 }],
+    "mid": [{ "id": "panorama", "name": "Panorama", "len": 2.5, "ws": -0.2, "rf": 0.95, "h": 2.26, "zb": 1.3, "zr": 0.92, "n": 3.4, "doors": 1 },
+      { "id": "wickel", "name": "Wickelkabine", "len": 2.5, "ws": -0.3, "rf": 0.2, "h": 2.55, "zb": 1.3, "zr": 1.05, "n": 6, "doors": 1, "fenster": 2, "hinten": [0.4, 1.3], "wh": 1.6, "kuppe": 1.6, "rahmen": "chrome", "spalt": 0.06 }],
     "rear": [{
       "id": "ente", "name": "Entenheck", "len": 2.4, "axle": 1.1, "bow": 0.2, "rf": -0.4, "ws": 1.05, "win": [0.2, 0.86],
       "st": [[0, 1.5, 0.42, 1.34, 1.44], [0.45, 1.6, 0.42, 1.4, 1.42], [0.84, 1.54, 0.42, 1.38, 1.44], [0.95, 1.5, 0.46, 1.42, 1.54], [1, 1.45, 0.54, 1.36, 1.48]],
@@ -114,7 +127,7 @@ Zwischen den Stationen wird weich verbunden. Für eine harte Kante zwei Statione
 
 ## 5. Anbauteile
 
-Scheinwerfer, Rücklichter, Auspuffe und Spoiler bestehen aus bis zu 14 Bausteinen in der Liste `teile`. Der Nullpunkt ist der Befestigungspunkt auf dem Blech.
+Scheinwerfer, Rücklichter, Auspuffe, Spoiler und Dachteile bestehen aus bis zu 14 Bausteinen in der Liste `teile`. Der Nullpunkt ist der Befestigungspunkt auf dem Blech.
 
 | `f` | Form | Angaben |
 |---|---|---|
@@ -134,6 +147,7 @@ Dazu bei jedem Baustein `m` Material, `p` Mittelpunkt [x, y, z] und optional `ro
 - **Rücklicht `tail`**: Auch nur links. Außen ist **-x**. Gehäuse bei x 0.07 mit Länge um 0.24, Licht bei x -0.03 bis -0.06.
 - **Auspuff `exhaust`**: Mit `platz`: "beidseitig" (gespiegelt), "einzeln" oder "mitte". Rohre liegen längs, Öffnung nach -x bei x um -0.12. Jedes Rohr: `zyl` in chrome, dazu ein `ring` am Ende und ein etwas kleinerer schwarzer `zyl` als Loch. Gekipptes Rohr, Öffnung nach unten: `rot` [0, 0, 0.15] (positiv), Ring und Loch genau an das Rohrende setzen und gleich drehen.
 - **Spoiler `spoiler`**: Mit `platz`: "kante" (niedrig auf der Heckkante) oder "fluegel" (hoch auf Stützen). Nullpunkt ist das Heckblech in der Mitte. Höhe höchstens 1.1. Nach hinten ansteigende Teile werden **negativ** gekippt, zum Beispiel `rot` [0, 0, -0.4]. Bei "kante" liegt das Teil auf dem Blech: Unterseite bei y -0.03 bis 0, hinten höchstens bis x -0.2, sonst schwebt es hinter dem Auto. Stützen beginnen bei y unter 0, damit sie im Blech stecken. Bausteine mit `"beide": 1` werden auf die andere Seite gespiegelt. Endplatten: z = 1.5 mal `breit` des Flügels, sonst sticht er hindurch. Ab z 1.2 wandern Bausteine mit der Autobreite mit.
+- **Dachteil `roof`**: Nullpunkt ist die Dachmitte, y 0 = Dachhaut. Das Dach fällt zu den Seiten um bis zu 0.1 ab, Füße beginnen deshalb bei y -0.12. **z wird mit der Dachbreite malgenommen**: 1 = Dachkante, Bausteine zwischen -0.8 und 0.8 lassen, die Größe `s` bleibt in Zentimetern. Längs höchstens x -0.4 bis 0.4 (kurze Dächer sind nur 0.7 lang), Höhe höchstens 0.6. Offene Autos zeigen kein Dachteil.
 - **Radhaus `fender`**: Kein `teile`, sondern `profil`: 3 bis 6 Punkte [Abstand vom Radausschnitt, wie weit es vorsteht], vom Rad nach außen. Erster Abstand 0, letzter höchstens 0.3 mit Überstand 0. `ext` = größter Überstand, 0.05 bis 0.32. `m` "paintSolid" oder "plastic".
 - **Felge `wheel`**: Eigene Maße: Radius des ganzen Rads = 1, Außenseite = +z. Der Reifen kommt automatisch dazu und reicht nach innen bis Radius 0.68. Alles muss innerhalb von Radius 0.66 und zwischen z 0.05 und 0.55 bleiben. Zusätzliche Formen:
   - `speichen`: `n` Anzahl, `w0` halbe Breite innen, `w1` halbe Breite außen, `r0` und `r1` Beginn und Ende (0.06 bis 0.64), `z` Lage, `th` Dicke, `off` Drehversatz
@@ -178,6 +192,10 @@ Dazu bei jedem Baustein `m` Material, `p` Mittelpunkt [x, y, z] und optional `ro
       { "f": "box", "m": "trim", "s": [0.16, 0.86, 0.06], "rund": 0.02, "p": [0, 0.34, 0.5], "beide": 1 }
     ] }],
     "fender": [{ "id": "kante", "name": "Kantig", "ext": 0.24, "m": "paintSolid", "profil": [[0, 0.24], [0.2, 0.24], [0.27, 0.06], [0.29, 0]] }],
+    "roof": [{ "id": "schild", "name": "Dachschild", "teile": [
+      { "f": "box", "m": "black", "s": [0.24, 0.16, 0.5], "rund": 0.03, "p": [0, 0, 0] },
+      { "f": "box", "m": "lampY", "s": [0.26, 0.26, 0.86], "rund": 0.08, "p": [0, 0.2, 0] }
+    ] }],
     "wheel": [{ "id": "turbine", "name": "Turbine", "teile": [
       { "f": "dreh", "m": "rim", "pts": [[0.7, 0.5], [0.69, 0.53], [0.655, 0.52], [0.63, 0.45], [0.61, 0.05]] },
       { "f": "speichen", "m": "rim", "n": 9, "w0": 0.03, "w1": 0.09, "r0": 0.12, "r1": 0.63, "z": 0.34, "th": 0.09, "off": 0 },
@@ -194,11 +212,13 @@ Dazu bei jedem Baustein `m` Material, `p` Mittelpunkt [x, y, z] und optional `ro
 Ein Auto kombiniert Teile (vorhandene aus Abschnitt 7 oder neue aus demselben Paket) mit Farben und Werten.
 
 - `parts`: für jedes Teil `id`, dazu optional `s` Größe [x, y, z], `p` Verschiebung [x, y, z], `r` Drehung [x, y, z] und `c` eigene Farbe. `c` nicht bei Lichtern und Auspuff.
-  - front, mid, rear: nur `s`, je 0.75 bis 1.35
-  - head, tail, fender, exhaust, spoiler: `s` 0.5 bis 1.8, `p` -1.2 bis 1.2, `r` -1.57 bis 1.57
+  - front, mid, rear: nur `s`, je 0.75 bis 1.35, dazu optional `f` Formregler. Bei mid darf die Höhe (zweiter Wert) 0.55 bis 1.6 sein, das ist die Dachhöhe.
+  - `f` sind Zahlen von -1 bis 1, 0 = Grundform. front: [Nase tief bis hoch, Überhang kurz bis lang], rear: [Heckkante tief bis hoch, Überhang kurz bis lang], mid: [Frontscheibe steil bis flach, Heckscheibe steil bis flach, Dachlänge, Dachbreite, Fensterhöhe]
+  - head, tail, fender, exhaust, spoiler, roof: `s` 0.5 bis 1.8, `p` -1.2 bis 1.2, `r` -1.57 bis 1.57
   - wheelF (vorn) und wheelR (hinten): `s` [Größe, Größe, Breite], Größe 0.78 bis 1.32, Breite 0.6 bis 1.7, `p` -0.4 bis 0.4
 - `ride` Fahrhöhe: -0.14 (tief) bis 0.5 (Geländewagen)
 - `color`: `body` Lack, `second` Zweitfarbe, `rim` Felgen, `glass` Scheiben (dunkel)
+- `glas` Scheiben, optional: klar, leicht (beide durchsichtig mit Sitzen), dunkel (üblich), spiegel, schiller. Die beiden letzten nehmen die Farbe `glass` an, dann darf sie kräftig sein.
 - `finish`: glanz, metallic, matt · `stripe`: kein, mitte, doppel, seite, dach
 - `number`: Startnummer, höchstens 2 Zeichen, oder ""
 - `stats`: ganze Zahlen. `power`, `grip` und `steer` je 1 bis 10 und **zusammen höchstens 15**. `weight` und `drift` je 0 bis 10 und frei. Die Werte sollen zum Aussehen passen.
@@ -212,8 +232,8 @@ Ein Auto kombiniert Teile (vorhandene aus Abschnitt 7 oder neue aus demselben Pa
   "autos": [{
     "name": "Textmarker",
     "parts": {
-      "front": { "id": "keil", "s": [1.05, 0.95, 1.04] },
-      "mid": { "id": "chop" },
+      "front": { "id": "keil", "s": [1.05, 0.95, 1.04], "f": [-0.4, 0.3] },
+      "mid": { "id": "chop", "f": [0.5, 0.2, 0, 0, -0.3] },
       "rear": { "id": "lang", "s": [0.95, 1, 1.05] },
       "head": { "id": "led" },
       "tail": { "id": "band" },
@@ -221,8 +241,10 @@ Ein Auto kombiniert Teile (vorhandene aus Abschnitt 7 oder neue aus demselben Pa
       "wheelF": { "id": "tief", "s": [0.95, 0.95, 1.1] },
       "wheelR": { "id": "tief", "s": [1.08, 1.08, 1.35] },
       "exhaust": { "id": "vier" },
-      "spoiler": { "id": "gt", "s": [1, 0.85, 1] }
+      "spoiler": { "id": "gt", "s": [1, 0.85, 1] },
+      "roof": { "id": "hutze" }
     },
+    "glas": "dunkel",
     "ride": -0.06,
     "color": { "body": "#c6e22e", "second": "#1d2024", "rim": "#f0793a", "glass": "#10181f" },
     "finish": "glanz", "stripe": "mitte", "number": "88",
@@ -236,7 +258,7 @@ Ein Auto kombiniert Teile (vorhandene aus Abschnitt 7 oder neue aus demselben Pa
 Diese ids kannst du in Autos verwenden, für neue Teile sind sie vergeben:
 
 - **front**: gt (Sport GT), keil (Keil), klassik (Klassiker), muscle (Muscle), kompakt (Kompakt), bullig (Gelände), schaufel (flache Keilnase), bagger (hoch, Rammbügel), chromnase (breiter Grill, Chromstoßstange), klappkeil (flacher Keil)
-- **mid**: coupe, kompakt, limousine, chop (Tiefdach), kanzel (runde Kanzel), roadster (offen)
+- **mid**: coupe, kompakt, limousine, chop (Tiefdach), kanzel (runde Kanzel), roadster (offen), bus (Kleinbus), pickup (kurze Kabine), oldtimer (steile Scheibe, Trittbretter), targa (offen mit Bügel), prototyp (schmale Rennkanzel mit Finne), hardtop (Vinyldach, ein langes Fenster), langdach (fallende Dachlinie), speedster (Mini-Scheibe, Höcker), wuerfel (hoher Kasten), kaefig (Rohrkäfig)
 - **rear**: fliess (Fließheck), stufe (Stufenheck), steil (Steilheck), kombi, pritsche (Ladefläche), lang (Rennheck), turbolader (Abrisskante, Diffusor), fastback (lange, flache Scheibe), koffer (kantiger Kofferraum)
 - **head**: rund, doppel, eckig, mandel, led, klapp (Klapplicht), rallye, schlitz, vierauge
 - **tail**: rund, block, band, hoch, drei, blitz
@@ -244,10 +266,11 @@ Diese ids kannst du in Autos verwenden, für neue Teile sind sie vergeben:
 - **wheelF, wheelR**: fuenf, fein, tief, aero, rallye, stahl, wabe, scheibe, klinge
 - **exhaust**: doppel, einzel, vier, mitte, seite, hoch, kein, ofenrohr
 - **spoiler**: kein, lippe, buerzel, fluegel, gt, dach, schwalbe, entenschwanz, buegel, kamm
+- **roof**: kein, schiebe (Schiebedach), traeger (Dachträger), box (Dachbox), korb (Gepäckkorb), hutze (Lufthutze), lampen (Lampenleiste), stift (Bleistift)
 
-Vergeben sind außerdem die ids aus den Beispielen hier: hai, panorama, ente, kralle, ringe, trio, doppeldeck, kante, turbine.
+Vergeben sind außerdem die ids aus den Beispielen hier: hai, panorama, ente, kralle, ringe, trio, doppeldeck, kante, turbine, wickel, schild.
 
-Vergebene Autonamen: Radiergummi, Tackernadel, Locher, Büroklammer, Kaffeefahrt, Sommerpause, Tacker-GT, Haftnotiz, Briefbeschwerer. Vergebene Gegenstände: Sprungschanze, Lineal-Rampe, Bücherbrücke, Schwungschanze, Boostfeld, Tintenfleck, Honigfleck, Pylone, Reifenstapel, Bande, Zieltor, Klebebandrolle.
+Vergebene Autonamen: Radiergummi, Tackernadel, Locher, Büroklammer, Kaffeefahrt, Sommerpause, Tacker-GT, Haftnotiz, Briefbeschwerer, Hauspost, Füllfeder, Umzugskarton, Feierabend, Reißzwecke, Aktenkoffer, Überstunde, Drehstuhl. Vergebene Gegenstände: Sprungschanze, Lineal-Rampe, Bücherbrücke, Schwungschanze, Boostfeld, Tintenfleck, Honigfleck, Pylone, Reifenstapel, Bande, Zieltor, Klebebandrolle.
 
 ## 8. Gegenstände für die Strecke
 

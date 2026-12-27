@@ -1,5 +1,5 @@
 /* Tischdrift, Ergänzung zu werkstatt/stil.css */
-header h1 { font-size: 21px; margin-left: 4px; } #bauen { display: grid; place-items: center; height: 40px; font-size: 14px; } .driving .wahl, .driving .schild[hidden] { display: none; }
+header h1 { font-size: 21px; margin-left: 4px; } .driving .wahl, .driving .schild[hidden] { display: none; }
 .panel { min-height: 0; overflow: hidden; } .spalte { overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 18px; align-content: start; flex: 1; }
 .spalte h2 { font: 700 22px/1.15 var(--display); letter-spacing: -.02em; } .spalte h3 { font: 650 15px var(--font); margin-bottom: 8px; } .zart { color: var(--ink2); font-size: 14.5px; }
 .feld { height: 48px; width: 100%; border: 1px solid var(--line); border-radius: 13px; background: var(--card); padding: 0 14px; font-size: 16px; }
@@ -24,4 +24,13 @@ header h1 { font-size: 21px; margin-left: 4px; } #bauen { display: grid; place-i
 .in-app header .home { display: none; } a.knopf { text-decoration: none; }
 
 /* Spielart */
-.spielart { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 15px; background: var(--bg2); } .spielart button { min-height: 44px; border-radius: 12px; font-weight: 650; font-size: 15.5px; } .spielart button[aria-pressed=true] { background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.14); } .runden.breit b { min-width: 124px; } .runden button:disabled { opacity: .4; cursor: default; }
+.spielart { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 15px; background: var(--bg2); } .spielart button { min-height: 44px; border-radius: 12px; font-weight: 650; font-size: clamp(13px, 3.7vw, 15px); } .spielart button[aria-pressed=true] { background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.14); } .runden.breit b { min-width: 124px; } .runden button:disabled { opacity: .4; cursor: default; }
+
+/* Start: vorn steht das Auto, darunter nur das Nötigste */
+.vorn { gap: 10px; } .gross1 { width: 100%; min-height: 64px !important; font-size: 25px !important; border-radius: 18px; } .dreier { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .dreier .knopf { min-height: 56px; padding: 6px 8px; font-size: 15px; align-content: center; } .knopf small { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink2); }
+.fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink3); } .fuss .link { padding-left: 0; }
+@media (max-width: 899px) and (min-height: 521px) { [data-ansicht=start] .app { grid-template-rows: auto minmax(0, 1fr) auto; } [data-ansicht=start].driving .app { grid-template-rows: minmax(0, 1fr); } [data-ansicht=start] .spalte { padding-bottom: 14px; } }
+@media (min-width: 900px) { .vorn { align-content: center; } }
+/* Medaillen */
+.medaillen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 12px 8px 10px; border-radius: 16px; background: var(--bg2); text-align: center; } .medaillen .med { width: 42px; height: 42px; margin: 0 auto 4px; } .medaillen b { font: 700 15px var(--display); font-variant-numeric: tabular-nums; } .medaillen.warten { display: block; min-height: 88px; padding-top: 32px; }
+.strecken button { position: relative; } .strecken .med { position: absolute; right: 7px; top: 7px; width: 32px; height: 32px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.45)); }

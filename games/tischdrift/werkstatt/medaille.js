@@ -1,0 +1,2 @@
+// Medaille als kleines Bild: Meister, Gold, Silber, Bronze
+export const medaillenbild = m => `<svg viewBox="0 0 48 48" class="med m-${m.id}" role="img" aria-label="${m.name}"><path d="M15 3h8l4 13h-8zM33 3h-8l-4 13h8z" class="b"/><circle cx="24" cy="30" r="15"/><circle cx="24" cy="30" r="11.4" class="r"/>${m.id === 'meister' ? '<path class="s" d="m24 21.5 2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z"/>' : `<text x="24" y="36" text-anchor="middle">${{ gold: 1, silber: 2, bronze: 3 }[m.id]}</text>`}</svg>`;

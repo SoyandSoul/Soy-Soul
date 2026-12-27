@@ -1,5 +1,5 @@
 // Die Strecke als reine Daten (JSON), Punkte in Bildpunkten des Fotos. Werkstatt und Spiel lesen sie nur über normiere(), auch Strecken von anderen.
-import { normalizeProp } from './props.js?v=0.9';
+import { normalizeProp } from './props.js?v=0.10';
 
 const klemme = (v, a, b) => Math.min(b, Math.max(a, v)), rund = (v, n = 1) => Math.round(v * n) / n;
 const zahl = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? klemme(+v, a, b) : d, neueId = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 10);
@@ -15,6 +15,7 @@ export function normiere(o = {}) {
     dinge: (Array.isArray(o.dinge) ? o.dinge : []).slice(0, 60).map(d => ({ poly: punkte(d.poly, 120), hoehe: rund(zahl(d.hoehe, .1, 80, 5), 10), art: d.art === 'flach' ? 'flach' : 'fest', glas: !!d.glas, name: String(d.name || 'Gegenstand').slice(0, 20), ...(d.eigen ? { eigen: true } : {}), ...(d.matt ? { matt: true } : {}) })).filter(d => d.poly.length > 2),
     props: (Array.isArray(o.props) ? o.props : []).slice(0, 30).map(p => ({ p: normalizeProp(p.p), u: zahl(p.u, -W, 2 * W, W / 2), v: zahl(p.v, -H, 2 * H, H / 2), yaw: zahl(p.yaw, -7, 7, 0) })),
     linie: punkte(o.linie, 90), rund: o.rund !== false, weite: zahl(o.weite, 8, 34, 16), band: /^#[0-9a-f]{6}$/i.test(o.band) ? o.band : BAND[0], runden: Math.round(zahl(o.runden, 1, 9, 3)), licht: zahl(o.licht, 0, 360, 215), umgebung: o.umgebung !== false, unscharf: (Array.isArray(o.unscharf) ? o.unscharf : []).slice(0, 80).map(s => ({ r: zahl(s.r, 4, 400, 40), p: punkte(s.p, 400) })), kanten: [], bild: typeof o.bild === 'string' && o.bild.length < 20000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.bild) ? o.bild : '' };
+  if (o.frei === true) { k.frei = true; k.linie = k.linie.slice(0, 20); if (k.linie.length < 3) k.rund = false; k.tore = k.linie.map((_, i) => [rund(zahl(o.tore?.[i]?.[0], -180, 180, 0)), rund(zahl(o.tore?.[i]?.[1], 8, 60, 22), 10)]); } // nur Tore, keine Strecke
   k.kanten = k.flaeche.map((_, i) => ['wand', 'tief'].includes(o.kanten?.[i]) ? o.kanten[i] : ''); return k;
 }
 // Kante ohne eigene Wahl: am Bildrand und hinten Wand, sonst fällt das Auto herunter

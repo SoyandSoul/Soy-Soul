@@ -7,7 +7,7 @@ export const ZIELE = [3000, 5000, 10000];
 const GRAD = Math.PI / 180, JE_SEKUNDE = 200, PAUSE = .8; // so lange darf zwischen zwei Drifts einer Kette Ruhe sein (s)
 
 export class DriftPunkte {
-  constructor(ziel) { this.ziel = ziel; this.summe = 0; this.offen = 0; this.dauer = 0; this.ruhe = 0; this.beste = 0; this.meldung = null; }
+  constructor(ziel) { this.ziel = ziel; this.summe = 0; this.offen = 0; this.dauer = 0; this.ruhe = 0; this.beste = 0; this.meldung = null; this.nah = null; }
   /** ×1 bis ×3, alle 0,7 s Drift einen halben mehr */
   get mal() { return 1 + Math.min(4, Math.floor(this.dauer / .7)) * .5; }
   get stand() { return Math.min(this.ziel, Math.floor(this.summe + this.offen)); }
@@ -19,7 +19,9 @@ export class DriftPunkte {
     else if (this.dauer && !k.air && (this.ruhe += dt) > PAUSE) this.sichere();
     return this.stand >= this.ziel;
   }
+  /** Im Drift knapp an etwas vorbei: Bonus auf die offenen Punkte, je knapper desto mehr. abstand in Einheiten, etwa 1 cm am echten Auto */
+  knapp({ art, abstand }) { if (!this.dauer) return; const p = Math.round((art === 'kante' ? 160 : 120) * (1 + 1.2 * Math.max(0, 1 - abstand / 1.7)) / 10) * 10; this.offen += p * this.mal; this.nah = { p: Math.round(p * this.mal), text: art === 'kante' ? 'Kante' : 'Haarscharf', bis: this.dauer + 1.1 }; }
   sichere() { const p = Math.floor(this.offen); this.summe += p; this.beste = Math.max(this.beste, p); this.ende(p, true); }
   verliere() { if (this.dauer) this.ende(Math.floor(this.offen), false); }
-  ende(p, gut) { if (p >= 40) this.meldung = { p, gut }; this.offen = this.dauer = this.ruhe = 0; }
+  ende(p, gut) { if (p >= 40) this.meldung = { p, gut }; this.offen = this.dauer = this.ruhe = 0; this.nah = null; }
 }

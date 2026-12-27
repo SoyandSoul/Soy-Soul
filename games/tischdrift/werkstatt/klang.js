@@ -1,5 +1,6 @@
 // Motor, Reifen, Stöße und kleine Töne, alles hier berechnet, keine Tondateien. Läuft erst nach dem ersten Tippen, vorher erlaubt es der Browser nicht.
-import { store } from './speicher.js?v=0.9';
+import { store } from './speicher.js?v=0.10';
+import { Motor } from '../shared/motor.js?v=0.10';
 
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v, REF = 100; // Zündungen je Sekunde in der Motorschleife
 
@@ -51,6 +52,11 @@ export class Klang {
   stimme(id) { return this.stimmen[id] ??= { last: motorschleife(this.ctx, 1, id), schub: motorschleife(this.ctx, 0, id) }; }
   schalte(an) { this.an = an; store.set('ton', an); if (an) this.wecke(); else { this.stopp(); this.ctx?.suspend(); } }
   start() { this.stopp(); this.laeuft = true; this.wecke(); this.alt = {}; }
+  /** Motor zum Anhören: hochdrehen, Begrenzer, Gas weg */
+  probe(id, kraft = 5) {
+    clearInterval(this.probelauf); this.start(); const f = { car: { vx: 0, vz: 0, x: 0, z: 0, skidR: 0 }, motor: new Motor(id, kraft), params: { topSpeed: 60 }, phase: 'frei' }; let t = 0, vor = performance.now();
+    this.probelauf = setInterval(() => { const n = performance.now(), dt = Math.min(.05, (n - vor) / 1000); vor = n; t += dt; if (!this.laeuft || this.ich && this.ich.m !== f.motor || t > 3.1) { clearInterval(this.probelauf); if (!this.ich || this.ich.m === f.motor) this.stopp(); return; } const gas = t > .15 && t < .5 || t > .85 && t < 2 ? 1 : 0; f.motor.takt(dt, { v: 0, gas }); this.takt(dt, f, { throttle: gas }); }, 16);
+  }
   /** Pause: alles leise */
   ruhe(an) { if (this.haupt) this.haupt.gain.setTargetAtTime(an ? 0 : .7, this.ctx.currentTime, .04); }
   stopp() { this.laeuft = false; this.ich?.ende(); this.er?.ende(); this.ich = this.er = null; }
@@ -69,6 +75,7 @@ export class Klang {
     const g = fahrt.anderer; if (g?.motor && fahrt.duell && g.g.da) { if (this.er?.m !== g.motor) { this.er?.ende(); this.er = new Wagen(this.ctx, this.haupt, this, g.motor, .62); } const q = g.g.k, d = Math.hypot(q.x - k.x, q.z - k.z), s = fahrt.schild?.(), nah = 1 / (1 + (d / 45) ** 2); this.er.takt(dt, { v: Math.hypot(q.vx, q.vz) / g.params.topSpeed, rutsch: q.air || g.g.fall ? 0 : q.skidR || 0, seite: s ? s.x * 2 - 1 : 0, nah }); toene(g.motor, .6 * nah); } else if (this.er) { this.er.ende(); this.er = null; }
     const h = fahrt.aufprall || 0; if (h > .12 && !(A.h > .12)) this.stoss(Math.min(1, h)); A.h = h; if (weg && !A.f) this.zisch(1400, 200, .7, .25, 1, 'bandpass'); A.f = weg;
     if (ph === 'bereit') { const n = Math.ceil(fahrt.uhr); if (n !== A.n && n <= 3 && n > 0) this.piep(520, .14, .22); A.n = n; } if (ph === 'los' && A.p === 'bereit') this.piep(1040, .34, .26); if (ph === 'ziel' && A.p === 'los') [660, 880, 1320].forEach((f, i) => this.piep(f, .2, .2, 'triangle', i * .11)); A.p = ph;
+    const tor = fahrt.lauf?.durch || 0; if (tor > (A.tor || 0) && ph === 'los') { this.piep(880, .09, .16); this.piep(1320, .14, .16, 'triangle', .06); } A.tor = tor; if ((fahrt.durch || 0) > (A.d || 0)) [660, 880, 1320].forEach((f, i) => this.piep(f, .18, .18, 'triangle', i * .09)); A.d = fahrt.durch || 0;
     const m = fahrt.punkte?.meldung; if (m && m !== A.m) { if (m.gut) { this.piep(780, .1, .17); this.piep(1170, .2, .17, 'triangle', .07); } else this.piep(196, .24, .2, 'sawtooth'); A.m = m; }
   }
 }

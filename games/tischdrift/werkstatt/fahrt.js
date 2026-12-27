@@ -1,10 +1,10 @@
 // Gemeinsamer Kern aller Fahrten: Physik-Takt, Auto, Gegenstände, Reifenspuren, Qualm. Die Welt drumherum liefern testfahrt.js und fotofahrt.js.
 import * as THREE from '../lib/three.module.min.js';
-import { buildCar } from '../shared/car.js?v=0.9';
-import * as Phys from '../shared/physics.js?v=0.9';
-import { buildProp, toPhysics } from '../shared/props.js?v=0.9';
-import { Rauch } from './rauch.js?v=0.9';
-import { Motor, motorId } from '../shared/motor.js?v=0.9';
+import { buildCar } from '../shared/car.js?v=0.10';
+import * as Phys from '../shared/physics.js?v=0.10';
+import { buildProp, toPhysics } from '../shared/props.js?v=0.10';
+import { Rauch } from './rauch.js?v=0.10';
+import { Motor, motorId } from '../shared/motor.js?v=0.10';
 
 export class Fahrt {
   constructor(env) {
@@ -24,7 +24,7 @@ export class Fahrt {
     this.props = list.map(({ prop, x, z, yaw = 0 }) => { const model = buildProp(prop), ph = toPhysics(prop, x, z, yaw); model.group.position.set(x, 0, z); model.group.rotation.y = yaw; this.scene.add(model.group); this.terrain.push(...ph.terrain); this.colliders.push(...ph.colliders); this.zones.push(...ph.zones); if (ph.body) { ph.body.home = { x: ph.body.x, z: ph.body.z, yaw, vx: 0, vz: 0, yawRate: 0 }; this.bodies.push(ph.body); } return { model, ...ph }; });
   }
   setStats(stats) { this.params = Phys.deriveParams(stats, this.profi); }
-  start() { this.flight = this.jumpT = 0; this.jumpText = ''; for (const b of this.bodies) Object.assign(b, b.home); this.model.group.position.y = this.model.group.rotation.z = 0; const p = this.startPose(); this.car = Phys.createCar(...p); this.fall = 0; this.aufprall = 0; this.best = 0; this.last = [null, null]; this.rauch.leer(); this.flammen.leer(); this.motor.leer(); this.look.set(p[0], 0, p[1]); }
+  start() { this.flight = this.jumpT = 0; this.jumpText = ''; for (const b of this.bodies) Object.assign(b, b.home); this.model.group.position.y = this.model.group.rotation.z = 0; const p = this.startPose(); this.car = Phys.createCar(...p); this.fall = 0; this.aufprall = 0; this.best = 0; this.last = [null, null]; this.rauch.leer(); this.flammen.leer(); this.motor.leer(); this.look.set(p[0], 0, p[1]); this.film = []; this.filmZeit = 0; this.spielt = null; }
   // Von der jeweiligen Welt überschrieben: Startplatz, Platz nach einem Sturz, Tischrand, Untergrund ohne Zone
   startPose() { return [0, 0, 0]; }
   zurueck() { return this.startPose(); }
@@ -46,16 +46,28 @@ export class Fahrt {
       if (this.draussen(k.x, k.z)) { this.fall = .001; this.fv = 0; }
       this.takt(Phys.DT);
     }
-    const g = this.model.group;
+    const g = this.model.group, gas = this.gasFuerMotor(input);
     if (this.fall) { this.fall += dt; this.fv += 130 * dt; k.x += k.vx * dt; k.z += k.vz * dt; g.position.y -= this.fv * dt; g.rotation.z -= dt * 2.4; if (this.fall > 1.1) { this.fall = 0; g.rotation.z = 0; g.position.y = 0; Phys.resetCar(k, ...this.zurueck()); this.last = [null, null]; } }
     if ((this.jumpT -= dt) < 0) this.jumpText = '';
-    g.rotation.order = 'YXZ'; g.position.x = k.x; g.position.z = k.z; g.rotation.y = k.yaw; if (!this.fall) { g.position.y = k.y || 0; g.rotation.x = k.slopeRoll || 0; g.rotation.z = k.slopePitch || 0; }
-    this.bewege(this.model, k, this.params);
-    for (const p of this.props) if (p.body) { const b = p.body, c = Math.cos(b.yaw), s = Math.sin(b.yaw), [ox, oz] = p.off; p.model.group.position.set(b.x - ox * c - oz * s, 0, b.z + ox * s - oz * c); p.model.group.rotation.y = b.yaw; }
-    this.aufprall = hit; if (hit > .15) this.shake = Math.max(this.shake, hit);
-    this.laeuft(this.motor, this.model, k, this.gasFuerMotor(input), this.fall, dt); this.marks(dt); this.best = k.drifting ? Math.max(this.best, k.driftTime || 0) : this.best;
-    this.shake *= Math.exp(-dt * 9); this.kamera(dt);
+    if (!this.fall) { g.position.y = k.y || 0; g.rotation.x = k.slopeRoll || 0; g.rotation.z = k.slopePitch || 0; } this.aufprall = hit; if (hit > .15) this.shake = Math.max(this.shake, hit); this.best = k.drifting ? Math.max(this.best, k.driftTime || 0) : this.best;
+    if (this.filmt) this.filme(dt, gas); this.zeige(dt, gas);
   }
+  /** Zeichnet den Stand von this.car: Auto, Gegenstände, Abgas, Spuren, Kamera. Höhe und Neigung stehen schon im Modell */
+  zeige(dt, gas) {
+    const g = this.model.group, k = this.car; g.rotation.order = 'YXZ'; g.position.x = k.x; g.position.z = k.z; g.rotation.y = k.yaw; this.bewege(this.model, k, this.params);
+    for (const p of this.props) if (p.body) { const b = p.body, c = Math.cos(b.yaw), s = Math.sin(b.yaw), [ox, oz] = p.off; p.model.group.position.set(b.x - ox * c - oz * s, 0, b.z + ox * s - oz * c); p.model.group.rotation.y = b.yaw; }
+    this.laeuft(this.motor, this.model, k, gas, this.fall, dt); this.marks(dt); this.shake *= Math.exp(-dt * 9); this.kamera(dt);
+  }
+  // ---------- Wiederholung: die letzten Sekunden als Film ----------
+  filme(dt, gas) { const g = this.model.group, F = this.film; this.filmZeit += dt; F.push({ t: this.filmZeit, k: { ...this.car }, gas, fall: this.fall, y: g.position.y, rx: g.rotation.x, rz: g.rotation.z, hit: this.aufprall, b: this.bodies.map(b => [b.x, b.z, b.yaw]), ...this.filmDazu?.() }); while (F[0].t < this.filmZeit - 11) F.shift(); }
+  filmStart() { if (this.film.length < 40) return false; this.spielt = { F: this.film, i: 0, t: this.film[0].t, ende: this.car }; this.last = [null, null]; this.rauch.leer(); this.flammen.leer(); this.motor.leer(); return true; }
+  /** Ein Bild der Wiederholung. → false, wenn sie zu Ende ist */
+  filmBild(dt) {
+    const S = this.spielt, F = S.F; S.t += dt; while (S.i < F.length - 2 && F[S.i + 1].t <= S.t) S.i++; if (S.t >= F.at(-1).t) return false; const a = F[S.i], b = F[S.i + 1], f = Math.max(0, Math.min(1, (S.t - a.t) / (b.t - a.t || 1))), g = this.model.group, m = (u, v) => u + (v - u) * f, w = (u, v) => u + Math.atan2(Math.sin(v - u), Math.cos(v - u)) * f;
+    const k = this.car = { ...a.k }; if (Math.hypot(b.k.x - a.k.x, b.k.z - a.k.z) < 12) { for (const q of ['x', 'z', 'y', 'steer', 'wheelSpin', 'roll', 'pitch']) k[q] = m(a.k[q] || 0, b.k[q] || 0); k.yaw = w(a.k.yaw, b.k.yaw); g.position.y = m(a.y, b.y); g.rotation.x = m(a.rx, b.rx); g.rotation.z = m(a.rz, b.rz); }
+    a.b.forEach(([x, z, y], i) => { const o = this.bodies[i]; if (o) { o.x = x; o.z = z; o.yaw = y; } }); this.fall = a.fall; this.aufprall = a.hit; S.a = a; S.b = b; S.f = f; this.zeige(dt, a.gas); return true;
+  }
+  filmEnde() { const S = this.spielt; if (!S) return; this.car = S.ende; this.fall = 0; this.aufprall = 0; this.spielt = null; this.last = [null, null]; }
   bewege(m, k, params) { m.body.rotation.x = k.roll || 0; m.body.rotation.z = k.pitch || 0; m.setSteer(k.steer || 0); m.spin((k.wheelSpin || 0) * (params.r || .56) / m.wheels[0].r); }
   gasFuerMotor(input) { return input.throttle || 0; }
   // Motor eines Autos: Drehzahl rechnen, Abgase und Flammen am Auspuff

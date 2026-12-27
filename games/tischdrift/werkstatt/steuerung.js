@@ -1,5 +1,5 @@
 // Eingaben: links ein Joystick, der unter dem Daumen erscheint, rechts Gas, Handbremse und Bremse. Dazu Tastatur und Gamepad.
-import { store } from './speicher.js?v=0.9';
+import { store } from './speicher.js?v=0.10';
 
 const TASTEN = { gas: 'Gas', hand: 'Hand&shy;bremse', brems: 'Bremse' }, MAP = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 's', ShiftLeft: 's' };
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v, dreh = w => Math.atan2(Math.sin(w), Math.cos(w)), REICH = 54; // so weit lässt sich der Stick ziehen (px)

@@ -2,7 +2,7 @@
 // Maße in Zentimetern (Auto rund 7 cm lang), Nase zeigt nach +x, y ist oben, z ist die linke Seite.
 // Front, Mittelteil und Heck treffen sich immer an demselben Querschnitt, darum passt jede Kombination.
 import * as THREE from '../lib/three.module.min.js';
-import { PAKETE } from './pakete.js?v=0.9';
+import { PAKETE } from './pakete.js?v=0.10';
 
 const { sin, cos, PI, max, min, abs, sqrt, sign } = Math;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -30,7 +30,10 @@ export const FRONTS = [
     lamp: { y: 1.2, z: 1.12 }, decals: [{ y: [.98, 1.36], z: [-.78, .78], m: 'grille', r: .06 }], bars: [{ y: .72, z: 1.56, h: .24, out: .22, m: 'black' }], bull: 1 },
 ];
 
-// ws: Scheibenfuß, rf: Dachbeginn (Abstand von der vorderen Naht nach hinten), h: Dachhöhe, zb/zr: halbe Breite unten/oben
+// ws: Scheibenfuß, rf: Dachbeginn (Abstand von der vorderen Naht nach hinten), h: Dachhöhe, zb/zr: halbe Breite unten/oben, n: 2 rund bis 8 eckig
+// Alles Weitere ist freiwillig. vor: Kabine ragt über diesen Anteil der Front · hinten: eigenes Dachende und eigener Scheibenfuß statt der vom Heck · ende: Dach bis ganz hinten
+// wv, wh: Wölbung der Front- und Hecklinie (1 gerade, 2 bauchig) · kuppe: Wölbung des Dachs · fall: Dach fällt nach hinten ab (cm) · fenster: Seitenfenster je Seite · rahmen: Material der Fensterrahmen
+// saeule: Material der Mittelsäulen · haut: Material des Dachs · taille: Flanke in der Mitte breiter, höher (cm) · bau: Sonderform mit eigenem Aufbau
 export const MIDS = [
   { id: 'coupe', name: 'Coupé', len: 2.35, ws: -.02, rf: 1.0, h: 2.2, zb: 1.3, zr: .98, n: 4.6, doors: 1 },
   { id: 'kompakt', name: 'Kompakt', len: 2.4, ws: -.14, rf: .72, h: 2.48, zb: 1.32, zr: 1.08, n: 5.2, doors: 1 },
@@ -38,6 +41,16 @@ export const MIDS = [
   { id: 'chop', name: 'Tiefdach', len: 2.4, ws: .1, rf: .92, h: 1.96, zb: 1.31, zr: 1.05, n: 5.2, doors: 1 },
   { id: 'kanzel', name: 'Kanzel', len: 2.3, ws: -.2, rf: 1.12, h: 2.05, zb: 1.16, zr: .64, n: 2.7, doors: 1 },
   { id: 'roadster', name: 'Roadster', len: 2.35, ws: .02, rf: .55, h: 1.96, zb: 1.24, zr: 1.08, n: 4, doors: 1, open: 1 },
+  { id: 'bus', name: 'Kleinbus', len: 2.5, vor: .56, ws: 0, rf: .5, h: 2.86, zb: 1.4, zr: 1.24, n: 7, doors: 2, fenster: 3, ende: 1, wv: 1.25, wh: 1.4, kuppe: 1.5, spalt: .05 },
+  { id: 'pickup', name: 'Pick-up', len: 2.1, ws: .02, rf: .62, h: 2.52, zb: 1.34, zr: 1.12, n: 6.5, doors: 1, hinten: [-.24, -.08], spalt: .06 },
+  { id: 'oldtimer', name: 'Oldtimer', len: 2.55, ws: .3, rf: .46, h: 2.66, zb: 1.12, zr: 1.0, n: 4.4, doors: 1, fenster: 2, wh: 1.9, kuppe: 2.2, rahmen: 'chrome', taille: { w: -.2 }, tritt: 1, spalt: .07 },
+  { id: 'targa', name: 'Targa', len: 2.4, ws: -.02, rf: .8, h: 2.16, zb: 1.3, zr: 1.02, n: 4.8, doors: 1, open: 1, bau: 'targa' },
+  { id: 'prototyp', name: 'Rennkanzel', len: 2.45, ws: -.55, rf: .7, h: 2.0, zb: .9, zr: .5, n: 2.4, doors: 0, hinten: [-.1, 1.2], wv: 1.35, wh: 1.25, taille: { w: -.13, top: -.06 }, finne: 1, spalt: .1 },
+  { id: 'hardtop', name: 'Hardtop', len: 2.7, ws: .02, rf: .9, h: 2.08, zb: 1.33, zr: 1.14, n: 5.4, doors: 1, fenster: 1, rahmen: 'chrome', haut: 'vinyl', spalt: .06 },
+  { id: 'langdach', name: 'Langdach', len: 2.6, ws: -.08, rf: .9, h: 2.22, zb: 1.31, zr: 1.0, n: 4.6, doors: 1, fenster: 2, hinten: [.5, 1.72], wh: 1.5, fall: .3, spalt: .06 },
+  { id: 'speedster', name: 'Speedster', len: 2.35, ws: .12, rf: .42, h: 1.72, zb: 1.16, zr: 1.02, n: 2.7, doors: 1, open: 1, bau: 'speedster' },
+  { id: 'wuerfel', name: 'Würfel', len: 2.2, ws: -.3, rf: .0, h: 2.98, zb: 1.4, zr: 1.3, n: 8, doors: 1, fenster: 2, ende: 1, wv: 1.1, kuppe: .7, rahmen: 'black', saeule: 'black', spalt: .05 },
+  { id: 'kaefig', name: 'Rohrkäfig', len: 2.4, ws: .06, rf: .66, h: 2.5, zb: 1.24, zr: 1.0, n: 5, doors: 0, open: 1, bau: 'kaefig', hinten: [-.5, .3], taille: { belt: -.26, top: -.26 } },
 ];
 
 // rf: Dachende, ws: Fuß der Heckscheibe (Abstand von der hinteren Naht nach hinten, negativ = weiter vorn)
@@ -77,14 +90,30 @@ export const SPOILERS = [
 export const WHEELS = [
   { id: 'fuenf', name: 'Fünfstern' }, { id: 'fein', name: 'Vielspeiche' }, { id: 'tief', name: 'Tiefbett' }, { id: 'aero', name: 'Aero-Scheibe' }, { id: 'rallye', name: 'Rallye' }, { id: 'stahl', name: 'Chromkappe' },
 ];
+export const ROOFS = [
+  { id: 'kein', name: 'Ohne' }, { id: 'schiebe', name: 'Schiebedach' }, { id: 'traeger', name: 'Dachträger' }, { id: 'box', name: 'Dachbox' }, { id: 'korb', name: 'Gepäckkorb' },
+  { id: 'hutze', name: 'Lufthutze' }, { id: 'lampen', name: 'Lampenleiste' }, { id: 'stift', name: 'Bleistift' },
+];
+// Scheiben. offen: durchsichtig, das Auto bekommt dann Sitze
+export const TINTS = [
+  { id: 'klar', name: 'Klar', offen: .2 }, { id: 'leicht', name: 'Leicht getönt', offen: .52 }, { id: 'dunkel', name: 'Dunkel' }, { id: 'spiegel', name: 'Verspiegelt' }, { id: 'schiller', name: 'Schillernd' },
+];
+// Formregler je Karosserieteil, Werte -1 bis 1, 0 = Grundform: [Name, links, rechts]
+export const REGLER = {
+  front: [['Nase', 'tief', 'hoch'], ['Überhang', 'kurz', 'lang']],
+  mid: [['Frontscheibe', 'steil', 'flach'], ['Heckscheibe', 'steil', 'flach'], ['Dachlänge', 'kurz', 'lang'], ['Dachbreite', 'schmal', 'breit'], ['Fensterhöhe', 'niedrig', 'hoch']],
+  rear: [['Heckkante', 'tief', 'hoch'], ['Überhang', 'kurz', 'lang']],
+};
+// Welche Regler wirken bei diesem Teil? Offene Autos haben kein Dach und keine Heckscheibe.
+export const reglerFuer = (key, id) => { const M = key === 'mid' && MIDS.find(m => m.id === id); return !REGLER[key] ? [] : !M || !M.open || M.bau === 'targa' ? REGLER[key].map((_, i) => i) : M.bau === 'kaefig' ? [0, 1, 2, 3] : [0, 3]; };
+export const hatDach = id => { const M = by(MIDS, id); return !M.open || M.bau === 'kaefig'; };
 // Teile aus den Paketen (pakete.js) hinten an den Katalog anhängen
-const EXTRA = {};
+const by = (list, id) => list.find(p => p.id === id) || list[0], EXTRA = {};
 for (const pk of PAKETE) {
   for (const [k, list] of [['front', FRONTS], ['mid', MIDS], ['rear', REARS]]) list.push(...pk.karosserie?.[k] || []);
-  for (const [k, list] of [['head', HEADS], ['tail', TAILS], ['exhaust', EXHAUSTS], ['spoiler', SPOILERS], ['fender', FENDERS], ['wheel', WHEELS]]) for (const x of pk.anbauteile?.[k] || []) { list.push(x); EXTRA[k + ':' + x.id] = x; }
+  for (const [k, list] of [['head', HEADS], ['tail', TAILS], ['exhaust', EXHAUSTS], ['spoiler', SPOILERS], ['fender', FENDERS], ['wheel', WHEELS], ['roof', ROOFS]]) for (const x of pk.anbauteile?.[k] || []) { list.push(x); EXTRA[k + ':' + x.id] = x; }
 }
 export const extra = (key, id) => EXTRA[key + ':' + id];
-const by = (list, id) => list.find(p => p.id === id) || list[0];
 
 // ---------- Netz-Baukasten ----------
 // Sammelt Dreiecke je Material; weiche Kanten werden geglättet, harte bleiben scharf.
@@ -163,28 +192,53 @@ function curve(st, col) {
 export function buildShell(spec) {
   const P = spec.parts, F = by(FRONTS, P.front.id), M = by(MIDS, P.mid.id), R = by(REARS, P.rear.id);
   const [fl, fh, fw] = P.front.s, [ml, mh, mw] = P.mid.s, [rl, rh, rw] = P.rear.s;
-  const len = M.len * ml, xf = len / 2, xr = -len / 2, Lf = F.len * fl, Lr = R.len * rl;
+  // Überhang: nur das Stück hinter der Achse wird kürzer oder länger, die Räder bleiben stehen. Kurze Enden sind weniger rund, sonst schneidet der Radausschnitt die Ecke.
+  const ueber = (Q, k, u) => { const o = (Q.len - Q.axle) * k; return Q.len * k + (u > 0 ? u * .55 : u * max(0, o - .82 - Q.bow * .25)); };
+  const [nase = 0, uf = 0] = P.front.f || [], [kante = 0, ur = 0] = P.rear.f || [], bogF = F.bow * (1 + .75 * min(0, uf)), bogR = R.bow * (1 + .75 * min(0, ur));
+  const len = M.len * ml, xf = len / 2, xr = -len / 2, Lf = ueber(F, fl, uf), Lr = ueber(R, rl, ur);
   const shift = ((xf + Lf) + (xr - Lr)) / -2;                       // Auto mittig auf den Nullpunkt setzen
   const wf = P.wheelF, wr = P.wheelR, rad0 = .56;
   const axF = xf + F.axle * fl + wf.p[0], axR = xr - R.axle * rl + wr.p[0], rF = rad0 * wf.s[0], rR = rad0 * wr.s[0];
   const ride = spec.ride || 0;
 
   const cf = [1, 2, 3, 4].map(k => curve(F.st, k)), cr = [1, 2, 3, 4].map(k => curve(R.st, k));
-  const side = (c, t, h, w) => {
-    const b = smooth(0, .4, t), s = c[1](t), up = 1 + (h - 1) * b;
-    return { w: c[0](t) * (1 + (w - 1) * b) * mw, sill: s, belt: s + (c[2](t) - s) * up, top: s + (c[3](t) - s) * up };
+  // Nase und Heckkante: hebt oder senkt das Ende [Schulter, Mitte oben], der Bereich über dem Rad bleibt hoch genug
+  const kipp = (Q, v) => { if (!v) return () => [0, 0]; const q = Q.st.at(-1), ta = Q.axle / Q.len, hub = v > 0 ? min(.36, max(.1, 1.62 - q[4])) : min(.3, max(0, q[3] - q[2] - .27)); return v > 0 ? t => [v * hub * smooth(.2, .95, t), v * (hub * smooth(.2, .95, t) + .05 * smooth(.1, .5, t))] : t => [v * hub * smooth(ta + .1, 1, t), v * (hub * smooth(ta + .1, 1, t) + .08 * smooth(.08, .5, t) * (1 - smooth(.75, 1, t)))]; };
+  const kf = kipp(F, nase), kr = kipp(R, kante);
+  const side = (c, t, h, w, kp) => {
+    const b = smooth(0, .4, t), s = c[1](t), up = 1 + (h - 1) * b, [ds, dt] = kp(t);
+    return { w: c[0](t) * (1 + (w - 1) * b) * mw, sill: s, belt: s + (c[2](t) + ds - s) * up, top: s + (c[3](t) + dt - s) * up };
   };
-  const sec = x => x > xf ? side(cf, (x - xf) / Lf, fh, fw) : x < xr ? side(cr, (xr - x) / Lr, rh, rw) : { w: (W - .035 * sin(PI * (x - xr) / len)) * mw, sill: SILL, belt: BELT, top: TOP };
+  const anteil = (Q, k, L, u) => { const a = Q.axle * k, ta = Q.axle / Q.len; return d => !u ? d / L : d < a ? d / a * ta : ta + (d - a) / (L - a) * (1 - ta); }, tf = anteil(F, fl, Lf, uf), tr = anteil(R, rl, Lr, ur);
+  const T0 = M.taille || {}, bauch = x => { const u = (x - xr) / len; return smooth(0, .3, u) * smooth(0, .3, 1 - u); };
+  const sec = x => x > xf ? side(cf, tf(x - xf), fh, fw, kf) : x < xr ? side(cr, tr(xr - x), rh, rw, kr) : M.taille ? (b => ({ w: (W + (T0.w || 0) * b) * mw, sill: SILL, belt: BELT + (T0.belt || 0) * b, top: TOP + (T0.top || 0) * b }))(bauch(x)) : { w: (W - .035 * sin(PI * (x - xr) / len)) * mw, sill: SILL, belt: BELT, top: TOP };
   const arch = x => {
     let y = 0;
     for (const [c, r] of [[axF, rF + .09], [axR, rR + .09]]) if (abs(x - c) < r) y = max(y, r - .09 - ride + sqrt(r * r - (x - c) ** 2));
     return y;
   };
-  const bowX = (x, z) => x > xf ? -F.bow * smooth(.7, 1, (x - xf) / Lf) * abs(z / W) ** 2.2 : x < xr ? R.bow * smooth(.72, 1, (xr - x) / Lr) * abs(z / W) ** 2.2 : 0;
+  const bowX = (x, z) => x > xf ? -bogF * smooth(.7, 1, (x - xf) / Lf) * abs(z / W) ** 2.2 : x < xr ? bogR * smooth(.72, 1, (xr - x) / Lr) * abs(z / W) ** 2.2 : 0;
 
-  // offene Bereiche: Cockpit des Roadsters und Ladefläche
+  // Fahrgastzelle: gx0/gx1 Fuß der Front- und Heckscheibe, rx0/rx1 Dachanfang und Dachende, yb/yr unten und oben
+  const [gf = 0, gh = 0, gl = 0, gb = 0, gw = 0] = P.mid.f || [], vomHeck = [R.rf, R.ws], hin = M.ende && !R.bed ? [Lr - .5 - bogR * .8, Lr - .24 - bogR * .8, 1] : M.hinten && !(R.bed && M.hinten[1] > -.06) ? M.hinten : vomHeck;
+  const nach = v => v * (v > 0 && !hin[2] ? rl : 1), yb = 1.27, zb = M.zb * mw, zr = lerp(M.zr, gb > 0 ? M.zb - .02 : M.zb * .5, abs(gb)) * mw;
+  let gx0 = xf - M.ws + (M.vor || 0) * Lf, rx0 = xf - M.rf + (M.vor || 0) * Lf - (ml - 1) * .3, rx1 = xr - nach(hin[0]), gx1 = xr - nach(hin[1]), yr = yb + (M.h - yb) * mh;
+  if (yr > 3) yr = 3 + (yr - 3) * .5; if (yr < 1.6) yr = 1.6;
+  { // Regler. Der Scheibenfuß bleibt auf dem Auto (vMax, hMax), was dort nicht mehr geht, übernimmt das Dach.
+    const vMax = max(gx0, xf + .66 * Lf), L0 = R.len * rl, rest = .24 + bogR * .8, hMax = R.bed ? min(gx1, xr + .06) : hin !== vomHeck ? xr - Lr + rest : Lr < L0 ? min(gx1, xr - L0 + rest) + L0 - Lr : min(gx1, xr - Lr + rest);
+    if (gx1 < hMax) { rx1 += hMax - gx1; gx1 = hMax; } // kurzer Überhang: die Heckscheibe rückt mit
+    if (gl > 0) { const d = gl * .95; gx1 = max(hMax, gx1 - d); rx1 = max(rx1 - d, gx1 + min(.06, rx1 - gx1)); }
+    if (gl < 0) { const d = -gl * .8; gx1 += d; rx1 += d; }
+    if (gf > 0) { const v = min(gf * .45, vMax - gx0); gx0 += v; rx0 -= gf - v; } else if (gf < 0) { const d = -gf * (gx0 - rx0 - .03); gx0 -= d * .4; rx0 += d * .6; }
+    if (gh > 0) { const v = min(gh * .55, gx1 - hMax); gx1 -= v; rx1 += gh - v; } else if (gh < 0) { const d = -gh * (rx1 - gx1 - .03); gx1 += d * .4; rx1 -= d * .6; }
+    const L = .34, c = (rx0 + rx1) / 2, v = min(.3, max(.03, gx0 - rx0)); if (rx0 - rx1 < 2 * L) { rx0 = c + L; rx1 = c - L; } gx0 = max(gx0, rx0 + v); gx1 = min(gx1, rx1 - .02); // Dach nie kürzer als 7 mm
+    const zu = hMax - gx1; if (zu > 0) { gx1 += zu; rx1 = max(rx1, gx1 + .02); rx0 = max(rx0, rx1 + 2 * L); gx0 = max(gx0, rx0 + v); }
+  }
+  const buegel = M.bau === 'targa' ? min(max(rx1 + .4, xr + .45), rx0 - .3) : 0; // Vorderkante des Targabügels
+
+  // offene Bereiche: Cockpit ohne Dach und Ladefläche
   const tubs = [];
-  if (M.open) tubs.push([xr + .22, xf - .72, .72]);
+  if (M.open) tubs.push(M.bau === 'targa' ? [min(buegel, xf - 1.1) - .1, xf - .72, .72] : M.bau === 'kaefig' ? [xr + .16, xf - .5, .7] : [xr + .22, xf - .72, .72]);
   if (R.bed) tubs.push([xr - Lr + .14, xr - .16, .8]);
   const tubAt = x => tubs.find(t => x > t[0] && x < t[1]);
 
@@ -202,7 +256,8 @@ export function buildShell(spec) {
     // Seitenwand: Breite hängt nur von der Höhe ab, damit über dem Rad keine Wellen entstehen
     const wy = y => w * (y < s.sill + .12 ? lerp(.94, .99, max(0, y - s.sill) / .12) : y < mid ? lerp(.99, 1, (y - s.sill - .12) / (mid - s.sill - .12)) : y < s.belt - .11 ? lerp(1, .985, (y - mid) / (s.belt - .11 - mid)) : lerp(.985, .93, (y - s.belt + .11) / .11));
     const y4 = max(s.sill + .12, yl + .012), y5 = max(mid, yl + .024), y6 = max(s.belt - .11, yl + .034);
-    const p = [[0, s.sill], [zi, s.sill], [zi, yl], [wy(yl), yl], [wy(y4), y4], [wy(y5), y5], [wy(y6), y6], [w * .93, s.belt]];
+    const p = [[0, s.sill], [zi, s.sill], [zi, crown < 0 ? min(yl, max(s.sill, s.belt + crown * .9 - .04)) : yl], // Radkasten bleibt auch unter einer Mulde verdeckt
+       [wy(yl), yl], [wy(y4), y4], [wy(y5), y5], [wy(y6), y6], [w * .93, s.belt]];
     const t = tubAt(x);
     if (t) p.push([w * .82, s.belt + crown * .45], [w * .8, t[2]], [w * .4, t[2]], [0, t[2]]);
     else p.push([w * .8, s.belt + crown * .48], [w * .52, s.belt + crown * .84], [w * .24, s.belt + crown * .97], [0, s.top]);
@@ -214,7 +269,7 @@ export function buildShell(spec) {
   for (let i = 0; i + 1 < X.length; i++) {
     const xm = (X[i] + X[i + 1]) / 2, tag = tagOf(xm), A = rings[i], B = rings[i + 1], tub = tubAt(xm), ar = arch(xm) > sec(xm).sill;
     for (let k = 0; k < 11; k++) {
-      const m = k < 2 || (k === 2) ? 'under' : tub && k >= 8 ? 'inside' : 'paint';
+      const m = k < 3 ? 'under' : tub && k >= 8 ? 'inside' : 'paint';
       if (k === 1 && !ar) continue;
       b.quad(m, A[k], B[k], B[k + 1], A[k + 1], tag);
       b.quad(m, flipZ(A[k + 1]), flipZ(B[k + 1]), flipZ(B[k]), flipZ(A[k]), tag);
@@ -225,56 +280,120 @@ export function buildShell(spec) {
     b.grid('paint', rows, tag, !flip);
   }
 
-  // Fahrgastzelle
-  let gx0 = xf - M.ws, rx0 = xf - M.rf - (ml - 1) * .3, rx1 = xr - R.rf * (R.rf > 0 ? rl : 1), gx1 = xr - R.ws * (R.ws > 0 ? rl : 1), yb = 1.27, yr = yb + (M.h - yb) * mh, zb = M.zb * mw, zr = M.zr * mw;
-  { const L = .34, c = (rx0 + rx1) / 2; if (rx0 - rx1 < 2 * L) { rx0 = c + L; rx1 = c - L; } gx0 = max(gx0, rx0 + .3); gx1 = min(gx1, rx1 - .02); } // Dach nie kürzer als 7 mm
-  const cab = v => { const q = v ** 1.12, f = lerp(gx0, rx0, q), k = lerp(gx1, rx1, q); return { c: (f + k) / 2, a: (f - k) / 2, h: lerp(zb, zr, v ** 1.3), y: lerp(yb, yr, v), n: lerp(M.n + 1, M.n, v), f, k }; };
-  const zAt = (v, x) => { const g = cab(v), u = min(1, abs((x - g.c) / g.a)); return g.h * (1 - u ** g.n) ** (1 / g.n); };
+  // Oberkante der Karosserie an einer Stelle: dort muss die Fahrgastzelle eintauchen
+  const deck = (x, z) => { const x0 = clamp(x, xr - Lr, xf + Lf), r = ring(clamp(x0 - bowX(x0 - bowX(x0, z), z), xr - Lr, xf + Lf)), q = abs(z); for (let i = 7; i + 1 < r.length; i++) if (q <= r[i][2] && q >= r[i + 1][2]) return lerp(r[i + 1][1], r[i][1], (q - r[i + 1][2]) / max(1e-6, r[i][2] - r[i + 1][2])); return r[7][1] - .08; };
+  // Kabine: v = 0 am Fuß bis 1 am Dachrand, rundum ein Oval mit Exponent n
+  const wv = M.wv || 1.12, wh = M.wh || 1.12, fall = M.fall || 0, kup = M.kuppe || 1, xd = lerp(rx0, rx1, .25);
+  const cab = v => { const f = lerp(gx0, rx0, v ** wv), k = lerp(gx1, rx1, v ** wh); return { c: (f + k) / 2, a: (f - k) / 2, h: lerp(zb, zr, v ** 1.3), y: lerp(yb, yr, v), n: lerp(M.n + 1, M.n, v), f, k }; };
+  const oval = (g, x) => (1 - min(1, abs((x - g.c) / g.a)) ** g.n) ** (1 / g.n), eng = x => { const o = oval(cab(0), x) * zb; return min(1, (sec(x).w * .93 - .01) / max(.01, o)); }; // eng: nie breiter als das Auto darunter
+  const zAt = (v, x) => { const g = cab(v); return g.h * oval(g, x) * eng(x); };
   const xAt = (v, z, s) => { const g = cab(v), u = min(1, abs(z / g.h)); return g.c + s * g.a * (1 - u ** g.n) ** (1 / g.n); };
-  // Scheibe mit runden Ecken: fn(u,v) → Punkt
-  const pane = (m, v0, v1, H, wid, fn, flip, r = .1) => {
-    const vs = [0, .2 * r, .55 * r, r, H * .35, H * .65, H - r, H - .55 * r, H - .2 * r, H].map(q => clamp(q / H, 0, 1));
-    const rows = vs.map(q => { const d = min(q, 1 - q) * H, ins = d < r ? r - sqrt(max(0, r * r - (r - d) ** 2)) : 0, v = lerp(v0, v1, q); return Array.from({ length: 13 }, (_, i) => fn(i / 12, v, ins)); });
-    b.grid(m, rows, 'glass', flip);
-  };
-  if (!M.open) {
-    const ringAt = (v, s = 1, up = 0) => { const g = cab(v); return Array.from({ length: 49 }, (_, i) => { const a = i / 48 * 2 * PI, c = cos(a), d = sin(a); return [g.c + g.a * s * sign(c) * abs(c) ** (2 / g.n), g.y + up, g.h * s * sign(d) * abs(d) ** (2 / g.n)]; }); };
-    const rows = [0, .15, .3, .5, .7, .85, 1].map(v => ringAt(v));
-    rows.push(ringAt(1, .975, .022), ringAt(1, .93, .04), ringAt(1, .8, .062), ringAt(1, .55, .08), ringAt(1, .28, .09), ringAt(1, 0, .092));
-    b.grid('paint', rows, 'mid', true);
-    const o = .014;
-    pane('glass', .13, .93, .8, 0, (u, v, ins) => { const g = cab(v), zz = (g.h * .9 - ins) * (u * 2 - 1); return [xAt(v, zz, 1) + o * 1.4, g.y + o, zz]; }, true, .13);
-    pane('glass', R.win[0], R.win[1], .7, 0, (u, v, ins) => { const g = cab(v), zz = (g.h * .86 - ins) * (u * 2 - 1); return [xAt(v, zz, -1) - o * 1.4, g.y + o * 1.2, zz]; }, false, .13);
-    const cuts = M.doors === 2 ? [xf - 1.72 * ml, xr + .12] : [xr + .5];
-    const ext = cab(.55).k, edges = [99, ...cuts.filter(c => c - ext > .42), -99];
-    for (let i = 0; i + 1 < edges.length; i++) for (const s of [1, -1])
-      pane('glass', .17, .9, .72, 0, (u, v, ins) => {
-        const g = cab(v), m = .2 + (M.n < 3 ? .12 : 0), a0 = min(g.f - m, edges[i] - .045) - ins, b0 = max(g.k + m, edges[i + 1] + .045) + ins, a = a0, bb = min(a0, b0), x = lerp(a, bb, u);
-        return [x, g.y + o * .4, s * (zAt(v, x) + o)];
-      }, s > 0, .08);
-  } else {
-    // Roadster: Windschutzscheibe mit Rahmen, Sitze, Lenkrad, Bügel
-    const g0 = cab(0), g1 = cab(1), fr = (v, z) => [xAt(v, z, 1), cab(v).y, z];
-    pane('clear', .05, .95, .7, 0, (u, v, ins) => fr(v, (cab(v).h * .93 - ins) * (u * 2 - 1)), false, .06);
-    const tube = (a, c, r) => { const d = new THREE.Vector3(...c).sub(new THREE.Vector3(...a)), g = cyl(r, r, d.length(), 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); b.add('trim', g, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2); };
-    for (const s of [1, -1]) tube(fr(0, s * g0.h * .94), fr(1, s * g1.h * .94), .035);
-    for (let i = 0; i < 8; i++) tube(fr(1, g1.h * .94 * (i / 4 - 1)), fr(1, g1.h * .94 * ((i + 1) / 4 - 1)), .035);
-    const sx = xr + .62;
-    for (const s of [1, -1]) {
-      b.add('seat', rbox(.62, .2, .62, .08), sx + .22, .84, s * .52 * mw); b.add('seat', rbox(.2, .78, .62, .12), sx - .1, 1.2, s * .52 * mw, 0, 0, .16);
-      const hoop = new THREE.TorusGeometry(.27, .045, 8, 20, PI); b.add('chrome', hoop, xr + .16, 1.42, s * .52 * mw, 0, PI / 2, 0);
+  const yAt = (v, x) => lerp(yb, yr, v) - fall * v * clamp((xd - x) / max(.1, xd - gx1), 0, 1) ** 2 * (yr - yb);
+  const punkt = (v, w, s = 1, up = 0) => { const g = cab(v), c = cos(w), d = sin(w), x0 = g.c + g.a * s * sign(c) * abs(c) ** (2 / g.n), zu = buegel && x0 > buegel, x = zu ? buegel : x0; let z = abs(d) ** (2 / g.n) * s; if (zu) z = min(z, oval(g, buegel)); return [x, yAt(v, x) + up * kup, g.h * sign(d) * z * eng(x)]; }; // beim Targa endet die Kabine flach am Bügel
+  const dachM = spec.stripe === 'dach' ? 'dach' : 'paint', offen = (!M.open || buegel) && !!TINTS.find(t => t.id === spec.glas)?.offen;
+  // Dach über der letzten Kabinenreihe, w: Winkel rundum
+  const kuppel = w => [[.975, .022], [.93, .04], [.8, .062], [.55, .08], [.28, .09], [0, .092]].map(([s, up]) => w.map(q => punkt(1, q, s, up)));
+  let naht = [];
+  // Geschlossene Kabine aus einem Guss: Fenster sind Felder im Gitter, dazwischen stehen die Säulen
+  const kabine = () => {
+    const eck = (r, H) => [0, .2 * r, .55 * r, r, H * .5, H - r, H - .55 * r, H - .2 * r, H], fr = M.rahmen ? .05 : 0, tief = gw < 0 ? -gw : 0, hoch = gw > 0 ? gw : 0, targa = M.bau === 'targa';
+    const hin1 = max(0, kr(tr(max(0, xr - gx1)))[1]) / (yr - yb); // hohe Heckkante schiebt die Heckscheibe nach oben
+    const feld = (v0, v1, H, r, zs) => { v0 = max(.02, lerp(v0, v1 - .32, tief) - hoch * .05); v1 = lerp(v1, .965, hoch); return { v0, v1, H, r, vs: [...eck(r, H), ...fr ? [fr, H - fr] : []].map(q => lerp(v0, v1, q / H)), ein: (v, d = 0) => { const q = clamp((v - v0) / (v1 - v0), 0, 1), m = min(q, 1 - q) * H; return (m < r ? r - sqrt(max(0, r * r - (r - m) ** 2)) : 0) + d; }, ...zs }; };
+    const zu = (v, z) => { const g = cab(v); return Math.asin(clamp(z / g.h, 0, 1) ** (g.n / 2)); }, xu = (v, x) => { const g = cab(v), u = clamp((x - g.c) / g.a, -1, 1); return Math.acos(sign(u) * abs(u) ** (g.n / 2)); };
+    const vorn = feld(.13, .93, .8, .13, { w: (v, d) => targa ? xu(v, buegel) : zu(v, cab(v).h * (.9 + hoch * .05) - d) }), w0 = min(R.win[0] + hin1, .5), hinten = feld(w0, max(R.win[1], w0 + .3), .7, .13, { w: (v, d) => PI - zu(v, cab(v).h * (.86 + hoch * .08) - d) });
+    // Seitenfenster: Schnittstellen aus den Türen oder gleichmäßig verteilt
+    const ext = cab(.55).k, m = (.2 + (M.n < 3 ? .12 : 0)) * (1 - hoch * .45), vk = targa ? buegel - .26 : 99, mitte = cab(.5), l0 = min(mitte.f, vk) - m, l1 = mitte.k + m;
+    const cuts = M.fenster ? Array.from({ length: M.fenster - 1 }, (_, i) => lerp(l0, l1, (i + 1) / M.fenster)).filter(() => l0 - l1 > M.fenster * .34) : (M.doors === 2 ? [xf - 1.72 * ml, xr + .12] : [xr + .5]).filter(c => c - ext > .42 && c < min(vk, cab(.55).f) - .42);
+    const rand = [vk, ...cuts, -99], st = (M.spalt ? .03 : .045), seite = [];
+    for (let i = 0; i + 1 < rand.length; i++) seite.push(feld(.17, .9, .72, .08, { w: (v, d) => { const g = cab(v); return xu(v, min(g.f - m, rand[i] - st) - d); }, w2: (v, d) => { const g = cab(v); return xu(v, max(g.k + m, rand[i + 1] + st) + d); } }));
+    // Zeilen: alle Fensterkanten, dazu Fuß, Dachfarbe und Dachrand; fast gleiche werden zusammengelegt
+    const felder = [vorn, hinten, ...seite], vd = [.15, .3, .5].find((v, i) => yAt(v, xd) > 1.462 || yAt([.3, .5, .7][i], xd) > 1.6) ?? .5, vs = [0, 1];
+    for (const v of [vd, ...felder.flatMap(f => f.vs)].sort((a, b) => a - b)) if (!vs.some(q => abs(q - v) < .011)) vs.push(v);
+    vs.sort((a, b) => a - b); const nah = v => vs.reduce((a, q) => abs(q - v) < abs(a - v) ? q : a); for (const f of felder) { f.a = nah(f.v0); f.b = nah(f.v1); f.a1 = nah(f.vs.at(fr ? -2 : 0)); f.b1 = nah(f.vs.at(fr ? -1 : 0)); }
+    // Spalten: je Zeile dieselbe Folge aus Feldern und Säulen, halbe Runde von vorn nach hinten
+    const spalten = [], teil = (f, art, n) => { for (let i = 0; i < n; i++) spalten.push({ f, art, rand: f && fr && (i === 0 || i === n - 1) }); };
+    const nF = fr ? 6 : 8, nS = seite.length > 2 ? 3 : seite.length > 1 ? 4 : 6, nSr = nS + (fr ? 2 : 0), min0 = M.spalt || 0;
+    const winkel = v => {
+      const E = [], q = fr; for (const f of seite) E.push(f.w(v, f.ein(v)), f.w2(v, f.ein(v))); E.unshift(vorn.w(v, vorn.ein(v))); E.push(hinten.w(v, hinten.ein(v)));
+      for (let i = 1; i + 1 < E.length; i += 2) if (E[i + 1] < E[i]) E[i] = E[i + 1] = (E[i] + E[i + 1]) / 2;
+      for (const i of [0, E.length - 2]) if (E[i + 1] - E[i] < min0) { const c = (E[i] + E[i + 1]) / 2; E[i] = c - min0 / 2; E[i + 1] = c + min0 / 2; }
+      for (let i = 1; i < E.length; i++) E[i] = max(E[i], E[i - 1]);
+      const o = [], reihe = (a, b, n, r0, r1) => { if (r0 === undefined) for (let i = 0; i < n; i++) o.push(lerp(a, b, i / n)); else { o.push(a); for (let i = 0; i < n - 2; i++) o.push(lerp(r0, r1, i / (n - 2))); o.push(r1); } };
+      const innen = (f, a, b, vor) => { if (!fr) return [a, b, vor]; const d = f.ein(v, q), c = (a + b) / 2; let r0 = f === vorn ? -f.w(v, d) : f.w(v, d), r1 = f === vorn ? f.w(v, d) : f === hinten ? 2 * PI - f.w(v, d) : f.w2(v, d); r0 = clamp(r0, a, c); r1 = clamp(r1, c, b); return [a, b, vor, r0, r1]; };
+      reihe(...innen(vorn, -E[0], E[0], nF + (fr ? 2 : 0)));
+      const halb = []; { const o2 = o.length; reihe(E[0], E[1], 2); seite.forEach((f, i) => { reihe(...innen(f, E[2 * i + 1], E[2 * i + 2], nSr)); const l = i === seite.length - 1; reihe(E[2 * i + 2], E[2 * i + 3], l ? 3 : 1); }); halb.push(...o.slice(o2)); }
+      const R0 = E.at(-1); reihe(...innen(hinten, R0, 2 * PI - R0, nF + (fr ? 2 : 0))); o.push(2 * PI - R0); for (let i = halb.length - 1; i > 0; i--) o.push(2 * PI - halb[i]); o.push(2 * PI - E[0]);
+      return o;
+    };
+    teil(vorn, 'V', nF + (fr ? 2 : 0)); { const a = spalten.length; teil(null, 'A', 2); seite.forEach((f, i) => { teil(f, 'S', nSr); teil(null, i === seite.length - 1 ? 'C' : 'B', i === seite.length - 1 ? 3 : 1); }); const h = spalten.slice(a); teil(hinten, 'H', nF + (fr ? 2 : 0)); spalten.push(...h.reverse()); }
+    const W = vs.map(winkel), rows = vs.map((v, i) => W[i].map(w => punkt(v, w)));
+    naht = rows[0]; for (const p of naht) p[1] = min(p[1], deck(p[0], p[2]) - .05); // Fuß taucht überall ins Blech ein
+    rows.push(...kuppel(W.at(-1))); for (const r of rows) r[r.length - 1] = r[0]; // Ring schließen
+    if (offen) { // Boden hinter klaren Scheiben: liegt auf dem Blech und endet an der Kabine
+      const dx = x => deck(targa ? min(x, tubs[0][0] - .02) : x, 0), boden = (p, e = 0) => max(deck(targa ? min(p[0], tubs[0][0] - .02) : p[0], p[2]), e && dx(p[0] - e), e && dx(p[0] + e)) + .02;
+      const w0 = W[0].map(w => { let v = 0; for (let i = 0; i < 3; i++) v = clamp((boden(punkt(v, w)) - yb) / (yr - yb), 0, .6); return v; });
+      b.grid('inside', [.98, .85, .65, .4, .2, 0].map(k => W[0].map((w, i) => { const p = punkt(w0[i], w, k); return [p[0], boden(p, k < .9 && .2), p[2]]; })), 'mid', true);
     }
-    b.add('black', new THREE.TorusGeometry(.2, .03, 8, 22), xf - .98, 1.28, .52 * mw, 0, PI / 2, .35);
-    b.add('black', rbox(.3, .22, 2.1 * mw, .08), xf - .78, 1.22, 0);
-  }
+    const haut = M.haut || dachM;
+    for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k < spalten.length; k++) {
+      const s = spalten[k], f = s.f, drin = f && i + 1 < vs.length && vs[i] >= f.a - 1e-9 && vs[i + 1] <= f.b + 1e-9, glas = drin && !(targa && s.art === 'V');
+      const m = targa && s.art === 'V' ? 'inside' : targa && s.art === 'A' ? 'chrome' : glas ? s.rand || fr && (vs[i] < f.a1 - 1e-9 || vs[i + 1] > f.b1 + 1e-9) ? M.rahmen : 'glass' : i + 1 >= vs.length ? haut : s.art === 'B' && M.saeule && vs[i] >= seite[0].a - 1e-9 && vs[i + 1] <= seite[0].b + 1e-9 ? M.saeule : vs[i] >= vd - 1e-9 ? dachM : 'paint';
+      const a = rows[i][k], c = rows[i][k + 1], d = rows[i + 1][k + 1], e = rows[i + 1][k], t = m === 'glass' ? 'glass' : 'mid';
+      b.quad(m, e, d, c, a, t); if (offen && m !== 'glass') b.quad('inside', a, c, d, e, 'mid');
+    }
+  };
+  const ab = b.tris.length; if (!M.open || M.bau === 'targa') kabine();
+  const zelle = [ab, b.tris.length]; // Bereich der Kabinendreiecke, für die Prüfung in tools/tests/karosserie.mjs
 
+  const tube = (a, c, r, m = 'trim') => { const d = new THREE.Vector3(...c).sub(new THREE.Vector3(...a)), g = cyl(r, r, d.length(), 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); b.add(m, g, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2); };
+  const sitz = (x, y, h, z, m = 'seat') => { b.add(m, rbox(.62, .2, .62, .08), x + .22, y, z); b.add(m, rbox(.2, h, .62, .12), x - .1, y + .36 + (h - .78) / 2, z, 0, 0, .16); };
+  const lenkrad = () => { b.add('black', new THREE.TorusGeometry(.2, .03, 8, 22), xf - .98, 1.28, .52 * mw, 0, PI / 2, .35); b.add('black', rbox(.3, .22, 2.1 * mw, .08), xf - .78, 1.22, 0); };
+  if (M.open && M.bau !== 'kaefig') {
+    // Offen: Windschutzscheibe mit Rahmen, Sitze, Lenkrad, Bügel. Die Scheibe hat runde Ecken.
+    const g0 = cab(0), g1 = cab(1), fr = (v, z) => [xAt(v, z, 1), cab(v).y, z], wulst = M.bau === 'speedster', br = wulst ? .985 : .94;
+    const eck = (H, r) => [0, .2 * r, .55 * r, r, H * .35, H * .65, H - r, H - .55 * r, H - .2 * r, H].map(q => { const d = min(q, H - q); return [q / H, d < r ? r - sqrt(max(0, r * r - (r - d) ** 2)) : 0]; });
+    b.grid('clear', eck(.7, .06).map(([q, ins]) => { const v = lerp(.05, .95, q); return Array.from({ length: 13 }, (_, i) => fr(v, (cab(v).h * (br - .01) - ins) * (i / 6 - 1))); }), 'glass', false);
+    const rm = wulst ? 'chrome' : 'trim', rr = wulst ? .025 : .035, n = wulst ? 12 : 8;
+    for (const s of [1, -1]) tube(fr(0, s * g0.h * br), fr(1, s * g1.h * br), rr, rm);
+    for (let i = 0; i < n; i++) tube(fr(1, g1.h * br * (i / (n / 2) - 1)), fr(1, g1.h * br * ((i + 1) / (n / 2) - 1)), rr, rm);
+    const sx = M.bau === 'targa' ? max(buegel + .2, xr + .62) : xr + .62;
+    for (const s of [1, -1]) {
+      sitz(sx, .84, .78, s * .52 * mw);
+      if (wulst) b.add('paint', new THREE.SphereGeometry(1, 18, 12, 0, 2 * PI, 0, PI / 2).scale(R.bed ? .36 : 1, R.bed ? .34 : .4, .3), xr + (R.bed ? .28 : -.36), TOP - .06, s * .52 * mw, 0, 0, .03); // Höcker hinter den Sitzen
+      else if (!M.bau) b.add('chrome', new THREE.TorusGeometry(.27, .045, 8, 20, PI), xr + .16, 1.42, s * .52 * mw, 0, PI / 2, 0);
+    }
+    lenkrad();
+  }
+  if (M.bau === 'kaefig') {
+    // Rohrkäfig: vier Beine, Dachrahmen, Kreuz hinten, darauf ein Blechdach
+    const o = (v, x, s, e = 0) => { const g = cab(v); return [x, yAt(v, x) + e, s * g.h]; }, fuss = (x, z) => [x, min(1.36, deck(x, z) - .02), z], hh = lerp(rx0, rx1, .5), r = .05, z0 = zb * .98, z1 = zr;
+    for (const s of [1, -1]) { tube(fuss(gx0, s * z0), [rx0, yr, s * z1], r); tube(fuss(rx1 + .06, s * z0), [rx1, yr, s * z1], r); tube([rx1, yr, s * z1], fuss(gx1, s * z0), r); tube([rx0 + .02, yr, s * z1], [rx1 - .02, yr, s * z1], r); }
+    for (const x of [rx0, rx1]) tube([x, yr, -z1 - .02], [x, yr, z1 + .02], r);
+    tube(fuss(rx1 + .05, z0 * .94), [rx1, yr, -z1 * .94], r * .8); tube(fuss(rx1 + .05, -z0 * .94), [rx1, yr, z1 * .94], r * .8);
+    const x0 = rx0 - .06, x1 = rx1 + .06, rows = Array.from({ length: 5 }, (_, i) => { const x = lerp(x1, x0, i / 4); return Array.from({ length: 9 }, (_, k) => { const q = k / 4 - 1; return [x, yr + .05 + .05 * (1 - q * q), q * (z1 + .03)]; }); });
+    b.grid(dachM, rows, 'mid', false); b.grid('inside', rows, 'mid', true);
+    const kante = [...rows.map(q => q[8]), ...rows[4].slice(0, 8).reverse(), ...rows.slice(0, 4).reverse().map(q => q[0]), ...rows[0].slice(1)]; b.grid(dachM, [kante, kante.map(q => [q[0], q[1] - .05, q[2]])], 'mid', false);
+    for (const s of [1, -1]) sitz(max(xr + .5, rx1 + .28), .82, .86, s * .52 * mw, 'black'); lenkrad();
+  }
+  // Durchsichtige Scheiben: dunkler Boden, Sitzreihen und Lenkrad statt einer leeren Hülle
+  if (offen && !M.open) {
+    const ho = min(.62, yr - TOP - .16), reihen = [], ende = cab(clamp((TOP + ho - yb) / (yr - yb) + fall * .6, 0, 1)).k + .26; for (let x = min(rx0 - .42, xf - .95); x > ende && reihen.length < 3; x -= .95) reihen.push(x);
+    if (ho > .12) reihen.forEach((x, i) => { for (const z of i ? [0] : [.46 * zb, -.46 * zb]) b.add('seat', rbox(.17, ho, i ? zb * 1.5 : zb * .72, .1), x, TOP + ho / 2 - .02, z, 0, 0, .14); });
+    if (ho > .12 && reihen.length) b.add('black', new THREE.TorusGeometry(min(.19, ho * .5), .026, 6, 18), reihen[0] + .52, TOP + min(.16, ho * .4), .46 * zb, 0, PI / 2, .4);
+  }
+  if (M.tritt) for (const s of [1, -1]) b.add('black', rbox(len + .1, .07, .36, .03), 0, SILL + .06, s * (W * mw - .15));
+  if (M.finne && !R.bed) { // Finne: flache Platte vom Dach bis zum Heckende
+    const x0 = lerp(rx0, rx1, .55), x1 = xr - Lr + .2, y0 = yAt(1, x0) + .06, p = [[x0, y0], [rx1 - .2, yAt(1, rx1) + .13], [x1 + .12, yAt(1, rx1) + .02]], sh = new THREE.Shape(); sh.moveTo(x1, deck(x1, 0) - .06).lineTo(x0, 1.3).lineTo(...p[0]).lineTo(...p[1]).lineTo(...p[2]).closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: .03, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 1 }); g.translate(0, 0, -.015); g.deleteAttribute('uv'); b.add('paintSolid', g);
+  }
   // Oberfläche von vorn/hinten bzw. oben abtasten, damit Anbauteile immer aufliegen
-  const pick = b.tris.filter(t => t.m === 'paint');
-  const T = pick.map(t => t.p);
+  const pick = b.tris.filter(t => !['under', 'inside', 'clear'].includes(t.m));
+  const kasten = ([a, c, d]) => { const o = [a, c, d]; for (let i = 0; i < 3; i++) o.push(min(a[i], c[i], d[i]) - .02, max(a[i], c[i], d[i]) + .02); return o; }, T = pick.map(t => kasten(t.p)); // Eckpunkte und Grenzen, damit die Suche schnell bleibt
+  const TX = [1, -1].map(s => { const lim = s > 0 ? xf : -xr; return T.filter(([a, c]) => !(a[0] * s < lim * .6 && c[0] * s < lim * .6)); });
   function castX(y, z, s) {
-    let best = null; const lim = s > 0 ? xf : -xr;
-    for (const [a, c, d] of T) {
-      if (a[0] * s < lim * .6 && c[0] * s < lim * .6) continue;
+    let best = null;
+    for (const t of TX[s > 0 ? 0 : 1]) {
+      if (y < t[5] || y > t[6] || z < t[7] || z > t[8]) continue; const [a, c, d] = t;
       const D = (c[1] - d[1]) * (a[2] - d[2]) + (d[2] - c[2]) * (a[1] - d[1]); if (abs(D) < 1e-9) continue;
       const u = ((c[1] - d[1]) * (z - d[2]) + (d[2] - c[2]) * (y - d[1])) / D, v = ((d[1] - a[1]) * (z - d[2]) + (a[2] - d[2]) * (y - d[1])) / D;
       if (u < -.001 || v < -.001 || u + v > 1.001) continue;
@@ -284,7 +403,8 @@ export function buildShell(spec) {
   }
   function castY(x, z) {
     let best = null;
-    for (const [a, c, d] of T) {
+    for (const t of T) {
+      if (x < t[3] || x > t[4] || z < t[7] || z > t[8]) continue; const [a, c, d] = t;
       const D = (c[0] - d[0]) * (a[2] - d[2]) + (d[2] - c[2]) * (a[0] - d[0]); if (abs(D) < 1e-9) continue;
       const u = ((c[0] - d[0]) * (z - d[2]) + (d[2] - c[2]) * (x - d[0])) / D, v = ((d[0] - a[0]) * (z - d[2]) + (a[2] - d[2]) * (x - d[0])) / D;
       if (u < -.001 || v < -.001 || u + v > 1.001) continue;
@@ -295,7 +415,11 @@ export function buildShell(spec) {
   const endX = s => s > 0 ? xf + Lf : xr - Lr;
   const faceX = (y, z, s) => castX(y, z, s) ?? endX(s) + bowX(endX(s), z) - s * .06;
   // Höhen der Anbauteile wandern mit, wenn Front oder Heck höher gezogen werden
-  const lift = (y, s) => { const k = s > 0 ? F : R, h = s > 0 ? fh : rh, low = k.st.at(-1)[2]; return y < low ? y : low + (y - low) * h; };
+  const lift = (y, s) => {
+    const k = s > 0 ? F : R, h = s > 0 ? fh : rh, [, , low, end] = k.st.at(-1); if (y < low) return y;
+    if (s > 0 ? nase : kante) { const kp = s > 0 ? kf : kr, c = (s > 0 ? cf : cr)[2]; let t = 1; if (y > end) while (t > .5 && c(t) < y) t -= .02; y = y > end ? y + kp(t)[0] : low + (y - low) * (end + kp(1)[0] - low) / (end - low); }
+    return low + (y - low) * h;
+  };
 
   const lay = new Builder();
   const decal = (d, s, tag) => {
@@ -320,19 +444,19 @@ export function buildShell(spec) {
 
   // Türfugen und Griffe
   const sideP = (x, q, o) => { const r = ring(x), i = min(r.length - 1, Math.floor(q)), a = r[i], c = r[min(i + 1, r.length - 1)], u = q - i; return [x, lerp(a[1], c[1], u), lerp(a[2], c[2], u) + o]; };
-  const seams = M.doors === 2 ? [xf - .28, xf - 1.72 * ml, xr + .12] : [xf - .3, xr + .36];
+  const seams = M.doors === 2 ? [xf - .28, xf - 1.72 * ml, xr + .12] : M.doors ? [xf - .3, xr + .36] : [];
   for (const s of [1, -1]) {
     const f = s > 0 ? p => p : flipZ;
     seams.forEach((x, i) => { if (arch(x) > sec(x).sill) return; const qs = [4, 4.5, 5, 5.5, 6, 6.6, 7]; lay.grid('seam', qs.map(q => [f(sideP(x - .011, q, .005)), f(sideP(x + .011, q, .005))]), 'mid', s > 0); if (i) lay.add('trim', rbox(.26, .055, .05, .02), x + .24, 1.13, s * (sideP(x + .24, 5.6, 0)[2] + .015)); });
     // Außenspiegel
     const mz = M.open ? zb : zAt(.2, gx0 - .42); lay.add('mirror', rbox(.16, .17, .27, .07), gx0 - .38, 1.55, s * (mz + .2)); lay.add('black', box(.06, .05, .2), gx0 - .38, 1.48, s * (mz + .06));
   }
-  if (F.scoop) { const x = xf + Lf * .42, y = castY(x, 0) ?? TOP; lay.add('paintSolid', rbox(1.05, .2, .78, .09), x, y + .05, 0, 0, 0, -.03); lay.add('black', rbox(.05, .11, .6, .04), x + .52, y + .055, 0); }
-  if (F.vents) for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const x = xf + Lf * (.3 + i * .055), y = castY(x, s * .55); if (y) lay.add('black', rbox(.05, .03, .5, .012), x, y + .004, s * .56, 0, 0, -.05); }
+  if (F.scoop && max(xf + Lf * .42, gx0 + .64) < xf + Lf * .78) { const x = max(xf + Lf * .42, gx0 + .64), y = castY(x, 0) ?? TOP; lay.add('paintSolid', rbox(1.05, .2, .78, .09), x, y + .05, 0, 0, 0, -.03); lay.add('black', rbox(.05, .11, .6, .04), x + .52, y + .055, 0); }
+  if (F.vents) for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const x = max(xf + Lf * .3, gx0 + .14) + Lf * i * .055, y = castY(x, s * .55); if (y && x < xf + Lf * .8) lay.add('black', rbox(.05, .03, .5, .012), x, y + .004, s * .56, 0, 0, -.05); }
   if (F.bull) { const x = faceX(1, 0, 1) + .26; for (const s of [1, -1]) lay.add('black', cyl(.045, .045, .86, 10), x, 1.0, s * .5); lay.add('black', cyl(.045, .045, 1.5, 10), x, 1.42, 0, PI / 2); lay.add('black', cyl(.035, .035, 1.2, 10), x, 1.12, 0, PI / 2); }
   if (R.diffuser) { const x = endX(-1); for (let i = -3; i <= 3; i++) lay.add('black', box(.5, .26, .035), x + .16, .56, i * .3 * mw); lay.add('black', box(.7, .04, 2.6 * mw), x + .22, .46, 0, 0, 0, -.18); }
 
-  return { b, lay, F, M, R, xf, xr, Lf, Lr, axF, axR, rF, rR, ride, shift, sec, ring, faceX, castY, lift, endX, cab, wideF: fw * mw, wideR: rw * mw, roofY: M.open ? 0 : yr, front: xf + Lf, back: xr - Lr, yr, gx1 };
+  return { b, lay, F, M, R, xf, xr, Lf, Lr, axF, axR, rF, rR, ride, shift, bogF, bogR, sec, ring, deck, arch, faceX, castY, lift, endX, cab, wideF: fw * mw, wideR: rw * mw, roofY: M.open && !M.bau ? 0 : yr, front: xf + Lf, back: xr - Lr, yr, gx0, gx1, rx0, rx1, naht, zelle };
 }
 
 // ---------- Paketteile: Form aus der Bausteinliste ----------
@@ -347,6 +471,7 @@ function bricks(b, kind, item, half = 1.5) {
   for (const t of item.teile) {
     let [x, y, z] = t.p || [0, 0, 0]; const [rx, ry, rz] = t.rot || [0, 0, 0];
     if (kind === 'spoiler' && abs(z) > 1.2) z *= half / 1.5; // Endplatten wandern mit der Autobreite
+    if (kind === 'roof') z *= half; // entworfen für ein Dach mit halber Breite 1
     if (t.f === 'fluegel') wing(b, t.m, t.tiefe, t.dick, half * t.breit, y, x, rz);
     else if (t.f === 'speichen') spokes(b, t.m, t.n, t.w0, t.w1, t.r0, t.r1, t.z, t.th, t.off);
     else if (t.kreis) for (let i = 0; i < t.kreis.n; i++) { const a = i / t.kreis.n * 2 * PI; b.add(t.m, form[t.f](t), x + cos(a) * t.kreis.r, y + sin(a) * t.kreis.r, z, rx, ry, rz); }
@@ -408,14 +533,57 @@ export function spoiler(id, half) {
   if (id === 'dach') { wing(b, 'paintSolid', .62, .13, half * .92, .02, -.12, .1); }
   return b;
 }
-// Verbreiterung rund um den Radausschnitt. r: Radius Ausschnitt, z(x,y): Blechkante
-export function fender(id, r, zIn, sillY, cy, topAt) {
+// Wo kommen die Abgase heraus? Liste von [x, y, z, dx, dy, dz] in den Koordinaten des Auspuffteils
+export function rohrenden(id) {
+  const x = extra('exhaust', id), je = (l, y = 0, tx = -.12) => l.map(z => [tx, y, z, -1, 0, 0]);
+  if (!x) return { doppel: je([0]), einzel: je([0]), vier: je([.14, -.14]), mitte: je([.18, -.18]), seite: je([0], 0, -.76), hoch: [[-.16, 1.3, 0, -sin(.55), cos(.55), 0]] }[id] || [];
+  const rohre = x.teile.filter(t => t.f === 'zyl' && t.achse === 'x'), loch = rohre.filter(t => t.m === 'black' || t.m === 'dark'), aus = [];
+  for (const t of loch.length ? loch : rohre) {
+    const [a, y, z] = t.p || [0, 0, 0], [, ry, rz] = t.rot || [0, 0, 0], d = [-cos(ry) * cos(rz), -sin(rz), sin(ry) * cos(rz)], h = t.l / 2, dazu = (oy, oz) => aus.push([a + d[0] * h, y + oy + d[1] * h, z + oz + d[2] * h, ...d]);
+    if (t.kreis) for (let i = 0; i < t.kreis.n; i++) { const w = i / t.kreis.n * 2 * PI; aus.push([a + cos(w) * t.kreis.r + d[0] * h, y + sin(w) * t.kreis.r + d[1] * h, z + d[2] * h, ...d]); }
+    else { dazu(0, 0); if (t.beide) aus.push([a + d[0] * h, y + d[1] * h, -z - d[2] * h, d[0], d[1], -d[2]]); }
+  }
+  return aus.length ? aus : je([0]);
+}
+// Dachteile. L: halbe Länge, B: halbe Breite des Dachs, h(x, z): Dachhöhe an dieser Stelle, 0 = Dachmitte
+export function dachteil(id, { L, B, h }) {
+  if (extra('roof', id)) return bricks(new Builder(), 'roof', extra('roof', id), B);
+  const b = new Builder(), l = min(L * .86, 1.15), w = B * .8, stab = (m, r, len, x, y, z, laengs) => b.add(m, cyl(r, r, len, 8), x, y, z, laengs ? 0 : PI / 2, 0, laengs ? PI / 2 : 0);
+  const quer = (x, y) => { b.add('trim', rbox(.09, .045, w * 2 + .06, .02), x, y, 0); for (const s of [1, -1]) b.add('black', box(.1, y - h(x, s * w) + .03, .07), x, (y + h(x, s * w) - .03) / 2, s * w); };
+  if (id === 'schiebe') { // liegt auf der Dachhaut und folgt ihrer Wölbung
+    const a = min(L * .62, .62), c = B * .62, feld = (m, k, o) => b.grid(m, Array.from({ length: 5 }, (_, i) => Array.from({ length: 7 }, (_, j) => { const x = -a * k + a * k * i / 2, z = c * (k + (k - 1) * (a / c - 1)) * (j / 3 - 1); return [x, h(x, z) + o, z]; })), 'x', false);
+    feld('black', 1, .012); feld('glass', .88, .02); b.add('black', rbox(.05, .05, c * 1.7, .015), a + .01, h(a, 0) + .03, 0);
+  }
+  if (id === 'traeger') { const x = l * .62, y = .13; for (const s of [1, -1]) stab('trim', .03, l * 1.9, 0, y - .02, s * w, 1); for (const k of [-1, 0, 1]) quer(k * x, y); }
+  if (id === 'box') {
+    for (const k of [-1, 1]) quer(k * l * .5, .09); const r = .2, sh = new THREE.Shape(), a = l * 1.02, c = .2; // von der Seite: vorn spitz, hinten rund
+    sh.moveTo(-a, -c + .08).quadraticCurveTo(-a, -c, -a + .1, -c).lineTo(a - .1, -c).quadraticCurveTo(a + .05, -c, a - .08, -c + .12).quadraticCurveTo(a * .55, c, a * .1, c).lineTo(-a + .16, c).quadraticCurveTo(-a, c, -a, c - .16).closePath();
+    const br = min(B * 1.1, .92), g = new THREE.ExtrudeGeometry(sh, { depth: br - .12, bevelEnabled: true, bevelSize: .05, bevelOffset: -.05, bevelThickness: .06, bevelSegments: 2, curveSegments: 5 }); g.translate(0, 0, -(br - .12) / 2); g.deleteAttribute('uv'); b.add('plastic', g, 0, .11 + r + .02, 0);
+    b.add('trim', box(a * 1.8, .02, br + .012), 0, .29, 0);
+  }
+  if (id === 'korb') {
+    const y = .14, H = .2; for (const k of [-.7, .7]) quer(k * l, y - .03); b.add('black', box(l * 1.96, .03, w * 2), 0, y, 0);
+    for (const s of [1, -1]) { stab('black', .028, l * 2, 0, y + H, s * w, 1); for (const k of [-1, 0, 1]) stab2(b, k * l, y, s * w, H); } for (const s of [1, -1]) stab('black', .028, w * 2, s * l, y + H, 0);
+    b.add('seat', rbox(l * .8, .3, w * 1.1, .05), -l * .42, y + .17, w * .28); b.add('trim', box(.05, .31, w * 1.12), -l * .3, y + .172, w * .28); // Koffer
+    b.add('rubber', new THREE.TorusGeometry(min(.27, w * .5), .1, 8, 20), l * .46, y + .11, -w * .1, PI / 2); b.add('chrome', cyl(.12, .12, .08, 12), l * .46, y + .1, -w * .1);
+  }
+  if (id === 'hutze') { const x = l * .15; b.add('paintSolid', rbox(.8, .3, min(.72, w * 1.2), .1), x, h(x, 0) + .1, 0, 0, 0, -.05); b.add('black', rbox(.05, .17, min(.56, w), .05), x + .4, h(x, 0) + .115, 0, 0, 0, -.05); }
+  if (id === 'lampen') { const x = L * .8, n = w > .75 ? 5 : 4, y = h(x, 0) + .26; stab('black', .04, w * 2, x - .06, y - .16, 0); for (const s of [1, -1]) b.add('black', box(.08, y - .1 - h(x, s * w * .9), .06), x - .06, (y - .16 + h(x, s * w * .9)) / 2, s * w * .9); for (let i = 0; i < n; i++) { const z = (i / (n - 1) * 2 - 1) * w * .84, r = min(.17, w * .84 / n * .98); b.add('black', cyl(r, r * .8, .16, 16), x, y, z, 0, 0, -PI / 2); b.add(i % 2 ? 'lamp' : 'lampY', cyl(r * .86, r * .86, .03, 16), x + .085, y, z, 0, 0, -PI / 2); } }
+  if (id === 'stift') { // Bleistift auf zwei Haltern, längs über das Dach
+    const r = .16, y = .13 + r, a = l * 1.1; for (const k of [-1, 1]) quer(k * l * .5, .1); const s = (m, r1, r2, len, x, n = 6) => b.add(m, cyl(r1, r2, len, n), x, y, 0, 0, 0, -PI / 2);
+    s('stift', r, r, a * 1.7, -.05); s('seat', .045, r, .3, a * .85 + .1); s('black', .004, .045, .09, a * .85 + .29); s('chrome', r * 1.04, r * 1.04, .16, -a * .85 - .12, 14); s('red', r * .98, r * .98, .2, -a * .85 - .28, 14);
+  }
+  return b;
+}
+const stab2 = (b, x, y, z, H) => b.add('black', cyl(.024, .024, H, 6), x, y + H / 2, z);
+// Verbreiterung rund um den Radausschnitt. r: Radius Ausschnitt, z(x,y): Blechkante, ende: bis hier reicht das Auto
+export function fender(id, r, zIn, sillY, cy, topAt, ende = [-9, 9]) {
   const b = new Builder(), f = by(FENDERS, id), prof = {
     lippe: [[0, .05], [.05, .05], [.08, 0]], rund: [[0, .1], [.03, .16], [.12, .15], [.22, .08], [.3, 0]],
     breit: [[0, .3], [.09, .3], [.17, .2], [.24, 0]], niet: [[0, .22], [.05, .22], [.09, .05], [.24, .035], [.25, 0]], offroad: [[0, .2], [.13, .2], [.16, .16], [.19, 0]],
   }[id] || f.profil;
   if (!prof) return b;
-  const m = f.m || (id === 'niet' || id === 'offroad' ? 'plastic' : 'paintSolid'), a0 = Math.asin(clamp((sillY - cy) / r, -.9, .2)), rows = [], n = 26, pt = (a, q) => { const k = id === 'offroad' ? 1 + .1 * abs(sin(2 * a)) ** 2 : 1; const x = cos(a) * (r + q[0]) * k, y = min(sin(a) * (r + q[0]) * k, topAt(x) - cy - .012 + q[1] * .12); return [x, y, zIn(x, y + cy) + q[1]]; };
+  const m = f.m || (id === 'niet' || id === 'offroad' ? 'plastic' : 'paintSolid'), a0 = Math.asin(clamp((sillY - cy) / r, -.9, .2)), rows = [], n = 26, pt = (a, q) => { const k = id === 'offroad' ? 1 + .1 * abs(sin(2 * a)) ** 2 : 1; const x = clamp(cos(a) * (r + q[0]) * k, ...ende), y = min(sin(a) * (r + q[0]) * k, topAt(x) - cy - .012 + q[1] * .12); return [x, y, zIn(x, y + cy) + q[1]]; };
   for (let i = 0; i <= n; i++) { const a = lerp(a0, PI - a0, i / n); rows.push([[cos(a) * r, sin(a) * r, zIn(cos(a) * r, sin(a) * r + cy) - .3], ...prof.map(q => pt(a, q)), (([x, y, z]) => [x, y, z - .12])(pt(a, prof.at(-1)))]); }
   b.grid(m, rows, 'x', false);
   for (const [row, fl] of [[rows[0], false], [rows[n], true]]) for (let k = 1; k + 1 < row.length; k++) fl ? b.tri(m, row[0], row[k + 1], row[k], 'x') : b.tri(m, row[0], row[k], row[k + 1], 'x');

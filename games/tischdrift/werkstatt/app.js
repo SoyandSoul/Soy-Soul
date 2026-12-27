@@ -1,13 +1,14 @@
 // Autowerkstatt: Baukasten-Editor mit Garage und Testfahrt.
 import * as THREE from '../lib/three.module.min.js';
 import { TransformControls } from '../lib/TransformControls.js';
-import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS } from '../shared/car.js?v=0.9';
-import { deriveParams } from '../shared/physics.js?v=0.9';
-import { PROPS } from '../shared/props.js?v=0.9';
-import { makeStage } from './buehne.js?v=0.9';
-import { setupDrive } from './fahren.js?v=0.9';
-import { store } from './speicher.js?v=0.9';
-import { setupKonto } from './konto.js?v=0.9';
+import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS, TINTS, REGLER, reglerFuer, hatDach } from '../shared/car.js?v=0.10';
+import { deriveParams } from '../shared/physics.js?v=0.10';
+import { PROPS } from '../shared/props.js?v=0.10';
+import { makeStage } from './buehne.js?v=0.10';
+import { setupDrive } from './fahren.js?v=0.10';
+import { store } from './speicher.js?v=0.10';
+import { MOTOREN, motorId } from '../shared/motor.js?v=0.10';
+import { setupKonto } from './konto.js?v=0.10';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -72,7 +73,7 @@ function flash(k) { const ms = new Set(); model.group.traverse(o => { if (o.isMe
 const tScene = new THREE.Scene(); tScene.environment = env; const tSun = new THREE.DirectionalLight('#fff', 1.7); tSun.position.set(5, 12, 7); tScene.add(tSun);
 const tCam = new THREE.PerspectiveCamera(26, 10 / 7, .1, 100);
 // Blickwinkel je Teil: [Drehung, Höhe, Abstand, Ziel(auto)]
-const VIEW = { front: [.95, .3, 14, d => [d.front - 1.6, .8, 0]], mid: [.62, .36, 17, () => [0, 1.1, 0]], rear: [-1.0, .34, 14.5, d => [d.back + 1.7, .95, 0]], head: [1.12, .16, 8.5, d => [d.front - .7, .95, .3]], tail: [-1.12, .2, 8.5, d => [d.back + .6, .95, .3]], fender: [.35, .2, 10, d => [d.front - 1.6, .75, .8]], wheel: [.18, .1, 7.5, d => [d.front - 1.5, .62, 1]], exhaust: [-.9, .16, 11, d => [d.back + 1.4, .8, .3]], spoiler: [-.85, .42, 13, d => [d.back + 1.2, 1.4, 0]], all: [.72, .36, 18.5, () => [0, .85, 0]] };
+const VIEW = { front: [.95, .3, 14, d => [d.front - 1.6, .8, 0]], mid: [.62, .36, 17, () => [0, 1.1, 0]], rear: [-1.0, .34, 14.5, d => [d.back + 1.7, .95, 0]], head: [1.12, .16, 8.5, d => [d.front - .7, .95, .3]], tail: [-1.12, .2, 8.5, d => [d.back + .6, .95, .3]], fender: [.35, .2, 10, d => [d.front - 1.6, .75, .8]], wheel: [.18, .1, 7.5, d => [d.front - 1.5, .62, 1]], exhaust: [-.9, .16, 11, d => [d.back + 1.4, .8, .3]], spoiler: [-.85, .42, 13, d => [d.back + 1.2, 1.4, 0]], roof: [.7, .5, 14, d => [0, d.height - .5, 0]], all: [.72, .36, 18.5, () => [0, .85, 0]] };
 const jobs = []; let jobId = 0;
 function shoot(canvas, spec, view) {
   const m = buildCar(spec, { shadows: false }), [a, e, r0, at] = VIEW[view], r = r0 * (view === 'all' || view === 'mid' ? .92 : .74), t = at(m.dims); tScene.add(m.group);
@@ -89,7 +90,7 @@ function thumbs() {
 
 // ---------- Bedienfeld ----------
 const COLORS = ['#e8432b', '#f0793a', '#f2b705', '#8fbf3f', '#2e7d5b', '#1a9c8c', '#7fd0d6', '#1f4fa3', '#6b4fb3', '#d64f86', '#f4f2ec', '#9aa1a8', '#22262b'];
-const AX = ['#e2483b', '#2f9e55', '#2f7fe0'], pct = v => Math.round(v * 100) + ' %', cm = v => (v > 0 ? '+' : '') + v.toFixed(2).replace('.', ',').replace('-', '−'), deg = v => Math.round(v * 57.2958) + '°';
+const AX = ['#e2483b', '#2f9e55', '#2f7fe0'], pct = v => Math.round(v * 100) + ' %', cm = v => (v > 0 ? '+' : '') + v.toFixed(2).replace('.', ',').replace('-', '−'), deg = v => Math.round(v * 57.2958) + '°', stellung = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.round(Math.abs(v) * 100);
 const swatches = (cur, attr, none) => `<div class="row colors">${none ? `<button class="sw none" data-${attr}="" aria-pressed="${!cur}">Wie Auto</button>` : ''}${COLORS.map(c => `<button class="sw" style="--k:${c}" data-${attr}="${c}" aria-label="Farbe ${c}" aria-pressed="${c === cur}"></button>`).join('')}<label class="sw any" aria-label="Eigene Farbe"><input type="color" data-${attr}pick value="${cur || car.color.body}"></label></div>`;
 const chips = (list, cur, attr) => `<div class="row">${list.map(([id, n]) => `<button class="chip" data-${attr}="${id}" aria-pressed="${id === cur}">${n}</button>`).join('')}</div>`;
 const fill = i => i.style.setProperty('--f', (i.value - i.min) / (i.max - i.min) * 100 + '%');
@@ -97,14 +98,17 @@ const slider = (id, name, v, a, b, step, ax) => `<label class="sl" ${ax ? `style
 
 function axes() {
   const q = part(), w = cat === 'wheel', b = isBody(cat), L = LIMITS;
-  if (b) return [0, 1, 2].map(i => slider('s' + i, ['Länge', 'Höhe', 'Breite'][i], q.s[i], ...L.bodyS, .01, AX[i])).join('');
+  if (b) { // erst die Form, dann die Maße
+    const f = reglerFuer(cat, q.id).map(i => { const [n, lo, hi] = REGLER[cat][i]; return `<div class="form">${slider('f' + i, n, q.f?.[i] || 0, -1, 1, .01)}<div class="ends"><span>${lo}</span><span>${hi}</span></div></div>`; }).join('');
+    return f + '<div class="masse">' + [0, 1, 2].map(i => slider('s' + i, ['Länge', cat === 'mid' ? 'Dachhöhe' : 'Höhe', 'Breite'][i], q.s[i], ...(cat === 'mid' && i === 1 ? L.midH : L.bodyS), .01, AX[i])).join('') + '</div>';
+  }
   if (w && tool === 'size') return slider('s0', 'Größe', q.s[0], ...L.wheelS, .01, AX[0]) + slider('s2', 'Breite', q.s[2], ...L.wheelW, .01, AX[2]) + slider('ride', 'Fahrhöhe', car.ride, ...L.ride, .01, AX[1]);
   if (tool === 'move') { const m = w ? L.wheelP : L.p; return ['Vor, zurück', 'Hoch, tief', 'Außen, innen'].map((n, i) => slider('p' + i, ['Längs', 'Hoch', 'Seitlich'][i], q.p[i], -m, m, .01, AX[i])).join(''); }
   if (tool === 'turn') return [0, 1, 2].map(i => slider('r' + i, ['Rollen', 'Drehen', 'Neigen'][i], q.r[i], -L.r, L.r, .01, AX[i])).join('');
   return [0, 1, 2].map(i => slider('s' + i, ['Länge', 'Höhe', 'Breite'][i], q.s[i], ...L.s, .01, AX[i])).join('');
 }
 function sliders() {
-  pane.querySelectorAll('[data-sl]').forEach(i => { const id = i.dataset.sl, k = id[0], n = +id[1], v = id === 'ride' ? car.ride : part()[k][n]; if (document.activeElement !== i || gizmo.dragging) i.value = v; fill(i); i.nextElementSibling.textContent = id === 'ride' || k === 'p' ? cm(v) : k === 'r' ? deg(v) : pct(v); });
+  pane.querySelectorAll('[data-sl]').forEach(i => { const id = i.dataset.sl, k = id[0], n = +id[1], v = id === 'ride' ? car.ride : part()[k]?.[n] ?? 0; if (document.activeElement !== i || gizmo.dragging) i.value = v; fill(i); i.nextElementSibling.textContent = id === 'ride' || k === 'p' ? cm(v) : k === 'r' ? deg(v) : k === 'f' ? stellung(v) : pct(v); });
 }
 function statsHTML() {
   const left = BUDGET - STATS.filter(s => s.budget).reduce((a, s) => a + car.stats[s.key], 0);
@@ -126,15 +130,16 @@ function render() {
   if (tab === 'teile') {
     const C = CATEGORIES.find(c => c.key === cat), id = part().id;
     h = `<div class="row cats">${CATEGORIES.map(c => `<button class="chip" data-cat="${c.key}" aria-pressed="${c.key === cat}">${c.name}</button>`).join('')}</div>`;
+    if (cat === 'roof' && !hatDach(car.parts.mid.id)) h += '<p class="note ohne">Dieses Auto ist oben offen. Dachteile erscheinen, sobald es ein Dach hat.</p>';
     if (!open) h += `<div class="row vars scrollx">${C.list.map(v => `<button class="var" data-id="${v.id}" aria-pressed="${v.id === id}"><canvas></canvas>${v.name}</button>`).join('')}</div><div class="adj"><div class="bar"><button class="chip" data-open="1">${C.name} anpassen</button></div></div>`;
     else {
       const none = id === 'kein' || id === 'glatt', tools = cat === 'wheel' ? [['move', 'Verschieben'], ['size', 'Größe']] : [['move', 'Verschieben'], ['turn', 'Drehen'], ['size', 'Größe']]; if (cat === 'wheel' && tool === 'turn') tool = 'move';
-      h += `<div class="adj"><div class="bar"><button class="chip" data-open="0">Zurück zur Auswahl</button><button class="link" data-reset>Zurücksetzen</button></div>${cat === 'wheel' ? `<div class="seg">${[['both', 'Alle Räder'], ['wheelF', 'Vorn'], ['wheelR', 'Hinten']].map(([k, n]) => `<button data-axle="${k}" aria-pressed="${k === axle}">${n}</button>`).join('')}</div>` : ''}${none ? '<p class="note">Hier gibt es nichts anzupassen. Wähle zuerst ein Teil aus.</p>' : `${isBody(cat) ? '<p class="note">Front, Mittelteil und Heck bleiben verbunden. Darum ändern die Griffe hier Länge, Höhe und Breite.</p>' : `<div class="seg">${tools.map(([k, n]) => `<button data-tool="${k}" aria-pressed="${k === tool}">${n}</button>`).join('')}</div>`}<div>${axes()}</div>`}</div>`;
+      h += `<div class="adj"><div class="bar"><button class="chip" data-open="0">Zurück zur Auswahl</button><button class="link" data-reset>Zurücksetzen</button></div>${cat === 'wheel' ? `<div class="seg">${[['both', 'Alle Räder'], ['wheelF', 'Vorn'], ['wheelR', 'Hinten']].map(([k, n]) => `<button data-axle="${k}" aria-pressed="${k === axle}">${n}</button>`).join('')}</div>` : ''}${none ? '<p class="note">Hier gibt es nichts anzupassen. Wähle zuerst ein Teil aus.</p>' : `${isBody(cat) ? '' : `<div class="seg">${tools.map(([k, n]) => `<button data-tool="${k}" aria-pressed="${k === tool}">${n}</button>`).join('')}</div>`}<div>${axes()}</div>`}</div>`;
       if (!none && !['head', 'tail', 'exhaust'].includes(cat)) h += `<p class="lab">Eigene Farbe für dieses Teil</p>${swatches(part().c, 'pc', true)}`;
     }
   } else if (tab === 'farbe') {
-    h = `<p class="lab">Lack</p>${swatches(car.color.body, 'body')}<p class="lab">Oberfläche</p>${chips([['glanz', 'Glanz'], ['metallic', 'Metallic'], ['matt', 'Matt']], car.finish, 'finish')}<p class="lab">Streifen und Dach</p>${chips([['kein', 'Ohne'], ['mitte', 'Mitte'], ['doppel', 'Doppelt'], ['seite', 'Versetzt'], ['dach', 'Dach']], car.stripe, 'stripe')}<p class="lab">Zweitfarbe</p>${swatches(car.color.second, 'second')}<p class="lab">Startnummer</p><div class="row"><input class="num" id="number" maxlength="2" value="${esc(car.number)}" placeholder="–" aria-label="Startnummer" autocomplete="off"></div><p class="lab">Felgen</p>${swatches(car.color.rim, 'rim')}<p class="lab">Scheiben</p>${swatches(car.color.glass, 'glass')}`;
-  } else h = statsHTML() + `<div class="facts">${factsHTML()}</div>`;
+    h = `<p class="lab">Lack</p>${swatches(car.color.body, 'body')}<p class="lab">Oberfläche</p>${chips([['glanz', 'Glanz'], ['metallic', 'Metallic'], ['matt', 'Matt']], car.finish, 'finish')}<p class="lab">Streifen und Dach</p>${chips([['kein', 'Ohne'], ['mitte', 'Mitte'], ['doppel', 'Doppelt'], ['seite', 'Versetzt'], ['dach', 'Dach']], car.stripe, 'stripe')}<p class="lab">Zweitfarbe</p>${swatches(car.color.second, 'second')}<p class="lab">Startnummer</p><div class="row"><input class="num" id="number" maxlength="2" value="${esc(car.number)}" placeholder="–" aria-label="Startnummer" autocomplete="off"></div><p class="lab">Felgen</p>${swatches(car.color.rim, 'rim')}<p class="lab">Scheiben</p>${chips(TINTS.map(t => [t.id, t.name]), car.glas || 'dunkel', 'tint')}<p class="lab">Scheibenfarbe</p>${swatches(car.color.glass, 'glass')}`;
+  } else h = `<h3 class="lab">Motor</h3><div class="motoren">${MOTOREN.map(m => `<button data-motor="${m.id}" aria-pressed="${m.id === motorId(car)}"><b>${m.name}</b><span>${m.info}</span></button>`).join('')}</div>` + statsHTML() + `<div class="facts">${factsHTML()}</div>`;
   pane.innerHTML = h; const cs = pane.querySelector('.cats'); if (cs) { cs.scrollLeft = keep; const on = cs.querySelector('[aria-pressed=true]'); if (on.offsetLeft < cs.scrollLeft || on.offsetLeft + on.offsetWidth > cs.scrollLeft + cs.clientWidth) cs.scrollLeft = on.offsetLeft - 14; const v = pane.querySelector('.var[aria-pressed=true]'); if (v) v.parentNode.scrollLeft = v.offsetLeft - 14; }
   pane.querySelectorAll('input[type=range]').forEach(fill); if (tab === 'teile' && open) sliders();
   placeGizmo(); thumbs();
@@ -146,17 +151,19 @@ pane.addEventListener('click', e => {
   if (d.cat) { cat = d.cat; if (d.cat !== 'wheel') axle = 'both'; render(); flash(cat === 'wheel' ? 'wheelF' : cat); }
   else if (d.id) { for (const k of keys()) car.parts[k].id = d.id; car = normalize(car); rebuild(); pane.querySelectorAll('.var').forEach(v => v.setAttribute('aria-pressed', v === b)); commit(); }
   else if (d.open) { open = d.open === '1'; pane.scrollTop = 0; render(); }
+  else if (d.motor) { car.motor = d.motor; pane.querySelectorAll('[data-motor]').forEach(v => v.setAttribute('aria-pressed', v === b)); commit(); run.klang.probe(d.motor, car.stats.power); }
   else if (d.tool) { tool = d.tool; render(); }
   else if (d.axle) { axle = d.axle; render(); }
-  else if ('reset' in d) { for (const k of keys()) { const q = car.parts[k]; q.p = [0, 0, 0]; q.r = [0, 0, 0]; q.s = [1, 1, 1]; delete q.c; } if (cat === 'wheel') car.ride = 0; rebuild(); render(); commit(); }
+  else if ('reset' in d) { for (const k of keys()) { const q = car.parts[k]; q.p = [0, 0, 0]; q.r = [0, 0, 0]; q.s = [1, 1, 1]; delete q.c; delete q.f; } if (cat === 'wheel') car.ride = 0; rebuild(); render(); commit(); }
   else if ('pc' in d) { for (const k of keys()) d.pc ? car.parts[k].c = d.pc : delete car.parts[k].c; again(b); }
   else for (const k of ['body', 'second', 'rim', 'glass']) if (d[k]) { car.color[k] = d[k]; again(b); }
+  if (d.tint) { car.glas = d.tint; car = normalize(car); again(b); }
   if (d.finish) { car.finish = d.finish; again(b); } if (d.stripe) { car.stripe = d.stripe; again(b); }
 });
 const again = b => { rebuild(); b?.parentNode.querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', x === b)); commit(); };
 pane.addEventListener('input', e => {
   const i = e.target, d = i.dataset;
-  if (d.sl) { const v = +i.value; if (d.sl === 'ride') car.ride = v; else for (const k of keys()) car.parts[k][d.sl[0]][+d.sl[1]] = cat === 'wheel' && k === 'wheelR' && axle === 'both' && d.sl === 'p0' ? -v : v; if (cat === 'wheel') for (const k of keys()) car.parts[k].s[1] = car.parts[k].s[0]; sliders(); live(); if (!isBody(cat)) placeGizmo(); }
+  if (d.sl) { let v = +i.value; if (d.sl === 'ride') car.ride = v; else if (d.sl[0] === 'f') { if (Math.abs(v) < .04) v = 0; const q = part(); (q.f ??= REGLER[cat].map(() => 0))[+d.sl[1]] = v; } else for (const k of keys()) car.parts[k][d.sl[0]][+d.sl[1]] = cat === 'wheel' && k === 'wheelR' && axle === 'both' && d.sl === 'p0' ? -v : v; if (cat === 'wheel') for (const k of keys()) car.parts[k].s[1] = car.parts[k].s[0]; sliders(); live(); if (!isBody(cat)) placeGizmo(); }
   else if (d.stat) statInput(pane, i);
   else if (i.id === 'number') { i.value = i.value.replace(/[^0-9a-z]/gi, '').toUpperCase(); car.number = i.value; rebuildSoon(); }
   else if (i.type === 'color') { for (const k of ['body', 'second', 'rim', 'glass']) if (k + 'pick' in d) car.color[k] = i.value; if ('pcpick' in d) for (const k of keys()) car.parts[k].c = i.value; rebuildSoon(); }
@@ -216,4 +223,4 @@ store.listen(what => {
   if (what.has('entwurf') && !run.active && !gizmo.dragging) { const n = normalize(store.get('entwurf', car)); if (JSON.stringify(n) !== mark) { past.push(mark); car = n; mark = JSON.stringify(car); btns(); refresh(); } }
 });
 setupKonto({ toast, open: () => $('garage').click() });
-window.werkstatt = { get car() { return car; }, get model() { return model; }, get drive() { return run.drive; }, inp: run.inp, gizmo, cam };
+window.werkstatt = { get car() { return car; }, klang: run.klang, get model() { return model; }, get drive() { return run.drive; }, inp: run.inp, gizmo, cam };
