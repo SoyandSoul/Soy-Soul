@@ -8,12 +8,16 @@ import { shadowMesh, shapeOf, widthOf } from './shadows.js';
 const rnd = (a, b) => a + Math.random() * (b - a), WY = 0.2, MAXF = 14, CR = 12, FT = 60;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
+/* Abstand zum nächsten Bach (Mitte), minus halbe Breite */
+export function brookDist(m, x, z) {
+  let b = 99; for (const s of m.streams || []) for (let i = 1; i < s.p.length; i++) { const [ax, az] = s.p[i - 1], [bx, bz] = s.p[i], dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); b = Math.min(b, Math.hypot(ax + dx * k - x, az + dz * k - z) - (s.w || 1.5) * (s.pool ? 1 : 0.5)); } return b; // Becken sind breiter als der Lauf
+}
 /* Ebener, freier Platz am Zelt, groß genug für die letzte Stufe, damit der Teich beim Ausbau nicht umzieht */
 export function pondSpot(m, world) {
   const t = m.objects.find(o => o.t === 'tent'); if (!t) return null; const H = (x, z) => world.map === m ? world.heightAt(x, z) : (m.elev ? m.elev[(z | 0) * m.w + (x | 0)] : 0) / 10, BL = new Set([4, 5, 6]); let best = null;
   for (const R of [2.45, 2.1, 1.75]) { const q = R + 0.45;
     for (let r = 3; r < 19; r += 0.5) for (let a = 0; a < 40; a++) {
-      const w = a / 40 * 6.283, x = t.x + Math.sin(w) * r, z = t.z + Math.cos(w) * r; if (x < q + 1 || z < q + 1 || x > m.w - q - 1 || z > m.h - q - 1) continue; if (m.objects.some(o => !o.camp && Math.hypot(o.x - x, o.z - z) < q + Math.max(0.5, (OBJECTS[o.t]?.radius || 0) * (o.s || 1)) + (o === t ? 1.4 : 0))) continue;
+      const w = a / 40 * 6.283, x = t.x + Math.sin(w) * r, z = t.z + Math.cos(w) * r; if (x < q + 1 || z < q + 1 || x > m.w - q - 1 || z > m.h - q - 1) continue; if (brookDist(m, x, z) < q + 0.7) continue; if (m.objects.some(o => !o.camp && Math.hypot(o.x - x, o.z - z) < q + Math.max(0.5, (OBJECTS[o.t]?.radius || 0) * (o.s || 1)) + (o === t ? 1.4 : 0))) continue;
       let lo = 99, hi = -99, ok = true; for (let i = 0; i < 24 && ok; i++) { const b = i / 24 * 6.283, rr = i % 3 ? q : q * 0.5, X = x + Math.sin(b) * rr, Z = z + Math.cos(b) * rr, c = (Z | 0) * m.w + (X | 0); if (m.water[c] || BL.has(m.ground[c])) ok = false; const h = H(X, Z); lo = Math.min(lo, h); hi = Math.max(hi, h); }
       if (!ok || hi - lo > 0.42) continue; const front = Math.abs(Math.atan2(Math.sin(w - (t.r || 0)), Math.cos(w - (t.r || 0)))) < 0.5 && r < 6 ? 5 : 0, s = r + (hi - lo) * 14 + front; if (!best || s < best.s) best = { s, x, z, R };
     }

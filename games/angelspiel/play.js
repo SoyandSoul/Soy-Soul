@@ -24,7 +24,7 @@ import { icon, starRow } from './shared/icons.js';
 import { Night } from './shared/night.js';
 import { VARIANTS, KINDS, rareChance, variantCount, variantTotal, drawFishV } from './shared/variants.js';
 import { POND, POND_STARS, initPond, pondCap, pondRoom, buildPond, toPond, takeOut, pondIncome, payPond, newWish, checkWish } from './shared/pond.js';
-import { PondScene, placePond } from './shared/pondscene.js';
+import { PondScene, placePond, brookDist } from './shared/pondscene.js';
 import { TROPHIES, HATS, SKINS, DECO, initTrophies, checkTrophies, needOf, rewardText, hatsOf, skinsOf, decoOf } from './shared/trophies.js';
 import { Tutorial } from './shared/tutorial.js';
 
@@ -509,7 +509,7 @@ function placeCamp(m) {
   if (save.pond.lv && !m.objects.some(o => o.t === 'campteich')) placePond(m, world, save.pond.lv); // zuerst, er braucht am meisten Platz
   const t = m.objects.find(o => o.t === 'tent'); if (!t) return; const BL = new Set([4, 5, 6]), H = (x, z) => (m.elev ? m.elev[(z | 0) * m.w + (x | 0)] : 0) / 10, tr = t.r || 0;
   for (const c of [...GEAR.camp, ...decoOf(save).filter(d => !save.decoOff.includes(d)).map(d => ({ obj: d, deco: 1 }))]) { if (!c.deco && !has(save, c.id) || m.objects.some(o => o.t === c.obj)) continue; let best = null, bs = -1e9;
-    for (let r = 2.3; r < 7; r += 0.45) for (let a = 0; a < 24; a++) { const w = a / 24 * 6.283, x = t.x + Math.sin(tr + w) * r, z = t.z + Math.cos(tr + w) * r; if (x < 2 || z < 2 || x > m.w - 2 || z > m.h - 2) continue; const pad = c.obj === 'lichterkette' ? 1.7 : 0.8; let ok = true; for (const [dx, dz] of [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]]) { const i = ((z + dz) | 0) * m.w + ((x + dx) | 0); if (m.water[i] || BL.has(m.ground[i]) || Math.abs(H(x + dx, z + dz) - H(t.x, t.z)) > 0.6) ok = false; } if (!ok) continue;
+    for (let r = 2.3; r < 7; r += 0.45) for (let a = 0; a < 24; a++) { const w = a / 24 * 6.283, x = t.x + Math.sin(tr + w) * r, z = t.z + Math.cos(tr + w) * r; if (x < 2 || z < 2 || x > m.w - 2 || z > m.h - 2) continue; const pad = c.obj === 'lichterkette' ? 1.7 : 0.8; let ok = true; for (const [dx, dz] of [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]]) { const i = ((z + dz) | 0) * m.w + ((x + dx) | 0); if (m.water[i] || BL.has(m.ground[i]) || Math.abs(H(x + dx, z + dz) - H(t.x, t.z)) > 0.6 || brookDist(m, x + dx, z + dz) < 0.5) ok = false; } if (!ok) continue;
       const near = Math.min(...m.objects.filter(o => o !== t).map(o => Math.hypot(o.x - x, o.z - z) - (o.t === 'campteich' ? o.R - 0.4 : 0)), 9); if (near < (c.obj === 'lichterkette' ? 1.9 : 1.35)) continue; const front = Math.cos(w) > 0.55 && r < 5.5 ? -4 : 0, s = Math.min(near, 2.2) - r * 0.7 + front + (c.obj === 'lichterkette' ? -Math.cos(w) * 0.8 : 0); if (s > bs) { bs = s; best = { t: c.obj, x, z, r: Math.atan2(t.x + Math.sin(tr) * 2.4 - x, t.z + Math.cos(tr) * 2.4 - z), s: 1, camp: 1 }; } }
     if (best) m.objects.push(best); }
 }
