@@ -264,7 +264,7 @@ function showCatch(I) {
     ${I.coolerFull ? '<p class="info"><b style="color:#ff8a6a">Die Kühlbox ist voll.</b> Verkauf im Zelt Fische, um Platz zu schaffen. Diesen Fisch lässt du wieder frei.</p>' : ''}
     ${I.mode === 'cooler' && pondRoom(save) ? '<button class="sbtn" id="cPond">In den Teich</button>' : ''}<button class="pbtn" id="cOk">${I.mode !== 'cooler' ? 'Foto machen und freilassen' : I.coolerFull ? 'Freilassen' : 'In die Kühlbox'}</button></div>`;
   drawMedal($('cMed'), I.tier, c.id); $('mCard').classList.remove('hidden'); document.body.classList.add('showing');
-  if (quick) audio.catchJingle(false); else if (I.v) audio.rare(); else audio.fanfare(I.legend ? 2 : I.tier); if (I.gained) catchTimers.push(setTimeout(() => audio.star(Math.min(3, I.gained)), quick ? 500 : 1900));
+  if (quick) audio.catchJingle(false); else if (I.v) audio.rare(); else if (I.first && !I.legend) audio.newSpecies(); else if (I.record && !I.legend) audio.record(); else audio.fanfare(I.legend ? 2 : I.tier); if (I.gained) catchTimers.push(setTimeout(() => audio.star(Math.min(3, I.gained)), quick ? 500 : I.first || I.record ? 3300 : 1900));
   // Zahlen hochzählen, dann Medaille aufstempeln
   const t0 = performance.now(), dur = quick ? 250 : 1100, set = k => { if (!$('nLen')) return; $('nLen').textContent = fmtL(Math.round(c.len * k * 10) / 10); $('nWgt').textContent = fmtW(Math.round(c.weight * k)); }; let lastTick = 0;
   const count = now => { const k = Math.min(1, Math.max(0, (now - t0 - (quick ? 0 : 350)) / dur)), e = 1 - Math.pow(1 - k, 2.2); set(e); if (!quick && k > 0 && now - lastTick > 55 && k < 1) { lastTick = now; audio.tick(e); } if (k < 1 && !$('mCard').classList.contains('hidden')) requestAnimationFrame(count); }; set(0); requestAnimationFrame(count);
@@ -737,6 +737,8 @@ function renderMut() {
   const on = clock.isNight && save.tut >= 90, v = Math.round(nightMode.mut), key = on ? v + (nightMode.inLight ? 'l' : '') : -1; if (key === mutV) return; mutV = key; const b = $('mut'); b.classList.toggle('hidden', !on); if (on) { b.querySelector('i').style.width = v + '%'; b.classList.toggle('low', v < 32); b.classList.toggle('up', nightMode.inLight && v < 100); }
   $('dark').style.opacity = on && !settings.calmNight ? Math.min(0.92, (100 - v) / 100 * 0.95) : 0; $('dark').classList.toggle('beat', on && v < 32 && !settings.calmNight);
 }
+/* Was die Figur sichtbar trägt */
+const gearNow = () => ({ rod: save.rod, reel: save.reel, bait: fishing.bait.id, lamp: has(save, 'lamp'), lantern: true, net: has(save, 'net'), thermos: has(save, 'thermos'), waders: has(save, 'waders') });
 const foc = new THREE.Vector3();
 updateControls(); if (save.tut >= 90) queueTrophies();
 function loop(now) {
@@ -749,6 +751,7 @@ function loop(now) {
   if (fishing.state === 'ready') { const a = joy.id !== null ? joy.x : ix; fishing.turn(-a * Math.abs(a) * dt * 1.15); }
   lookStep(dt); showTrophies(dt);
   player.input.x = ix; player.input.z = iz; player.input.run = !!keys.shift || joy.m > 1.12;
+  if (['off', 'ready'].includes(fishing.state)) player.setKit(gearNow());
   const msg = player.update(dt, camera, cam);
   if (msg !== lastPrompt) { lastPrompt = msg; $('prompt').innerHTML = msg; $('prompt').classList.toggle('hidden', !msg || touch); }
   if (player.context + player.canExit !== lastCtx) { lastCtx = player.context + player.canExit; updateControls(); }

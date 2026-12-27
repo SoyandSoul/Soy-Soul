@@ -15,7 +15,7 @@ async def f(pg,L):
         await pg.evaluate("""([id,len,full])=>{const P=window.__play,F=P.fishing,p=P.player;F.from.set(p.x+F.dir.x*4,-.1,p.z+F.dir.z*4);F.fish={id,len,weight:len*20,size:.7,power:.5};F.setState('landed');F.show=null;F.emit('caught',F.fish);F.show.full=full;F._startShow()}""",[id,ln,full])
         if i==1: await gt(.45); await pg.screenshot(path=f'/tmp/fs_{L}_flug.png')
         await pg.wait_for_function("()=>window.__play.fishing.presented",timeout=60000); await gt(.7); await pg.screenshot(path=f'/tmp/fs_{L}_{i}b.png'); await gt(2); await pg.screenshot(path=f'/tmp/fs_{L}_{i}.png')
-        if i<3:
+        if i<1: # nur kleine Fische hängen an der Rute, große siehe figur-fang.py
             d=await pg.evaluate("()=>{const F=window.__play.fishing,m=F.fishM,a=F.line.geometry.attributes.position,V=m.position.clone().set(F.mouth[0],F.mouth[1],0);m.updateMatrixWorld();m.localToWorld(V);const n=F.lineN-1;return [Math.hypot(V.x-a.getX(n),V.y-a.getY(n),V.z-a.getZ(n)),m.rotation.z,F.tip.y-V.y]}"); ok(f'{id}: hängt mit dem Maul am Haken, Kopf oben',d[0]<.02 and abs(d[1]-1.571)<.2 and d[2]>.1,[round(x,2) for x in d])
         await pg.evaluate("()=>document.getElementById('cOk').click()"); await gt(.3)
     if L=='p':

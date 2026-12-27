@@ -313,6 +313,23 @@ export class GameAudio {
   /* Seltene Variante: leises Glitzern, wenn sie auftaucht, und eine eigene Melodie beim Fang. Trophäe: kurzer Tusch */
   shimmer() { if (!this.ok) return; const t = this.ctx.currentTime; [91, 95, 98, 103].forEach((m, i) => this._tone(t + i * 0.085, { type: 'sine', f0: mtof(m), dur: 0.5, amp: 0.028 })); }
   rare() { if (!this.ok) return; const t = this.ctx.currentTime; [67, 71, 74, 78, 81, 86, 90, 93].forEach((m, i) => { this._tone(t + i * 0.1, { type: 'triangle', f0: mtof(m), dur: 0.55, amp: 0.055 }); this._pluck(t + i * 0.1, mtof(m + 12), 0.05, this.sfxBus, false); }); for (const m of [62, 66, 69, 74, 78]) this._tone(t + 0.95, { type: 'triangle', f0: mtof(m), dur: 1.4, amp: 0.04 }); }
+  /* Weicher Bläserton, Glockenspiel und Pauke für die Fangmelodien */
+  _horn(t, m, dur, amp, cut = 1700) { const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(), v = c.createGain(); lp.type = 'lowpass'; lp.Q.value = 0.8; lp.frequency.setValueAtTime(300, t); lp.frequency.linearRampToValueAtTime(cut, t + 0.06); lp.frequency.linearRampToValueAtTime(cut * 0.55, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + 0.035); g.gain.setValueAtTime(amp * 0.85, t + Math.max(0.05, dur * 0.7)); g.gain.linearRampToValueAtTime(0, t + dur); for (const d of [-7, 0, 6]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + dur + 0.03); } lp.connect(g).connect(this.sfxBus); v.gain.value = 0.35; g.connect(v).connect(this.verb); }
+  _glock(t, m, amp, dur = 1.1) { for (const [k, a, d] of [[1, 1, 1], [3.01, 0.22, 0.35], [6.2, 0.08, 0.15]]) this._tone(t, { type: 'sine', f0: mtof(m) * k, dur: dur * d, amp: amp * a }); }
+  _pauke(t, m, amp) { this._tone(t, { type: 'sine', f0: mtof(m) * 1.25, f1: mtof(m), dur: 0.5, amp }); this._burst(t, { f0: 500, f1: 120, dur: 0.12, amp: amp * 0.7 }); }
+  /* Neue Art: Entdeckung, Harfe und Glockenspiel */
+  newSpecies() {
+    if (!this.ok) return; const t = this.ctx.currentTime;
+    [62, 66, 69, 74, 78, 81].forEach((m, i) => this._pluck(t + i * 0.065, mtof(m), 0.085, this.sfxBus, false));
+    for (const [d, m, l] of [[0.42, 81, 0.5], [0.66, 78, 0.4], [0.82, 81, 0.4], [0.98, 86, 0.9], [1.4, 85, 0.4], [1.56, 83, 0.4], [1.72, 86, 0.4], [1.88, 90, 1.8]]) { this._glock(t + d, m, 0.06, l + 0.5); this._pluck(t + d, mtof(m - 12), 0.05, this.sfxBus, false); }
+    for (const [d, ch, l] of [[0.42, [50, 57, 62, 66], 0.56], [0.98, [55, 59, 62, 67], 0.42], [1.4, [57, 61, 64, 69], 0.48], [1.88, [50, 57, 62, 66, 69], 1.7]]) for (const m of ch) this._tone(t + d, { type: 'triangle', f0: mtof(m), dur: l + 0.35, amp: 0.026 });
+  }
+  /* Neuer Rekord: Triumph, Bläser und Pauke */
+  record() {
+    if (!this.ok) return; const t = this.ctx.currentTime;
+    for (const [d, m, l] of [[0, 67, 0.13], [0.15, 67, 0.13], [0.3, 67, 0.13], [0.45, 72, 0.42], [0.9, 71, 0.14], [1.05, 72, 0.14], [1.2, 74, 0.14], [1.35, 76, 0.4], [1.8, 74, 0.14], [1.95, 76, 0.14], [2.1, 79, 1.2]]) { this._horn(t + d, m, l + 0.05, 0.034); this._horn(t + d, m - (m === 79 ? 7 : 5), l + 0.05, 0.02, 1200); }
+    for (const [d, ch, l] of [[0.45, [48, 55, 60], 0.45], [0.9, [43, 55, 59], 0.45], [1.35, [45, 57, 60], 0.45], [1.8, [43, 55, 62], 0.3], [2.1, [48, 60, 64, 67], 1.25]]) { this._pauke(t + d, ch[0] - 5, 0.13); for (const m of ch) this._horn(t + d, m, l, 0.013, 800); } for (let i = 0; i < 6; i++) this._pauke(t + 2.1 + i * 0.07, 43, 0.05 + i * 0.012); this._burst(t + 2.1, { type: 'highpass', f0: 5200, dur: 1.3, amp: 0.05 }); [84, 88, 91, 96].forEach((m, i) => this._glock(t + 2.1 + i * 0.07, m, 0.03, 1));
+  }
   trophy() { if (!this.ok) return; const t = this.ctx.currentTime; [[0, 72], [0.11, 76], [0.22, 79], [0.36, 84]].forEach(([d, m]) => { this._tone(t + d, { type: 'square', f0: mtof(m), dur: 0.2, amp: 0.016 }); this._pluck(t + d, mtof(m), 0.09, this.sfxBus, false); }); for (const m of [72, 76, 79]) this._tone(t + 0.38, { type: 'triangle', f0: mtof(m), dur: 0.8, amp: 0.04 }); }
   click() { if (this.ok) this._tone(this.ctx.currentTime, { type: 'triangle', f0: 1200, f1: 900, dur: 0.04, amp: 0.04 }); }
   // laufend: Rolle kurbeln (Ratsche) und Bremse, wenn der Fisch Schnur nimmt

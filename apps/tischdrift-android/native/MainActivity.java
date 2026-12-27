@@ -19,7 +19,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        registerPlugin(TeilenPlugin.class); // muss vor super.onCreate stehen
+        registerPlugin(TeilenPlugin.class); // beide müssen vor super.onCreate stehen
+        registerPlugin(AusrichtungPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

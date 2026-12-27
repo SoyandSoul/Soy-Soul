@@ -1,6 +1,6 @@
 # Das Spiel mit zwei Browsern: Raum öffnen, per Link beitreten, Rennen, Ergebnis, Revanche, Streckenwechsel, Abbruch.
 # Datenbank und Live-Kanal laufen hier lokal (datenbank.mjs, siehe dort), die Verzögerung der Leitung ist einstellbar.
-# Aufruf: python3 games/tischdrift/tools/tests/spiel.py [Ordner für Bilder]     Mit HANDY=1 fährt der Gast in Handygröße.
+# Aufruf: python3 games/tischdrift/tools/tests/spiel.py [Ordner für Bilder]     Mit HANDY=1 fährt der Gast in Handygröße (quer, hochkant wartet das Spiel).
 import sys,os,json,time,subprocess,pathlib,urllib.request;sys.path.insert(0,__file__.rsplit('/',1)[0])
 import helfer as ui
 from playwright.sync_api import sync_playwright
@@ -52,7 +52,7 @@ def bis(seiten,g,js,ms=30000,arg=None):
     return False
 BOT=open(__file__.rsplit('/',1)[0]+'/strecken.py').read().split('BOT="""')[1].split('"""')[0].replace('werkstatt.fahrt','spiel.fahrt')
 def geraet(b,url,handy=False,name='',warte='window.spiel',**k):
-    c=b.new_context(viewport={'width':390,'height':844} if handy else {'width':900,'height':560},has_touch=handy,is_mobile=handy,**k);c.route('**/rest/v1/rpc/**',rest);c.route_web_socket('**/realtime/v1/websocket**',hub.an)
+    c=b.new_context(viewport={'width':844,'height':390} if handy else {'width':900,'height':560},has_touch=handy,is_mobile=handy,**k);c.route('**/rest/v1/rpc/**',rest);c.route_web_socket('**/realtime/v1/websocket**',hub.an)
     g=c.new_page();g.on('pageerror',lambda e:print('ERR',name,e));g.on('console',lambda m:m.type=='error' and print('LOG',name,m.text[:300]));g.goto(url);g.wait_for_function(warte,timeout=60000)
     if name:g.evaluate("n=>{localStorage['tischdrift.fahrer']=JSON.stringify(n)}",name)
     return g

@@ -1,6 +1,6 @@
 # Übergabe Tischdrift (Arbeitstitel)
 
-Stand: 27.12.2026, v0.13 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
+Stand: 27.12.2026, v0.14 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
 
 ## Idee
 Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch wird zur Strecke, Gegenstände sind Hindernisse. Die Strecke zeigt das echte Foto, kein gezeichneter Look.
@@ -17,7 +17,11 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
 
 - Kein Boost, nicht zu arcadig (Noah, 27.12.): Man soll stolz sein, wenn man das Auto beherrscht. Nur selbst aufgestellte Pfeilfelder schieben noch an.
 - Fahrgefühl seit v0.9: Drift einleiten mit Handbremse, Anbremsen oder Ausholen. Danach bestimmen Gas und Lenkung den Winkel: mehr Lenkung und mehr Gas = steiler, Gas weg = Reifen greifen, gegenlenken fängt ab oder legt um. Handbremse zu lange = Dreher. „Profi-Handling“ hilft deutlich weniger beim Gegenlenken (`deriveParams(stats, true)`), der andere Spieler bekommt die Einstellung über `p` in der Meldung `da`.
-- Steuerung (v0.9): links Joystick, der unter dem Daumen erscheint, rechts Gas (weiter oben = mehr), Handbremse, Bremse. Selbst Gas geben. Bei fester Kamera zeigt der Stick, wohin das Auto soll, umstellbar auf links/rechts. Knöpfe verschiebbar, alles unter Pause. Dazu Tastatur und Gamepad.
+- Gefahren wird nur im Querformat (Noah, 27.12.). Menüs und Werkstatt gehen weiter in beiden Formaten. In der App dreht `native/AusrichtungPlugin.java` das Handy beim Losfahren und gibt es danach frei, im Browser Vollbild plus Drehsperre, sonst (iPhone) die Bitte zu drehen. Aufruf über `werkstatt/quer.js`. Hochkant wartet das Spiel, zu zweit läuft das Rennen weiter.
+- Steuerung (v0.14, nach Vorbildern wie GRID Autosport, CarX und Drift City): linker Daumen lenkt, rechter Daumen Pedale: Gas ganz außen, Bremse links daneben, Handbremse direkt darüber (nur Drift). Selbst Gas geben.
+  - Lenkung wählbar in der Pause: Pfeile (Standard), Lenkrad (feiner), Joystick (Auto fährt dorthin, wohin man zeigt; mit Verfolgerkamera links/rechts). Die ganze linke Bildhälfte zählt. `tools/tests/pfeile.mjs` zeigt: nur mit Pfeilen ist der Rechenfahrer gleich schnell und driftet fast so viel.
+  - Gas ist immer Vollgas, nur mit Profi-Handling zählt die Daumenhöhe. Vom Gas auf die Handbremse gerutscht bleibt das Gas an. Im Stand heißt die Bremse „Rückwärts“. Neben der Strecke erscheint ein Knopf „Zurück auf die Strecke“.
+  - Seiten tauschen, Knöpfe verschieben und Größe unter Pause. Dazu Tastatur und Gamepad. Prüfung mit echten Fingern: `python3 …/steuerung.py`.
 - Während der Fahrt so wenig Anzeige wie möglich: Pause, Zeit, Neustart.
 - Streckenlinien dezent: zwei dünne Linien mit weichem Schatten, kleine Pfeile, schmales Karoband. Das Foto ist die Hauptsache.
 - Drift-Modus: Wer zuerst die Zielpunktzahl (3.000, 5.000 oder 10.000) hat, gewinnt. Nur auf Rundkursen. Allein zählt die Zeit bis zum Ziel, mit eigener Rangliste je Punktzahl.
@@ -44,7 +48,7 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
   - Rangliste (v0.7): `spiel/rangliste.js`, Tabellen `td_strecken` (Code je geteilter Strecke) und `td_zeiten` (beste Zeit je Fahrer, Geist nur für die ersten 10). Jede Strecke hat je Rundenzahl und Fassung eine eigene Liste, die Kennung dafür rechnet `kennung()` in `werkstatt/bestzeit.js`. Ohne Konto zählt eine zufällige Gerätekennung. Prüfung: `node …/rangliste.mjs` und `NUR=zeitfahren python3 …/spiel.py`.
   - `FASSUNG` in `spiel/raum.js` hochzählen, wenn alte und neue Apps nicht mehr zusammen fahren können. Nach Änderungen an der Fahrphysik außerdem `PHYSIK` in `werkstatt/bestzeit.js` hochzählen: Bestzeiten und Ranglisten beginnen dann neu.
   - Drift-Modus (v0.8): `shared/driftpunkte.js` zählt die Punkte (offene Kette, Faktor ×1 bis ×3, Stoß oder Ausflug kostet nur die offenen). `karte.drift` ist die Zielpunktzahl, 0 = Rennen, sie wandert im Raum mit der Strecke zum Gast. `raum.sofort` beendet das Rennen, sobald der Erste am Ziel ist. Die Rangliste braucht dafür nichts Neues in der Datenbank, die Kennung enthält die Punktzahl. Prüfung: `node …/driftpunkte.mjs` und `NUR=drift python3 …/spiel.py`.
-  - `werkstatt/steuerung.js` liest Joystick, Tasten, Tastatur und Gamepad, Einstellungen in `tischdrift.steuerung`. `werkstatt/fahren.js` ist Anzeige und Pausenmenü.
+  - `werkstatt/steuerung.js` liest Finger, Tastatur und Gamepad, Einstellungen in `tischdrift.steuerung`. `werkstatt/fahren.js` ist Anzeige und Pausenmenü.
   - `shared/motor.js` rechnet Gang, Drehzahl, Begrenzer, Ladedruck und Knaller für Ohr und Auge (Sauger, Turbo, V8, Elektro), hat keinen Einfluss aufs Fahren. `klang.js` macht daraus Ton, `fahrt.js` (`laeuft`) Abgase und Flammen am Auspuff.
   - Freie Strecken (v0.10): `karte.frei` mit `karte.tore` ([[Drehung, Breite], …], je Punkt der Linie eins). `shared/tore.js` baut die Tore und zählt sie in fester Reihenfolge, abseits fahren kostet nichts. Im Editor: Schritt Strecke, „Frei mit Toren“, erst Start, dann Ziel antippen, danach Checkpoints dazwischen.
   - Zwei Modi (v0.12, Wunsch von Noah): **Rennen** (Zeit, wenig Drift, nur Gas und Bremse, orange) und **Drift** (Punkte, Handbremse, violett). `deriveParams(stats, profi, 'rennen' | 'drift')` liefert je Modus eigene Werte, `Fahrt.setFahrart()` schaltet um. Im Rennen gibt es Runden und zu zweit Abhängen, im Drift Punkte und allein Tandem. Die Wahl steht in `tischdrift.spiel`.
