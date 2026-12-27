@@ -30,7 +30,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 ## Wichtig bei Änderungen
 - Nach Änderungen an Physik, Belag oder Reifenwerten: `PHYSIK` in `shared/rangliste.js` erhöhen und `node tools/vorfahrer.mjs`. Nach Änderungen an einer mitgelieferten Strecke deren `fassung` erhöhen und ebenfalls neu rechnen.
 - Version in `shared/version.js`, `?v=` in den drei HTML-Dateien und `ver` in der Website-`index.html` gemeinsam erhöhen.
-- App-ID `de.soyandsoul.rallye` und `signing/debug.keystore` nie ändern. versionCode: v0.1 hatte 1, v0.2 von Hand 2, die Automatik zählt ab 101. Künftige APKs von Hand müssen über der letzten Automatik-Nummer liegen, am einfachsten die APK aus dem Release `rallye-latest` nehmen.
+- App-ID `de.soyandsoul.rallye` und `signing/debug.keystore` nie ändern. versionCode: v0.1 hatte 1, ab v0.2 zählt die Automatik ab 101. Zum Verschicken immer die APK aus dem Release `rallye-latest` nehmen, eine von Hand gebaute bräuchte eine höhere Nummer.
 
 ## Tests und APK
 - `node tools/tests/fahrphysik.mjs [auto]`, `node tools/tests/daumen.mjs` (Daumen mit 0,16 s Verzögerung), `node tools/tests/datenbank.mjs`.
