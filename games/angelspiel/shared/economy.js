@@ -1,9 +1,11 @@
 // Angelspiel – Wirtschaft: Münzen, Kühlbox, Laden (Ruten, Köder, Kühlbox-Ausbau)
 // Geld kauft Ausrüstung (alles im Laden ist von Anfang an da, nur teuer). Level schalten nur neue Gewässer frei.
 // Geld gibt es fürs Verkaufen von Fischen aus der Kühlbox. Reine Logik + DOM, ohne three.js.
+import { VARIANTS } from './variants.js';
 import { BAITS, RODS, FISH_BY_ID } from './fishdata.js';
 
 export const CURRENCY = 'Münzen';
+const vName = f => f.v && VARIANTS[f.v] ? VARIANTS[f.v].name : '';
 
 /* ---------------- Preise ----------------
    Grundlage (siehe Kommentar unten bei fishPrice): ein typischer Fisch der ersten Runde am Waldteich
@@ -91,7 +93,7 @@ export function fishPrice(entry) {
   const kg = Math.max(0, num(entry.weight, 0)) / 1000;
   const base = num(f.xp, 0) > 0 ? 1 + f.xp / 8 : 2;
   const size = sizeOf(entry);
-  const p = (base + kg * value) * (1 + 0.6 * size) * (isTrophy(entry) ? 1.5 : 1) * (1 + num(entry.bonus, 0)) * (entry.smoked ? 1.3 : 1);
+  const p = (base + kg * value) * (1 + 0.6 * size) * (isTrophy(entry) ? 1.5 : 1) * (1 + num(entry.bonus, 0)) * (entry.smoked ? 1.3 : 1) * ((entry.v && VARIANTS[entry.v]?.mult) || 1);
   return Math.max(1, Math.round(p));
 }
 
@@ -128,7 +130,7 @@ export function initEconomy(save) {
 }
 function cleanEntry(f) {
   if (!f || typeof f.id !== 'string') return null;
-  return { id: f.id, len: num(f.len, 0), weight: Math.max(0, Math.round(num(f.weight, 0))), t: num(f.t, Date.now()), water: String(f.water || f.map || ''), ...(f.bonus ? { bonus: Math.min(1, num(f.bonus, 0)) } : {}), ...(f.smoked ? { smoked: 1 } : {}), ...(f.night ? { night: f.night } : {}) };
+  return { id: f.id, len: num(f.len, 0), weight: Math.max(0, Math.round(num(f.weight, 0))), t: num(f.t, Date.now()), water: String(f.water || f.map || ''), ...(f.bonus ? { bonus: Math.min(1, num(f.bonus, 0)) } : {}), ...(f.smoked ? { smoked: 1 } : {}), ...(f.v && VARIANTS[f.v] ? { v: f.v } : {}), ...(f.night ? { night: f.night } : {}) };
 }
 
 export function coolerCap(save) { return (SHOP.coolers[clamp(save.coolerLevel | 0, 0, SHOP.coolers.length - 1)] || SHOP.coolers[0]).cap; }
@@ -340,15 +342,15 @@ export function renderCooler(root, opts, state) {
     h += `<button class="eco-btn gold eco-wide" data-eco="sellall"><span class="eco-l">Alle verkaufen (+${fmtN(total)} ${COIN})</span></button><div class="eco-list">`;
     save.cooler.forEach((f, i) => {
       const tro = isTrophy(f), p = fishPrice(f);
-      h += `<div class="eco-fish${tro ? ' trophy' : ''}"><canvas data-eco-sprite="${esc(f.id)}" width="160" height="80"></canvas>
-        <div class="eco-fi"><b>${esc(fishName(f.id))}${tro ? ' <em class="eco-tro">Trophäe</em>' : ''}${f.smoked ? ' <em class="eco-tro smk">Geräuchert</em>' : ''}</b><span>${fL(f.len)} · ${fW(f.weight)}</span>${f.water ? `<span>${esc((opts.waterName || (x => x))(f.water))}</span>` : ''}</div>
+      h += `<div class="eco-fish${tro ? ' trophy' : ''}"><canvas data-eco-sprite="${esc(f.id)}" data-eco-v="${f.v || ''}" width="160" height="80"></canvas>
+        <div class="eco-fi"><b>${esc(fishName(f.id))}${vName(f) ? ` <em class="eco-tro var-${f.v}">${vName(f)}</em>` : ''}${tro ? ' <em class="eco-tro">Prachtstück</em>' : ''}${f.smoked ? ' <em class="eco-tro smk">Geräuchert</em>' : ''}</b><span>${fL(f.len)} · ${fW(f.weight)}</span>${f.water ? `<span>${esc((opts.waterName || (x => x))(f.water))}</span>` : ''}</div>
         <div class="eco-price">${COIN}${fmtN(p)}</div>
         <div class="eco-acts"><button class="eco-btn pri" data-eco="sell" data-i="${i}"><span class="eco-l">Verkaufen</span></button><button class="eco-btn ghost" data-eco="free" data-i="${i}"><span class="eco-l">Freilassen</span></button></div></div>`;
     });
     h += '</div>';
   }
   const w = mount(root, h, state);
-  if (drawFish) w.querySelectorAll('canvas[data-eco-sprite]').forEach(c => { try { drawFish(c, c.dataset.ecoSprite, 4); } catch (e) { } });
+  if (drawFish) w.querySelectorAll('canvas[data-eco-sprite]').forEach(c => { try { drawFish(c, c.dataset.ecoSprite, c.dataset.ecoV || null, 4); } catch (e) { } });
   w.addEventListener('click', e => {
     const b = e.target.closest('[data-eco]'); if (!b || b.disabled) return;
     const act = b.dataset.eco, i = +b.dataset.i, f = save.cooler[i];

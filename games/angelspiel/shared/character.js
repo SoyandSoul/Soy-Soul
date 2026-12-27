@@ -12,6 +12,8 @@ export const CHAR_OPTIONS = {
   over:   { name: 'Darüber', opts: { vest: 'Angelweste', overall: 'Latzhose', none: 'Nichts' } },
   bag:    { name: 'Rücken', opts: { pack: 'Rucksack', net: 'Kescher', basket: 'Fischkorb', none: 'Nichts' } }
 };
+/* Hüte, die man nur durch Trophäen bekommt (Namen in trophies.js) */
+export const EXTRA_HATS = ['frog', 'pirate', 'viking', 'star', 'fish', 'crown'];
 export const CHAR_COLORS = {
   skin:   { name: 'Haut', cols: ['#f6d3b3', '#e8b48c', '#d09468', '#a86f48', '#7c4c30', '#553322'] },
   hairC:  { name: 'Haarfarbe', cols: ['#2a2018', '#5a3a22', '#8a5a2e', '#c8803a', '#e3bd62', '#c9c4bb', '#a8432c', '#4a6a9a'] },
@@ -35,6 +37,7 @@ export const CHAR_PRESETS = [
 export function normalizeChar(c) {
   const o = { ...CHAR_DEFAULT }; if (!c) return o;
   for (const k in CHAR_OPTIONS) if (CHAR_OPTIONS[k].opts[c[k]]) o[k] = c[k];
+  if (EXTRA_HATS.includes(c.hat)) o.hat = c.hat;
   for (const k in CHAR_COLORS) if (/^#[0-9a-f]{6}$/i.test(c[k])) o[k] = c[k];
   o.head = Math.min(1.6, Math.max(0.9, +c.head || CHAR_DEFAULT.head)); return o;
 }
@@ -103,7 +106,7 @@ function fillLight(sh) {
 }
 
 /* Figur bauen. Gelenke in userData: body, torso, head, legL/R (knee, foot), armL/R (elbow, hand), rod */
-export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT) {
+export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = null) { // skin: Rutenfarbe aus trophies.js
   const c = normalizeChar(char), mats = {}, texs = [];
   const M = col => mats[col] || (mats[col] = new THREE.MeshToonMaterial({ color: col, gradientMap: grad }));
   const TM = tex => { texs.push(tex); return new THREE.MeshToonMaterial({ map: tex, gradientMap: grad }); };
@@ -172,7 +175,7 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT) {
   if (c.beard === 'long') head.add(rb(0.31, 0.15, 0.1, H, 0, 0.01, hd / 2 - 0.035, 0.045), rb(0.24, 0.14, 0.09, shade(H, 0.94), 0, -0.09, hd / 2 - 0.025, 0.04), rb(0.14, 0.13, 0.07, HD, 0, -0.18, hd / 2 - 0.02, 0.032), at(rb(0.11, 0.04, 0.04, HL, 0.05, 0.085, hd / 2 + 0.015, 0.015), 0, 0, -0.3), at(rb(0.11, 0.04, 0.04, HL, -0.05, 0.085, hd / 2 + 0.015, 0.015), 0, 0, 0.3));
   if (c.beard === 'mustache') head.add(at(rb(0.11, 0.042, 0.04, H, 0.048, 0.088, hd / 2 + 0.014, 0.016), 0, 0, -0.28), at(rb(0.11, 0.042, 0.04, H, -0.048, 0.088, hd / 2 + 0.014, 0.016), 0, 0, 0.28));
   const hc = c.hatC, hD = shade(hc, 0.72), hL = shade(hc, 1.16);
-  if (c.hat === 'none' && hasHair) { head.add(rb(hw + 0.015, 0.1, hd + 0.01, H, 0, 0.325, -0.005, 0.045)); for (let i = 0; i < 5; i++) head.add(at(rb(0.075, 0.05, 0.12, i % 2 ? HL : H, -0.12 + i * 0.06, 0.36 + (i % 2) * 0.012, 0.09, 0.02), 0.3, 0, 0.12 * (i - 2))); }
+  if ((c.hat === 'none' || c.hat === 'crown') && hasHair) { head.add(rb(hw + 0.015, 0.1, hd + 0.01, H, 0, 0.325, -0.005, 0.045)); for (let i = 0; i < 5; i++) head.add(at(rb(0.075, 0.05, 0.12, i % 2 ? HL : H, -0.12 + i * 0.06, 0.36 + (i % 2) * 0.012, 0.09, 0.02), 0.3, 0, 0.12 * (i - 2))); }
   if (c.hat === 'bucket' || c.hat === 'straw') {
     const st = c.hat === 'straw', w = st ? 0.38 : 0.32, prof = [[0.215, 0.018], [w * 0.8, 0.0], [w, -0.032], [w + 0.006, -0.02], [w * 0.8, 0.018], [0.222, 0.036]].map(([x, y]) => new THREE.Vector2(x, y));
     const top = [[0.226, 0.0], [0.214, 0.09], [0.196, 0.135], [0.15, 0.158], [0.0, st ? 0.166 : 0.15]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -183,6 +186,14 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT) {
   if (c.hat === 'cap') { head.add(ball(0.205, hc, 0, 0.27, -0.005, 0.98, 0.82, 0.95, 12), rb(hw + 0.035, 0.05, hd + 0.03, hD, 0, 0.275, 0, 0.024), at(rb(0.27, 0.025, 0.19, hD, 0, 0.272, hd / 2 + 0.07, 0.012), 0.16), rb(0.12, 0.08, 0.02, '#f4f1ea', 0, 0.35, hd / 2 - 0.012, 0.01), ball(0.02, hL, 0, 0.438, -0.005, 1, 0.6, 1, 6)); head.children[head.children.length - 2].rotation.x = -0.35; }
   if (c.hat === 'beanie') { head.add(ball(0.21, hc, 0, 0.29, -0.005, 0.97, 0.92, 0.94, 12), rb(hw + 0.055, 0.09, hd + 0.05, hD, 0, 0.272, 0, 0.04), ball(0.05, hL, 0, 0.5, -0.01, 1, 0.9, 1, 7)); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; head.add(at(box(0.012, 0.08, 0.012, hc, Math.sin(a) * (hw / 2 + 0.024), 0.272, Math.cos(a) * (hd / 2 + 0.02)), 0, a)); } }
   if (c.hat === 'captain') head.add(cyl(0.212, 0.206, 0.075, 16, hc, 0, 0.3, 0), mesh(new THREE.LatheGeometry([[0.208, 0], [0.272, 0.055], [0.262, 0.09], [0.0, 0.112]].map(([x, y]) => new THREE.Vector2(x, y)), 18), M('#f4f1ea'), 0, 0.335, 0), at(rb(0.29, 0.02, 0.15, hD, 0, 0.268, hd / 2 + 0.06, 0.01), 0.3), cyl(0.216, 0.216, 0.014, 16, '#d8b45a', 0, 0.275, 0), ball(0.03, '#ffcf5a', 0, 0.312, 0.212, 1, 1, 0.4, 7), rb(0.06, 0.02, 0.012, '#ffcf5a', 0, 0.312, 0.214, 0.004));
+  // Trophäenhüte
+  const lathe = (pts, col, y, n = 18) => mesh(new THREE.LatheGeometry(pts.map(([x, q]) => new THREE.Vector2(x, q)), n), M(col), 0, y, 0);
+  if (c.hat === 'frog') { head.add(ball(0.215, '#6bb23a', 0, 0.285, -0.005, 0.99, 0.86, 0.96, 12), rb(hw + 0.05, 0.075, hd + 0.045, '#4f8f2a', 0, 0.268, 0, 0.034)); for (const s of [1, -1]) head.add(ball(0.066, '#7cc648', s * 0.105, 0.46, 0.06, 1, 1, 1, 9), ball(0.05, '#fbfaf0', s * 0.108, 0.468, 0.092, 1, 1, 0.8, 9), ball(0.027, '#1a1a1a', s * 0.106, 0.47, 0.13, 1, 1.1, 0.5, 7), ball(0.02, '#f08a8a', s * 0.12, 0.345, 0.185, 1.2, 0.7, 0.4, 6)); head.add(rb(0.13, 0.014, 0.014, '#2f5a18', 0, 0.36, 0.2, 0.006)); }
+  if (c.hat === 'pirate') { const K = '#2b2430', G = '#e0b040'; head.add(ball(0.2, K, 0, 0.3, -0.005, 0.98, 0.85, 0.96, 12)); for (const a of [0, 2.094, -2.094]) { const w = a ? 0.46 : 0.5, g = pivot(0, 0.3, 0); g.rotation.y = a + Math.PI; g.add(at(rb(w, 0.17, 0.028, K, 0, 0.05, 0.19, 0.013, 0.72), 0.22), at(rb(w * 0.8, 0.018, 0.034, G, 0, 0.128, 0.21, 0.008), 0.22)); g.updateMatrixWorld(true); for (const m of [...g.children]) { m.applyMatrix4(g.matrixWorld); head.add(m); } } head.add(at(rb(0.045, 0.24, 0.022, '#c8352c', 0.2, 0.46, -0.06, 0.01), -0.35, 0, -0.35), ball(0.03, G, 0.165, 0.36, 0.0, 1, 1, 1, 7)); }
+  if (c.hat === 'viking') { head.add(ball(0.212, '#9aa4ae', 0, 0.29, -0.005, 0.99, 0.96, 0.97, 12), rb(hw + 0.045, 0.055, hd + 0.04, '#b98a3a', 0, 0.272, 0, 0.022), rb(0.045, 0.2, 0.03, '#b98a3a', 0, 0.385, 0.165, 0.012), rb(0.04, 0.09, 0.026, '#8a949e', 0, 0.225, hd / 2 + 0.026, 0.01)); head.children[head.children.length - 2].rotation.x = -0.55; for (const s of [1, -1]) head.add(ball(0.06, '#b98a3a', s * 0.2, 0.33, 0, 0.7, 1, 1, 8), at(cyl(0.042, 0.056, 0.11, 9, '#f1e6cc', s * 0.255, 0.36, 0), 0, 0, -s * 1.0), at(cyl(0.024, 0.042, 0.11, 9, '#e6d6b2', s * 0.325, 0.42, 0), 0, 0, -s * 0.5), at(cyl(0.003, 0.024, 0.11, 8, '#8a7550', s * 0.348, 0.52, 0), 0, 0, -s * 0.05)); for (const s of [-0.12, -0.06, 0.06, 0.12]) head.add(ball(0.012, '#f0d27a', s, 0.274, hd / 2 + 0.022, 1, 1, 0.6, 5)); }
+  if (c.hat === 'star') { head.add(lathe([[0.21, 0.02], [0.34, -0.02], [0.345, -0.008], [0.215, 0.04]], '#2b2f6e', 0.29), cyl(0.335, 0.335, 0.006, 18, '#1c1f4a', 0, 0.27, 0), cyl(0.226, 0.232, 0.05, 16, '#e8b23a', 0, 0.325, 0), cyl(0.15, 0.222, 0.17, 14, '#3a3f8e', 0, 0.42, 0), at(cyl(0.085, 0.15, 0.15, 12, '#3a3f8e', 0.015, 0.57, -0.015), -0.12, 0, -0.12), at(cyl(0.012, 0.085, 0.17, 10, '#333882', 0.06, 0.71, -0.05), -0.35, 0, -0.42), ball(0.03, '#ffd34a', 0.105, 0.79, -0.085, 1, 1, 1, 7)); for (const [x, y, z, r] of [[0.02, 0.43, 0.192, 0.3], [-0.12, 0.4, 0.158, -0.2], [0.13, 0.47, 0.125, 0.5], [-0.04, 0.55, 0.128, 0.1], [0.05, 0.63, 0.075, -0.3], [-0.13, 0.46, -0.12, 0.2], [0.12, 0.41, -0.16, 0.4]]) for (const q of [0, 0.785]) head.add(at(box(0.04, 0.04, 0.012, '#ffe27a', x, y, z), -0.3 * Math.sign(z), Math.atan2(x, z), r + q)); }
+  if (c.hat === 'fish') { const O = '#ef7a2c', W = '#fbf3e4'; head.add(ball(0.205, '#3a7fae', 0, 0.27, -0.005, 0.98, 0.7, 0.95, 12), rb(hw + 0.045, 0.06, hd + 0.04, '#2c638a', 0, 0.268, 0, 0.026), ball(0.13, O, 0, 0.47, 0.02, 0.72, 0.86, 1.5, 12), ball(0.1, W, 0, 0.43, 0.05, 0.74, 0.7, 1.5, 10), at(mesh(new THREE.ConeGeometry(0.105, 0.15, 4), M('#d85f1a'), 0, 0.49, -0.235), 1.4, 0.78, 0), at(rb(0.02, 0.1, 0.15, '#d85f1a', 0, 0.585, -0.01, 0.009), 0.25), ball(0.028, '#8a2f1a', 0, 0.45, 0.212, 1, 0.8, 0.5, 7)); for (const s of [1, -1]) head.add(ball(0.036, '#ffffff', s * 0.075, 0.5, 0.115, 0.6, 1, 1, 8), ball(0.02, '#161616', s * 0.093, 0.502, 0.124, 0.5, 1, 1, 6), at(rb(0.09, 0.016, 0.07, '#d85f1a', s * 0.125, 0.43, 0.02, 0.007), 0, 0, -s * 0.5)); for (const z of [0.04, -0.07]) head.add(mesh(new THREE.TorusGeometry(z > 0 ? 0.099 : 0.085, 0.012, 5, 14), M(W), 0, 0.472, z)); }
+  if (c.hat === 'crown') { const G = '#f0b52c', GL = '#ffe28a'; head.add(lathe([[0.205, 0], [0.222, 0], [0.238, 0.1], [0.22, 0.1], [0.205, 0]], G, 0.325, 20), cyl(0.226, 0.226, 0.022, 20, GL, 0, 0.335, 0)); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, x = Math.sin(a) * 0.228, z = Math.cos(a) * 0.228; head.add(at(mesh(new THREE.ConeGeometry(0.052, 0.12, 4), M(G), x, 0.478, z), 0, a, 0), ball(0.02, GL, x, 0.545, z, 1, 1, 1, 6), ball(0.021, ['#d8322c', '#2f8fd8', '#3fae5a'][i % 3], x * 1.02, 0.385, z * 1.02, 1, 1, 1, 6)); } }
   // Arme: Schulter, Ärmel, Unterarm und Hand mit Daumen
   const armL = pivot(0.232 * bw, 0.365, 0), armR = pivot(-0.232 * bw, 0.365, 0), am = TM(clothTex(c, false, 'arm')), cuff = c.top === 'plain' || c.top === 'stripes' ? td : tc, roll = c.top === 'plaid';
   for (const arm of [armL, armR]) {
@@ -196,8 +207,9 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT) {
   }
   // Angel in der rechten Hand: Korkgriff, Rolle mit Kurbel, Rutenringe
   const rod = new THREE.Group(); armR.userData.elbow.add(rod); rod.position.set(0, -0.2, 0.02);
-  const pole = cyl(0.008, 0.02, 1.9, 6, '#2b2b2b', 0, 0.95, 0), reel = at(cyl(0.045, 0.045, 0.05, 12, '#c9c4bb', 0, 0.2, -0.055), 0, 0, Math.PI / 2);
-  rod.add(pole, cyl(0.028, 0.03, 0.16, 8, '#c99a5e', 0, 0.0, 0), cyl(0.026, 0.028, 0.12, 8, '#b98850', 0, 0.28, 0), cyl(0.031, 0.031, 0.02, 8, '#3a3a3a', 0, -0.085, 0), reel, at(cyl(0.03, 0.03, 0.056, 12, '#e8743b', 0, 0.2, -0.055), 0, 0, Math.PI / 2), box(0.014, 0.05, 0.05, '#6d6a64', 0, 0.2, -0.03), at(box(0.01, 0.07, 0.014, '#8d8a84', 0.034, 0.2, -0.055), 0.7), ball(0.014, '#3a2a1c', 0.045, 0.222, -0.075, 1, 1, 1, 6));
+  const Kp = skin ? new THREE.MeshToonMaterial({ color: skin.pole, gradientMap: grad, emissive: skin.glow || '#000000' }) : '#2b2b2b', kg = skin ? skin.grip : '#c99a5e', pole = cyl(skin ? 0.011 : 0.008, skin ? 0.023 : 0.02, 1.9, 6, Kp, 0, 0.95, 0), reel = at(cyl(0.045, 0.045, 0.05, 12, skin ? shade(skin.reel, 0.85) : '#c9c4bb', 0, 0.2, -0.055), 0, 0, Math.PI / 2);
+  rod.add(pole, cyl(0.028, 0.03, 0.16, 8, kg, 0, 0.0, 0), cyl(0.026, 0.028, 0.12, 8, shade(kg, 0.9), 0, 0.28, 0), cyl(0.031, 0.031, 0.02, 8, '#3a3a3a', 0, -0.085, 0), reel, at(cyl(0.03, 0.03, 0.056, 12, skin ? skin.reel : '#e8743b', 0, 0.2, -0.055), 0, 0, Math.PI / 2), box(0.014, 0.05, 0.05, '#6d6a64', 0, 0.2, -0.03), at(box(0.01, 0.07, 0.014, '#8d8a84', 0.034, 0.2, -0.055), 0.7), ball(0.014, '#3a2a1c', 0.045, 0.222, -0.075, 1, 1, 1, 6));
+  if (skin) for (let i = 0; i < 10; i++) { const y = 0.42 + i * 0.145, r = 0.0225 - y * 0.0063, B = skin.bands; rod.add(cyl(r, r + 0.001, B ? 0.115 : 0.05, 7, B ? B[Math.floor(i / 2) % B.length] : skin.band, 0, y, 0)); } // farbige Ringe
   for (const y of [0.55, 0.9, 1.25, 1.6, 1.88]) rod.add(at(mesh(new THREE.TorusGeometry(0.018 - y * 0.004, 0.0045, 4, 8), M('#b9b4aa'), 0, y, -0.02), Math.PI / 2)); rod.rotation.x = 1.15;
   // einfarbige Teile je Gelenk zu einem Netz zusammenfassen (viel weniger Zeichenaufrufe)
   const vm = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad });
@@ -216,15 +228,15 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT) {
 }
 
 /* Bedienfeld (HTML) für Editor und Spiel */
-export function charPanelHTML(c) {
+export function charPanelHTML(c, hats = {}) { // hats: freigeschaltete Trophäenhüte { id: Name }
   const chip = (k, v, n) => `<button data-ck="${k}" data-cv="${v}" class="${c[k] === v ? 'on' : ''}" aria-pressed="${c[k] === v}">${n}</button>`;
   return `<div class="ch-sec"><b>Vorlagen</b><div class="ch-chips">${CHAR_PRESETS.map((p, i) => `<button data-cpreset="${i}">${p[0]}</button>`).join('')}<button data-crand="1">Zufall</button></div></div>
     <div class="ch-sec"><b>Kopfgröße</b><input type="range" min="90" max="160" value="${Math.round(c.head * 100)}" data-chead aria-label="Kopfgröße"></div>
-    ${Object.entries(CHAR_OPTIONS).map(([k, o]) => `<div class="ch-sec"><b>${o.name}</b><div class="ch-chips">${Object.entries(o.opts).map(([v, n]) => chip(k, v, n)).join('')}</div></div>`).join('')}
+    ${Object.entries(CHAR_OPTIONS).map(([k, o]) => `<div class="ch-sec"><b>${o.name}</b><div class="ch-chips">${Object.entries(k === 'hat' ? { ...o.opts, ...hats } : o.opts).map(([v, n]) => chip(k, v, n)).join('')}</div></div>`).join('')}
     ${Object.entries(CHAR_COLORS).map(([k, o]) => `<div class="ch-sec"><b>${o.name}</b><div class="ch-cols">${o.cols.map(v => `<button data-ck="${k}" data-cv="${v}" class="${c[k] === v ? 'on' : ''}" aria-label="${o.name} ${v}" style="background:${v}"></button>`).join('')}<label class="ch-own" title="Eigene Farbe"><input type="color" data-cc="${k}" value="${c[k]}"></label></div></div>`).join('')}`;
 }
-export function bindCharPanel(root, get, set) {
-  const re = () => { const s = root.scrollTop; root.innerHTML = charPanelHTML(get()); root.scrollTop = s; };
+export function bindCharPanel(root, get, set, hats) {
+  const re = () => { const s = root.scrollTop; root.innerHTML = charPanelHTML(get(), hats); root.scrollTop = s; };
   root.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.cpreset) set({ ...CHAR_PRESETS[+b.dataset.cpreset][1] });

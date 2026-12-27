@@ -1,6 +1,7 @@
 // Angelspiel – Angel-Ablauf in 3D: Auswerfen, Warten, Biss, Drill, Fang
 import * as THREE from 'three';
 import { DECO, WATER_Y } from './world.js';
+import { VARIANTS, paintVariant, pickKind } from './variants.js';
 import { RODS, BAITS, biteDelay, pickFish, makeFish, drawFish } from './fishdata.js';
 import { newFight, fightStep, easeFight } from './fight.js';
 import { School } from './school.js';
@@ -53,7 +54,7 @@ export class Fishing {
     this.player.lock = false; this.player.pose = null; this.player.camFocus = null; this.player.mode = 'walk'; this._letGo(); this._hideShow();
     this.bob.visible = this.line.visible = this.aim.visible = false; this.hole.visible = false; this.ice = false; this.setState('off');
   }
-  _letGo(scared) { const f = this.mark; this.mark = null; if (f) { if (scared) this.school.flee(f, this.bobPos); else this.school.release(f); } }
+  _letGo(scared) { const f = this.mark; this.mark = null; if (f) { if (f.data.v && scared) f.gone = true; if (scared) this.school.flee(f, this.bobPos); else this.school.release(f); } }
   setState(s) { this.state = s; this.t = 0; this.emit('state', s); }
   // Hauptknopf gedrückt / losgelassen (Leertaste, Touch-Knopf)
   press() {
@@ -169,6 +170,7 @@ export class Fishing {
       if (!this.mark && this.comeAt && this.t > this.comeAt) { this.comeAt = 0; const d = this.next || pickFish(this.ctx), f = d && this.school.arrive(this.to, d); if (f) { this.mark = f; this.school.come(f, this.to); } }
       if (this.t > this.biteT) {
         this.fish = this.force?.id ? makeFish(this.force.id) : this.next || (this.mark ? this.mark.data : pickFish(this.ctx)); this.next = null;
+        if (this.ice && this.school.roll(this.fish)) this.fish = { ...this.fish, v: pickKind(this.ctx), power: Math.min(1.7, this.fish.power * 1.2) };
         if (this.fish) { this.window = this.easy ? 1.9 : 0.72 + (1 - Math.min(1, this.fish.power)) * 0.38; this.setState('bite'); this.splash(this.bobPos, 0.9); this.emit('bite'); }
       }
       if (!isFinite(this.biteT) && this.t > 18 && !this.hinted) { this.hinted = true; this.emit('msg', 'Hier beißt mit ' + this.bait.name + ' nichts. Probier einen anderen Köder.'); }
@@ -246,7 +248,7 @@ export class Fishing {
   // show: { full, color } setzt das Spiel beim Ereignis "caught"
   _startShow() {
     const s = this.show = this.show || { full: true, color: '#ffd76a' }; this.showT = 0; this.landedT = 0; this.presented = false;
-    const pic = document.createElement('canvas'), fg = this.fishCv.getContext('2d', { willReadFrequently: true }); drawFish(pic, this.fish.id); fg.imageSmoothingEnabled = false; fg.clearRect(0, 0, 140, 70); fg.drawImage(pic, 0, 0, 140, 70); this.fishTex.needsUpdate = true; this._findMouth(fg);
+    const pic = document.createElement('canvas'), fg = this.fishCv.getContext('2d', { willReadFrequently: true }); drawFish(pic, this.fish.id); fg.imageSmoothingEnabled = false; fg.clearRect(0, 0, 140, 70); fg.drawImage(pic, 0, 0, 140, 70); if (this.fish.v) paintVariant(this.fishCv, this.fish.v, 1 + this.fish.weight % 97); this.fishTex.needsUpdate = true; this._findMouth(fg);
     this.vis = Math.max(0.55, Math.min(1.75, 0.35 + this.fish.len / 100 * 1.35)); this.fishM.scale.set(this.vis, this.vis, 1); this.fishM.visible = true;
     this.fishM.material.color.setScalar(0.9 + 0.1 * Math.min(1, this.world.daylight ?? 1)); this.rayM.material.uniforms.uC.value.set(s.color); this.player.mode = 'show';
     this._burst(this.from.x, 0.1, this.from.z, 34, ['#ffffff', '#cfeaf5', '#9fd2ea'], 1.6, 3);
@@ -271,7 +273,8 @@ export class Fishing {
     const a = Math.PI / 2 * Math.min(1, k * 1.8) + sw * 1.3 + (k < 1 ? Math.sin(this.landedT * 24) * 0.22 * (1 - k) : 0), ca = Math.cos(a), sa = Math.sin(a), qx = (this.mouth[0] * ca - this.mouth[1] * sa) * V0, qy = (this.mouth[0] * sa + this.mouth[1] * ca) * V0;
     m.rotation.set(0, yaw, a); m.position.set(bx - Math.cos(yaw) * qx, by - qy, bz + Math.sin(yaw) * qx); // Maul genau am Haken
     this.line.visible = true; const la = this.line.geometry.attributes.position, sag = (1 - e) * 0.06 * T.distanceTo(m.position); for (let i = 0; i < this.lineN; i++) { const q = i / (this.lineN - 1); la.setXYZ(i, T.x + (bx - T.x) * q, T.y + (by - T.y) * q - Math.sin(q * Math.PI) * sag, T.z + (bz - T.z) * q); } la.needsUpdate = true;
-    if (k < 1 && Math.random() < dt * 26) this._burst(m.position.x, m.position.y, m.position.z, 1, ['#dff3fb', '#ffffff'], 0.4, 0.4);
+    if (k < 1 && Math.random() < dt * 26) this._burst(m.position.x, m.position.y, m.position.z, 1, this.fish.v ? [VARIANTS[this.fish.v].side, '#ffffff'] : ['#dff3fb', '#ffffff'], 0.4, 0.4);
+    if (k >= 1 && this.fish.v && Math.random() < dt * 12) this._burst(hx + (Math.random() - 0.5) * 0.5, hy - Math.random() * V0, hz, 1, [VARIANTS[this.fish.v].side, '#ffffff'], 0.15, 0.5);
     if (k >= 1 && st < 2.5 && Math.random() < dt * 7) this._burst(m.position.x, m.position.y - V0 * 0.3, m.position.z, 1, ['#dff3fb', '#bfe2f0'], 0.12, 0.05); // es tropft
     if (k >= 1 && !this.presented) { const cy = hy - V0 * 0.45; this.presented = true; if (s.full) this._burst(hx, cy, hz, 90, ['#ffcf5a', '#ff7a4a', '#8fd16a', '#7ec4ea', '#f7ecd6', '#e58ac0'], 2.8, 3.2); else this._burst(hx, cy, hz, 16, ['#ffcf5a', '#ffffff'], 1.6, 1.6); this.emit('present', this.fish); }
     const u = this.rayM.material.uniforms; u.uT.value += dt; u.uA.value += ((k >= 1 ? (s.full ? 0.85 : 0.25) : 0) - u.uA.value) * Math.min(1, dt * 5); this.rayM.visible = u.uA.value > 0.01;

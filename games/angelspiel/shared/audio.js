@@ -310,6 +310,10 @@ export class GameAudio {
     for (const [d, n] of seq) { this._tone(t + d, { type: 'triangle', f0: mtof(n), dur: 0.26, amp: 0.075 }); this._tone(t + d, { type: 'square', f0: mtof(n - 12), dur: 0.2, amp: 0.014 }); this._pluck(t + d, mtof(n + 12), 0.05, this.sfxBus, false); }
     const e = t + (tier > 1 ? 1.4 : tier ? 1.22 : 1.04); for (const n of [60, 64, 67, 72]) this._tone(e - 0.18, { type: 'triangle', f0: mtof(n), dur: 0.9, amp: 0.04 });
   }
+  /* Seltene Variante: leises Glitzern, wenn sie auftaucht, und eine eigene Melodie beim Fang. Trophäe: kurzer Tusch */
+  shimmer() { if (!this.ok) return; const t = this.ctx.currentTime; [91, 95, 98, 103].forEach((m, i) => this._tone(t + i * 0.085, { type: 'sine', f0: mtof(m), dur: 0.5, amp: 0.028 })); }
+  rare() { if (!this.ok) return; const t = this.ctx.currentTime; [67, 71, 74, 78, 81, 86, 90, 93].forEach((m, i) => { this._tone(t + i * 0.1, { type: 'triangle', f0: mtof(m), dur: 0.55, amp: 0.055 }); this._pluck(t + i * 0.1, mtof(m + 12), 0.05, this.sfxBus, false); }); for (const m of [62, 66, 69, 74, 78]) this._tone(t + 0.95, { type: 'triangle', f0: mtof(m), dur: 1.4, amp: 0.04 }); }
+  trophy() { if (!this.ok) return; const t = this.ctx.currentTime; [[0, 72], [0.11, 76], [0.22, 79], [0.36, 84]].forEach(([d, m]) => { this._tone(t + d, { type: 'square', f0: mtof(m), dur: 0.2, amp: 0.016 }); this._pluck(t + d, mtof(m), 0.09, this.sfxBus, false); }); for (const m of [72, 76, 79]) this._tone(t + 0.38, { type: 'triangle', f0: mtof(m), dur: 0.8, amp: 0.04 }); }
   click() { if (this.ok) this._tone(this.ctx.currentTime, { type: 'triangle', f0: 1200, f1: 900, dur: 0.04, amp: 0.04 }); }
   // laufend: Rolle kurbeln (Ratsche) und Bremse, wenn der Fisch Schnur nimmt
   reel(dt, reeling, drag) {

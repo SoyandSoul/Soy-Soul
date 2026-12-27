@@ -14,7 +14,7 @@ import { initAdmin } from './shared/admin.js';
 import { FISH, FISH_BY_ID, BAITS, levelFromXp, speciesWeights, makeFish, drawFish, drawFishProcedural } from './shared/fishdata.js';
 import { GameAudio, DEFAULT_SOUND } from './shared/audio.js';
 import { DayClock, applyEnvironment } from './shared/daynight.js';
-import { Surprises } from './shared/shoal.js';
+import { Surprises, SHOAL_R } from './shared/shoal.js';
 import { StormFx, EVENTS, STORM_BONUS, isStormy } from './shared/storm.js';
 import { initEconomy, coolerFull, addToCooler, useBait, baitCount, renderCooler,  fishPrice } from './shared/economy.js';
 import { GEAR, item, initGear, unlockAll, rig, has } from './shared/gear.js';
@@ -22,6 +22,8 @@ import { BIG, tierOf, starsOf, totalStars, mapStars, MAX_STARS, LEGENDS, legendO
 import { renderShop } from './shared/shop.js';
 import { icon, starRow } from './shared/icons.js';
 import { Night } from './shared/night.js';
+import { VARIANTS, KINDS, rareChance, variantCount, variantTotal, drawFishV } from './shared/variants.js';
+import { TROPHIES, HATS, SKINS, DECO, initTrophies, checkTrophies, needOf, rewardText, hatsOf, skinsOf, decoOf } from './shared/trophies.js';
 import { Tutorial } from './shared/tutorial.js';
 
 const $ = id => document.getElementById(id);
@@ -121,7 +123,7 @@ $('pSet').addEventListener('input', e => {
 /* ---------------- Spielstand ---------------- */
 let save = { v: 2, xp: 0, rod: 'bamboo', bait: 'bread', fish: [], records: {}, counts: {}, board: {}, medals: {}, mapId: map.id };
 try { const s = localStorage.getItem(SAVE_STORE); if (s) save = { ...save, ...JSON.parse(s) }; } catch (e) { }
-initEconomy(save); initGear(save); if (ADMIN) unlockAll(save); save.board = save.board || {}; save.medals = save.medals || {}; save.legends = save.legends || {}; save.hints = save.hints || {}; save.streak = save.streak | 0;
+initEconomy(save); initGear(save); if (ADMIN) unlockAll(save); save.board = save.board || {}; save.medals = save.medals || {}; save.legends = save.legends || {}; save.hints = save.hints || {}; save.streak = save.streak | 0; initTrophies(save);
 for (const id in save.counts) if (save.medals[id] == null) save.medals[id] = 0; // ältere Fänge: mindestens ein Stern
 if (!Array.isArray(save.open)) { const L = levelFromXp(save.xp).level; save.open = MAPS.filter(m => m.level <= L && save.xp > 0).map(m => m.id); } // schon erreichte Gewässer bleiben offen
 const caught = () => Object.values(save.counts).reduce((a, b) => a + b, 0);
@@ -135,10 +137,10 @@ const store = () => { if (save.v === 0) return; save.clock = clock.serialize(); 
 const stars = () => ADMIN ? 999 : totalStars(save), isOpen = m => m.custom || ADMIN || (m.stars || 0) <= totalStars(save) || save.open.includes(m.id);
 const nextMap = () => MAPS.filter(m => !isOpen(m)).sort((a, b) => a.stars - b.stars)[0];
 function updLevel() { const n = totalStars(save), m = nextMap(), from = Math.max(0, ...MAPS.filter(x => !x.custom && (x.stars || 0) <= n).map(x => x.stars || 0)); $('lvlT').textContent = '★ ' + n; $('lvlB').style.width = (m ? (n - from) / (m.stars - from) * 100 : 100) + '%'; $('money').textContent = (save.money || 0).toLocaleString('de-DE'); }
-updLevel(); if (save.own.camp.length) { placeCamp(map); world.rebuildProps(); }
+updLevel(); if (save.own.camp.length || decoOf(save).length) { placeCamp(map); world.rebuildProps(); }
 
 /* ---------------- Figur & Angeln ---------------- */
-const player = new Player(world, scene, world.grad, design.char); player.spawn();
+const player = new Player(world, scene, world.grad, design.char); if (save.skin) { player.skin = SKINS[save.skin]; player.setChar(player.char); } player.spawn();
 player.onStep = s => { audio.step(s); if (s === 'water' && fishing.school && !has(save, 'waders')) fishing.school.scare(player, 1.5); }; // wer ins Wasser stapft, verscheucht Fische in der Nähe
 player.texts = {
   tent: touch ? 'Zelt (Home Point)<small>Kühlbox, Laden, Schlafen, Reisen</small>' : 'Zelt (Home Point)<small><kbd>F</kbd> öffnen: Kühlbox, Laden, Schlafen, Reisen</small>',
@@ -158,6 +160,10 @@ fishing.flow = map.flow || { x: 0, z: 0 }; fishing.school.count = QUALITY[qualKe
 fishing.rate = () => (fishing.easy ? 0.55 : 1) * (has(save, 'bed') && clock.time >= 5 && clock.time < 9 && save.slept === clock.day ? 0.8 : 1) * (fishing.rod.lure && ['lure', 'spinner'].includes(fishing.bait.id) ? 0.75 : 1) * surprises.rate(fishing.to.x, fishing.to.z);
 fishing.special = ctx => { if (fishing.easy) { const c = ['roach', 'rudd', 'crucian', 'bleak', 'gudgeon'].filter(i => !ctx.species || ctx.species.includes(i)), n = c.filter(i => !save.counts[i]); if (c.length) return makeFish((n.length ? n : c)[Math.random() * (n.length || c.length) | 0]); }
   const l = legendOf(map.id); return l && !save.legends[l.map] && fishing.special !== null && legendReady(l, ctx, clock.time) && Math.random() < 0.34 ? legendFish(l) : null; };
+fishing.school.rare = () => fishing.easy || save.tut < 90 ? 0 : (forceRare ? 1 : rareChance(save, caught()) * (surprises.shooting ? 2 : 1));
+fishing.school.getEnv = () => ({ phase: clock.phase, season: currentSeason(), weather: clock.weather });
+fishing.school.onRare = (f, k) => { audio.shimmer(); if (['off', 'ready', 'wait'].includes(fishing.state)) toast(`<b>Da schimmert etwas!</b><small>${save.dryTip ? `${FISH_BY_ID[f.data.id].name} (${VARIANTS[k].name}) ist im Wasser.` : 'Ein seltener Fisch ist im Wasser. Such das Funkeln und wirf in seine Nähe. Entwischt er, ist er weg.'}</small>`, save.dryTip ? 3400 : 5600); save.dryTip = 1; };
+let forceRare = false;
 fishing.getEnv = () => ({ phase: clock.phase, season: currentSeason(), weather: clock.weather, light: clock.lightKey });
 fishing.canCast = () => {
   if (baitCount(save, fishing.bait.id) > 0) return true;
@@ -178,15 +184,15 @@ function onFishEvent(ev, data) {
   if (ev === 'land') audio.splash(0.6);
   if (ev === 'drill') { audio.step('gravel'); setTimeout(() => audio.step('gravel'), 120); setTimeout(() => audio.splash(0.3), 300); }
   if (ev === 'nibble') { audio.nibble(); vib(30, 0.45); }
-  if (ev === 'strike' && data) { $('perf').classList.remove('hidden', 'go'); void $('perf').offsetWidth; $('perf').classList.add('go'); taskEvent({ perfect: true }); }
+  if (ev === 'strike' && data) { bump('strike'); $('perf').classList.remove('hidden', 'go'); void $('perf').offsetWidth; $('perf').classList.add('go'); taskEvent({ perfect: true }); }
   if (ev === 'late') endStreak();
   if (ev === 'splash') audio.splash(data);
   if (ev === 'eddy' && !save.eddyTip) { save.eddyTip = 1; toast('Kehrwasser! Hier ist es ruhig, die Fische beißen schneller.', 3200); }
   if (ev === 'scared') toast('Zu nah dran! Der Fisch ist geflohen.', 1600);
   if (ev === 'run') { vib([40 + 90 * Math.min(1, fishing.fish?.power || 0.3), 30, 40]); $('fight').classList.add('hit'); setTimeout(() => $('fight').classList.remove('hit'), 260); }
   if (ev === 'lost') { audio.lost(); vib([30, 60, 30]); endStreak(); }
-  if (ev === 'snapped') { audio.snap(); vib([220, 60, 40]); endStreak(); const kg = data.weight / 1000; toast(`<b>Schnur gerissen!</b><small>${data.legend ? legendOf(data.legend).name : FISH_BY_ID[data.id].name} mit ${fmtW(data.weight)}. Deine Schnur hält ${fishing.rod.lineKg.toLocaleString('de-DE')} kg.${kg > fishing.rod.lineKg * 1.3 ? ' Im Laden gibt es stärkere.' : ' Lass los, wenn sie rot wird.'}</small>`, 5200); }
-  if (ev === 'caught') { catchInfo = landFish(data, fishing.fight && fishing.fight.perfect, fishing.perfect); fishing.show = { full: catchInfo.full, color: catchInfo.legend ? '#c9a0ff' : TIERS[catchInfo.tier].ray }; vib([80, 40, 80, 40, 160]); if (catchInfo.full) audio.leap(); else audio.splash(1.2); }
+  if (ev === 'snapped') { bump('snap'); audio.snap(); vib([220, 60, 40]); endStreak(); const kg = data.weight / 1000; toast(`<b>Schnur gerissen!</b><small>${data.legend ? legendOf(data.legend).name : FISH_BY_ID[data.id].name} mit ${fmtW(data.weight)}. Deine Schnur hält ${fishing.rod.lineKg.toLocaleString('de-DE')} kg.${kg > fishing.rod.lineKg * 1.3 ? ' Im Laden gibt es stärkere.' : ' Lass los, wenn sie rot wird.'}</small>`, 5200); }
+  if (ev === 'caught') { catchInfo = landFish(data, fishing.fight && fishing.fight.perfect, fishing.perfect); fishing.show = { full: catchInfo.full, color: catchInfo.legend ? '#c9a0ff' : catchInfo.v ? VARIANTS[catchInfo.v].side : TIERS[catchInfo.tier].ray }; vib([80, 40, 80, 40, 160]); if (catchInfo.full) audio.leap(); else audio.splash(1.2); }
   if (ev === 'present') showCatch(catchInfo);
   if (ev === 'state') updateControls();
 }
@@ -200,23 +206,26 @@ const TIERS = [
 let catchInfo = null, catchTimers = [];
 function dayId() { return clock.time < 5 ? clock.day - 1 : clock.day; } // die Nacht gehört noch zum Vortag
 function endStreak() { if (save.streak > 2) toast(`Serie von ${save.streak} Fischen zu Ende.`, 1800); save.streak = 0; taskEvent({ streak: 0 }); }
+const bump = (k, n = 1) => { save.stats[k] = (save.stats[k] | 0) + n; };
 function landFish(c, perfect = false, strike = false) {
   const before = totalStars(save), openBefore = MAPS.filter(isOpen).length, f = FISH_BY_ID[c.id], L = c.legend ? legendOf(c.legend) : null, first = !save.counts[c.id], rec = save.records[c.id], record = !first && !!rec && c.len > rec.len, tier = tierOf(c.size ?? 0.3), was = starsOf(save, c.id), night = clock.isNight, stormy = isStormy(clock.weather);
   save.counts[c.id] = (save.counts[c.id] || 0) + 1; save.streak++;
+  const v = c.v && VARIANTS[c.v] ? c.v : null, vNew = v && !(save.variants[c.id] || {})[v]; if (v) { const A = save.variants[c.id] = save.variants[c.id] || {}; A[v] = (A[v] | 0) + 1; save.dry = 0; } else save.dry = (save.dry | 0) + 1;
+  save.stats.streak = Math.max(save.stats.streak | 0, save.streak); if (night) bump('night'); if (stormy) bump('storm'); if (perfect) bump('perfect'); if (fishing.ice) bump('ice'); if (c.len < 7) bump('tiny'); if (clock.time < 1) bump('ghost'); if (surprises.shooting) bump('wish'); if (surprises.at && Math.hypot(fishing.to.x - surprises.at.x, fishing.to.z - surprises.at.z) < SHOAL_R) bump('shoal');
   if (first || record || !rec) save.records[c.id] = { len: c.len, weight: c.weight };
   if (save.medals[c.id] == null || tier > save.medals[c.id]) save.medals[c.id] = tier;
   const bonus = Math.min(0.75, Math.min(0.3, (save.streak - 1) * 0.05) + (strike ? 0.1 : 0) + (perfect ? 0.1 : 0) + (night ? 0.25 : 0) + (stormy ? STORM_BONUS : 0));
-  const entry = { id: c.id, len: c.len, weight: c.weight, t: Date.now(), water: map.id, map: map.name, ...(bonus ? { bonus: Math.round(bonus * 100) / 100 } : {}), ...(night ? { night: dayId() } : {}) };
+  const entry = { id: c.id, len: c.len, weight: c.weight, t: Date.now(), water: map.id, map: map.name, ...(bonus ? { bonus: Math.round(bonus * 100) / 100 } : {}), ...(night ? { night: dayId() } : {}), ...(v ? { v } : {}) };
   save.fish.unshift(entry); if (save.fish.length > 200) save.fish.length = 200;
   const b = save.board[map.id] = save.board[map.id] || []; b.push(entry); b.sort((x, y) => y.weight - x.weight); const rank = b.indexOf(entry) + 1; if (b.length > 15) b.length = 15; // Rangliste je Gewässer
   let price = fishPrice(entry), full = false, mode = 'cooler';
   if (L) { mode = 'legend'; price = L.reward; save.money += price; save.legends[L.map] = { len: c.len, weight: c.weight, day: clock.day }; }
-  else if (f.protect) { mode = 'protect'; price = Math.round(f.protect * (0.7 + (c.size ?? 0.3))); save.money += price; }
+  else if (f.protect) { mode = 'protect'; price = Math.round(f.protect * (0.7 + (c.size ?? 0.3)) * (v ? VARIANTS[v].mult : 1)); save.money += price; }
   else { full = coolerFull(save); if (!full) addToCooler(save, entry); }
   save.today = save.today && save.today.day === dayId() ? save.today : { day: dayId(), n: 0, night: 0 }; save.today.n++; if (night) save.today.night++; if (night) nightMode.mut = Math.min(100, nightMode.mut + 14);
-  const done = taskEvent({ fish: c, phase: clock.phase, streak: save.streak }, true); store(); updLevel();
+  queueTrophies(); const done = taskEvent({ fish: c, phase: clock.phase, streak: save.streak }, true); store(); updLevel();
   const gained = totalStars(save) - before, opened = ADMIN ? [] : MAPS.filter(isOpen).length > openBefore ? MAPS.filter(m => !m.custom && (m.stars || 0) > before && (m.stars || 0) <= before + gained) : [];
-  return { c, legend: L, prev: first ? null : rec || null, first, record, tier, stars: starsOf(save, c.id), gained, perfect, strike, streak: save.streak, bonus, night, stormy, rank, coolerFull: full, price, mode, newWaters: opened, done, full: first || record || gained > 0 || tier === 2 || !!L };
+  return { c, v, vNew, legend: L, prev: first ? null : rec || null, first, record, tier, stars: starsOf(save, c.id), gained, perfect, strike, streak: save.streak, bonus, night, stormy, rank, coolerFull: full, price, mode, newWaters: opened, done, full: first || record || gained > 0 || tier === 2 || !!L || !!v };
 }
 /* Medaille als Pixelbild: Band, Prägung, Fisch */
 function drawMedal(cv, tier, id) {
@@ -235,14 +244,14 @@ function drawMedal(cv, tier, id) {
 }
 function showCatch(I) {
   catchTimers.forEach(clearTimeout); catchTimers = [];
-  const c = I.c, f = FISH_BY_ID[c.id], T = I.legend ? { ...TIERS[2], ray: '#c9a0ff' } : TIERS[I.tier], quick = !I.full;
-  const title = I.legend ? 'Legendär!' : I.first ? 'Neue Art entdeckt!' : I.gained ? 'Neuer Stern!' : I.record ? 'Neuer Rekord!' : I.tier === 2 ? 'Prachtexemplar!' : 'Gefangen!';
-  const badges = [I.gained > 0 && `+${I.gained} ${I.gained > 1 ? 'Sterne' : 'Stern'}`, I.record && 'Persönlicher Rekord', I.streak > 1 && `Serie ${I.streak}`, I.strike && 'Perfekter Anschlag', I.perfect && 'Makelloser Drill', I.night && 'Nachtfang', I.stormy && 'Sturmfang', I.rank && I.rank <= 3 && !I.first && `Platz ${I.rank} ${atMap()}`].filter(Boolean), cm = k => Math.ceil(f.len[0] + (f.len[1] - f.len[0]) * k) + ' cm';
+  const c = I.c, f = FISH_BY_ID[c.id], T = I.legend ? { ...TIERS[2], ray: '#c9a0ff' } : I.v ? { ...TIERS[I.tier], ray: VARIANTS[I.v].side } : TIERS[I.tier], quick = !I.full;
+  const title = I.legend ? 'Legendär!' : I.v ? `Selten: ${VARIANTS[I.v].name}!` : I.first ? 'Neue Art entdeckt!' : I.gained ? 'Neuer Stern!' : I.record ? 'Neuer Rekord!' : I.tier === 2 ? 'Prachtexemplar!' : 'Gefangen!';
+  const badges = [I.vNew && 'Neu im Album', I.gained > 0 && `+${I.gained} ${I.gained > 1 ? 'Sterne' : 'Stern'}`, I.record && 'Persönlicher Rekord', I.streak > 1 && `Serie ${I.streak}`, I.strike && 'Perfekter Anschlag', I.perfect && 'Makelloser Drill', I.night && 'Nachtfang', I.stormy && 'Sturmfang', I.rank && I.rank <= 3 && !I.first && `Platz ${I.rank} ${atMap()}`].filter(Boolean), cm = k => Math.ceil(f.len[0] + (f.len[1] - f.len[0]) * k) + ' cm';
   $('ban').textContent = title; $('ban').className = 'ban' + (quick ? ' small' : ''); 
   const cd = $('card'); cd.className = 'card glass catch' + (quick ? ' quick' : '') + (I.legend ? ' leg' : ''); cd.style.setProperty('--ray', T.ray);
-  cd.innerHTML = `<div class="cmed"><canvas id="cMed"></canvas></div><div class="cinfo"><h2>${I.legend ? I.legend.name : f.name}</h2><div class="lat">${I.legend ? `Legendärer ${f.name}` : f.latin}</div>
+  cd.innerHTML = `<div class="cmed"><canvas id="cMed"></canvas></div><div class="cinfo"><h2>${I.legend ? I.legend.name : f.name}${I.v ? ` <em class="vtag var-${I.v}">${VARIANTS[I.v].name}</em>` : ''}</h2><div class="lat">${I.legend ? `Legendärer ${f.name}` : f.latin}</div>
     <div class="cst">${starRow(I.legend ? 3 : I.stars)}</div></div>
-    <div class="cfoot"><div class="cnum"><div><b id="nLen"></b><span>Länge</span></div><div><b id="nWgt"></b><span>Gewicht</span></div><div><b>${I.price}</b><span>${I.mode === 'cooler' ? (I.bonus ? `Münzen, +${Math.round(I.bonus * 100)} %` : 'Münzen wert') : 'Münzen Prämie'}</span></div></div>
+    <div class="cfoot"><div class="cnum"><div><b id="nLen"></b><span>Länge</span></div><div><b id="nWgt"></b><span>Gewicht</span></div><div><b>${I.price}</b><span>${I.mode === 'cooler' ? (I.v ? `Münzen (×${VARIANTS[I.v].mult})` : I.bonus ? `Münzen, +${Math.round(I.bonus * 100)} %` : 'Münzen wert') : 'Münzen Prämie'}</span></div></div>
     ${I.legend ? `<p class="info">${I.legend.story}</p>` : `<div class="cscale"><div class="cs-h"><span>Größe für diese Art</span>${I.prev ? `<span>${I.record ? 'Vorher' : 'Dein Rekord'}: ${fmtL(I.prev.len)}</span>` : ''}</div><div class="cs-b"><i></i><i></i><i></i><u style="left:${Math.max(2, Math.min(98, (c.size ?? 0.3) * 100))}%"></u></div><div class="cs-l"><span>★</span><span>★★ ab ${cm(BIG)}</span><span>★★★</span></div></div>`}
     ${badges.length ? `<div class="badges">${badges.map((x, i) => `<span style="animation-delay:${(quick ? 0.25 : 1.75) + i * 0.12}s">${x}</span>`).join('')}</div>` : ''}
     ${I.newWaters.length ? `<p class="info"><b style="color:var(--gold)">Neue Karte offen: ${I.newWaters.map(m => m.name).join(', ')}!</b><br>Reisen kannst du im Zelt.</p>` : ''}
@@ -250,7 +259,7 @@ function showCatch(I) {
     ${I.coolerFull ? '<p class="info"><b style="color:#ff8a6a">Die Kühlbox ist voll.</b> Verkauf im Zelt Fische, um Platz zu schaffen. Diesen Fisch lässt du wieder frei.</p>' : ''}
     <button class="pbtn" id="cOk">${I.mode !== 'cooler' ? 'Foto machen und freilassen' : I.coolerFull ? 'Freilassen' : 'In die Kühlbox'}</button></div>`;
   drawMedal($('cMed'), I.tier, c.id); $('mCard').classList.remove('hidden'); document.body.classList.add('showing');
-  if (quick) audio.catchJingle(false); else audio.fanfare(I.legend ? 2 : I.tier); if (I.gained) catchTimers.push(setTimeout(() => audio.star(Math.min(3, I.gained)), quick ? 500 : 1900));
+  if (quick) audio.catchJingle(false); else if (I.v) audio.rare(); else audio.fanfare(I.legend ? 2 : I.tier); if (I.gained) catchTimers.push(setTimeout(() => audio.star(Math.min(3, I.gained)), quick ? 500 : 1900));
   // Zahlen hochzählen, dann Medaille aufstempeln
   const t0 = performance.now(), dur = quick ? 250 : 1100, set = k => { if (!$('nLen')) return; $('nLen').textContent = fmtL(Math.round(c.len * k * 10) / 10); $('nWgt').textContent = fmtW(Math.round(c.weight * k)); }; let lastTick = 0;
   const count = now => { const k = Math.min(1, Math.max(0, (now - t0 - (quick ? 0 : 350)) / dur)), e = 1 - Math.pow(1 - k, 2.2); set(e); if (!quick && k > 0 && now - lastTick > 55 && k < 1) { lastTick = now; audio.tick(e); } if (k < 1 && !$('mCard').classList.contains('hidden')) requestAnimationFrame(count); }; set(0); requestAnimationFrame(count);
@@ -337,13 +346,45 @@ function renderTent() {
   const body = $('tentBody'); body.innerHTML = ''; body.onclick = null; if (renderTent.last !== tab) body.scrollTop = 0; renderTent.last = tab;
   const changed = () => { store(); updLevel(); updateBaitChip(); renderTent(); };
   if (tab === 'tasks') renderTasks(body);
-  else if (tab === 'cool') renderCooler(body, { save, onChange: () => { audio.coin(); changed(); }, drawFish, fmtW, fmtL, waterName: id => (MAPS.find(m => m.id === id) || {}).name || (id === 'delta' ? 'Wildes Delta' : id) });
+  else if (tab === 'cool') renderCooler(body, { save, onChange: () => { audio.coin(); changed(); }, drawFish: drawFishV, fmtW, fmtL, waterName: id => (MAPS.find(m => m.id === id) || {}).name || (id === 'delta' ? 'Wildes Delta' : id) });
   else if (tab === 'shop') renderShop(body, { save, stars: stars(), onChange: changed, onEquip: equip, bait: fishing.bait.id, onBuy: (k, r) => { audio.coin(); vib(30); fishing.rod = rig(save, fishing.ice); if (r.item && r.item.obj) { placeCamp(map); world.rebuildProps(); refreshBoat(); } changed(); } });
   else if (tab === 'book') renderBook(body);
   else renderTravel(body);
 }
 /* Aufträge des Tages */
+let taskTab = 'day';
 function renderTasks(body) {
+  const nT = TROPHIES.filter(t => save.troph[t.id]).length; body.innerHTML = `<div class="seg seg2">${[['day', 'Heute'], ['tro', `Trophäen ${nT}/${TROPHIES.length}`]].map(([k, n]) => `<button data-tt="${k}" class="${taskTab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="ttBody" style="margin-top:10px"></div>`;
+  body.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { taskTab = b.dataset.tt; body.scrollTop = 0; renderTent(); }); if (taskTab === 'tro') renderTrophies($('ttBody')); else renderDay($('ttBody'));
+}
+/* Trophäen: erreichte zuerst mit Knopf für die Belohnung, dann die mit dem meisten Fortschritt, geheime am Schluss */
+const CUP = ['#e0935a', '#dbe3ea', '#ffcf5a'], fmtN = n => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+function rewardIcon(r) { return r.coins ? '<i class="eco-coin" aria-hidden="true"></i>' : r.hat ? icon('hat', { frog: '#6bb23a', pirate: '#4a3f54', viking: '#9aa4ae', star: '#4a50b0', fish: '#ef7a2c', crown: '#f0b52c' }[r.hat]) : r.skin ? icon('rodx', SKINS[r.skin].pole) : icon('flag', { karpfenfahne: '#d8432c', pokalregal: '#a8713f', goldfisch: '#ffcf5a' }[r.deco]); }
+const rewardOn = r => r.hat ? player.char.hat === r.hat : r.skin ? save.skin === r.skin : r.deco ? !save.decoOff.includes(r.deco) : false;
+function useReward(r) {
+  if (r.hat) { const on = rewardOn(r); if (!on) { save.oldHat = Object.keys(HATS).includes(player.char.hat) ? save.oldHat : player.char.hat; } player.setChar({ ...player.char, hat: on ? save.oldHat || 'bucket' : r.hat }); design.char = player.char; saveDesign('char', player.char); }
+  if (r.skin) { save.skin = rewardOn(r) ? null : r.skin; player.skin = save.skin ? SKINS[save.skin] : null; player.setChar(player.char); }
+  if (r.deco) { const off = rewardOn(r); save.decoOff = off ? [...save.decoOff, r.deco] : save.decoOff.filter(x => x !== r.deco); map.objects = map.objects.filter(o => !(o.camp && o.t === r.deco)); placeCamp(map); world.rebuildProps(); refreshBoat(); }
+  audio.click(); store();
+}
+function renderTrophies(body) {
+  const P = t => Math.min(1, t.have(save) / needOf(t, save, ALL_FISH)), got = TROPHIES.filter(t => save.troph[t.id]), open = TROPHIES.filter(t => !save.troph[t.id]).sort((a, b) => !!a.secret - !!b.secret || P(b) - P(a));
+  body.innerHTML = `<p class="sum">Trophäen haben kein Zeitlimit. Hüte, Ruten und Deko kannst du jederzeit an- und ablegen.</p>` + [...got, ...open].map((t, i) => { const g = !!save.troph[t.id], n = needOf(t, save, ALL_FISH), h = Math.min(n, t.have(save)), hid = t.secret && !g, r = t.reward;
+    return `<div class="tsk tro ${g ? 'got' : ''}"><span class="sh-ic">${icon('cup', g ? CUP[t.tier] : '#5c4a3a')}</span><div><b>${hid ? '???' : t.name}</b><small>${hid ? 'Geheime Trophäe. Probier einfach alles aus.' : t.text}</small>${g || hid ? '' : `<div class="bar"><i style="width:${h / n * 100}%"></i></div><small>${fmtN(h)} von ${fmtN(n)}${t.id === 'w10' ? ' kg' : ''}</small>`}</div>
+      <em class="rw">${rewardIcon(r)}<small>${hid ? 'Überraschung' : rewardText(r)}</small>${g && !r.coins ? `<button class="eco-btn ${rewardOn(r) ? '' : 'pri'}" data-rw="${t.id}">${rewardOn(r) ? r.deco ? 'Wegräumen' : 'Ablegen' : r.hat ? 'Aufsetzen' : r.skin ? 'Benutzen' : 'Aufstellen'}</button>` : ''}</em></div>`; }).join('');
+  body.querySelectorAll('[data-rw]').forEach(b => b.onclick = () => { useReward(TROPHIES.find(t => t.id === b.dataset.rw).reward); renderTent(); });
+}
+/* Neue Trophäen melden, sobald gerade nichts anderes offen ist */
+const ALL_FISH = new Set(MAPS.flatMap(m => m.species || [])).size || FISH.length, trophyQ = []; let trophyT = 0;
+function queueTrophies() { if (save.tut < 90) return; const n = checkTrophies(save, ALL_FISH); if (n.length) { trophyQ.push(...n); trophyT = Math.max(trophyT, 0.7); store(); updLevel(); } }
+function showTrophies(dt) {
+  if (!trophyQ.length || modalOpen() || sleeping || !['off', 'ready'].includes(fishing.state) || (trophyT -= dt) > 0) return;
+  const many = trophyQ.length > 3 ? trophyQ.splice(0) : [trophyQ.shift()], t = many[0], r = t.reward; trophyT = 0.6; audio.trophy(); vib([50, 50, 90]);
+  if (many.length > 1) return ask(`<h2>${many.length} Trophäen!</h2><p class="sub">Das hast du alles schon geschafft.</p>${many.map(x => `<div class="tsk"><span class="sh-ic">${icon('cup', CUP[x.tier])}</span><div><b>${x.name}</b><small>${rewardText(x.reward)}</small></div></div>`).join('')}`, [['Super', null, 1]]);
+  ask(`<div class="bigcup">${icon('cup', CUP[t.tier])}</div><p class="sub" style="margin:0">Trophäe</p><h2>${t.name}</h2><p>${t.text}</p><div class="rwbox">${rewardIcon(r)}<b>${rewardText(r)}</b></div>`, r.coins ? [['Weiter', null, 1]] : r.deco ? (decoNow(), [['Schön!', null, 1]]) : [[r.hat ? 'Aufsetzen' : 'Benutzen', () => { if (!rewardOn(r)) useReward(r); }, 1], ['Später']]);
+}
+function decoNow() { placeCamp(map); world.rebuildProps(); refreshBoat(); }
+function renderDay(body) {
   const T = save.tasks.list, all = T.every(t => t.have >= t.need), L = legendOf(map.id), m = MAPS.find(x => x.id === map.id), h = m && L ? hintCount(save, m) : 0;
   body.innerHTML = `<p class="sum">Jeden Morgen hängen neue Aufträge aus. Schaffst du alle, gibt es einen Hinweis auf einen legendären Fisch dazu.</p>
     ${T.map(t => `<div class="tsk ${t.have >= t.need ? 'done' : ''}"><span class="sh-ic">${icon(t.have >= t.need ? 'star' : 'task')}</span><div><b>${t.text}</b><div class="bar"><i style="width:${t.have / t.need * 100}%"></i></div></div><em>${t.have >= t.need ? 'Fertig' : taskCount(t)}<small>${t.coins} Münzen</small></em></div>`).join('')}
@@ -356,19 +397,29 @@ function legendHTML(m, L, h) {
     ${got ? `<p>${L.story}</p>` : `<ol>${L.hints.map((t, i) => i < h ? `<li class="on">${t}</li>` : `<li>${i === h ? `Nächster Hinweis bei ★ ${[4, 9, 15][i]} auf dieser Karte oder als Tagesbonus` : 'Noch verborgen'}</li>`).join('')}</ol>`}</div>`;
 }
 function renderBook(body) {
-  body.innerHTML = `<div class="seg bk">${[['fish', 'Fische'], ['leg', 'Legenden'], ['rec', 'Rekorde']].map(([k, n]) => `<button data-bk="${k}" class="${bookTab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="bkBody"></div>`;
+  body.innerHTML = `<div class="seg bk">${[['fish', 'Fische'], ['var', 'Varianten'], ['leg', 'Legenden'], ['rec', 'Rekorde']].map(([k, n]) => `<button data-bk="${k}" class="${bookTab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="bkBody"></div>`;
   body.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => { bookTab = b.dataset.bk; renderTent(); }); const B = $('bkBody');
   if (bookTab === 'rec') return renderBoard(B);
+  if (bookTab === 'var') return renderVariants(B);
   if (bookTab === 'leg') { B.innerHTML = `<p class="sum">In jedem Gewässer lebt ein Fisch, von dem man sich Geschichten erzählt. ${legendsCaught(save)} von ${LEGENDS.length} gefangen.</p>` + LEGENDS.map(L => { const m = MAPS.find(x => x.id === L.map); return m ? legendHTML(m, L, hintCount(save, m)) : ''; }).join(''); B.querySelectorAll('canvas[data-fish]').forEach(c => drawFish(c, c.dataset.fish)); return; }
   import('./shared/encyclopedia.js').then(m => m.renderEncyclopedia(B, { save, maps: MAPS, here: map.id })).catch(() => { B.innerHTML = '<p class="sum">Das Fischbuch konnte nicht geladen werden.</p>'; });
+}
+/* Album der seltenen Varianten */
+let varTab = 'gold';
+function renderVariants(body) {
+  const k = varTab, V = VARIANTS[k], L = FISH.filter(f => MAPS.some(m => m.species?.includes(f.id))).sort((a, b) => !!(save.variants[b.id] || {})[k] - !!(save.variants[a.id] || {})[k]);
+  body.innerHTML = `<p class="sum">Etwa jeder 40. Fisch schimmert. <b class="gold">${variantTotal(save)} von ${L.length * KINDS.length}</b> gesammelt.</p><div class="vtabs">${KINDS.map(x => `<button data-vk="${x}" class="${x === k ? 'on' : ''}"><u class="var-${x}"></u>${VARIANTS[x].name}<small>${variantCount(save, x)}</small></button>`).join('')}</div>
+    <p class="sum">${V.tip}. Bringt ${V.mult}-mal so viele Münzen.</p><div class="vgrid">${L.map(f => { const n = (save.variants[f.id] || {})[k] | 0; return `<button data-vf="${f.id}" class="${n ? 'on' : ''}"><canvas data-id="${f.id}"></canvas><small>${save.counts[f.id] ? f.name : '???'}${n > 1 ? ` ${n}×` : ''}</small></button>`; }).join('')}</div>`;
+  body.querySelectorAll('canvas[data-id]').forEach(c => drawFishV(c, c.dataset.id, (save.variants[c.dataset.id] || {})[k] ? k : null));
+  body.querySelectorAll('[data-vk]').forEach(b => b.onclick = () => { varTab = b.dataset.vk; renderTent(); });
 }
 function renderBoard(body) {
   const ids = MAPS.map(m => m.id); boardMap = boardMap && ids.includes(boardMap) ? boardMap : map.id;
   const list = (save.board[boardMap] || []);
   body.innerHTML = `<div class="board-chips">${MAPS.map(m => `<button data-bm="${m.id}" class="${m.id === boardMap ? 'on' : ''}">${m.name}</button>`).join('')}</div>
-    ${list.length ? '<div class="board-l">' + list.map((f, i) => `<div class="rank"><b class="n">${i + 1}</b><canvas data-fish="${f.id}"></canvas><div><b>${FISH_BY_ID[f.id]?.name || f.id}</b><br><span>${fmtL(f.len)} · ${ago(f.t)}</span></div><div class="w">${fmtW(f.weight)}</div></div>`).join('') + '</div>'
+    ${list.length ? '<div class="board-l">' + list.map((f, i) => `<div class="rank"><b class="n">${i + 1}</b><canvas data-fish="${f.id}" data-v="${f.v || ''}"></canvas><div><b>${FISH_BY_ID[f.id]?.name || f.id}${f.v ? ` <em class="vtag var-${f.v}">${VARIANTS[f.v]?.name}</em>` : ''}</b><br><span>${fmtL(f.len)} · ${ago(f.t)}</span></div><div class="w">${fmtW(f.weight)}</div></div>`).join('') + '</div>'
       : '<p class="sum">Hier hast du noch nichts gefangen. Die 15 schwersten Fische jedes Gewässers landen in dieser Liste.</p>'}`;
-  body.querySelectorAll('canvas[data-fish]').forEach(c => drawFish(c, c.dataset.fish, 3));
+  body.querySelectorAll('canvas[data-fish]').forEach(c => drawFishV(c, c.dataset.fish, c.dataset.v || null, 3));
   body.querySelectorAll('[data-bm]').forEach(b => b.onclick = () => { boardMap = b.dataset.bm; renderTent(); });
 }
 function renderTravel(body) {
@@ -382,7 +433,7 @@ function renderTravel(body) {
 /* ---------------- Aufträge und Tageswechsel ---------------- */
 function taskEvent(ev, later = false) { const d = save.tut >= 90 ? feedTasks(save.tasks.list, ev) : []; if (!later) for (const t of d) taskDone(t); renderHudTasks(); return d; }
 function taskDone(t) {
-  if (t.paid) return; t.paid = 1; save.money += t.coins; audio.coin(); toast(`<b>Auftrag geschafft!</b><small>${t.text} · +${t.coins} Münzen</small>`, 3200);
+  if (t.paid) return; t.paid = 1; bump('tasks'); queueTrophies(); save.money += t.coins; audio.coin(); toast(`<b>Auftrag geschafft!</b><small>${t.text} · +${t.coins} Münzen</small>`, 3200);
   if (save.tasks.list.every(x => x.paid) && !save.tasks.all) { save.tasks.all = 1; const c = Math.round(40 + totalStars(save) * 4), h = giveHint(save, MAPS, totalStars(save), map.id); save.money += c; setTimeout(() => ask(`<h2>Alle Aufträge geschafft!</h2><p>+${c} Münzen extra.</p>${h ? `<div class="hint"><b>Hinweis: ${h.map.name}</b><p>${h.text}</p></div>` : ''}`, [['Weiter', null, 1]]), 900); }
   store(); updLevel(); renderHudTasks();
 }
@@ -409,7 +460,7 @@ async function flee() {
 /* Gekaufte Camp-Sachen rund ums Zelt aufstellen */
 function placeCamp(m) {
   const t = m.objects.find(o => o.t === 'tent'); if (!t) return; const BL = new Set([4, 5, 6]), H = (x, z) => (m.elev ? m.elev[(z | 0) * m.w + (x | 0)] : 0) / 10, tr = t.r || 0;
-  for (const c of GEAR.camp) { if (!has(save, c.id) || m.objects.some(o => o.t === c.obj)) continue; let best = null, bs = -1e9;
+  for (const c of [...GEAR.camp, ...decoOf(save).filter(d => !save.decoOff.includes(d)).map(d => ({ obj: d, deco: 1 }))]) { if (!c.deco && !has(save, c.id) || m.objects.some(o => o.t === c.obj)) continue; let best = null, bs = -1e9;
     for (let r = 2.3; r < 7; r += 0.45) for (let a = 0; a < 24; a++) { const w = a / 24 * 6.283, x = t.x + Math.sin(tr + w) * r, z = t.z + Math.cos(tr + w) * r; if (x < 2 || z < 2 || x > m.w - 2 || z > m.h - 2) continue; const pad = c.obj === 'lichterkette' ? 1.7 : 0.8; let ok = true; for (const [dx, dz] of [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]]) { const i = ((z + dz) | 0) * m.w + ((x + dx) | 0); if (m.water[i] || BL.has(m.ground[i]) || Math.abs(H(x + dx, z + dz) - H(t.x, t.z)) > 0.6) ok = false; } if (!ok) continue;
       const near = Math.min(...m.objects.filter(o => o !== t).map(o => Math.hypot(o.x - x, o.z - z)), 9); if (near < (c.obj === 'lichterkette' ? 1.9 : 1.35)) continue; const front = Math.cos(w) > 0.55 && r < 5.5 ? -4 : 0, s = Math.min(near, 2.2) - r * 0.7 + front + (c.obj === 'lichterkette' ? -Math.cos(w) * 0.8 : 0); if (s > bs) { bs = s; best = { t: c.obj, x, z, r: Math.atan2(t.x + Math.sin(tr) * 2.4 - x, t.z + Math.cos(tr) * 2.4 - z), s: 1, camp: 1 }; } }
     if (best) m.objects.push(best); }
@@ -444,7 +495,7 @@ let sleeping = false;
 $('sleepBtn').onclick = goSleep;
 $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (b.dataset.tab === 'char') { openChar(); return; } tab = b.dataset.tab; renderTent(); };
 /* Figur anpassen */
-function openChar() { $('mTent').classList.add('hidden'); player.mode = 'free'; player.freeSide = 1.05; player.freeYaw = 18; player.lock = true; $('pChar').classList.remove('hidden'); document.body.classList.add('charing'); bindCharPanel($('charBody'), () => player.char, c => { player.setChar(c); design.char = player.char; saveDesign('char', player.char); }); updateControls(); }
+function openChar() { $('mTent').classList.add('hidden'); player.mode = 'free'; player.freeSide = 1.05; player.freeYaw = 18; player.lock = true; $('pChar').classList.remove('hidden'); document.body.classList.add('charing'); bindCharPanel($('charBody'), () => player.char, c => { player.setChar(c); design.char = player.char; saveDesign('char', player.char); }, Object.fromEntries(hatsOf(save).map(h => [h, HATS[h]]))); updateControls(); }
 $('charOk').onclick = () => { $('pChar').classList.add('hidden'); document.body.classList.remove('charing'); player.mode = 'walk'; player.lock = false; updateControls(); };
 $('closeTent').onclick = () => $('mTent').classList.add('hidden');
 $('lvl').onclick = () => openTent('travel');
@@ -463,9 +514,13 @@ $('sAdmin').onchange = e => { store(); settings.admin = e.target.checked; storeS
 if (ADMIN) {
   document.body.classList.add('admin'); $('bAdmin').classList.remove('hidden');
   initAdmin({ clock, weather: { sun: 'Sonne', cloud: 'Wolken', rain: 'Regen', fog: 'Nebel', wind: 'Wind', thunder: 'Gewitter', storm: 'Sturm', snow: 'Schnee' }, seasons: SEASON_DE, season: () => settings.seasonMode || 'auto', setSeason: s => { settings.seasonMode = s; storeSettings(); syncQual(); }, maps: () => MAPS, mapId: () => map.id, fish: [...FISH].sort((a, b) => a.name.localeCompare(b.name, 'de')), travel: travelTo, fishing, box: $('pAdmin'), button: $('bAdmin'),
-    actions: [['stars', 'Alle Sterne'], ['hints', 'Alle Hinweise'], ['tasks', 'Neue Aufträge'], ['mut', 'Mut fast leer'], ['shoal', 'Schwarm'], ['shoot', 'Sternschnuppen'], ['bow', 'Regenbogen'], ['tut', 'Einführung zeigen'], ['money', '+10.000 Münzen'], ['fill', 'Vorräte auffüllen'], ['empty', 'Kühlbox leeren'], ['reset', 'Testspielstand neu']],
-    onAction: k => { if (k === 'stars') for (const f of FISH) { save.counts[f.id] = save.counts[f.id] || 1; save.medals[f.id] = 2; save.records[f.id] = save.records[f.id] || { len: f.len[1], weight: Math.round(f.a * f.len[1] ** f.b) }; } if (k === 'hints') for (const L of LEGENDS) save.hints[L.map] = 3; if (k === 'tasks') newTasks(); if (k === 'shoal') surprises.start(player.x, player.z); if (k === 'shoot') { clock.time = 22.5; clock.setWeather('sun', true); surprises.starsOn = true; surprises.told = false; } if (k === 'bow') { clock.time = 11; clock.setWeather('sun', true); storm.bowT = 40; } if (k === 'mut') nightMode.mut = 34; if (k === 'tut') { save.tut = 0; tutorial.shown = -1; tutorial.at = null; tutorial.tent = false; } if (k === 'money') save.money += 10000; if (k === 'fill') unlockAll(save, true); if (k === 'empty') save.cooler = []; if (k === 'reset') { try { localStorage.removeItem(SAVE_STORE); } catch (e) { } save.v = 0; location.reload(); return; } store(); updLevel(); updateBaitChip(); toast('Erledigt', 1200); } });
+    actions: [['stars', 'Alle Sterne'], ['hints', 'Alle Hinweise'], ['tasks', 'Neue Aufträge'], ['mut', 'Mut fast leer'], ['shoal', 'Schwarm'], ['shoot', 'Sternschnuppen'], ['bow', 'Regenbogen'], ['rare', 'Seltener Fisch'], ['troph', 'Alle Trophäen'], ['tut', 'Einführung zeigen'], ['money', '+10.000 Münzen'], ['fill', 'Vorräte auffüllen'], ['empty', 'Kühlbox leeren'], ['reset', 'Testspielstand neu']],
+    onAction: k => { if (k === 'rare') rareNow(); if (k === 'troph') { for (const t of TROPHIES) save.troph[t.id] = 1; decoNow(); toast('Alle Trophäen sind frei. Belohnungen liegen im Zelt unter Aufträge.'); } if (k === 'stars') for (const f of FISH) { save.counts[f.id] = save.counts[f.id] || 1; save.medals[f.id] = 2; save.records[f.id] = save.records[f.id] || { len: f.len[1], weight: Math.round(f.a * f.len[1] ** f.b) }; } if (k === 'hints') for (const L of LEGENDS) save.hints[L.map] = 3; if (k === 'tasks') newTasks(); if (k === 'shoal') surprises.start(player.x, player.z); if (k === 'shoot') { clock.time = 22.5; clock.setWeather('sun', true); surprises.starsOn = true; surprises.told = false; } if (k === 'bow') { clock.time = 11; clock.setWeather('sun', true); storm.bowT = 40; } if (k === 'mut') nightMode.mut = 34; if (k === 'tut') { save.tut = 0; tutorial.shown = -1; tutorial.at = null; tutorial.tent = false; } if (k === 'money') save.money += 10000; if (k === 'fill') unlockAll(save, true); if (k === 'empty') save.cooler = []; if (k === 'reset') { try { localStorage.removeItem(SAVE_STORE); } catch (e) { } save.v = 0; location.reload(); return; } store(); updLevel(); updateBaitChip(); toast('Erledigt', 1200); } });
 }
+
+/* Testmodus: der nächste Fisch vor der Figur wird zur Variante, der Reihe nach alle fünf */
+let rareI = 0;
+function rareNow() { const S = fishing.school, d = f => Math.hypot(f.x - player.x, f.z - player.z), f = S.list.filter(f => f.state === 'wander' && !f.data.v).sort((a, b) => d(a) - d(b))[0]; if (!f) return toast('Hier schwimmt gerade kein Fisch.'); S.makeRare(f, KINDS[rareI++ % KINDS.length]); f.life = 999; }
 
 /* ---------------- Tastatur ---------------- */
 const keys = {};
@@ -634,7 +689,7 @@ function renderMut() {
   $('dark').style.opacity = on && !settings.calmNight ? Math.min(0.92, (100 - v) / 100 * 0.95) : 0; $('dark').classList.toggle('beat', on && v < 32 && !settings.calmNight);
 }
 const foc = new THREE.Vector3();
-updateControls();
+updateControls(); if (save.tut >= 90) queueTrophies();
 function loop(now) {
   requestAnimationFrame(loop);
   autoPixels((now - last) / 1000); const dt = Math.min(0.05, (now - last) / 1000); last = now; renderer.info.reset();
@@ -643,7 +698,7 @@ function loop(now) {
   if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1; if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
   if (fishing.state === 'off' && (keys.q || keys.e)) player.look += (keys.q ? 1 : -1) * 90 * dt;
   if (fishing.state === 'ready') { const a = joy.id !== null ? joy.x : ix; fishing.turn(-a * Math.abs(a) * dt * 1.15); }
-  lookStep(dt);
+  lookStep(dt); showTrophies(dt);
   player.input.x = ix; player.input.z = iz; player.input.run = !!keys.shift || joy.m > 1.12;
   const msg = player.update(dt, camera, cam);
   if (msg !== lastPrompt) { lastPrompt = msg; $('prompt').innerHTML = msg; $('prompt').classList.toggle('hidden', !msg || touch); }
@@ -689,4 +744,4 @@ function autoPixels(raw) {
   if (fps < 34 && autoStep < 2) { autoStep++; pix.pxScale = QUALITY[qualKey].px * [1, 1.28, 1.6][autoStep]; world.lodBias = QUALITY[qualKey].lod + autoStep * 0.35; pix.setSize(pix.w, pix.h); autoT = -1; }
 }
 requestAnimationFrame(loop);
-window.__play = { world, storm, surprises, player, get map() { return map; }, camera, fishing, save, audio, renderer, applyQuality, clock, travelTo, openTent, goSleep, nightMode, tutorial, ask, flee, newTasks, duskAsk, placeCamp, settings, cam, pix, design, openChar, showCatch: (c, p) => { catchInfo = landFish(c, p); showCatch(catchInfo); } };
+window.__play = { world, storm, surprises, player, get map() { return map; }, camera, fishing, save, audio, renderer, applyQuality, clock, travelTo, openTent, goSleep, nightMode, tutorial, ask, flee, newTasks, duskAsk, placeCamp, rareNow, trophyQ, settings, cam, pix, design, openChar, showCatch: (c, p) => { catchInfo = landFish(c, p); showCatch(catchInfo); } };
