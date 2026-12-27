@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, v0.4.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, v0.5.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -12,6 +12,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Aufstieg: Start mit dem schwächsten Auto, Preisgeld nach Bronze, Silber, Gold, damit Autos, Motoren, Reifen, Flügel, Licht. Rangliste getrennt nach Leistungsklasse C, B, A, S.
 - Auto-Editor: Karosserie durch Ziehen, Foto als Vorlage mit Erkennung im Gerät. Seit v0.3 zusätzlich „Mit Gemini bauen“ (Noahs Wunsch, ersetzt „keine KI-Schnittstelle“): mit eigenem Schlüssel oder über die Gemini-App, ohne laufende Kosten für das Spiel. Motor steht modelliert im Motorraum und verändert sich beim Tuning.
 - Strecken-Editor: neue Strecken stehen ohne neue APK im Spiel.
+- Motorklang (v0.5): Noah war mit den Motoren sehr unzufrieden und wollte ein Werkzeug, mit dem er jeden Motor modelliert, mit KI-Hilfe, und den Klang direkt ins Spiel übernimmt. Deshalb rechnet das Spiel die Motoren jetzt, statt Aufnahmen zu überblenden.
 - Startbildschirm mit Anmeldung. Umgesetzt: Name und Passwort oder als Gast. Google oder E-Mail wäre möglich, dafür müsste Noah im Google- und Supabase-Konto etwas einrichten.
 - Updates dieses Spiels dürfen direkt auf `main`.
 
@@ -21,7 +22,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - `shared/form.js` Karosserie als Zahlen samt Grenzen, `shared/wagen.js` biegt daraus Blech (`linien()`), Schaden, Cockpit, Scheibe mit Wischer. `shared/motor3d.js` alle Motoren mit vier Ausbaustufen, `shared/blech.js` Baukasten dafür. `shared/autofoto.js` Foto → Umriss, Räder, Form, Farben (Modelle liegen beim Tischdrift, rund 25 MB, erst beim ersten Foto).
 - Motoren (v0.3): Noah fand Geminis Motorbilder schöner. `shared/motorbild.js` baut sie aus `motorbilder.js`, füllt den ganzen Motorraum und passt sie je Ausbaustufe an. Motoren ohne `bild` im Katalog (1.3 Vergaser, 3.0 V6) zeichnet weiter `motor3d.js`. `holeBilder()` holt beim Start Fassungen, die Noah in der Autowerkstatt unter „Modelle“ mit „Ins Spiel“ veröffentlicht hat, ohne neue App.
 - Mit Gemini bauen (v0.3): `shared/autobau.js`, Anleitung `gemini/auto.txt`. `spec.anbau` sind freie 3D-Teile am Auto, begrenzt in `normAnbau()` (`ANBAU_MAX` Zeichen, damit Spielstand und Rangliste nicht überlaufen). Sie ändern nur das Aussehen.
-- `shared/modell.js`, `gemini.js`, `geminiapi.js`, `motorbilder.js`, `gemini.css` sind Kopien aus `games/tischdrift`. Nur dort ändern, dann `node games/tischdrift/tools/nach-rallye.mjs`.
+- `shared/modell.js`, `gemini.js`, `geminiapi.js`, `insspiel.js`, `motorbilder.js`, `gemini.css` sind Kopien aus `games/tischdrift`. Nur dort ändern, dann `node games/tischdrift/tools/nach-rallye.mjs`.
 - Sechs Autos und fünf Motoren aus Geminis Dateien, Preise und Gewichte auf dieses Spiel umgerechnet. Der Raid-Laster fehlt, die Fahrphysik kennt nur Pkw. Er steht in der Autowerkstatt unter „Modelle“.
 - Autos nach Geminis Bildern (v0.4): Noah hat alle alten Autos ersetzen lassen. Drei nach Bildern (Nachtfalke, Nordlicht, Wüstenluchs), sechs nach der Fahrzeugdatei (dazu kamen nie Bilder). Alte Spielstände, Rangliste und Codes übersetzt `NACHFOLGER` in `teile.js`, nicht entfernen. Eigene Namen, keine Marken, keine Nachbauten.
 - `shared/karosserie.js` baut Blech, Räder und alle Anbauteile aus `form.js`, `shared/lack.js` zeichnet die Lackierungen ab Muster 7, `BAU` in `teile.js` ist die Liste der Anbauteile (nur Aussehen, gratis, Reihenfolge nie ändern). `MESSWAGEN` und `MESSFORMEN` sind unsichtbar und halten die Medaillenzeiten fest.
@@ -31,25 +32,31 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - `shared/strecke.js` Strecke aus Punkten: Höhen, Beläge (`BELAG`), Landschaften (`LANDSCHAFT`), Ansagen, Bewuchs, `normStrecke()` für fremde Daten, `maengel()` für den Editor. `shared/strecken/index.js` die sechs mitgelieferten.
 - `shared/medaillen.js` Medaillen, Preisgeld, Maßauto je Klasse. `shared/fahrer.js` gerechneter Fahrer, `bestfahrt()` liefert Geist und Zielzeiten, bei eigenen Strecken rechnet das Spiel sie beim ersten Laden selbst.
 - `shared/bild.js` Schattierer: `STIMMUNG` (Morgen, Mittag, Abend, Winter, Dünen, Nacht, Dämmerung), `BODEN` je Landschaft, Scheinwerfer (`uLamp…`), Scheibe. `shared/welt.js`, `shared/formen.js` Landschaft und Pflanzen, `shared/effekte.js` Staub, Schnee, Brocken, Spuren.
-- `shared/klang.js` Motoren aus echten CC0-Aufnahmen (`ton/klang.wav`, Herkunft in `ton/QUELLEN.md`, Bau mit `tools/ton/`), Rest berechnet.
+- `shared/klang.js` Ton der Fahrt. Motoren kommen aus `shared/motorsynth.js` (Zylinder, Ventile, Verbrennung, Druckwellen in Krümmer, Auspuff und Ansaugrohr, Turbo, Mechanik) und laufen im Tonfaden des Browsers (AudioWorklet). Die Schleifen aus CC0-Aufnahmen (`ton/klang.wav`, `ton/QUELLEN.md`, `tools/ton/`) bleiben als Ersatz und als Einstellung „Aufnahmen wie früher“.
+- Motorklang-Editor (v0.5): `motor-editor.html/.js/.css`. `shared/motorton.js` Regler, Grenzen, Bauarten mit Zündabständen, Ausbaustufen, Richtungen. `shared/motortoene.js` Werksklänge, erzeugt von `tools/ton/motortoene.mjs` (dort ändern). `shared/klanglager.js` entscheidet, was im Spiel klingt: eigener Klang (im Spielstand unter `toene`, wandert mit dem Konto, je Motor gewinnt der neuere) vor veröffentlichtem (`ton/motoren.json`, wird beim Start geholt, ohne neue App) vor Werksklang. „Für alle veröffentlichen“ schreibt `ton/motoren.json` mit Noahs GitHub-Schlüssel (`shared/insspiel.js`, Kopie aus dem Tischdrift).
+- KI-Hilfe im Klang-Editor: `shared/motorbau.js` (Gemini mit `gemini/motor.txt`, bekommt seinen Entwurf als WAV zu hören) und `shared/motorabgleich.js` (eigene Aufnahme ausmessen, Drehzahl erkennen, Regler im Gerät anpassen). `shared/motorfahrt.js` Probefahrt ohne Strecke.
 - `shared/speicher.js` Spielstand und Einstellungen, `shared/konto.js` Anmeldung und Abgleich, `shared/netz.js` Server, `shared/rangliste.js` Bestzeiten. `server/rallye.sql` Tabellen und Funktionen.
 
 ## Wichtig bei Änderungen
 - Nach Änderungen an Physik, Belag oder Reifenwerten: `PHYSIK` in `shared/rangliste.js` erhöhen und `node tools/vorfahrer.mjs`. Nach Änderungen an einer mitgelieferten Strecke deren `fassung` erhöhen und ebenfalls neu rechnen.
-- Version nur mit `node games/rallye/tools/version.mjs 0.4` erhöhen. Setzt `version.js`, die drei Seiten samt Importliste und die Kachel der Website. Auch nach neuen Dateien in `shared/` laufen lassen.
+- Version nur mit `node games/rallye/tools/version.mjs 0.4` erhöhen. Setzt `version.js`, die vier Seiten samt Importliste und die Kachel der Website. Auch nach neuen Dateien in `shared/` laufen lassen.
 - Schwache Rechner (v0.3.1): `shared/schonung.js` hat drei Schonstufen und die Rettung, wenn der Browser die 3D-Grafik abbricht. Anlass: Auf Noahs Arbeitsrechner (Edge) blieb das Bild weiß, trauriges Gesicht oben links = WebGL ausgefallen. Grafikkarte und Stufe stehen in den Einstellungen unter „Grafik“. Bild nie direkt mit `setPixelRatio(devicePixelRatio)`, immer über `bild.dichte(max)`.
+- `motorsynth.js` darf nichts importieren, es läuft auch im Tonfaden. Klang lässt sich hier nur messen, nicht hören: nach Änderungen `tools/tests/motorklang.mjs`, das vergleicht mit den echten Aufnahmen (Klangfarbe, Ordnungen) und prüft extreme Regler und Rechenlast. Neue Regler in `FELDER` eintragen, dann kennen sie Editor, Prüfung und Gemini.
 - App-ID `de.soyandsoul.rallye` und `signing/debug.keystore` nie ändern. versionCode: v0.1 hatte 1, ab v0.2 zählt die Automatik ab 101. Zum Verschicken immer die APK aus dem Release `rallye-latest` nehmen, eine von Hand gebaute bräuchte eine höhere Nummer.
 
 ## Tests und APK
 - `node tools/tests/fahrphysik.mjs [auto]`, `node tools/tests/daumen.mjs` (Daumen mit 0,16 s Verzögerung), `node tools/tests/datenbank.mjs`.
 - `python3 tools/tests/ablauf.py`: Konto, Fahrt mit echten Fingern, Ziel, Werkstatt, beide Editoren, zweites Gerät. Vorher `node tools/tests/datenbank.mjs 8767` im Hintergrund. Ohne Grafikkarte: Seite mit `?halt`, dann `__spiel.schritt(dt)`, `__spiel.versetze(s, tempo)`, in den Editoren `__editor.male()`.
 - `python3 tools/tests/gemini.py`: Gemini im Auto-Editor mit nachgestelltem Google, Motorraum in allen Autos.
+- `node tools/tests/motorklang.mjs`, `python3 tools/tests/motoreditor.py` (Editor am PC und Handy, Ton gemessen, Aufnahme, Gemini nachgestellt), `python3 tools/tests/motorspiel.py` (Klang in der Fahrt, Umschalten, Abgleich).
 - `python3 tools/tests/grafik.py`: Ausfall der 3D-Grafik, Schonstufen, Neustart am selben Ort.
 - `node tools/tests/umstieg.mjs`: alte Spielstände auf die neuen Autos.
 - Testmodus für Noah: im Menü siebenmal auf die Versionsnummer tippen, alles frei und 50.000 kr. Nochmal siebenmal schaltet ihn aus.
 - APK: Push auf `main` baut sie (`.github/workflows/rallye-apk.yml`, Release `rallye-latest`). `tools/`, `server/` und diese Datei kommen nicht in die App. Noah nach jedem Update die neue APK schicken.
 
 ## Offen
+- Motorklänge v0.5 hat Noah noch nicht gehört. Gemessen liegen sie je nach Motor 8 bis 11 dB neben den Aufnahmen (die sind selbst verschieden weit weg aufgenommen). Für V10, V12, Dreizylinder, Boxer und V6 gibt es keine Aufnahme zum Vergleichen, die sind aus der Bauart abgeleitet.
+- Idee: denselben Motorklang ins Tischdrift übernehmen.
 - Geminis Hybrid-Boost und die Grip-Werte je Untergrund aus der Fahrzeugdatei sind nicht eingebaut. Der Raid-Laster fehlt weiter.
 - **Datenbank:** seit 27.12.2026 im Supabase-Projekt „Revier“ angelegt (`server/rallye.sql`, Migration `rallye_konten_inhalte_rangliste`) und über die öffentliche Schnittstelle geprüft: Rangliste, Geist, Passwortprüfung, Tabellen von außen zu. Ein echtes Konto hat noch niemand angelegt. Die Hinweise des Supabase-Prüfers (Tabellen ohne Regeln, Funktionen mit erhöhten Rechten) sind so gewollt: Zugriff nur über die freigegebenen Funktionen.
 - Ob v0.3.1 auf Noahs Arbeitsrechner läuft, steht noch aus. Dort war die Ursache nur aus dem Bildschirmfoto zu schließen.

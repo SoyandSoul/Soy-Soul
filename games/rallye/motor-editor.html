@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Nordschotter – Motorklang-Editor</title>
+<meta name="description" content="Motorklänge modellieren: Zylinder, Auspuff, Ansaugung und Turbo einstellen, von der KI bauen lassen oder an eine echte Aufnahme anpassen.">
+<meta name="theme-color" content="#16292b">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./spiel.css?v=0.5">
+<link rel="stylesheet" href="./editor.css?v=0.5">
+<link rel="stylesheet" href="./gemini.css?v=0.5">
+<link rel="stylesheet" href="./motor-editor.css?v=0.5">
+<script type="importmap">{"imports":{"./shared/anzeige.js":"./shared/anzeige.js?v=0.5","./shared/autobau.js":"./shared/autobau.js?v=0.5","./shared/autofoto.js":"./shared/autofoto.js?v=0.5","./shared/bild.js":"./shared/bild.js?v=0.5","./shared/blech.js":"./shared/blech.js?v=0.5","./shared/cockpit.js":"./shared/cockpit.js?v=0.5","./shared/effekte.js":"./shared/effekte.js?v=0.5","./shared/fahrer.js":"./shared/fahrer.js?v=0.5","./shared/form.js":"./shared/form.js?v=0.5","./shared/formen.js":"./shared/formen.js?v=0.5","./shared/geist.js":"./shared/geist.js?v=0.5","./shared/gemini.js":"./shared/gemini.js?v=0.5","./shared/geminiapi.js":"./shared/geminiapi.js?v=0.5","./shared/inhalte.js":"./shared/inhalte.js?v=0.5","./shared/innen.js":"./shared/innen.js?v=0.5","./shared/insspiel.js":"./shared/insspiel.js?v=0.5","./shared/karosserie.js":"./shared/karosserie.js?v=0.5","./shared/klang.js":"./shared/klang.js?v=0.5","./shared/klanglager.js":"./shared/klanglager.js?v=0.5","./shared/klangplan.js":"./shared/klangplan.js?v=0.5","./shared/konto.js":"./shared/konto.js?v=0.5","./shared/lack.js":"./shared/lack.js?v=0.5","./shared/laden.js":"./shared/laden.js?v=0.5","./shared/medaillen.js":"./shared/medaillen.js?v=0.5","./shared/modell.js":"./shared/modell.js?v=0.5","./shared/motor3d.js":"./shared/motor3d.js?v=0.5","./shared/motorabgleich.js":"./shared/motorabgleich.js?v=0.5","./shared/motorbau.js":"./shared/motorbau.js?v=0.5","./shared/motorbild.js":"./shared/motorbild.js?v=0.5","./shared/motorbilder.js":"./shared/motorbilder.js?v=0.5","./shared/motorfahrt.js":"./shared/motorfahrt.js?v=0.5","./shared/motorsynth.js":"./shared/motorsynth.js?v=0.5","./shared/motortoene.js":"./shared/motortoene.js?v=0.5","./shared/motorton.js":"./shared/motorton.js?v=0.5","./shared/netz.js":"./shared/netz.js?v=0.5","./shared/physik.js":"./shared/physik.js?v=0.5","./shared/rangliste.js":"./shared/rangliste.js?v=0.5","./shared/schonung.js":"./shared/schonung.js?v=0.5","./shared/speicher.js":"./shared/speicher.js?v=0.5","./shared/steuerung.js":"./shared/steuerung.js?v=0.5","./shared/strecke.js":"./shared/strecke.js?v=0.5","./shared/strecken/index.js":"./shared/strecken/index.js?v=0.5","./shared/strecken/vorfahrer.js":"./shared/strecken/vorfahrer.js?v=0.5","./shared/teile.js":"./shared/teile.js?v=0.5","./shared/version.js":"./shared/version.js?v=0.5","./shared/wagen.js":"./shared/wagen.js?v=0.5","./shared/welt.js":"./shared/welt.js?v=0.5","./shared/werkstatt.js":"./shared/werkstatt.js?v=0.5"}}</script>
+</head>
+<body class="editor motor">
+<canvas id="bild"></canvas><div id="griffe"></div>
+<div class="kopfleiste"><button data-e="zurueck">Zurück</button><button data-e="undo" id="undo" disabled>Rückgängig</button><span class="ansichten" id="ab"></span></div>
+<div id="was"></div>
+<div class="fussleiste" id="fuss"></div>
+<div class="tafel" id="tafel"></div>
+<div id="hinweis"></div>
+<div id="fenster" class="weg"><div class="blatt" role="dialog" aria-modal="true" id="fInhalt"></div></div>
+<input type="file" id="datei" accept="audio/*,video/*" hidden>
+<script type="module" src="./motor-editor.js?v=0.5"></script>
+</body>
+</html>
