@@ -1,0 +1,29 @@
+# Ganzer Ablauf am nachgestellten Handy: Menü, Fahrt mit echten Fingern, Ziel, Rangliste, Geist, Werkstatt, Pause. Braucht node tools/tests/datenbank.mjs 8767 im Hintergrund.
+import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from helfer import run, foto
+AUS = os.environ.get('BILDER', '/tmp'); fehler = []
+def ok(b, t): print(('ok     ' if b else 'FEHLER ') + t); b or fehler.append(t)
+INIT = "globalThis.RALLYE_SERVER={url:'http://127.0.0.1:8767',key:'x'}"
+KI = "async()=>{const m=await import('/games/rallye/shared/fahrer.js'),G=__spiel;G.f=new m.Fahrer(G.S,{mut:.75});G.alt=G.st.takt.bind(G.st);G.st.takt=()=>G.f.denke(G.auto());G.lauf=t=>{for(let i=0;i<t*60&&G.phase!='ziel';i++)G.schritt(1/60,false)}}"
+async def f(pg):
+    J = pg.evaluate; cdp = await pg.context.new_cdp_session(pg)
+    async def finger(*p): await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart' if p else 'touchEnd', 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, (x, y) in enumerate(p)]})
+    async def mitte(k): return tuple(await J(f"()=>{{const r=document.querySelector('[data-k={k}]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}}"))
+    await pg.tap('[data-geist=vorfahrer]'); await pg.tap('#bStart'); await pg.wait_for_function("()=>__spiel.phase=='start'"); await J("()=>{for(let i=0;i<300;i++)__spiel.schritt(1/60,false)}"); ok(await J("()=>__spiel.phase") == 'fahrt', 'Countdown läuft durch, danach Fahrt')
+    g, l, r, b, h = [await mitte(k) for k in ('gas', 'links', 'rechts', 'bremse', 'hand')]; await finger(g); await J("()=>{for(let i=0;i<120;i++)__spiel.schritt(1/60,false)}"); v = await J("()=>__spiel.auto().tempo"); ok(v > 8, f'Gas mit dem Daumen: {v*3.6:.0f} km/h')
+    await finger(g, l); await J("()=>{for(let i=0;i<20;i++)__spiel.schritt(1/60,false)}"); ok(await J("()=>__spiel.auto().lenk") > .05, 'Gas und links zugleich lenkt nach links'); await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': g[0], 'y': g[1], 'id': 0}, {'x': r[0], 'y': r[1], 'id': 1}]}); await J("()=>{for(let i=0;i<30;i++)__spiel.schritt(1/60,false)}"); ok(await J("()=>__spiel.auto().lenk") < -.02, 'Daumen rutscht auf rechts')
+    await finger(); await finger(b); await J("()=>{for(let i=0;i<150;i++)__spiel.schritt(1/60,false)}"); ok(await J("()=>__spiel.auto().tempo") < 1, 'Bremse hält an'); await finger(); await finger(h); ok(await J("()=>__spiel.st.takt(.02,5,true).hand") == 1, 'Handbremse greift'); await finger()
+    await pg.tap('#bPause'); ok(await J("()=>__spiel.phase") == 'pause', 'Pause'); await foto(pg, AUS + '/a0.png'); await pg.tap('[data-a=weiter]'); ok(await J("()=>__spiel.phase") == 'fahrt', 'weiter'); await J("()=>{__spiel.auto().setze(1);}"); await pg.tap('#bKam'); ok(await J("()=>__spiel.einst.kamera") == 1, 'Kamera wechselt'); await J("()=>{__spiel.einst.kamera=0}")
+    # ganze Fahrt mit dem gerechneten Fahrer
+    await J(KI); await J("()=>__spiel.starte()"); await J("()=>__spiel.lauf(200)"); ms = await J("()=>__spiel.ergebnis"); ok(90000 < (ms or 0) < 115000, f'Ziel erreicht: {ms}'); await pg.wait_for_timeout(1200); await foto(pg, AUS + '/a1.png'); await pg.tap('[data-a=name]'); await pg.fill('#iName', 'Noah <i>'); await pg.tap('[data-a=nameOk]'); await pg.wait_for_function("()=>/Platz 1/.test(document.getElementById('zRang').textContent)"); ok(True, 'Zeit steht online auf Platz 1')
+    await pg.tap('.knoepfe [data-a=rang]'); await pg.wait_for_selector('.rang'); t = await pg.inner_text('.rang'); ok('Noah i' in t and '<i>' not in t, 'Rangliste: ' + t.replace('\n', ' ').replace('\t', ' ')); await foto(pg, AUS + '/a2.png'); await pg.tap('#fInhalt [data-a=zu]'); await pg.tap('.knoepfe [data-a=menue]')
+    await pg.tap('[data-geist=erster]'); await J("()=>__spiel.starte()"); await J("()=>{__spiel.lauf(20)}"); ok(await J("()=>__spiel.W.szene.children.some(c=>c.visible&&c.children[0]?.children[0]?.material?.transparent)"), 'Geist von Platz 1 fährt mit'); await foto(pg, AUS + '/a3.png', .016)
+    # Werkstatt: waschen, kaufen, reparieren
+    await J("()=>{const G=__spiel;for(const t of [{x:.5,y:.1,z:1.95,nx:0,ny:0,nz:-1,wucht:9},{x:-.84,y:.1,z:-.4,nx:1,ny:0,nz:0,wucht:6}])G.wagen.schlag(t);G.auto().schaden.motor=.4;G.stand.dreck=.6;G.werkstatt();G.schritt(.1)}"); await foto(pg, AUS + '/a4.png', .05); d0 = await J("()=>__spiel.stand.dreck")
+    for i in range(12):
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 200, 'y': 230}]})
+        for x in range(210, 330, 15): await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': 230 + (x % 40)}]}); await J("()=>{__spiel.schritt(.04,false)}")
+        await finger()
+    await foto(pg, AUS + '/a5.png', .02); d1 = await J("()=>__spiel.stand.dreck"); ok(d1 < d0 - .1, f'Waschen: {d0:.2f} → {d1:.2f}'); n = await J("()=>__spiel.wagen.treffer.length"); await pg.wait_for_timeout(400); await pg.tap('[data-a=repariere]'); ok(n > 0 and await J("()=>__spiel.wagen.treffer.length==0&&__spiel.auto().schaden.motor==0"), 'Reparieren macht Blech und Technik heil')
+    await J("()=>{__spiel.stand.geld=700}"); await pg.tap('[data-r=technik]'); await pg.tap('[data-kauf="reifen|stollen"]'); ok(await J("()=>__spiel.stand.geld==100&&__spiel.auto().P.grip.matsch>1.1"), 'Stollen gekauft und verbaut'); await pg.tap('[data-kauf="fahrwerk|hart"]'); ok(await J("()=>__spiel.stand.geld==100"), 'ohne Geld kein Kauf'); await pg.tap('[data-r=optik]'); await pg.tap('[data-farbe="f1|3"]'); await foto(pg, AUS + '/a6.png', .3); await pg.tap('.zurueck'); ok(await J("()=>__spiel.phase") == 'menue', 'zurück ins Menü'); await foto(pg, AUS + '/a7.png', .1)
+    print('Rechenzeit je Bild ohne Zeichnen:', await J("async()=>{const G=__spiel;await G.starte();G.lauf(6);const t=performance.now();G.lauf(10);return ((performance.now()-t)/600).toFixed(2)+' ms'}"))
+run(f, init=INIT); sys.exit(1 if fehler else 0)

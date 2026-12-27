@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Nordschotter – Rallye im Nebelforst</title>
+<meta name="description" content="Rallye auf Zeit durch nordische Wälder, mit Geist, Rangliste und eigener Werkstatt.">
+<meta name="theme-color" content="#16292b">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./spiel.css?v=0.1">
+</head>
+<body>
+<canvas id="bild"></canvas>
+<div id="rand"></div><div id="blende" class="an"></div>
+<div id="lade"><b>Nordschotter</b><span>Der Wald wächst …</span></div>
+
+<div id="hud" class="weg">
+  <div class="bahn"><i id="fort"></i><em id="fgeist"></em><b id="fich"></b></div>
+  <div class="ol"><div id="uhr">0:00,00</div><div id="split"></div></div>
+  <div class="om" id="ansage"></div>
+  <div class="or" data-frei><button id="bKam" aria-label="Kamera wechseln"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="bZur" aria-label="Zurück auf die Strecke"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.4-5.3M5 4v4.6h4.6"/></svg></button><button id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div class="tacho"><div class="gang" id="gang">1</div><div><div class="tempo"><b id="tempo">0</b><small>km/h</small></div><div class="dreh"><i id="dreh"></i></div></div></div>
+  <div id="mitte"></div><div id="hinweis"></div><div id="fps"></div>
+  <div class="k lenk"><div data-k="links"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></div><div data-k="rechts"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></div></div>
+  <div class="stick" data-k="stick"><i></i></div>
+  <div class="k pedale"><div data-k="hand"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.6M12 15.6v.2"/></svg><small>Hand</small></div><div data-k="bremse"><small>Bremse</small></div><div data-k="gas"><small>Gas</small></div></div>
+</div>
+
+<main id="menue" class="seite weg">
+  <header><h1>Nord&shy;schotter</h1><p id="mStr"></p></header>
+  <section class="karte" id="mKarte"></section>
+  <nav><button class="gross" id="bStart">Start</button><button id="bWerk">Werkstatt</button><button id="bRang">Rangliste</button><button id="bEin">Einstellungen</button></nav>
+  <footer><span id="mGeld"></span><span id="mVer"></span></footer>
+</main>
+
+<section id="werk" class="seite weg"><button class="zurueck" data-zu="menue">Zurück</button><div class="geld" id="wGeld"></div><div class="tafel" id="wTafel"></div></section>
+<section id="ziel" class="seite weg"></section>
+<div id="fenster" class="weg"><div class="blatt" role="dialog" aria-modal="true" id="fInhalt"></div></div>
+<script type="module" src="./spiel.js?v=0.1"></script>
+</body>
+</html>
