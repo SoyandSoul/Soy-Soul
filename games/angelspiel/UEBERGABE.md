@@ -1,6 +1,6 @@
 # Übergabe Angelspiel
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 26.12.2026, Spiel v0.30, Map-Editor v1.3.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, Spiel v0.30, Map-Editor v1.3.
 
 ## Idee und Stil
 Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt Realismus. Feste Third-Person-Kamera, die leicht träge folgt. Fokus Handy, hoch und quer. Der Drill (Balken wie in Stardew Valley) soll fordern, der Fang sich verdient anfühlen. Noah baut Maps am PC im Editor und schreibt selbst keinen Code: Erklärungen kurz und ohne Fachsprache.
@@ -23,6 +23,8 @@ Gemütliches Angelspiel, Low-Poly-3D mit Pixel-Filter, Charme und Details statt 
 - Fang (v0.29): Figur hält die Rute in der rechten Hand aufrecht, der Fisch hängt senkrecht mit dem Maul am Haken.
 
 - Plan bis zur fertigen Fassung (27.12.2026, von Noah freigegeben), je Paket eine APK: **1** Kartenrand, Styles (v0.30, fertig) · **2** Wasser und Wetter: Farbe je Gewässer, Meer langsam dunkler, Wellen, Bach-Pinsel mit Gefälle und kleinen Wasserfällen (geangelt wird nur in den ruhigen Becken), Gewitter und Sturm selten und mit Belohnung · **3** Figur und Fang: schwererer Gang (jetzt 181 Schritte je Minute, Ziel 110 bis 120), besseres Modell, sichtbare Ruten, Köder, Stirnlampe, Laterne; Fisch wird schnell herausgezogen, **kleine an der Rute, große in beiden Händen**; eigene Melodien für neue Art und Rekord. **Varianten zuerst als Vorschau zeigen** · **4** Belohnung: eigene Icons je Rute, Rolle, Schnur, Köder, Medaillen, Balken bei Fortschritt, Münzen fliegen beim Verkaufen ins Konto, Ton steigt · **5** Vögel, springende Fische zeigen gute Stellen, jede Kampfart sichtbar anders · **6** Startbildschirm, Ende nach allen Legenden, Spielstand sichern, Handy-Test. Danach nur noch Fehler beheben.
+- **Langzeitmotivation (27.12.2026, von Noah freigegeben).** Grund: Der Laden schaltet das letzte Stück bei 48 Sternen frei, die letzte Karte bei 64, möglich sind 162; alle Ausrüstung kostet zusammen rund 23.000 Münzen, danach hat Geld keinen Zweck. Reihenfolge: **A** seltene Varianten je Fisch (schimmern schon im Wasser, eigenes Album) · **B** Trophäen, die Hüte, Rutenfarben und Camp-Deko freischalten, einige geheim · **C** Überraschungen am Tag (Schwarm, Sternschnuppen, Gewitter) zusammen mit Paket 2 · **D** eigener Teich am Zelt, in dem schöne Fänge schwimmen, Ausbau mit Münzen · **E** nach allen Legenden Abspann, danach endlos mit immer stärkeren Nachkommen der Legenden (ersetzt das „Ende“ in Paket 6). Dazu „Fisch der Woche“. Bewusst nicht: verfallende Tagesserien, über hundert Varianten.
+- Stand A: `shared/variants.js` färbt das normale Fischbild um, ist aber **noch nirgends eingebaut**. Sechs Entwürfe (Gold, Albino, Mondlicht, Koi, Sturm, Tinte) hat Noah als Vorschau bekommen, seine Auswahl steht aus. Tinte ist im Wasser kaum von normalen Schatten zu unterscheiden.
 - Alle Spieler sehen nur Noahs Look. Vorlagen und Look-Auswahl gibt es nicht mehr, im Editor nur den aktuellen und selbst gesicherte Styles (umbenennen, löschen).
 
 ## Aufbau
@@ -36,12 +38,13 @@ Dazu: `shared/admin.js` Testmodus, `shared/region.js` Regionen, `shared/fishmore
 Fisch-KI (`pixelfisch/ki.html`, nur am PC, nicht in der App): `ki/wiki.js` Artikel und Bilder, `ki/frei.js` Lizenzprüfung, `ki/zeichner.js` zeichnet Fische ohne freies Bild, `ki/pixel.js` Freisteller und Pixel-Look. Bei Änderungen die Nummer hinter `?v=` überall erhöhen.
 
 ## Tests und APK
-- Python mit Playwright und Chrome, alle in `tools/tests/`, `helfer.py` startet den Server selbst: `bot-tag.py`, `einfuehrung.py`, `nacht.py`, `ansichten.py`, `kamera-stick.py` (zwei Daumen, hoch und quer), `fang-und-schatten.py` (Fangpose, Fischformen, Wurftempo, Vibrationsweg), `klang.py` (Lautstärken in dB), `editor-winter.py`, `loeschpinsel.py`, `editor-anklicken.py`, `editor-uebernehmen.py` (GitHub nachgestellt), `editor-rand.py` (Rand, Styles). Schwierigkeit des Drills: `node tools/sim-fight.mjs`. APK abwarten und prüfen: `apk-pruefen.sh`.
+- Python mit Playwright und Chrome, alle in `tools/tests/`, `helfer.py` startet den Server selbst: `bot-tag.py`, `einfuehrung.py`, `nacht.py`, `ansichten.py`, `kamera-stick.py` (zwei Daumen, hoch und quer), `fang-und-schatten.py` (Fangpose, Fischformen, Wurftempo, Vibrationsweg), `klang.py` (Lautstärken in dB), `varianten-vorschau.py` (Bilder der Varianten), `editor-winter.py`, `loeschpinsel.py`, `editor-anklicken.py`, `editor-uebernehmen.py` (GitHub nachgestellt), `editor-rand.py` (Rand, Styles). Schwierigkeit des Drills: `node tools/sim-fight.mjs`. APK abwarten und prüfen: `apk-pruefen.sh`.
 - `karten-bauen.py` mit `karten.js` hat Nordsee, Nebelmoor, Bergsee und Ostseebucht erzeugt und überschreibt die genannte Karte beim Ausführen.
 - `node games/angelspiel/tools/tests/fischki-lizenz.mjs` und `python3 games/angelspiel/tools/tests/fischki-ablauf.py` (Playwright, Chrome, aus dem Repo-Ordner)
 - Push auf `main` baut die APK automatisch: Release `angelspiel-latest`, Datei `Angelspiel-v<Version>.apk` (dazu dieselbe als `Angelspiel.apk` für den festen Link). Die Version steht nur in `shared/version.js` und gilt für Dateiname, Android und Anzeige unten in den Einstellungen. **Bei jedem Update dort hochzählen**, dazu `ver` in der Website-`index.html` und den Stand oben hier. Nach jeder Änderung die neue APK mit Versionsnummer im Namen an Noah schicken. `tools/`, `editor/`, `pixelfisch/` und diese Datei kommen nicht in die App.
 
 ## Offen
+- Fast quadratische Bildschirme (Tablet, Falthandy): Beim Fang hängt der Fisch links außerhalb des Bildes.
 - Vibration über Android (v0.29) ist nur nachgestellt geprüft, Noahs Rückmeldung vom Handy steht aus. In den Einstellungen gibt es dafür „Testen“.
 - Klang ist gemessen, aber nicht gehört: Rückmeldung zu Wind und Wasser steht aus.
 - Kamera-Stick: Tempo (190°/s außen), Kurve und Lage des Aktionsknopfs sind nur im Browser geprüft, Noahs Eindruck vom Handy steht aus.
