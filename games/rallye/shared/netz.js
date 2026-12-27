@@ -1,0 +1,5 @@
+// Verbindung zum Server (Supabase, server/rallye.sql). Es gibt nur feste Funktionen, keinen freien Zugriff auf Tabellen.
+import { lies, schreib } from './speicher.js';
+const SERVER = { url: 'https://vzryzaledqvpdicboaga.supabase.co', key: 'sb_publishable_3sIMzPsL9RTzKVGi5uRW9Q_GIAq47QH' };
+export const geraet = () => { let g = lies('geraet', null); if (typeof g !== 'string' || g.length < 20) { g = [...crypto.getRandomValues(new Uint8Array(20))].map(b => b.toString(16).padStart(2, '0')).join(''); schreib('geraet', g); } return g; };
+export async function rpc(fn, body, frist = 12000) { const ac = new AbortController(), t = setTimeout(() => ac.abort(), frist), S = globalThis.RALLYE_SERVER || SERVER; try { const r = await fetch(`${S.url}/rest/v1/rpc/${fn}`, { method: 'POST', signal: ac.signal, headers: { apikey: S.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(fn + ' ' + r.status); return await r.json(); } finally { clearTimeout(t); } }

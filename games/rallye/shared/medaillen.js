@@ -1,0 +1,14 @@
+// Medaillen, Preisgeld und Freischaltung. Die Zeiten kommen vom gerechneten Fahrer mit einem Auto der passenden Klasse.
+import { normiere, werte, klasse } from './teile.js';
+import { bestfahrt } from './fahrer.js';
+export const MED = [{ name: 'Gold', mal: 1.04, farbe: '#f2c14b', punkte: 3 }, { name: 'Silber', mal: 1.13, farbe: '#cfd4d6', punkte: 2 }, { name: 'Bronze', mal: 1.27, farbe: '#d08a55', punkte: 1 }];
+/** Preisgeld je Klasse der Strecke: Gold, Silber, Bronze, nur angekommen */
+export const PREIS = { C: [700, 420, 240, 90], B: [1150, 700, 400, 130], A: [1800, 1100, 620, 180], S: [2600, 1600, 900, 240] };
+const GRIP = { schotter: 'schotter1', asphalt: 'asphalt1', sand: 'stollen', rasen: 'schotter1', schnee: 'winter', matsch: 'stollen' };
+/** Das Auto, an dem eine Strecke gemessen wird */
+export const MASSAUTO = d => normiere({ C: { modell: 'kiesel' }, B: { modell: 'dachs' }, A: { modell: 'varg', reifen: GRIP[d.grund] || 'schotter1', motor: { id: 'r4t', stufe: 2 } }, S: { modell: 'komet', reifen: GRIP[d.grund] || 'schotter1', motor: { id: 'r5t', stufe: 1 } } }[d.klasse || 'C']);
+export const messe = S => { const a = MASSAUTO(S.d), b = bestfahrt(S, werte(a)); return b && { ...b, auto: a }; };
+export const medaille = (ref, ms) => MED.findIndex(m => ms <= ref * m.mal); export const punkte = st => Object.entries(st.medaillen).reduce((s, [, m]) => s + (MED[m]?.punkte || 0), 0);
+/** Lohn für eine Fahrt. Beim ersten Mal je Medaille voll, danach ein gutes Drittel. Wer mit einem Auto über der Klasse der Strecke antritt, bekommt weniger, eigene Strecken zahlen ein Drittel, damit sich niemand eine Geldmaschine baut */
+export function lohn({ d, m, vorher, eigen, sauber, rekord, klasse: kl = 'C' }) { const drueber = Math.max(0, 'CBAS'.indexOf(kl) - 'CBAS'.indexOf(d.klasse || 'C')), P = PREIS[d.klasse || 'C'].map(v => v * [1, .8, .6, .5][drueber]), voll = m >= 0 ? P[m] : P[3], neu = m >= 0 && (vorher == null || m < vorher); let g = eigen ? voll * .3 : neu ? voll : voll * .38; const p = [[m >= 0 ? MED[m].name + (neu && !eigen ? '' : ', wiederholt') : 'Angekommen', Math.round(g / 10) * 10]]; if (sauber && !eigen) p.push(['Saubere Fahrt', Math.round(P[3] * .5 / 10) * 10]); if (rekord && !eigen) p.push(['Neue Bestzeit', Math.round(P[3] * .7 / 10) * 10]); return { summe: p.reduce((s, q) => s + q[1], 0), posten: p }; }
+export const klasseVon = klasse;

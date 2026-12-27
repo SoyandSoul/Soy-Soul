@@ -1,0 +1,19 @@
+// Fährt wie ein Mensch am Handy: 0,16 s Reaktionszeit, zittriger Stick (oder Lenktasten nur ganz und gar nicht), Gas und Bremse nur an oder aus.
+// Das ehrlichste Maß dafür, ob sich ein Auto auf einer Strecke beherrschen lässt.
+import { STRECKEN } from '../../shared/strecken/index.js'; import { Strecke } from '../../shared/strecke.js'; import { Auto, DT } from '../../shared/physik.js'; import { Fahrer } from '../../shared/fahrer.js'; import { werte, normiere } from '../../shared/teile.js';
+const klemme = (v, a, b) => v < a ? a : v > b ? b : v, wickel = v => { while (v > Math.PI) v -= 6.28319; while (v < -Math.PI) v += 6.28319; return v; };
+export function runde(S, mut, spec, { reaktion = .16, hilfe = 1, zitter = .05, saat = 1, tasten = false } = {}) {
+  let q = saat; const z = () => (q = q * 16807 % 2147483647) / 2147483647 - .5; for (const h of S.hindernisse) h.um = false; const P = werte(normiere(spec)), a = new Auto(S, P), f = new Fahrer(S, { mut, grip: P.grip }), schlange = [], ein = { gas: 0, bremse: 0, hand: 0, lenk: 0 }; a.hilfe = hilfe; a.setze(S.start - 3); let t = 0, hits = 0, raus = 0, winkel = 0, luft = 0, reset = 0, still = 0, drift = 0, wackel = 0; const stelle = [];
+  while (t < 320 && a.lage.s < S.ziel) {
+    const w = f.denke(a), v = Math.max(0, a.tempo), p = S.punkt(a.lage.s + 5 + v * .60), k = klemme(p.k * 26, -1, 1) * (p.b - 2.4), zx = p.x + p.tz * k, zz = p.z - p.tx * k, kurs = v > 4 ? Math.atan2(a.v[0], a.v[2]) : a.yaw, e = wickel(Math.atan2(zx - a.p[0], zz - a.p[2]) - kurs - .4 * wickel(a.yaw - kurs) - a.kursrate * reaktion * .8) + z() * zitter, alt = schlange.length ? schlange[schlange.length - 1].lenk : 0;
+    const lenk = tasten ? (alt && Math.sign(e) === alt && Math.abs(e) > .012 ? alt : Math.abs(e) > .045 ? Math.sign(e) : 0) : klemme(e * 2.6, -1, 1); schlange.push({ lenk, gas: w.gas > .4 ? 1 : 0, bremse: w.bremse > .22 ? 1 : 0 });
+    if (schlange.length > reaktion / DT) { const s = schlange.shift(); wackel += Math.abs(s.lenk - ein.lenk); ein.lenk = s.lenk; ein.gas += klemme(s.gas - ein.gas, -DT * 9, DT * 7); ein.bremse += klemme(s.bremse - ein.bremse, -DT * 12, DT * 8); } a.takt(ein); t += DT; luft = Math.max(luft, a.luftZeit); if (a.drift > .5) drift += DT;
+    for (const x of a.treffer) if (x.wucht > .8) { hits++; stelle.push((a.lage.s | 0) + x.art[0]); } if (Math.abs(a.lage.d) > a.lage.b + .5) raus += DT; if (v > 6) winkel = Math.max(winkel, Math.abs(a.beta)); still = Math.abs(a.tempo) < 1 && t > 3 ? still + DT : 0; if (still > 1.5 || a.kopfZeit > 1 || Math.abs(a.lage.d) > 28) { reset++; still = 0; stelle.push((a.lage.s | 0) + '!'); a.setze(Math.max(5, a.lage.i < 0 ? 5 : a.lage.s - 5)); } }
+  return { t, hits, raus, winkel, luft, reset, stelle, drift, wackel };
+}
+if (process.argv[1].endsWith('daumen.mjs')) {
+  let schlecht = 0; const zeig = (n, r) => console.log(`${n.padEnd(34)} ${r.t.toFixed(1)} s  Treffer ${r.hits}  raus ${r.raus.toFixed(1)}  Winkel ${(r.winkel * 57.3).toFixed(0)}°  Drift ${r.drift.toFixed(1)} s  Luft ${r.luft.toFixed(2)}  Neustarts ${r.reset}  ${r.stelle.slice(0, 10).join(',')}`);
+  for (const d of STRECKEN) { const S = new Strecke(d); for (const [id, mut] of [['kiesel', .6], ['varg', .65], ['komet', .6]]) { const r = runde(S, mut, { modell: id }); zeig(`${d.id} ${id} ${mut}`, r); if (r.reset || r.hits > 1) schlecht++; } }
+  const S = new Strecke(STRECKEN[0]); for (const m of [.75, .85]) for (const id of ['kiesel', 'varg', 'bison', 'komet']) zeig(`mutig ${m} ${id}`, runde(S, m, { modell: id })); zeig('Lenktasten varg', runde(S, .6, { modell: 'varg' }, { tasten: true })); zeig('Wenig Hilfe varg', runde(S, .6, { modell: 'varg' }, { hilfe: .4 })); zeig('zittrig varg', runde(S, .65, { modell: 'varg' }, { zitter: .16, saat: 5 }));
+  console.log(schlecht ? `FEHLER ${schlecht} Kombinationen nicht sauber fahrbar` : 'ok     alle Strecken mit Stick sauber fahrbar'); process.exit(schlecht > 1 ? 1 : 0);
+}

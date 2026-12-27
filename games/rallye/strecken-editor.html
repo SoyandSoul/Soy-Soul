@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Nordschotter – Strecken-Editor</title>
+<meta name="description" content="Rallyestrecken bauen: Linie ziehen, Boden malen, Kuppen setzen, Landschaft und Wetter wählen, sofort fahren.">
+<meta name="theme-color" content="#16292b">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./spiel.css?v=0.2">
+<link rel="stylesheet" href="./editor.css?v=0.2">
+</head>
+<body class="editor">
+<canvas id="karte"></canvas><canvas id="bild" class="weg"></canvas>
+<div class="kopfleiste"><button data-e="zurueck">Zurück</button><button data-e="undo" id="undo" disabled>Rückgängig</button><button data-e="ansehen" id="ansehen">Ansehen</button></div>
+<div class="fussleiste" id="fuss"></div>
+<div class="tafel" id="tafel"></div>
+<div id="hinweis"></div>
+<div id="fenster" class="weg"><div class="blatt" role="dialog" aria-modal="true" id="fInhalt"></div></div>
+<script type="module" src="./strecken-editor.js?v=0.2"></script>
+</body>
+</html>
