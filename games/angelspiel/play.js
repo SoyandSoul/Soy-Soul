@@ -4,7 +4,7 @@ import { VERSION } from './shared/version.js';
 import { vibrate } from './shared/vibrate.js';
 import { World, PixelPass, createStarterMap, decodeMap } from './shared/world.js';
 import { Player, normalizeAdj, ADJ_LIMIT } from './shared/player.js';
-import { STYLES, STYLE_BY_KEY, applyStyle, presetStyle, withLook } from './shared/style.js';
+import { applyStyle } from './shared/style.js';
 import { loadDesign, saveDesign } from './shared/config.js';
 import { loadJson, FORMAT } from './shared/live.js';
 import { bindCharPanel } from './shared/character.js';
@@ -60,9 +60,9 @@ const QUALITY = {
   mid:  { name: 'Ausgewogen', shadow: 1024, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, fish: 14, model: 0.75, px: 1, lod: 1, shadowEvery: 3, tiny: 26, note: 'Guter Kompromiss fürs Handy.' },
   high: { name: 'Schön',      shadowEvery: 2, shadow: 2048, shadowR: 30, deco: 1,   tileCap: 9, far: 300, hdr: true, fish: 18, model: 1, px: 1, lod: 0, tiny: 60,  note: 'Volle Details, für PC und schnelle Handys.' }
 };
-let qualKey = touch ? 'mid' : 'high', stylePick = 'auto', lookPick = 'auto';
-try { const s = JSON.parse(localStorage.getItem('angelspiel.settings') || '{}'); if (QUALITY[s.quality]) qualKey = s.quality; if (STYLE_BY_KEY[s.style]) stylePick = s.style; if (s.look === 'fein' || s.look === 'klassisch') lookPick = s.look; } catch (e) { }
-const curStyle = () => { const look = lookPick === 'auto' ? design.style.look : lookPick; return STYLE_BY_KEY[stylePick] ? presetStyle(stylePick, look) : withLook(design.style, look); };
+let qualKey = touch ? 'mid' : 'high';
+try { const s = JSON.parse(localStorage.getItem('angelspiel.settings') || '{}'); if (QUALITY[s.quality]) qualKey = s.quality; } catch (e) { }
+const curStyle = () => design.style; // ein Look für alle, eingestellt im Map-Editor
 function qualitySetup(Q) { pix.pxScale = Q.px; world.setModelQuality(Q.model); world.lodBias = Q.lod; world.tinyFar = Q.tiny; world.castFar = Q.shadowR * 1.1 + 4; world.tileCap = Q.tileCap; world.decoDensity = curStyle().deco * Q.deco; world.setShadowSize(Q.shadow); camera.far = Q.far; camera.updateProjectionMatrix(); }
 world.setLook(curStyle().look); world.tile = curStyle().tile; qualitySetup(QUALITY[qualKey]);
 world.setMap(map); world.setShadowFocus(new THREE.Vector3(), QUALITY[qualKey].shadowR); 
@@ -76,7 +76,7 @@ const setFlow = () => { const f = map.flow || { x: 0, z: 0 }; if (world.setWater
 setFlow();
 
 /* ---------------- Klang & Einstellungen ---------------- */
-let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, seasonMode: 'auto', style: 'auto', look: 'auto', view: null, camCtl: 'stick', camSpeed: 1 };
+let settings = { ...DEFAULT_SOUND, quality: qualKey, fps: false, water: 0, seasonMode: 'auto', view: null, camCtl: 'stick', camSpeed: 1 };
 try { const s = localStorage.getItem(SET_STORE); if (s) settings = { ...settings, ...JSON.parse(s) }; } catch (e) { }
 const cam = design.cam;
 if (world.setWaterStyle) world.setWaterStyle(settings.water || 0);
@@ -93,8 +93,6 @@ function syncSettings() {
 function syncQual() {
   document.querySelectorAll('#qual [data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === qualKey));
   document.querySelectorAll('#wstyle [data-w]').forEach(b => b.classList.toggle('on', +b.dataset.w === (settings.water || 0)));
-  document.querySelectorAll('#styleSeg [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === stylePick));
-  document.querySelectorAll('#lookSeg [data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === lookPick));
   document.querySelectorAll('#season [data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === (settings.seasonMode || 'auto')));
   $('qualNote').textContent = QUALITY[qualKey].note; $('sFps').checked = !!settings.fps; $('fps').classList.toggle('hidden', !settings.fps);
 }
@@ -107,9 +105,6 @@ function applyQuality(k) {
   fishing.school.count = Q.fish; useStyle(); refreshBoat(); syncQual();
 }
 $('qual').onclick = e => { const b = e.target.closest('[data-q]'); if (b) applyQuality(b.dataset.q); };
-$('styleSeg').innerHTML = '<button data-st="auto"><i style="background:linear-gradient(135deg,#6aa84a,#e8743b)"></i>Standard</button>' + STYLES.filter(s => s.key !== 'camp').map(s => `<button data-st="${s.key}"><i style="background:linear-gradient(135deg,${s.sw.join(',')})"></i>${s.name}</button>`).join('');
-$('styleSeg').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; stylePick = settings.style = b.dataset.st; storeSettings(); useStyle(); syncQual(); };
-$('lookSeg').onclick = e => { const b = e.target.closest('[data-look]'); if (!b) return; lookPick = settings.look = b.dataset.look; storeSettings(); useStyle(); refreshBoat(); syncQual(); };
 $('season').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; settings.seasonMode = b.dataset.s; storeSettings(); syncQual(); };
 $('wstyle').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; settings.water = +b.dataset.w; if (world.setWaterStyle) world.setWaterStyle(settings.water); storeSettings(); syncQual(); };
 syncSettings(); syncQual(); $('sCalm').checked = !!settings.calmNight;

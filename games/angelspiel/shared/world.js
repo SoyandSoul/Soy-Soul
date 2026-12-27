@@ -7,6 +7,7 @@ import { surfaceTexture, patchSurface, S } from './surface.js';
 import { neverHide, part, merge, Cyl, Tube, Cone, Box, Ico, Dode, Oct, leafBlob, pineTiers, crossCards, boulder } from './geo.js';
 import { classicDecoModels, classicPropGeometry, classicWaterMaterial, classicTerrain } from './classic.js';
 import { classicGroundTexture, patchClassicTerrain } from './classicground.js';
+import { RIM, emptyRim, fillRim, cellOf } from './rim.js';
 import { regionDeco, regionProp, REGION_OBJECTS, regionExtras, updateRegion, isDeck, deckW } from './region.js';
 
 // Weiche Schattenkanten mit 4 statt 17 Abfragen je Bildpunkt; zum Rand der Schattenkarte hin blenden Schatten aus, statt abzureißen
@@ -50,7 +51,7 @@ export const DECO = { REEDS: 1, LILIES: 2, BARE: 4 }; // BARE: hier streut das S
 export const decoKey = (x, z) => Math.round(x * 20) + ',' + Math.round(z * 20);
 export const DECO_NAMES = { wleaf: 'Schwimmblätter', wup: 'Schwertlilie', lily: 'Seerose', lotus: 'Seerosenblüte', reeds: 'Schilf', weed: 'Unterwasserpflanze', pebble: 'Steinchen', gravel: 'Kieselsteine', shoreRock: 'Stein', sunk: 'Versunkener Ast', shell: 'Muschel', drift: 'Treibholz', tuft: 'Grasbüschel', tall: 'Hohes Gras', flower: 'Blume', stem: 'Wiesenblume', bloom: 'Wiesenblume', clover: 'Klee', daisy: 'Gänseblümchen', leaves: 'Laub', fernD: 'Farn', twig: 'Zweig', mush: 'Pilze', dunegrass: 'Dünengras', cotton: 'Wollgras', heather: 'Heidekraut', alpine: 'Bergblume' };
 export const decoName = k => DECO_NAMES[k] || (/^pine/.test(k) ? 'Nadelbaum' : /^oak/.test(k) ? 'Laubbaum' : /^bush/.test(k) ? 'Busch' : 'Pflanze');
-export const MARGIN = 9;          // Wald-Rand außerhalb der Map, nicht editierbar
+export const MARGIN = 24;         // Randstreifen um die Karte (gleich RIM in rim.js): bemalbar, aber nicht begehbar
 export const WATER_Y = 0;
 export const DOCK_Y = 0.42;
 
@@ -72,6 +73,7 @@ export function createMap(w = 48, h = 48) {
     elev: new Int8Array(w * h), // Höhe je Zelle in 10 cm: an Land hoch oder runter, im Wasser flacher oder tiefer
     gone: new Set(), // entfernte Einzelpflanzen, siehe decoKey
     scene: 'forest', // Umgebung hinter dem Kartenrand: forest | coast | mountain | moor
+    rim: null, rimKind: '', // Randstreifen, siehe rim.js; rimKind: andere Landschaft im Rand als hinter der Karte
     objects: [], light: 'noon',
     camera: { yaw: 35, pitch: 46, dist: 17, fov: 35 },
     look: { ...DEFAULT_LOOK }
@@ -118,6 +120,7 @@ export function encodeMap(m) {
     w: m.w, h: m.h, seed: m.seed, light: m.light, camera: m.camera, look: m.look,
     ground: rle(m.ground), water: rle(m.water), deco: rle(m.deco),
     ...(m.elev && m.elev.some(v => v) ? { elev: rle(m.elev) } : {}), ...(m.scene && m.scene !== 'forest' ? { scene: m.scene } : {}), ...(m.gone && m.gone.size ? { gone: [...m.gone].join(' ') } : {}),
+    ...(m.rimKind && m.rimKind !== m.scene ? { rimKind: m.rimKind } : {}), ...(m.rim && m.rim.own ? { rim: { r: RIM, ground: rle(m.rim.ground), water: rle(m.rim.water), deco: rle(m.rim.deco), elev: rle(m.rim.elev) } } : {}),
     objects: m.objects.map(o => { const c = { ...o }; for (const k of ['x', 'z', 'r', 's']) if (typeof c[k] === 'number') c[k] = +c[k].toFixed(3); return c; })
   });
 }
@@ -131,6 +134,8 @@ export function decodeMap(json) {
   m.look = normalizeLook(d.look);
   m.ground = unrle(d.ground, d.w * d.h); m.water = unrle(d.water, d.w * d.h); m.deco = unrle(d.deco, d.w * d.h);
   if (d.elev) m.elev = unrle(d.elev, d.w * d.h, Int8Array); if (SCENES[d.scene]) m.scene = d.scene; if (typeof d.gone === 'string' && d.gone) m.gone = new Set(d.gone.split(' '));
+  if (typeof d.rimKind === 'string') m.rimKind = d.rimKind;
+  if (d.rim && d.rim.r === RIM) { const R = m.rim = emptyRim(m), n = R.ground.length; R.own = true; R.ground = unrle(d.rim.ground, n); R.water = unrle(d.rim.water, n); R.deco = unrle(d.rim.deco, n); R.elev = unrle(d.rim.elev, n, Int8Array); for (let i = 0; i < n; i++) if (R.ground[i] >= GROUND.length) R.ground[i] = 0; }
   for (let i = 0; i < m.ground.length; i++) if (m.ground[i] >= GROUND.length) m.ground[i] = 0; // ältere App, neuere Karte: Unbekanntes weglassen
   m.objects = (d.objects || []).filter(o => OBJECTS[o.t]).map(o => ({ ...o }));
   return m;
@@ -533,7 +538,7 @@ function makeWaterMaterial() {
       }
       void main(){
         float t = uTime;
-        vec4 wd = texture2D(uWData, (vW.xz + 0.5) / uWSize);
+        vec4 wd = texture2D(uWData, (vW.xz + ${MARGIN}.5) / uWSize);
         float shore = wd.r, mask = wd.g, depth = wd.b * 4.0 - 0.5; if (mask < 0.004) discard;
         float sG = 1.0 - step(0.5, abs(uStyle - 1.0)), sK = step(1.5, uStyle);
         float fl = length(uFlow), flowK = clamp(fl * 1.5, 0.0, 1.0);
@@ -876,17 +881,20 @@ export class World {
   _clamp(x, z) { const m = this.map; return Math.max(0, Math.min(m.h - 1, z)) * m.w + Math.max(0, Math.min(m.w - 1, x)); }
   groundAt(x, z) {
     const m = this.map;
-    if (!this._in(x, z)) { if (m.scene !== 'forest') return m.ground[this._clamp(x, z)]; return vnoise(x * 0.1, z * 0.1, m.seed + 5) > 0.5 ? G.PINES : G.FOREST; }
-    return m.ground[z * m.w + x];
+    return this._in(x, z) ? m.ground[z * m.w + x] : m.rim ? m.rim.ground[this._ext(x, z)] : m.ground[this._clamp(x, z)];
   }
-  // Das Meer geht hinter dem Kartenrand weiter, andere Gewässer enden dort
-  waterAt(x, z) { const m = this.map; return this._in(x, z) ? m.water[z * m.w + x] === 1 : m.waterType === 'sea' && m.water[this._clamp(x, z)] === 1; }
-  decoAt(x, z) { const m = this.map; return this._in(x, z) ? m.deco[z * m.w + x] : 0; }
+  // Karte samt Randstreifen (rim.js): Index in dessen Feldern, außerhalb zählt die äußerste Zelle
+  _ext(x, z) { const m = this.map, M = MARGIN; return Math.max(0, Math.min(m.h + 2 * M - 1, z + M)) * (m.w + 2 * M) + Math.max(0, Math.min(m.w + 2 * M - 1, x + M)); }
+  // Meter außerhalb der Karte, 0 = im Spielbereich
+  outside(x, z) { const m = this.map; return Math.max(0, -x, x - m.w + 1, -z, z - m.h + 1); }
+  // Das Meer geht auch hinter dem Randstreifen weiter, andere Gewässer enden dort
+  waterAt(x, z) { const m = this.map; return this._in(x, z) ? m.water[z * m.w + x] === 1 : !!m.rim && (m.waterType === 'sea' || this.outside(x, z) <= MARGIN) && m.rim.water[this._ext(x, z)] === 1; }
+  decoAt(x, z) { const c = cellOf(this.map, x, z); return c ? c.A.deco[c.i] : 0; }
   nearWaterCell(x, z) { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (this.waterAt(x + dx, z + dz)) return true; return false; }
 
   cellHeight(x, z) {
-    const m = this.map, s = m.seed, ci = this._clamp(x, z), e = (m.elev ? m.elev[ci] : 0) * ELEV;
-    if (this.waterAt(x, z)) { const out = this._in(x, z) ? 0 : Math.max(-x, x - m.w + 1, -z, z - m.h + 1), d = this.dist[ci] + out, k = Math.max(0, Math.min(DEPTHS.length - 1.001, d - 1)), i = Math.floor(k); return Math.max(-9, Math.min(-0.16, -(DEPTHS[i] + (DEPTHS[i + 1] - DEPTHS[i]) * (k - i)) + e)); }
+    const m = this.map, s = m.seed, c = cellOf(m, x, z), e = (c ? c.A.elev[c.i] : 0) * ELEV;
+    if (this.waterAt(x, z)) { const d = this.distE[this._ext(x, z)], k = Math.max(0, Math.min(DEPTHS.length - 1.001, d - 1)), i = Math.floor(k); return Math.max(-9, Math.min(-0.16, -(DEPTHS[i] + (DEPTHS[i + 1] - DEPTHS[i]) * (k - i)) + e)); }
     const g = this.groundAt(x, z);
     let h = 0.2 + vnoise(x * 0.17, z * 0.17, s + 2) * 0.16;
     if (g === G.SAND) h = 0.1 + vnoise(x * 0.3, z * 0.3, s) * 0.05;
@@ -903,7 +911,10 @@ export class World {
 
   rebuildTerrain() {
     const m = this.map, M = MARGIN, W = m.w + 2 * M, H = m.h + 2 * M, sd = m.seed;
-    this.dist = waterDistance(m);
+    if (!m.rim || !m.rim.own) fillRim(m);
+    // Uferabstand über Karte und Rand (distE), dist ist der Ausschnitt der Karte
+    const wetE = Uint8Array.from(m.rim.water); for (let z = 0; z < m.h; z++) wetE.set(m.water.subarray(z * m.w, (z + 1) * m.w), (z + M) * W + M);
+    this.distE = waterDistance({ w: W, h: H, water: wetE, waterType: m.waterType }); this.dist = new Float32Array(m.w * m.h); for (let z = 0; z < m.h; z++) this.dist.set(this.distE.subarray((z + M) * W + M, (z + M) * W + M + m.w), z * m.w);
     // Eckhöhen im 1-m-Raster
     const cw = W + 1, ch = new Float32Array(cw * (H + 1)), cells = new Float32Array(W * H);
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) cells[z * W + x] = this.cellHeight(x - M, z - M);
@@ -918,25 +929,16 @@ export class World {
       pp.set([X, a, Z, X, c, Z + 1, X + 1, d, Z + 1, X, a, Z, X + 1, d, Z + 1, X + 1, b, Z], q); q += 18;
     }
 
-    // feines, sichtbares Netz: Unterzellen mit weichen Übergängen
-    const SUB = Math.max(1, Math.min(this.classic ? this.tile || 3 : 3, this.tileCap || (this.classic ? 9 : 3), Math.floor(Math.sqrt(170000 / (W * H))))), st = 1 / SUB, GW = W * SUB, GH = H * SUB, vw = GW + 1;
-    const vh = new Float32Array(vw * (GH + 1));
-    for (let gz = 0; gz <= GH; gz++) for (let gx = 0; gx <= GW; gx++) vh[gz * vw + gx] = this.heightAt(gx * st - M, gz * st - M);
+    // sichtbares Netz: im Spielbereich und 6 m darum fein mit weichen Übergängen, der übrige Rand in 1-m-Zellen
+    const F = this.classic ? M : 6, FW = m.w + 2 * F, FH = m.h + 2 * F, SUB = Math.max(1, Math.min(this.classic ? this.tile || 3 : 3, this.tileCap || (this.classic ? 9 : 3), Math.floor(Math.sqrt(170000 / (FW * FH))))), st = 1 / SUB, GW = FW * SUB, GH = FH * SUB, vw = GW + 1;
+    const vh = new Float32Array(vw * (GH + 1)), lerpX = (x, z) => { const a = Math.floor(x), k = x - a, p = this.heightAt(a, z); return k ? p + (this.heightAt(a + 1, z) - p) * k : p; }, lerpZ = (x, z) => { const a = Math.floor(z), k = z - a, p = this.heightAt(x, a); return k ? p + (this.heightAt(x, a + 1) - p) * k : p; };
+    for (let gz = 0; gz <= GH; gz++) for (let gx = 0; gx <= GW; gx++) { const x = gx * st - F, z = gz * st - F; vh[gz * vw + gx] = gz === 0 || gz === GH ? lerpX(x, z) : gx === 0 || gx === GW ? lerpZ(x, z) : this.heightAt(x, z); } // Naht zum groben Netz ohne Lücken
     let geos;
-    if (this.classic) geos = classicTerrain(this, { SUB, st, GW, GH, vw, vh, sd, M });
+    if (this.classic) geos = classicTerrain(this, { SUB, st, GW, GH, vw, vh, sd, M: F });
     else {
-    const CH = 16 * SUB, chunks = [];
-    for (let cz0 = 0; cz0 < GH; cz0 += CH) for (let cx0 = 0; cx0 < GW; cx0 += CH) {
-      const cw2 = Math.min(CH, GW - cx0), chh = Math.min(CH, GH - cz0), vn2 = (cw2 + 1) * (chh + 1), pos = new Float32Array(vn2 * 3), nor = new Float32Array(vn2 * 3), idx = [];
-      const hv = (x, z) => vh[Math.min(GH, Math.max(0, z)) * vw + Math.min(GW, Math.max(0, x))]; let p = 0;
-      for (let z = 0; z <= chh; z++) for (let x = 0; x <= cw2; x++) {
-        const gx = cx0 + x, gz = cz0 + z, nx = (hv(gx - 1, gz) - hv(gx + 1, gz)) / (2 * st), nz = (hv(gx, gz - 1) - hv(gx, gz + 1)) / (2 * st), l = 1 / Math.hypot(nx, 1, nz);
-        pos[p] = gx * st - M; pos[p + 1] = hv(gx, gz); pos[p + 2] = gz * st - M; nor[p] = nx * l; nor[p + 1] = l; nor[p + 2] = nz * l; p += 3;
-        if (x < cw2 && z < chh) { const a = z * (cw2 + 1) + x, d = a + cw2 + 1; idx.push(a, d, a + 1, a + 1, d, d + 1); }
-      }
-      chunks.push([pos, nor, idx]);
-    }
-      geos = chunks.map(([pos, nor, idx]) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(idx); geo.computeBoundingSphere(); return geo; });
+      geos = this._meshChunks(GW, GH, st, F, (x, z) => vh[Math.min(GH, Math.max(0, z)) * vw + Math.min(GW, Math.max(0, x))], 16 * SUB, null);
+      const o0 = M - F, o1x = M + m.w + F, o1z = M + m.h + F, rh = new Float32Array(cw * (H + 1)); for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) rh[z * cw + x] = this.heightAt(x - M, z - M);
+      geos.push(...this._meshChunks(W, H, 1, M, (x, z) => rh[Math.min(H, Math.max(0, z)) * cw + Math.min(W, Math.max(0, x))], 24, (x, z) => x < o0 || z < o0 || x >= o1x || z >= o1z));
     }
     this._updateGroundData();
     if (!this.terrain) {
@@ -951,9 +953,24 @@ export class World {
     // Wasser & Außenflächen
 const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + sea, 1); this.water.position.set(m.w / 2, WATER_Y, m.h / 2);
     this._buildOuter(W, H, cw, ch);
-    const sc = this.sun.shadow.camera, r = Math.max(W, H) * 0.75;
+    const sc = this.sun.shadow.camera, r = (Math.max(m.w, m.h) + 18) * 0.75;
     sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = 200; sc.updateProjectionMatrix();
     this._updateWaterData();
+  }
+
+  // Gelände in Blöcken: hv(x, z) Höhe am Rasterpunkt, use(x, z) welche Zellen gezeichnet werden
+  _meshChunks(GW, GH, st, off, hv, CH, use) {
+    const out = [];
+    for (let cz0 = 0; cz0 < GH; cz0 += CH) for (let cx0 = 0; cx0 < GW; cx0 += CH) {
+      const cw = Math.min(CH, GW - cx0), chh = Math.min(CH, GH - cz0), n = (cw + 1) * (chh + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = []; let p = 0;
+      for (let z = 0; z <= chh; z++) for (let x = 0; x <= cw; x++) {
+        const gx = cx0 + x, gz = cz0 + z, nx = (hv(gx - 1, gz) - hv(gx + 1, gz)) / (2 * st), nz = (hv(gx, gz - 1) - hv(gx, gz + 1)) / (2 * st), l = 1 / Math.hypot(nx, 1, nz);
+        pos[p] = gx * st - off; pos[p + 1] = hv(gx, gz); pos[p + 2] = gz * st - off; nor[p] = nx * l; nor[p + 1] = l; nor[p + 2] = nz * l; p += 3;
+        if (x < cw && z < chh && (!use || use(gx, gz))) { const a = z * (cw + 1) + x, d = a + cw + 1; idx.push(a, d, a + 1, a + 1, d, d + 1); }
+      }
+      if (!idx.length) continue; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(idx); geo.computeBoundingSphere(); out.push(geo);
+    }
+    return out;
   }
 
   /* Umland: Ringe rund um die Karte, die ihre Randhöhe übernehmen. In den Bergen wachsen dort Gipfel, am Meer geht der Grund weiter. */
@@ -1000,7 +1017,7 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
   // Textur über das Eckenraster der Map (Texel = Weltpunkt x,z): R = Uferabstand (world.dist, 1 = Uferzelle, satt bei ~6),
   // G = Wassermaske, B = Wassertiefe aus dem Gelände (gleiche Interpolation wie heightAt -> Schaum sitzt genau an der Uferlinie)
   _updateWaterData() {
-    const m = this.map, M = MARGIN, cw = this.cornerW, tw = m.w + 1, th = m.h + 1, dist = this.dist, u = this.water.material.uniforms;
+    const m = this.map, M = MARGIN, cw = this.cornerW, W = m.w + 2 * M, H = m.h + 2 * M, tw = W + 1, th = H + 1, dist = this.distE, sea = m.waterType === 'sea', u = this.water.material.uniforms;
     let tex = this._waterTex;
     if (!tex || tex.image.width !== tw || tex.image.height !== th) {
       if (tex) tex.dispose();
@@ -1013,10 +1030,10 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
       let sd = 0, wn = 0;
       for (let k = 0; k < 4; k++) {
         const cx = x - 1 + (k & 1), cz = z - 1 + (k >> 1);
-        if (!this._in(cx, cz) && m.waterType !== 'sea') continue;
-        const i = this._clamp(cx, cz); if (m.water[i]) { wn++; sd += dist[i]; }
+        if (!sea && (cx < 0 || cz < 0 || cx >= W || cz >= H)) continue;
+        const i = Math.max(0, Math.min(H - 1, cz)) * W + Math.max(0, Math.min(W - 1, cx)); if (dist[i] > 0) { wn++; sd += dist[i]; }
       }
-      const h = this.corner[(z + M) * cw + x + M], o = (z * tw + x) * 4;
+      const h = this.corner[z * cw + x], o = (z * tw + x) * 4;
       a[o] = Math.round(Math.min(1, sd / 4 / 6) * 255);
       a[o + 1] = Math.round(wn / 4 * 255);
       a[o + 2] = Math.round(Math.min(1, Math.max(0, (0.5 - h) / 4)) * 255);
@@ -1115,6 +1132,7 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
     for (let cz = -M; cz < m.h + M; cz++) for (let cx = -M; cx < m.w + M; cx++) {
       const g = this.groundAt(cx, cz), wet = this.waterAt(cx, cz), dc = this.decoAt(cx, cz);
       if (dc & DECO.BARE) continue;
+      const far = this.outside(cx, cz) > 7; // im hinteren Rand nur, was man von Weitem sieht
       const r = k => hash(cx, cz, k, s);
       const hy = (x, z) => this.heightAt(x, z);
       if (wet) {
@@ -1124,8 +1142,8 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
         }
         if (dc & DECO.REEDS) for (let i = 0; i < 3; i++) { const x = cx + 0.1 + r(50 + i) * 0.8, z = cz + 0.1 + r(60 + i) * 0.8; if (this.onDock(x, z)) continue; add('reeds', x, z, Math.max(hy(x, z), -0.35), r(70 + i) * 6.28, 0.9 + r(80 + i) * 0.6); if (hy(x, z) < -0.08) add('foam', x, z, 0.014, r(75 + i) * 6.28, 0.42 + r(85 + i) * 0.16); }
         // Gewässergrund: Wasserpflanzen in Feldern, Steine, versunkene Äste, Muscheln
-        if (!(SE === 'winter' && m.waterType !== 'river' && m.waterType !== 'sea')) {
-          const d = this.dist[cz * m.w + cx], D = this.decoDensity, sandy = SANDY.has(g), bed = vnoise(cx * 0.22, cz * 0.22, s + 71);
+        if (!far && !(SE === 'winter' && m.waterType !== 'river' && m.waterType !== 'sea')) {
+          const d = this.distE[this._ext(cx, cz)], D = this.decoDensity, sandy = SANDY.has(g), bed = vnoise(cx * 0.22, cz * 0.22, s + 71);
           if (!sandy && bed > 0.5 && d <= 5) { const n = Math.floor((bed - 0.5) * 9 * D + r(500)); for (let i = 0; i < Math.min(3, n); i++) { const x = cx + r(501 + i), z = cz + r(511 + i), y = hy(x, z); add('weed', x, z, y, r(531 + i) * 6.28, Math.min(1.25, Math.max(0.35, -y * 0.8)) * (0.75 + r(541 + i) * 0.4), r(521 + i) < 0.6 ? null : [1.7, 0.8, 0.8]); } }
           if (d <= 2.5 && !(dc & DECO.REEDS) && m.waterType !== 'sea') { // im Meer wachsen keine Schwimmblätter
             // Flachwasser: Schwimmblätter und Schwertlilien statt Steinen
@@ -1140,6 +1158,7 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
         continue;
       }
       if (dc & DECO.REEDS) for (let i = 0; i < 3; i++) { const x = cx + 0.1 + r(50 + i) * 0.8, z = cz + 0.1 + r(60 + i) * 0.8; add('reeds', x, z, hy(x, z), r(70 + i) * 6.28, 0.9 + r(80 + i) * 0.6); }
+      if (far) { this._farDeco(cx, cz, g, r, hy, add); continue; }
       const jx = () => cx + 0.5 + (r(91) - 0.5) * 0.7, jz = () => cz + 0.5 + (r(92) - 0.5) * 0.7;
       const D = this.decoDensity, dn = (n, k) => { const v = n * D, f = Math.floor(v); return f + (r(k) < v - f ? 1 : 0); };
       const tufts = (n, k0, tall = 0) => { n = dn(n, k0 + 99); for (let i = 0; i < n; i++) { const x = cx + r(k0 + i) , z = cz + r(k0 + 10 + i); if (K) { add('tuft', x, z, hy(x, z), r(k0 + 20 + i) * 6.28, 0.8 + r(k0 + 30 + i) * 0.8); continue; } const v = 1.02 + r(k0 + 40 + i) * 0.22; this.groundColor(x, z, g, _tmpC); add(tall && r(k0 + 50 + i) < tall ? 'tall' : 'tuft', x, z, hy(x, z) - 0.01, r(k0 + 20 + i) * 6.28, 0.8 + r(k0 + 30 + i) * 0.7, [_tmpC.r * v, _tmpC.g * v, _tmpC.b * v]); } };
@@ -1218,6 +1237,17 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
     for (const key of Object.keys(this.inst)) if (!used.has(key)) { const im = this.inst[key]; this.group.remove(im); im.dispose(); delete this.inst[key]; }
   }
 
+  // Hinterer Randstreifen: weniger, dafür größere Bäume, Büsche und Grasbüschel, kein Kleinkram
+  _farDeco(cx, cz, g, r, hy, add) {
+    const x = cx + 0.5 + (r(91) - 0.5) * 0.8, z = cz + 0.5 + (r(92) - 0.5) * 0.8, y = hy(x, z) - 0.05, rot = r(3) * 6.28, q = r(1) * (this.decoDensity < 0.7 ? 1.5 : 1); // „Flüssig“: ein Drittel weniger
+    if (g === G.FOREST || g === G.PINES) { if (q < 0.36) add(r(2) < (g === G.PINES ? 0.85 : 0.2) ? 'pine' : 'oak', x, z, y, rot, 1 + r(4) * 0.65); else if (q < 0.5) add('bush', x, z, y, rot, 1 + r(7) * 0.7); }
+    else if (g === G.THICKET) { if (q < 0.6) add('bush', x, z, y, rot, 1 + r(7) * 0.7); else if (q < 0.7) add('oak', x, z, y, rot, 0.7 + r(4) * 0.4); }
+    else if (g === G.DUNE) { const n = this.classic ? 1 : 2; for (let i = 0; i < n; i++) { const a = cx + r(261 + i), b = cz + r(271 + i), v = 0.85 + r(291 + i) * 0.3; add('dunegrass', a, b, hy(a, b) - 0.03, r(281 + i) * 6.28, 1 + r(296 + i) * 0.7, [v, v, v]); } }
+    else if (g === G.HEATH) { if (q < 0.7) add('heather', x, z, y, rot, 1 + r(4) * 0.6); }
+    else if (g === G.ROCK || g === G.CHALK || g === G.FIRN) { if (q < 0.07) add('shoreRock', x, z, y, rot, 1.2 + r(4) * 1.6); }
+    else if (g === G.MEADOW || g === G.MOOR || g === G.LAWN || g === G.BEES) { if (q < 0.4) { this.groundColor(x, z, g, _tmpC); add(this.classic ? 'tuft' : 'tall', x, z, y, rot, 1 + r(4) * 0.7, [_tmpC.r * 1.1, _tmpC.g * 1.1, _tmpC.b * 1.1]); } }
+  }
+
   propGeo(o) {
     const geo = regionProp(o.t, o) || (this.classic ? classicPropGeometry : propGeometry)(o.t, o); if (geo) return geo;
     const SE = this.season, sk = o.t === 'oak' ? ({ autumn: 'oakAut', winter: 'oakBare' }[SE] || 'oak') : o.t === 'bush' ? ({ autumn: 'bushAut', winter: 'bushSnow' }[SE] || 'bush') : o.t === 'pine' && SE === 'winter' ? 'pineSnow' : o.t;
@@ -1251,7 +1281,7 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
     this.flames = []; this.fireLights = []; this.smokeSrc = []; this.falls = []; this.beams = [];
     // Im Spiel werden gleiche Pflanzen und Steine blockweise gebündelt (ein Zeichenaufruf je Sorte und Block). Der Editor braucht sie einzeln zum Anfassen.
     const packs = new Map();
-    for (const o of this.map.objects) {
+    for (const o of [...this.map.objects, ...(this.map.rim ? this.map.rim.objects : [])]) {
       if (!this.batchProps || !BATCH.has(o.t)) { this.propGroup.add(this.makeProp(o)); continue; }
       const k = o.t + '@' + Math.floor(o.x / 16) + ',' + Math.floor(o.z / 16); if (!packs.has(k)) packs.set(k, []); packs.get(k).push(o);
     }
@@ -1302,8 +1332,8 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
     return true;
   }
   isWaterPoint(x, z) { const cx = Math.floor(x), cz = Math.floor(z); return !this.frozen && this._in(cx, cz) && this.waterAt(cx, cz) && !this.onDock(x, z); }
-  // Auswerfen darf man am Meer auch über den Kartenrand hinaus (Seebrücke, Buhnen)
-  castWater(x, z) { const cx = Math.floor(x), cz = Math.floor(z); return this._in(cx, cz) ? this.isWaterPoint(x, z) : this.map.waterType === 'sea' && this.waterAt(cx, cz); }
+  // Auswerfen darf man auch über den Kartenrand hinaus, wo das Wasser weitergeht (Seebrücke, Buhnen, Fluss)
+  castWater(x, z) { const cx = Math.floor(x), cz = Math.floor(z); return this._in(cx, cz) ? this.isWaterPoint(x, z) : this.waterAt(cx, cz); }
   isIcePoint(x, z) { return this.frozen && this.waterAt(Math.floor(x), Math.floor(z)) && !this.onDock(x, z); }
 
   /* ---------- Licht ---------- */
@@ -1447,14 +1477,14 @@ const sea = m.waterType === 'sea' ? 440 : 0; this.water.scale.set(W + sea, H + s
     this.water.visible = !freeze;
     if (!freeze) return;
     // Eisfläche als glattes Gitter (deckt auch die flachen Uferränder ab), Farben weich verlaufend
-    const W = m.w, H = m.h, pos = [], col = [], idx = [], c = new THREE.Color(), y = 0.035;
-    const dAt = (x, z) => { let best = 0; for (let dz = -1; dz <= 0; dz++) for (let dx = -1; dx <= 0; dx++) { const cx = x + dx, cz = z + dz; if (cx >= 0 && cz >= 0 && cx < W && cz < H && m.water[cz * W + cx]) best = Math.max(best, this.dist[cz * W + cx] || 1); } return best; };
+    const M = MARGIN, W = m.w + 2 * M, H = m.h + 2 * M, D = this.distE, pos = [], col = [], idx = [], c = new THREE.Color(), y = 0.035;
+    const dAt = (x, z) => { let best = 0; for (let dz = -1; dz <= 0; dz++) for (let dx = -1; dx <= 0; dx++) { const cx = x + dx, cz = z + dz; if (cx >= 0 && cz >= 0 && cx < W && cz < H) best = Math.max(best, D[cz * W + cx]); } return best; };
     for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) {
       const d = dAt(x, z), snow = vnoise(x * 0.3, z * 0.3, m.seed + 50), v = 0.97 + hash(x, z, 31, m.seed) * 0.06;
       c.set('#c4dfea').lerp(_cIceDeep, Math.min(1, Math.max(0, d - 1) / 5) * 0.55).lerp(_cSnow, Math.max(snow > 0.55 ? (snow - 0.55) * 2.2 : 0, d <= 1 ? 0.55 : 0)); c.r *= 0.82; c.g *= 0.88; c.b *= 0.94;
-      pos.push(x, y, z); col.push(c.r * v, c.g * v, c.b * v);
+      pos.push(x - M, y, z - M); col.push(c.r * v, c.g * v, c.b * v);
     }
-    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const a = z * (W + 1) + x, b = a + 1, d = a + W + 1, e = d + 1; idx.push(a, d, b, b, d, e); }
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { if (!D[z * W + x] && !dAt(x, z) && !dAt(x + 1, z + 1) && !dAt(x + 1, z) && !dAt(x, z + 1)) continue; const a = z * (W + 1) + x, b = a + 1, d = a + W + 1, e = d + 1; idx.push(a, d, b, b, d, e); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
     g.computeVertexNormals(); g.computeBoundingSphere();
     this.ice = new THREE.Mesh(g, this.matIce || (this.matIce = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.grad })));

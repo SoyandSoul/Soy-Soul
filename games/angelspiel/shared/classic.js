@@ -308,7 +308,7 @@ export function classicWaterMaterial(uniforms) {
       }
       void main(){
         float t = uTime;
-        vec4 wd = texture2D(uWData, (vW.xz + 0.5) / uWSize);
+        vec4 wd = texture2D(uWData, (vW.xz + 24.5) / uWSize);
         float shore = wd.r, mask = wd.g, depth = wd.b * 4.0 - 0.5; if (mask < 0.004) discard;
         float sG = 1.0 - step(0.5, abs(uStyle - 1.0)), sK = step(1.5, uStyle);
         float fl = length(uFlow), flowK = clamp(fl * 1.5, 0.0, 1.0);

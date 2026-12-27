@@ -4,13 +4,14 @@ import { OrbitControls } from '../lib/OrbitControls.js';
 import { decoKey, decoName, World, PixelPass, G, GROUND, DECO, OBJECTS, LIGHTS, WATER_TYPES, SCENES, ELEV, ELEV_MIN, ELEV_MAX, DOCK_Y, WATER_Y,
   createMap, createStarterMap, encodeMap, decodeMap, vnoise } from '../shared/world.js';
 import { Player, cameraPanelHTML, bindCameraPanel, normalizeCam } from '../shared/player.js';
-import { STYLES, STYLE_BY_KEY, PALETTE_NAMES, LOOKS, normalizeStyle, applyStyle, presetStyle, withLook } from '../shared/style.js';
+import { PALETTE_NAMES, normalizeStyle, applyStyle } from '../shared/style.js';
 import { charPanelHTML, bindCharPanel, normalizeChar } from '../shared/character.js';
 import { hasLen, REGION_OBJECTS } from '../shared/region.js';
 import { loadDesign, saveDesign, designFile, parseDesign, KEYS } from '../shared/config.js';
+import { RIM, RIM_KINDS, rimKind, cellOf, ownRim, fillRim } from '../shared/rim.js';
 import { publish, readFile, testKey, getKey, setKey, hash, KEY_URL, REPO_NAME } from './publish.js';
 
-const VERSION = 'v1.2';
+const VERSION = 'v1.3';
 const STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', CUR = 'angelspiel.editor.current', OWN = 'angelspiel.styles.own';
 const TILE_NAMES = ['', 'grob', 'mittel', 'fein', 'feiner', 'feinst'];
 const $ = id => document.getElementById(id);
@@ -103,6 +104,13 @@ const H_BRUSH = {
   flat:   { name: 'Einebnen', icon: sw('#5c9a45', '<path d="M0 34V24h9l3-8h10l3 8h9v10z" fill="#3f6f33"/><path d="M9 11h16" stroke="#fff" stroke-width="2.4"/>') },
   zero:   { name: 'Zurücksetzen', icon: sw('#5c9a45', '<path d="M0 24h34v10H0z" fill="#3f6f33"/><path d="M11 8l12 10M23 8 11 18" stroke="#fff" stroke-width="2.4"/>') }
 };
+const RIM_ICON = {
+  forest: sw('#8fb7c9', '<path d="M0 34V22l5-8 5 8 4-10 6 11 4-9 5 9 5-6v17z" fill="#2d5c39"/><path d="M0 34v-7q8-5 17-2t17-2v11z" fill="#5a973e"/>'),
+  coast: sw('#9fd0e8', '<path d="M0 34V23q7-9 14-4 7 5 11-2 4-5 9-1v18z" fill="#dcc88c"/><path d="M8 19l-2-6M9 19l1-7M10 19l4-5M25 16l-1-6M26 16l3-5" stroke="#8a9250" stroke-width="1.8"/>'),
+  baltic: sw('#9fd0e8', '<path d="M0 34V10h16l3 8 2 10h13v6z" fill="#f4f2e6"/><path d="M0 12V7q8-4 16 3z" fill="#5a973e"/><path d="M21 28h13v6H19z" fill="#3d8db0"/>'),
+  mountain: sw('#a9c6da', '<path d="M0 34l10-22 6 9 7-14 11 27z" fill="#7b8287"/><path d="M10 12l3 6-3 2-3-2zM23 7l4 8-4 2-3-3z" fill="#fff"/>'),
+  moor: sw('#9aa7a4', '<path d="M0 34V22q17-6 34 0v12z" fill="#5d5a35"/><path d="M9 25V10M9 15l-4-4M9 13l4-4" stroke="#3b3428" stroke-width="2"/><ellipse cx="23" cy="28" rx="7" ry="2.4" fill="#2f3324"/>')
+};
 const PLANTS = ['raspberry', 'blueberry', 'lavender', 'fern', 'mushrooms', 'sunflower'];
 const TOOL_OBJS = { ground: ['oak', 'pine', 'bush', 'rock', 'stump', 'log', ...PLANTS], water: ['dock', 'boat', 'waterrock'], region: Object.keys(REGION_OBJECTS), camp: ['tent', 'chair', 'campfire', 'lantern', 'cooler', 'rodstand', 'woodpile', 'bucket', 'tackle', 'crate', 'net', 'bench', 'barrel', 'sign', 'pot'] };
 const TOOL_PAINT = { ground: ['meadow', 'lawn', 'bees', 'path', 'gravel', 'rock', 'dune', 'moor', 'heath', 'firn', 'chalk', 'thicket', 'forest', 'pines'], water: ['water', 'land', 'sand', 'reeds', 'lilies', 'cleardeco'] };
@@ -128,6 +136,13 @@ function scatterRows() {
   return `<h3>Platzieren</h3><div class="btns"><button class="btn ${S.scatter ? '' : 'on'}" data-scatter="0">Einzeln</button><button class="btn ${S.scatter ? 'on' : ''}" data-scatter="1">Verstreuen</button></div>
         ${S.scatter ? `<div class="row"><label for="bsize">Pinselgröße</label><input type="range" id="bsize" min="1" max="12" step="1" value="${S.size}"><output id="bsizeO">${S.size}</output></div><div class="row"><label for="sdens">Dichte</label><input type="range" id="sdens" min="10" max="100" step="10" value="${Math.round(S.scatterDens * 100)}"><output id="sdensO">${Math.round(S.scatterDens * 100)} %</output></div><p class="note">Mit gedrückter Maustaste über die Fläche ziehen. Drehung und Größe werden zufällig gewählt.</p>` : ''}`;
 }
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sameStyle = (a, b) => JSON.stringify({ ...normalizeStyle(a), key: '' }) === JSON.stringify({ ...normalizeStyle(b), key: '' });
+/* Oben der aktuelle Style, darunter die selbst gespeicherten zum Anklicken, Umbenennen und Löschen */
+function styleCards() {
+  const on = ownStyles.findIndex(o => sameStyle(o.style, style)), sws = s => `<i style="background:linear-gradient(120deg,${s.light},${s.shade})"></i>`;
+  return (on < 0 ? `<div class="osc on">${sws(style)}<b>Aktueller Style<small>noch nicht gesichert</small></b></div>` : '') + ownStyles.map((o, i) => `<div class="osc ${i === on ? 'on' : ''}"><button class="pick" data-own="${i}">${sws(o.style)}<b>${esc(o.name)}<small>${i === on ? 'aktuell' : 'gesichert'}</small></b></button><button class="ic" data-ren="${i}" title="Umbenennen" aria-label="${esc(o.name)} umbenennen">✎</button><button class="ic" data-delown="${i}" title="Löschen" aria-label="${esc(o.name)} löschen">✕</button></div>`).join('');
+}
 function renderPanel() {
   const t = S.tool, b = S.brush[t];
   let h = '';
@@ -151,7 +166,15 @@ function renderPanel() {
       <div class="row"><label for="bsize">Pinselgröße</label><input type="range" id="bsize" min="1" max="20" step="1" value="${S.size}"><output id="bsizeO">${S.size}</output></div>
       <div class="row"><label for="force">Stärke</label><input type="range" id="force" min="1" max="10" step="1" value="${S.force}"><output id="forceO">${S.force}</output></div>
       <p class="note">Maustaste gedrückt halten, solange es sich verändern soll. <b>Sehr steile Hänge</b> werden zu Fels, dort kommt die Figur nicht hoch. Am Ufer bleibt immer ein schmaler Rand stehen.</p>
-      <h3>Umgebung</h3><div class="row"><select class="sel" id="scene2">${Object.entries(SCENES).map(([k, v]) => `<option value="${k}" ${map.scene === k ? 'selected' : ''}>${v.name}</option>`).join('')}</select></div><p class="note">Das siehst du hinter dem Kartenrand: Wald, Berge, Küste oder Moor.</p>`;
+`;
+  } else if (t === 'rim') {
+    const K = rimKind(map);
+    h = `<h2>Kartenrand</h2><p class="lead">Rund um den Spielbereich liegen ${RIM} Meter Landschaft. Der Spieler sieht sie, kann aber nicht hinein. Die gestrichelte Linie zeigt die Grenze.</p>
+      <h3>Rand neu füllen</h3><div class="grid">${Object.entries(RIM_KINDS).map(([k, n]) => tile(k, n, RIM_ICON[k], K === k)).join('')}</div>
+      <p class="note">${map.rim.own ? '<b>Von dir bemalt.</b> Neu füllen ersetzt alles im Rand, Rückgängig holt es zurück.' : '<b>Automatisch gefüllt.</b> Der Rand passt sich an, wenn du deine Karte änderst. Sobald du selbst darin malst, bleibt er so, wie du ihn machst.'}</p>
+      <p class="note">Selbst malen geht mit allen Werkzeugen: Untergrund, Wasser, Höhe und Objekte. Mal einfach über die Linie hinaus.</p>
+      <h3>Ferne</h3><div class="row"><select class="sel" id="scene2">${Object.entries(SCENES).map(([k, v]) => `<option value="${k}" ${map.scene === k ? 'selected' : ''}>${v.name}</option>`).join('')}</select></div><p class="note">Das liegt ganz hinten im Dunst.</p>
+      <div class="chk"><span>Grenze anzeigen</span><label class="sw"><input type="checkbox" id="rimLine" ${S.noLine ? '' : 'checked'}><span></span></label></div>`;
   } else if (t === 'region') {
     const tabs = { coast: 'Küste', baltic: 'Ostsee', mountain: 'Berge', moor: 'Moor' }, L = Object.keys(REGION_OBJECTS).filter(k => REGION_OBJECTS[k].group === S.regionTab), info = OBJECTS[b];
     h = `<h2>Regionen</h2><p class="lead">Objekte für Nordsee, Ostsee, Berge und Moor. Passende Böden findest du unter Untergrund.</p>
@@ -186,11 +209,10 @@ function renderPanel() {
     const L = style, pc = v => Math.round(v * 100) + ' %';
     const R = (k, label, min, max, step, out) => `<div class="row"><label for="s_${k}">${label}</label><input type="range" id="s_${k}" data-sk="${k}" min="${min}" max="${max}" step="${step}" value="${L[k]}"><output id="s_${k}O">${out ?? styleOut(k, L[k])}</output></div>`;
     const card = (key, name, like, sw, on, del = '') => `<button class="stc" ${key} aria-pressed="${on}"><i style="background:linear-gradient(120deg,${sw.join(',')})"></i><b>${name}</b><small>${like}</small>${del}</button>`;
-    h = `<h2>Stil</h2><p class="lead">Die Grafik des ganzen Spiels. Such dir einen Ausgangspunkt und dreh dann an den Reglern.</p>
+    h = `<h2>Stil</h2><p class="lead">Die Grafik des ganzen Spiels. Alle Spieler sehen genau diesen Look.</p>
       <div class="btns" style="margin-bottom:10px"><button class="btn ${S.preview === 'walk' ? 'on' : ''}" data-act="${S.preview ? 'pvOff' : 'pvWalk'}">${S.preview ? 'Zur Übersicht' : 'Im Spielblick ansehen'}</button></div>
-      <h3>Look der Welt</h3><div class="looks">${LOOKS.map(([k, n, d]) => `<button data-look="${k}" aria-pressed="${L.look === k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
-      <h3>Farbstil</h3><div class="stcs">${STYLES.map(s => card(`data-style="${s.key}"`, s.name, s.like, s.sw, L.key === s.key)).join('')}${ownStyles.map((o, i) => card(`data-own="${i}"`, o.name, 'gespeichert', [o.style.light, o.style.shade], L.key === 'own' + i, `<span class="x" data-delown="${i}" title="Löschen">✕</span>`)).join('')}</div>
-      <div class="btns" style="margin-top:8px"><button class="btn" data-act="saveOwn">Als eigenen Stil merken</button></div>
+      <h3>Deine Styles</h3><div class="own">${styleCards()}</div>
+      ${S.askName !== undefined ? `<form class="nm" id="nmForm"><input id="nmIn" maxlength="24" value="${esc(S.askName === 'new' ? 'Mein Style ' + (ownStyles.length + 1) : ownStyles[S.askName].name)}" aria-label="Name"><button class="btn on">OK</button><button type="button" class="btn" data-act="nmOff">Abbrechen</button></form>` : `<div class="btns" style="margin-top:8px"><button class="btn" data-act="saveOwn">Aktuellen Style sichern</button></div>`}
       <h3>Pixel</h3>${R('pixel', 'Pixelgröße', 1, 8, 0.25)}${R('colors', 'Farbstufen', 0, 64, 2)}${R('bands', 'Lichtstufen', 2, 16, 1)}${R('outline', 'Konturen', 0, 1, 0.05)}${R('dither', 'Pixelraster', 0, 1, 0.05)}
       <div class="row"><label for="s_palette">Farbpalette</label><select class="sel" id="s_palette" data-sk="palette">${Object.entries(PALETTE_NAMES).map(([k, n]) => `<option value="${k}" ${L.palette === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <h3>Farbe</h3>${R('sat', 'Sättigung', 0, 2, 0.02)}${R('contrast', 'Kontrast', 0.5, 1.6, 0.02)}${R('bright', 'Helligkeit', 0.6, 1.4, 0.02)}${R('warm', 'Wärme', -0.5, 0.5, 0.02)}${R('tint', 'Farbstimmung', 0, 1, 0.02)}
@@ -198,7 +220,7 @@ function renderPanel() {
       <h3>Atmosphäre</h3>${R('bloom', 'Leuchten', 0, 1, 0.05)}${R('blur', 'Tiefenunschärfe', 0, 1, 0.05)}${R('vignette', 'Dunkle Ränder', 0, 1, 0.05)}${R('fog', 'Nebel', 0, 3, 0.1)}${R('paint', 'Pinselstrich', 0, 1, 0.05)}
       <h3>Boden & Pflanzen</h3>${R('detail', 'Bodendetails', 0, 1.5, 0.05)}${R('tile', 'Bodenpixel', 1, 5, 1)}${R('deco', 'Gras & Blumen', 0.3, 1.5, 0.1)}
       <div class="chk"><span>Weiche Texturen<br><small style="color:var(--mute)">gemalt statt gepixelt</small></span><label class="sw"><input type="checkbox" id="s_soft" ${L.soft ? 'checked' : ''}><span></span></label></div>
-      <h3>Gestaltung sichern</h3><p class="note" style="margin:0 0 8px">Stil, Figur und Kamera werden automatisch gespeichert und gelten sofort im Browser-Spiel. Für die Android-App exportierst du sie als Datei.</p>
+      <h3>Gestaltung sichern</h3><p class="note" style="margin:0 0 8px">Stil, Figur und Kamera werden automatisch gespeichert und gelten sofort im Browser-Spiel. Mit „Ins Spiel“ gelten sie für alle.</p>
       <div class="btns"><button class="btn" data-act="dExport">Exportieren</button><button class="btn" data-act="dImport">Importieren</button><button class="btn" data-act="dReset">Zurücksetzen</button></div>`;
   }
   panel.innerHTML = h; if (t === 'char') bindCharPanel($('charBox'), () => player.char, c => { player.setChar(c); design.char = player.char; saveDesign('char', player.char); });
@@ -233,25 +255,31 @@ panel.addEventListener('click', e => {
   const rg = e.target.closest('[data-region]');
   if (rg) { S.regionTab = rg.dataset.region; S.brush.region = Object.keys(REGION_OBJECTS).find(k => REGION_OBJECTS[k].group === S.regionTab); renderPanel(); return; }
   const tb = e.target.closest('[data-b]');
+  if (tb && S.tool === 'rim') { pushUndo(); map.rimKind = tb.dataset.b; fillRim(map); rebuildWorld(true); world.rebuildProps(); save(); renderPanel(); toast('Rand gefüllt: ' + RIM_KINDS[tb.dataset.b]); return; }
   if (tb) { S.brush[S.tool] = tb.dataset.b; S.ghostRot = 0; S.ghostScale = 1; if (OBJECTS[tb.dataset.b]?.natural) randomizeGhost(); renderPanel(); return; }
   const lb = e.target.closest('[data-light]');
   if (lb) { pushUndo(); world.applyLight(lb.dataset.light); world._fliesPlaced = false; changed(); renderPanel(); return; }
-  const dl = e.target.closest('[data-delown]'); if (dl) { ownStyles.splice(+dl.dataset.delown, 1); saveOwn(); renderPanel(); return; }
-  const gb = e.target.closest('[data-style]'); if (gb) { setStyle(presetStyle(gb.dataset.style, style.look)); renderPanel(); return; }
-  const lk = e.target.closest('[data-look]'); if (lk) { if (lk.dataset.look !== style.look) { setStyle(withLook(style, lk.dataset.look)); renderPanel(); } return; }
-  const ob = e.target.closest('[data-own]'); if (ob) { setStyle({ ...ownStyles[+ob.dataset.own].style, key: 'own' + ob.dataset.own }); renderPanel(); return; }
+  const dl = e.target.closest('[data-delown]'); if (dl) { const [o] = ownStyles.splice(+dl.dataset.delown, 1); S.askName = undefined; saveOwn(); renderPanel(); toast(`„${o.name}“ gelöscht`); return; }
+  const rn = e.target.closest('[data-ren]'); if (rn) { S.askName = +rn.dataset.ren; renderPanel(); $('nmIn').select(); return; }
+  const ob = e.target.closest('[data-own]'); if (ob) { S.askName = undefined; setStyle({ ...ownStyles[+ob.dataset.own].style, key: 'eigen' }); renderPanel(); return; }
   const ab = e.target.closest('[data-act]');
   if (ab) {
     const a = ab.dataset.act; if (a === 'decoDel' || a === 'decoAll') { decoAction(a === 'decoAll' ? 'delAll' : 'del'); return; }
     if (a === 'pvWalk' || a === 'pvFish') { const m = a === 'pvWalk' ? 'walk' : 'fish'; setPreview(S.preview === m ? '' : m); renderPanel(); }
     else if (a === 'pvOff') { setPreview(''); renderPanel(); }
     else if (a === 'camDefault') { Object.assign(cam, normalizeCam(null)); saveDesign('cam', cam); renderPanel(); }
-    else if (a === 'saveOwn') { ownStyles.push({ name: 'Eigener Stil ' + (ownStyles.length + 1), style: { ...style } }); saveOwn(); setStyle({ ...style, key: 'own' + (ownStyles.length - 1) }); renderPanel(); toast('Stil gemerkt'); }
+    else if (a === 'saveOwn') { S.askName = 'new'; renderPanel(); $('nmIn').select(); }
+    else if (a === 'nmOff') { S.askName = undefined; renderPanel(); }
     else if (a === 'dExport') { download(designFile({ style, char: player.char, cam }), 'angelspiel-gestaltung.json'); toast('Gestaltung exportiert'); }
     else if (a === 'dImport') $('fileDesign').click();
     else if (a === 'dReset') { for (const k in KEYS) localStorage.removeItem(KEYS[k]); useDesign(design.shipped); toast('Stil, Figur und Kamera zurückgesetzt'); }
     else selAction(a);
   }
+});
+panel.addEventListener('submit', e => {
+  e.preventDefault(); if (e.target.id !== 'nmForm') return; const n = $('nmIn').value.trim() || 'Mein Style';
+  if (S.askName === 'new') { ownStyles.push({ name: n, style: { ...style, key: 'eigen' } }); toast(`„${n}“ gesichert`); } else { ownStyles[S.askName].name = n; toast('Umbenannt'); }
+  S.askName = undefined; saveOwn(); renderPanel();
 });
 panel.addEventListener('input', e => {
   const id = e.target.id, v = +e.target.value;
@@ -260,6 +288,7 @@ panel.addEventListener('input', e => {
   if (id === 'force') { S.force = v; $('forceO').textContent = v; }
   if (id === 'olen') { S.objLen = v; $('olenO').textContent = v + ' m'; updateGhost(); }
   if (id === 'scene2') setScene(e.target.value);
+  if (id === 'rimLine') S.noLine = !e.target.checked;
   if (id === 'sdens') { S.scatterDens = v / 100; $('sdensO').textContent = v + ' %'; }
   if (id === 'dlen') { S.dockLen = v; $('dlenO').textContent = v + ' m'; updateGhost(); }
   if (id === 'wtype') {
@@ -272,18 +301,18 @@ panel.addEventListener('input', e => {
     $('fdirO').textContent = dir + '° ' + compass(dir); $('fdirA').innerHTML = flowArrow(dir); $('fspdO').textContent = fmtSpeed(sp); changedSoft();
   }
   const sk = e.target.dataset.sk;
-  if (sk) { const val = e.target.type === 'range' ? v : e.target.value; setStyle({ ...style, [sk]: val, key: 'eigen' }); const o = $('s_' + sk + 'O'); if (o) o.textContent = styleOut(sk, val); panel.querySelectorAll('.stc').forEach(b => b.setAttribute('aria-pressed', 'false')); }
+  if (sk) { const val = e.target.type === 'range' ? v : e.target.value; setStyle({ ...style, [sk]: val, key: 'eigen' }); const o = $('s_' + sk + 'O'); if (o) o.textContent = styleOut(sk, val); const ow = panel.querySelector('.own'); if (ow) ow.innerHTML = styleCards(); }
   if (id === 's_soft') setStyle({ ...style, soft: e.target.checked, key: 'eigen' });
 });
 /* Löschpinsel (rechte Maustaste) und Zurück: immer sichtbar */
 $('esize').oninput = e => { S.esize = +e.target.value; $('esizeO').textContent = S.esize; };
 $('eforest').onchange = e => { S.eforest = e.target.checked; }; $('egrass').onchange = e => { S.egrass = e.target.checked; };
 $('undo2').onclick = () => $('undo').click();
-function setScene(k) { if (!SCENES[k] || map.scene === k) return; pushUndo(); map.scene = k; $('mapScene').value = k; rebuildWorld(true); save(); renderPanel(); }
+function setScene(k) { if (!SCENES[k] || map.scene === k) return; pushUndo(); map.scene = k; $('mapScene').value = k; rebuildWorld(true); world.rebuildProps(); save(); renderPanel(); }
 $('mapScene').innerHTML = Object.entries(SCENES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join(''); $('mapScene').onchange = e => { setScene(e.target.value); e.target.blur(); };
 
 $('rail').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); });
-function setTool(t) { if (t === 'char') setPreview('char'); else if (S.preview && (S.preview === 'char' || (t !== 'camera' && t !== 'look'))) setPreview(''); S.tool = t; if (t !== 'select') select(null); renderPanel(); }
+function setTool(t) { S.askName = undefined; if (t === 'char') setPreview('char'); else if (S.preview && (S.preview === 'char' || (t !== 'camera' && t !== 'look'))) setPreview(''); if (t === 'rim' && S.tool !== 'rim') frameCamera(1.5); S.tool = t; if (t !== 'select') select(null); renderPanel(); }
 
 function updateHints() {
   const b = S.brush[S.tool]; let h = '';
@@ -292,12 +321,13 @@ function updateHints() {
   else if (S.tool === 'light') h = '<b>Licht wählen</b> · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
   else if (S.tool === 'camera') h = '<b>Spielkamera einstellen</b> · Vorschau starten, dann <kbd>Mausrad</kbd> für näher oder weiter weg';
   else if (S.tool === 'look') h = '<b>Stil einstellen</b> · Regler ziehen, bis es dir gefällt · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen';
+  else if (S.tool === 'rim') h = '<b>Kartenrand</b> · links eine Landschaft wählen oder mit den anderen Werkzeugen über die Linie malen';
   else if (S.tool === 'height') h = `<b>${H_BRUSH[b].name}</b> · gedrückt halten · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Mittlere Maus</kbd> drehen <span id="hAt"></span>`;
   else if (S.tool === 'select') h = '<b>Klicken</b> auswählen, auch Pflanzen und Steine · ziehen verschieben · <kbd>Q</kbd>/<kbd>E</kbd> drehen · <kbd>Entf</kbd> löschen';
   else if (isPaint(b)) h = `<b>${PAINT[b].name}</b> · Linke Maus malen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße · <kbd>Mittlere Maus</kbd> drehen · <kbd>Mausrad</kbd> zoomen`;
   else if (isObj(b) && S.scatter && OBJECTS[b].natural) h = `<b>${OBJECTS[b].name} verstreuen</b> · Linke Maus ziehen · <kbd>[</kbd> <kbd>]</kbd> Pinselgröße`;
   else if (isObj(b)) h = `<b>${OBJECTS[b].name}</b> · Klicken platzieren · <kbd>Q</kbd>/<kbd>E</kbd> drehen` + (hasLen(b) ? ' · <kbd>+</kbd>/<kbd>−</kbd> ' + (OBJECTS[b].unit || 'Länge') : ' · <kbd>+</kbd>/<kbd>−</kbd> Größe');
-  $('hints').innerHTML = h + (S.preview || ['light', 'camera', 'look', 'char'].includes(S.tool) ? '' : ' · <kbd>Rechte Maus</kbd> löschen');
+  $('hints').innerHTML = h + (S.preview || ['light', 'camera', 'look', 'char', 'rim'].includes(S.tool) ? '' : ' · <kbd>Rechte Maus</kbd> löschen');
 }
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.classList.add('hidden'), 300); }, 1800); }
@@ -408,13 +438,13 @@ async function pubRun(ids, force = false) {
 const stepWorld = d => { const i = WORLDS.findIndex(w => w.id === cur); goWorld(WORLDS[(i + d + WORLDS.length) % WORLDS.length].id); };
 
 function loadMap(m, frame = true) {
-  map = m; select(null); world.setLook(style.look); world.decoDensity = style.deco; world.tile = style.tile; world.setMap(map); useStyle();
+  map = m; select(null); world.setLook(style.look); world.decoDensity = style.deco; world.tile = style.tile; world.setMap(map); drawBorder(); useStyle();
   $('mapName').value = map.name; $('mapScene').value = map.scene;
   if (frame) frameCamera();
 }
-function frameCamera() {
+function frameCamera(k = 1) {
   controls.target.set(map.w / 2, 0, map.h / 2);
-  const d = Math.max(map.w, map.h) * 0.95;
+  const d = Math.max(map.w, map.h) * 0.95 * k;
   camera.position.set(map.w / 2 + d * 0.35, d * 0.75, map.h / 2 + d * 0.65);
   camera.fov = 40; camera.updateProjectionMatrix(); controls.update();
 }
@@ -473,6 +503,11 @@ const RN = 56, cursor = new THREE.LineLoop(new THREE.BufferGeometry().setAttribu
 cursor.renderOrder = 10; cursor.visible = false; cursor.frustumCulled = false; scene.add(cursor);
 const cursor2 = new THREE.LineLoop(cursor.geometry, new THREE.LineBasicMaterial({ color: '#10131a', depthTest: false, transparent: true, opacity: 0.6 })); cursor2.position.y = -0.035; cursor2.renderOrder = 9; cursor2.frustumCulled = false; cursor.add(cursor2);
 function placeRing(p, R, col) { const a = cursor.geometry.attributes.position; for (let i = 0; i < RN; i++) { const w = i / RN * 6.2832, x = p.x + Math.cos(w) * R, z = p.z + Math.sin(w) * R; a.setXYZ(i, x, Math.max(world.heightAt(x, z), world.waterAt(Math.floor(x), Math.floor(z)) ? WATER_Y : -9) + 0.07, z); } a.needsUpdate = true; cursor.material.color.set(col); }
+const border = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#ffe08a', depthTest: false, transparent: true, opacity: 0.85 })); border.renderOrder = 8; border.frustumCulled = false; scene.add(border);
+function drawBorder() { // gestrichelt, legt sich an das Gelände an
+  const p = [], seg = (x0, z0, x1, z1) => { const n = Math.hypot(x1 - x0, z1 - z0); for (let i = 0; i + 0.6 <= n; i++) for (const k of [i, i + 0.6]) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; p.push(x, Math.max(world.heightAt(x, z), WATER_Y) + 0.1, z); } }; const { w, h } = map;
+  seg(0, 0, w, 0); seg(w, 0, w, h); seg(w, h, 0, h); seg(0, h, 0, 0); border.geometry.dispose(); border.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+}
 const ghostMat = new THREE.MeshToonMaterial({ vertexColors: true, transparent: true, opacity: 0.62, gradientMap: world.grad, depthWrite: false });
 let ghost = null;
 const selBox = new THREE.BoxHelper(undefined, '#ffd166'); selBox.visible = false; scene.add(selBox);
@@ -489,7 +524,7 @@ function updateGhost() {
 }
 const ghostLen = t => t === 'dock' ? S.dockLen : OBJECTS[t]?.len ? Math.max(OBJECTS[t].len[0], Math.min(OBJECTS[t].len[1], S.objLen)) : undefined;
 function objValid(t, x, z) {
-  if (x < 0 || z < 0 || x >= map.w || z >= map.h) return false;
+  const c = cellOf(map, Math.floor(x), Math.floor(z)); if (!c || c.rim && OBJECTS[t].unique) return false;
   const wet = world.waterAt(Math.floor(x), Math.floor(z)), info = OBJECTS[t];
   if (info.onWater === 'any') return true;
   if (info.onWater) return wet;
@@ -499,7 +534,7 @@ function objValid(t, x, z) {
 
 function paintAt(p) {
   const b = S.brush[S.tool], R = brushRadius(), cx = p.x, cz = p.z;
-  const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(map.w - 1, Math.floor(cx + R)), z0 = Math.max(0, Math.floor(cz - R)), z1 = Math.min(map.h - 1, Math.floor(cz + R));
+  const x0 = Math.floor(cx - R), x1 = Math.floor(cx + R), z0 = Math.floor(cz - R), z1 = Math.floor(cz + R);
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
     const d = Math.hypot(x + 0.5 - cx, z + 0.5 - cz);
     if (d > R) continue;
@@ -508,48 +543,50 @@ function paintAt(p) {
   }
   dirty = true;
 }
-function nearLand(x, z, r) { for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= map.w || nz >= map.h || !map.water[nz * map.w + nx]) return true; } return false; }
+function nearLand(x, z, r) { for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, nz = z + dz; const c = cellOf(map, nx, nz); if (!c || !c.A.water[c.i]) return true; } return false; }
 function paintCell(x, z, b) {
-  const i = z * map.w + x; map.deco[i] &= ~DECO.BARE; // neu gemalt: hier darf wieder etwas wachsen
+  const c = cellOf(map, x, z); if (!c) return; if (c.rim) ownRim(map); const { A, i } = c; A.deco[i] &= ~DECO.BARE; // neu gemalt: hier darf wieder etwas wachsen
   if (map.gone.size) for (const k of map.gone) { const c = k.indexOf(','), X = k.slice(0, c) / 20, Z = k.slice(c + 1) / 20; if (X >= x && X < x + 1 && Z >= z && Z < z + 1) map.gone.delete(k); }
   switch (b) {
     case 'lawn': case 'meadow': case 'path': case 'thicket': case 'forest': case 'pines': case 'bees': case 'gravel': case 'rock': case 'dune': case 'moor': case 'heath': case 'firn': case 'chalk':
-      if (map.water[i]) return; map.ground[i] = G[{ lawn: 'LAWN', meadow: 'MEADOW', path: 'PATH', thicket: 'THICKET', forest: 'FOREST', pines: 'PINES', bees: 'BEES', gravel: 'GRAVEL', rock: 'ROCK', dune: 'DUNE', moor: 'MOOR', heath: 'HEATH', firn: 'FIRN', chalk: 'CHALK' }[b]];
-      if (b === 'path' || b === 'gravel') map.deco[i] &= ~DECO.REEDS; break;
-    case 'water': map.water[i] = 1; if (map.ground[i] !== G.LAWN && map.ground[i] !== G.SAND && map.ground[i] !== G.MEADOW && map.ground[i] !== G.ROCK && map.ground[i] !== G.CHALK && map.ground[i] !== G.MOOR) map.ground[i] = map.ground[i] === G.DUNE ? G.SAND : G.LAWN; if (map.elev[i] > 0) map.elev[i] = 0; break;
-    case 'land': map.water[i] = 0; map.deco[i] &= ~DECO.LILIES; break;
-    case 'sand': map.ground[i] = G.SAND; map.deco[i] &= ~DECO.REEDS; break;
-    case 'reeds': if (map.water[i] ? nearLand(x, z, 2) : world.nearWaterCell(x, z)) map.deco[i] |= DECO.REEDS; break;
-    case 'lilies': if (map.water[i]) map.deco[i] |= DECO.LILIES; break;
-    case 'cleardeco': map.deco[i] = map.water[i] ? DECO.BARE : 0; break;
+      if (A.water[i]) return; A.ground[i] = G[{ lawn: 'LAWN', meadow: 'MEADOW', path: 'PATH', thicket: 'THICKET', forest: 'FOREST', pines: 'PINES', bees: 'BEES', gravel: 'GRAVEL', rock: 'ROCK', dune: 'DUNE', moor: 'MOOR', heath: 'HEATH', firn: 'FIRN', chalk: 'CHALK' }[b]];
+      if (b === 'path' || b === 'gravel') A.deco[i] &= ~DECO.REEDS; break;
+    case 'water': A.water[i] = 1; if (A.ground[i] !== G.LAWN && A.ground[i] !== G.SAND && A.ground[i] !== G.MEADOW && A.ground[i] !== G.ROCK && A.ground[i] !== G.CHALK && A.ground[i] !== G.MOOR) A.ground[i] = A.ground[i] === G.DUNE ? G.SAND : G.LAWN; if (A.elev[i] > 0) A.elev[i] = 0; break;
+    case 'land': A.water[i] = 0; A.deco[i] &= ~DECO.LILIES; break;
+    case 'sand': A.ground[i] = G.SAND; A.deco[i] &= ~DECO.REEDS; break;
+    case 'reeds': if (A.water[i] ? nearLand(x, z, 2) : world.nearWaterCell(x, z)) A.deco[i] |= DECO.REEDS; break;
+    case 'lilies': if (A.water[i]) A.deco[i] |= DECO.LILIES; break;
+    case 'cleardeco': A.deco[i] = A.water[i] ? DECO.BARE : 0; break;
   }
 }
 /* Löschpinsel: Objekte und alle Pflanzen im Wasser, auf Wunsch auch gemalten Wald, Gras und Blumen */
 let erasing = null;
 function eraseAt(p, R = S.esize * 0.5 + 0.25) {
+  if (world.outside(p.x, p.z) > 0 || world.outside(p.x + R + 1, p.z + R + 1) || world.outside(p.x - R - 1, p.z - R - 1)) { if (map.rim.objects.some(o => Math.hypot(o.x - p.x, o.z - p.z) <= R + 0.9)) ownRim(map); }
   const gone = new Set(map.objects.filter(o => Math.hypot(o.x - p.x, o.z - p.z) <= R + Math.min(0.9, (OBJECTS[o.t].radius || 0.2) * 0.5)));
   if (gone.size) { map.objects = map.objects.filter(o => !gone.has(o)); if (gone.has(S.selected)) select(null); for (const g of [...world.propGroup.children]) if (gone.has(g.userData.prop)) world.propGroup.remove(g); if (erasing) erasing.n += gone.size; }
-  for (let z = Math.max(0, Math.floor(p.z - R)); z <= Math.min(map.h - 1, Math.floor(p.z + R)); z++) for (let x = Math.max(0, Math.floor(p.x - R)); x <= Math.min(map.w - 1, Math.floor(p.x + R)); x++) {
-    if (Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > R) continue; const i = z * map.w + x, g = map.ground[i];
-    const keep = map.water[i] || S.egrass ? DECO.BARE : map.deco[i] & DECO.BARE; // im Wasser auch das von selbst Gewachsene, an Land nur mit Schalter
-    if (map.deco[i] !== keep) { map.deco[i] = keep; dirty = true; if (erasing) erasing.n++; }
-    if (S.eforest && (g === G.THICKET || g === G.FOREST || g === G.PINES)) { map.ground[i] = G.MEADOW; dirty = true; if (erasing) erasing.n++; }
+  for (let z = Math.floor(p.z - R); z <= Math.floor(p.z + R); z++) for (let x = Math.floor(p.x - R); x <= Math.floor(p.x + R); x++) {
+    if (Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > R) continue; const c = cellOf(map, x, z); if (!c) continue; if (c.rim) ownRim(map); const { A, i } = c, g = A.ground[i];
+    const keep = A.water[i] || S.egrass ? DECO.BARE : A.deco[i] & DECO.BARE; // im Wasser auch das von selbst Gewachsene, an Land nur mit Schalter
+    if (A.deco[i] !== keep) { A.deco[i] = keep; dirty = true; if (erasing) erasing.n++; }
+    if (S.eforest && (g === G.THICKET || g === G.FOREST || g === G.PINES)) { A.ground[i] = G.MEADOW; dirty = true; if (erasing) erasing.n++; }
   }
 }
 function eraseTo(p) { const L = erasing.last, d = Math.hypot(p.x - L.x, p.z - L.z), st = Math.max(0.4, S.esize * 0.3); for (let s = st; s < d; s += st) eraseAt({ x: L.x + (p.x - L.x) * s / d, z: L.z + (p.z - L.z) * s / d }); eraseAt(p); erasing.last = p; }
 
 /* Höhen: arbeitet mit Kommazahlen, gespeichert wird in 10-cm-Stufen */
 let sculpt = null;
-function sculptStart(p) { sculpt = { f: Float32Array.from(map.elev), p, target: 0, t: 0 }; const x = Math.max(0, Math.min(map.w - 1, Math.floor(p.x))), z = Math.max(0, Math.min(map.h - 1, Math.floor(p.z))); sculpt.target = map.elev[z * map.w + x]; sculptStep(0.05); }
+function sculptStart(p) { sculpt = { f: new Map([[map, Float32Array.from(map.elev)], [map.rim, Float32Array.from(map.rim.elev)]]), p, target: 0 }; const c = cellOf(map, Math.floor(p.x), Math.floor(p.z)); sculpt.target = c ? c.A.elev[c.i] : 0; sculptStep(0.05); }
 function sculptStep(dt) {
-  const b = S.brush.height, { f, p } = sculpt, R = Math.max(0.9, S.size * 0.5 + 0.4), k = S.force * dt * 5.5, w = map.w, src = b === 'smooth' ? f.slice() : f;
-  for (let z = Math.max(0, Math.floor(p.z - R)); z <= Math.min(map.h - 1, Math.floor(p.z + R)); z++) for (let x = Math.max(0, Math.floor(p.x - R)); x <= Math.min(w - 1, Math.floor(p.x + R)); x++) {
-    const d = Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) / R; if (d >= 1) continue; const e = 1 - d * d, q = e * e, i = z * w + x;
-    if (b === 'up') f[i] += k * q; else if (b === 'down') f[i] -= k * q;
-    else if (b === 'flat') f[i] += (sculpt.target - f[i]) * Math.min(1, k * 0.35 * Math.min(1, e * 1.6)); else if (b === 'zero') f[i] += -f[i] * Math.min(1, k * 0.5 * Math.min(1, e * 1.6));
-    else { let s = 0, n = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Z = z + dz; if (X < 0 || Z < 0 || X >= w || Z >= map.h) continue; s += src[Z * w + X]; n++; } f[i] += (s / n - f[i]) * Math.min(1, k * 0.5 * q); }
-    f[i] = Math.max(ELEV_MIN, Math.min(ELEV_MAX, f[i])); map.elev[i] = Math.round(f[i]);
+  const b = S.brush.height, { f, p } = sculpt, R = Math.max(0.9, S.size * 0.5 + 0.4), k = S.force * dt * 5.5, at = (x, z) => { const c = cellOf(map, x, z); return c && f.get(c.A)[c.i]; }, set = [];
+  for (let z = Math.floor(p.z - R); z <= Math.floor(p.z + R); z++) for (let x = Math.floor(p.x - R); x <= Math.floor(p.x + R); x++) {
+    const d = Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) / R; if (d >= 1) continue; const c = cellOf(map, x, z); if (!c) continue; const e = 1 - d * d, q = e * e; let v = f.get(c.A)[c.i];
+    if (b === 'up') v += k * q; else if (b === 'down') v -= k * q;
+    else if (b === 'flat') v += (sculpt.target - v) * Math.min(1, k * 0.35 * Math.min(1, e * 1.6)); else if (b === 'zero') v += -v * Math.min(1, k * 0.5 * Math.min(1, e * 1.6));
+    else { let s = 0, n = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const w = at(x + dx, z + dz); if (w === null) continue; s += w; n++; } v += (s / n - v) * Math.min(1, k * 0.5 * q); }
+    set.push([c, Math.max(ELEV_MIN, Math.min(ELEV_MAX, v))]);
   }
+  for (const [c, v] of set) { if (c.rim) ownRim(map); f.get(c.A)[c.i] = v; c.A.elev[c.i] = Math.round(v); }
   dirty = true;
 }
 
@@ -572,10 +609,10 @@ function thumb(t) {
 let rebuildCost = 20;
 function rebuildWorld(final) {
   const t0 = performance.now();
-  world.rebuildTerrain(); if (final || !sculpt) world.rebuildDeco(); // beim Formen erst am Ende neu bepflanzen
+  const auto = !map.rim?.own; world.rebuildTerrain(); if (final && auto) world.rebuildProps(); if (final || !sculpt) world.rebuildDeco(); // beim Formen erst am Ende neu bepflanzen
   for (const g of world.propGroup.children) world.placeProp(g, g.userData.prop);
   if (final) { world._fliesPlaced = false; world._beesPlaced = false; }
-  lastRebuild = performance.now(); rebuildCost = lastRebuild - t0; dirty = false;
+  drawBorder(); lastRebuild = performance.now(); rebuildCost = lastRebuild - t0; dirty = false;
 }
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -589,6 +626,7 @@ canvas.addEventListener('pointerdown', e => {
   if (S.tool === 'select') {
     const T = ray.intersectObject(world.terrainPick, false)[0]; let o = pickObject(e); const c = pickDeco(o ? S.pickD - 0.4 : (T ? T.distance : 400) + (world.waterAt(Math.floor(p.x), Math.floor(p.z)) ? 6 : 0.6));
     if (c && !(o && GRASS.has(c.k))) o = null; select(o); selectDeco(o ? null : c);
+    if (o && map.rim.objects.includes(o)) { pushUndo(); ownRim(map); undoStack.pop(); }
     if (o) { pushUndo(); dragging = { dx: o.x - p.x, dz: o.z - p.z, moved: false }; canvas.setPointerCapture(e.pointerId); }
     renderPanel(); return;
   }
@@ -620,7 +658,7 @@ canvas.addEventListener('pointermove', e => {
     paintAt(hit); lastCell = hit;
   }
   if (dragging && hit && S.selected) {
-    const o = S.selected; o.x = Math.min(map.w - 0.2, Math.max(0.2, hit.x + dragging.dx)); o.z = Math.min(map.h - 0.2, Math.max(0.2, hit.z + dragging.dz)); dragging.moved = true;
+    const o = S.selected; const q = OBJECTS[o.t].unique ? 0 : RIM; o.x = Math.min(map.w + q - 0.2, Math.max(0.2 - q, hit.x + dragging.dx)); o.z = Math.min(map.h + q - 0.2, Math.max(0.2 - q, hit.z + dragging.dz)); dragging.moved = true;
     const g = world.propGroup.children.find(c => c.userData.prop === o); if (g) { world.placeProp(g, o); selBox.setFromObject(g); }
   }
 });
@@ -636,7 +674,7 @@ canvas.addEventListener('pointercancel', endStroke);
 canvas.addEventListener('pointerleave', () => { hit = null; });
 
 function placeObject(t, p) {
-  if (!objValid(t, p.x, p.z)) { toast(OBJECTS[t].onWater ? 'Das gehört aufs Wasser' : 'Hier ist Wasser – bitte an Land setzen'); return; }
+  if (!objValid(t, p.x, p.z)) { toast(OBJECTS[t].unique && world.outside(p.x, p.z) > 0 ? 'Das Zelt muss im Spielbereich stehen' : OBJECTS[t].onWater ? 'Das gehört aufs Wasser' : 'Hier ist Wasser – bitte an Land setzen'); return; }
   pushUndo();
   if (OBJECTS[t].unique) map.objects = map.objects.filter(o => o.t !== t);
   const o = { t, x: p.x, z: p.z, r: S.ghostRot, s: S.ghostScale };
@@ -703,7 +741,7 @@ addEventListener('keydown', e => {
   if (k === 'escape') { if (S.preview) { if (S.tool === 'char') setTool('ground'); else { setPreview(''); renderPanel(); } } else { select(null); renderPanel(); } document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); }
   if ('1234567890'.includes(k) && k.length === 1) setTool(['ground', 'water', 'height', 'region', 'camp', 'select', 'light', 'camera', 'look', 'char'][(+k + 9) % 10]);
   if (k === 'pagedown' || k === 'pageup') { e.preventDefault(); stepWorld(k === 'pagedown' ? 1 : -1); }
-  if (k === 't') startTest();
+  if (k === 't') startTest(); if (k === 'r') setTool('rim');
   if (k === '[' || k === ']') { S.size = Math.max(1, Math.min(S.tool === 'height' ? 20 : 12, S.size + (k === ']' ? 1 : -1))); const r = $('bsize'); if (r) { r.value = S.size; $('bsizeO').textContent = S.size; } }
   const b = S.brush[S.tool];
   if (k === 'q' || k === 'e') {
@@ -851,7 +889,7 @@ function loop(now) {
       }
     }
   }
-  const live = S.testing || S.preview;
+  const live = S.testing || S.preview; border.visible = !live && !S.noLine;
   if (live) world.setFocus(true, _foc.set(player.x, player.y + 0.95, player.z), camera.position, S.preview === 'char'); else world.setFocus(false);
   pix.focusD = camera.position.distanceTo(live ? _foc : controls.target);
   world.update(dt, live ? player.camT : controls.target, camera);
