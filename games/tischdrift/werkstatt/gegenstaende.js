@@ -1,12 +1,12 @@
 // Gegenstände-Editor: Rampen, Banden, Boostfelder und mehr aus Bausteinen bauen und sofort überfahren.
 import * as THREE from '../lib/three.module.min.js';
 import { TransformControls } from '../lib/TransformControls.js';
-import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.12';
-import { SHAPES, PATTERNS, FINISHES, ACTS, PROPS, LIMIT, block, normalizeProp, encodeProp, decodeProp, buildProp, bounds, steepest } from '../shared/props.js?v=0.12';
-import { makeStage } from './buehne.js?v=0.12';
-import { setupDrive } from './fahren.js?v=0.12';
-import { store } from './speicher.js?v=0.12';
-import { setupKonto } from './konto.js?v=0.12';
+import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.13';
+import { SHAPES, PATTERNS, FINISHES, ACTS, PROPS, LIMIT, block, normalizeProp, encodeProp, decodeProp, buildProp, bounds, steepest } from '../shared/props.js?v=0.13';
+import { makeStage } from './buehne.js?v=0.13';
+import { setupDrive } from './fahren.js?v=0.13';
+import { store } from './speicher.js?v=0.13';
+import { setupKonto } from './konto.js?v=0.13';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), clone = o => JSON.parse(JSON.stringify(o));

@@ -1,14 +1,14 @@
 // Autowerkstatt: Baukasten-Editor mit Garage und Testfahrt.
 import * as THREE from '../lib/three.module.min.js';
 import { TransformControls } from '../lib/TransformControls.js';
-import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS, TINTS, REGLER, reglerFuer, hatDach } from '../shared/car.js?v=0.12';
-import { deriveParams } from '../shared/physics.js?v=0.12';
-import { PROPS } from '../shared/props.js?v=0.12';
-import { makeStage } from './buehne.js?v=0.12';
-import { setupDrive } from './fahren.js?v=0.12';
-import { store } from './speicher.js?v=0.12';
-import { MOTOREN, motorId } from '../shared/motor.js?v=0.12';
-import { setupKonto } from './konto.js?v=0.12';
+import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS, TINTS, REGLER, reglerFuer, hatDach } from '../shared/car.js?v=0.13';
+import { deriveParams } from '../shared/physics.js?v=0.13';
+import { PROPS } from '../shared/props.js?v=0.13';
+import { makeStage } from './buehne.js?v=0.13';
+import { setupDrive } from './fahren.js?v=0.13';
+import { store } from './speicher.js?v=0.13';
+import { MOTOREN, motorId } from '../shared/motor.js?v=0.13';
+import { setupKonto } from './konto.js?v=0.13';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

@@ -4,9 +4,10 @@ def ok(n,c,i=''): print('ok  ' if c else 'FEHLT',n,i)
 OUT={}
 async def ed(pg):
     E=pg.evaluate; await pg.wait_for_timeout(1500); await E("()=>window.__editor.goWorld('bergsee')"); await pg.wait_for_timeout(2500)
+    await pg.click('[data-tool=water]'); await pg.click('[data-b=bach]'); await pg.wait_for_timeout(300)
+    while await pg.query_selector('[data-delbrook="0"]'): await pg.click('[data-delbrook="0"]'); await pg.wait_for_timeout(900) # der eingebaute Bach macht Platz
     P=lambda x,z:E("([x,z])=>{const e=window.__editor;e.camera.updateMatrixWorld();const v=e.camera.position.clone().set(x,Math.max(0,e.world.heightAt(x,z)),z).project(e.camera);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}",[x,z])
     st=lambda:E("()=>{const e=window.__editor,b=e.world.brook;return [e.map.streams.length,b?b.pools.length:0,b?b.falls.length:0,b?+(b.runs[0].y[0]-b.runs[0].y[b.runs[0].N-1]).toFixed(1):0]}")
-    await pg.click('[data-tool=water]'); await pg.click('[data-b=bach]')
     path=await E('''()=>{const e=window.__editor,W=e.world,m=e.map,C=document.querySelector('canvas');e.camera.updateMatrixWorld();const see=(x,z)=>{const v=e.camera.position.clone().set(x,Math.max(0,W.heightAt(x,z)),z).project(e.camera),X=(v.x+1)/2*innerWidth,Y=(1-v.y)/2*innerHeight;return document.elementFromPoint(X,Y)?.tagName==='CANVAS'};
       let b=null,bs=-1;for(let x=3;x<m.w-3;x+=2)for(let z=3;z<m.h-3;z+=2){const h=W.heightAt(x,z);if(h<1.5||h>8||!see(x,z)||W.slopeAt(x,z)>1)continue;for(let a=0;a<6.28;a+=.3)for(let L=12;L<30;L+=2){const X=x+Math.cos(a)*L,Z=z+Math.sin(a)*L;if(X<2||Z<2||X>m.w-2||Z>m.h-2)break;if(!W.waterAt(X|0,Z|0)||W.dist[(Z|0)*m.w+(X|0)]<2)continue;let ok=0,p=h;for(let k=1;k<L;k++){const q=W.heightAt(x+(X-x)*k/L,z+(Z-z)*k/L);if(q<=p+.2)ok++;p=q}if(ok/L>.85&&see(X,Z)&&h+L*.1>bs){bs=h+L*.1;b=[[x,z],[X,Z]]}break}}
       const [p,q]=b;return [0,.25,.5,.75,1].map(k=>[p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k])}'''); print(path[0],path[-1])

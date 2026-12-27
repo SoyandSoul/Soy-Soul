@@ -1,10 +1,10 @@
 // Fahrt mit Anzeige, Pausenmenü und Ton. Werkstatt und Spiel nutzen dieselbe. Eingaben: steuerung.js
-import { Drive } from './testfahrt.js?v=0.12';
-import { Klang } from './klang.js?v=0.12';
-import { Steuerung, TIPPS, optionen, setzeOptionen } from './steuerung.js?v=0.12';
-import { zahl } from '../shared/driftpunkte.js?v=0.12';
-import { medaillenbild } from './medaille.js?v=0.12';
-import { store } from './speicher.js?v=0.12';
+import { Drive } from './testfahrt.js?v=0.13';
+import { Klang } from './klang.js?v=0.13';
+import { Steuerung, TIPPS, optionen, setzeOptionen } from './steuerung.js?v=0.13';
+import { zahl } from '../shared/driftpunkte.js?v=0.13';
+import { medaillenbild } from './medaille.js?v=0.13';
+import { store } from './speicher.js?v=0.13';
 export { TIPPS };
 
 const I = d => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
@@ -19,10 +19,10 @@ export function setupDrive({ stage, renderer, env, getCar, getProps, values, onS
   const hud = document.createElement('div'); hud.className = 'hud'; hud.id = 'hud'; hud.hidden = true; hud.innerHTML = HUD; stage.append(hud);
   const $ = id => document.getElementById(id), live = $('live'), hint = $('hint'), menue = $('menue'), karte = menue.firstChild, st = new Steuerung(hud), klang = new Klang(), finger = matchMedia('(pointer: coarse)').matches;
   const self = { active: false, drive: null, inp: st.inp, steuerung: st, klang, pausiert: false, start: () => set(true), ende: () => self.active && set(false), frame, pause }; 
-  const zeigeArt = () => { const a = self.drive.fahrart; st.setFahrart(a); document.body.dataset.fahrart = a; hint.textContent = finger ? TIPPS[a].finger : TIPPS[a].tasten; }, freieFahrt = d => d && d.phase === undefined && !d.uebt; // Testfahrten: Fahrart frei wählbar
+  const zeigeArt = () => { const a = self.drive.fahrart; st.setFahrart(a); document.body.dataset.fahrart = a; hint.textContent = finger ? TIPPS[a].finger : TIPPS[a].tasten; }, freieFahrt = d => d && !d.rennen && !d.uebt && (!d.karte || d.info); // Testfahrten: Fahrart frei wählbar
   function set(on) {
     self.active = on; document.body.classList.toggle('driving', on); hud.hidden = !on; live.hidden = true; pause(false); st.umbau(false); $('fertigbau').hidden = true;
-    if (on) { document.activeElement?.blur(); self.drive = welt ? welt(self.drive) : self.drive ?? new Drive(env); self.drive.profi = !!optionen().profi; if (freieFahrt(self.drive)) self.drive.fahrart = store.get('fahrart', 'rennen') === 'drift' ? 'drift' : 'rennen'; self.drive.setCar(getCar()); if (getProps) self.drive.setProps(getProps()); self.drive.aspekt = stage.clientWidth / stage.clientHeight; onStart?.(); zeigeArt(); self.drive.start(); klang.start(); st.start(); plusZeit = zielZeit = 0; hint.hidden = false; $('tune').hidden = !values; $('neu').hidden = !!self.drive.duell; $('blick').hidden = !self.drive.kameras; } else { klang.stopp(); st.stopp(); delete document.body.dataset.fahrart; onEnd?.(); }
+    if (on) { document.activeElement?.blur(); self.drive = welt ? welt(self.drive) : self.drive ?? new Drive(env); self.drive.profi = !!optionen().profi; if (freieFahrt(self.drive)) self.drive.fahrart = store.get('fahrart', 'rennen') === 'drift' ? 'drift' : 'rennen'; self.drive.setCar(getCar()); if (getProps) self.drive.setProps(getProps()); self.drive.aspekt = stage.clientWidth / stage.clientHeight; onStart?.(); zeigeArt(); self.drive.start(); klang.start(); st.start(); plusZeit = zielZeit = 0; hint.hidden = false; $('tune').hidden = !values; $('neu').hidden = !!self.drive.duell; $('blick').hidden = !self.drive.kameras; hud.classList.toggle('raum', !!self.drive.kameras); } else { klang.stopp(); st.stopp(); delete document.body.dataset.fahrart; onEnd?.(); }
   }
   // ---------- Im Ziel: erst kurz Zeitlupe, dann die Karte mit Zeit und Medaille ----------
   const fertig = $('fertig'), LUPE = 1; let zielZeit = 0, karteH = ''; const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
