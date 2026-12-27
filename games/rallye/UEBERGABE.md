@@ -39,7 +39,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - APK: Push auf `main` baut sie (`.github/workflows/rallye-apk.yml`, Release `rallye-latest`). `tools/`, `server/` und diese Datei kommen nicht in die App. Noah nach jedem Update die neue APK schicken.
 
 ## Offen
-- **Datenbank:** `server/rallye.sql` (lokal mit 38 Prüfungen getestet) ist im Supabase-Projekt „Revier“ noch nicht angelegt, Noahs Bestätigung im Chat lief zweimal ab. Bis dahin gehen Konto, Online-Rangliste und Teilen mit allen nicht, alles andere schon, auch die Editoren und der Code. Danach braucht es keine neue APK.
+- **Datenbank:** seit 27.12.2026 im Supabase-Projekt „Revier“ angelegt (`server/rallye.sql`, Migration `rallye_konten_inhalte_rangliste`) und über die öffentliche Schnittstelle geprüft: Rangliste, Geist, Passwortprüfung, Tabellen von außen zu. Ein echtes Konto hat noch niemand angelegt. Die Hinweise des Supabase-Prüfers (Tabellen ohne Regeln, Funktionen mit erhöhten Rechten) sind so gewollt: Zugriff nur über die freigegebenen Funktionen.
 - Noch nicht auf einem echten Handy gelaufen: v0.2 insgesamt, vor allem Joystickgefühl, Drift, Klang, Bildrate in Winter und Nacht, Foto-Auswahl in der App.
 - Fotoerkennung klappt bei geraden Seitenfotos (10 von 12 Testfotos sauber), schräge Bilder brauchen Handarbeit.
 - Ideen: Google-Anmeldung, Regen, Wiederholung nach dem Ziel, Rennen gegen mehrere Geister, weitere Karosserieteile.
