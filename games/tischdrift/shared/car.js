@@ -1,8 +1,8 @@
 // Aus einem Bauplan (reines JSON) wird ein fertiges Auto. Spiel und Werkstatt nutzen dieselbe Datei.
 import * as THREE from '../lib/three.module.min.js';
-import { MOTOREN } from './motor.js?v=0.14';
-import * as P from './parts.js?v=0.14';
-import { PAKETE } from './pakete.js?v=0.14';
+import { MOTOREN } from './motor.js?v=0.15';
+import * as P from './parts.js?v=0.15';
+import { PAKETE } from './pakete.js?v=0.15';
 
 export const CATEGORIES = [
   { key: 'front', name: 'Front', list: P.FRONTS, body: true }, { key: 'mid', name: 'Mittelteil', list: P.MIDS, body: true }, { key: 'rear', name: 'Heck', list: P.REARS, body: true }, { key: 'roof', name: 'Dach', list: P.ROOFS },
@@ -18,6 +18,7 @@ export const TINTS = P.TINTS, REGLER = P.REGLER, reglerFuer = P.reglerFuer, hatD
 const PARTS = ['front', 'mid', 'rear', 'head', 'tail', 'fender', 'wheelF', 'wheelR', 'exhaust', 'spoiler', 'roof'];
 const BODY = new Set(['front', 'mid', 'rear']);
 const LISTS = { front: P.FRONTS, mid: P.MIDS, rear: P.REARS, head: P.HEADS, tail: P.TAILS, fender: P.FENDERS, wheelF: P.WHEELS, wheelR: P.WHEELS, exhaust: P.EXHAUSTS, spoiler: P.SPOILERS, roof: P.ROOFS };
+export const nimm = P.nimm;
 export const catOf = key => key.startsWith('wheel') ? 'wheel' : key;
 export const isBody = key => BODY.has(key);
 const num = (v, a, b, d) => Number.isFinite(+v) && v !== null ? Math.min(b, Math.max(a, +v)) : d;

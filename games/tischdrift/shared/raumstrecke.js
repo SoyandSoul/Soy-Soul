@@ -1,6 +1,6 @@
 // Strecke auf einer 3D-Map: Tore aus der Beschreibung der Map (cm) in Karte und Welt umrechnen, wie sie die Rennen im Foto kennen. Reines Rechnen.
-import * as S from './strecke.js?v=0.14';
-import { baueTore, enden } from './tore.js?v=0.14';
+import * as S from './strecke.js?v=0.15';
+import { baueTore, enden } from './tore.js?v=0.15';
 export const TORCM = 20;
 /** → { karte, welt }. welt.frei fehlt, solange es keine zwei Tore gibt */
 export function raumStrecke(info) {

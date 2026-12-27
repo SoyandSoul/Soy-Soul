@@ -1,16 +1,16 @@
 // Testseite „3D-Map“: Fotos → 3D auf dem eigenen Gerät → Tisch ausrichten → Hindernisse → fahren. Strecken darauf stehen danach in der Liste des Spiels (spiel.js).
 import * as THREE from '../lib/three.module.min.js';
 import { OrbitControls } from '../lib/OrbitControls.js';
-import { normalize, PRESETS } from '../shared/car.js?v=0.14';
-import * as R from '../shared/raumkarte.js?v=0.14';
-import { inPoly } from '../shared/strecke.js?v=0.14';
-import { makeRenderer } from './buehne.js?v=0.14';
-import { setupDrive } from './fahren.js?v=0.14';
-import { SplatBild } from './splats.js?v=0.14';
-import { RaumFahrt, koerper } from './raumfahrt.js?v=0.14';
-import { Rechner, pruefeGeraet, ausVideo, stufe, HANDY, APP } from './raumrechner.js?v=0.14';
-import * as Regal from './raumspeicher.js?v=0.14';
-import { raumStrecke, enden } from '../shared/raumstrecke.js?v=0.14';
+import { normalize, PRESETS } from '../shared/car.js?v=0.15';
+import * as R from '../shared/raumkarte.js?v=0.15';
+import { inPoly } from '../shared/strecke.js?v=0.15';
+import { makeRenderer } from './buehne.js?v=0.15';
+import { setupDrive } from './fahren.js?v=0.15';
+import { SplatBild } from './splats.js?v=0.15';
+import { RaumFahrt, koerper } from './raumfahrt.js?v=0.15';
+import { Rechner, pruefeGeraet, ausVideo, stufe, HANDY, APP } from './raumrechner.js?v=0.15';
+import * as Regal from './raumspeicher.js?v=0.15';
+import { raumStrecke, enden } from '../shared/raumstrecke.js?v=0.15';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane'), ueber = $('ueber'), Q = new URLSearchParams(location.search);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), klemme = (v, a, b) => Math.min(b, Math.max(a, v)), komma = (v, n = 1) => v.toFixed(n).replace('.', ','), MB = b => b < 1e6 ? Math.max(1, Math.round(b / 1000)) + ' KB' : komma(b / 1e6) + ' MB';

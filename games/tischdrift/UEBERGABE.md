@@ -1,6 +1,6 @@
 # Übergabe Tischdrift (Arbeitstitel)
 
-Stand: 27.12.2026, v0.14 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
+Stand: 27.12.2026, v0.15 (Spiel, Werkstatt und App zählen gemeinsam). Zuerst lesen, wenn ein neuer Chat weitermacht.
 
 ## Idee
 Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch wird zur Strecke, Gegenstände sind Hindernisse. Die Strecke zeigt das echte Foto, kein gezeichneter Look.
@@ -28,7 +28,7 @@ Android-Driftrennen zu zweit auf zwei Handys. Ein Foto vom eigenen Schreibtisch 
 
 ## Aufbau
 - `shared/parts.js` Formen aller Teile, `shared/car.js` Bauplan (JSON) → fertiges Auto, Autocode, fertige Autos. Neues Teil: Eintrag in der Liste plus Form in `parts.js`.
-- `shared/pakete.js` Teilepakete als reine Daten (JSON): Karosserie, Anbauteile aus Bausteinen und fertige Autos. `parts.js` (`bricks`) und `car.js` hängen sie automatisch an den Katalog an. Noah lässt sie von Gemini nach `tools/gemini-anleitung.txt` entwerfen. Ablauf: JSON prüfen, in einer Kopie bauen und Bilder zeigen, Fehler korrigieren (oft Kipprichtung bei Auspuff und Spoiler, schwebende Spoiler, Endplatten, doppelte Namen), nach Noahs Ja als neuen Eintrag anhängen, vergebene ids und Namen in der Anleitung ergänzen und ihm die neue Anleitung schicken.
+- `shared/pakete.js` Teilepakete als reine Daten (JSON): Karosserie, Anbauteile aus Bausteinen und fertige Autos. `parts.js` (`bricks`) und `car.js` hängen sie automatisch an den Katalog an. Noah lässt sie von Gemini nach `werkstatt/gemini/teile.txt` entwerfen. Ablauf: JSON prüfen, in einer Kopie bauen und Bilder zeigen, Fehler korrigieren (oft Kipprichtung bei Auspuff und Spoiler, schwebende Spoiler, Endplatten, doppelte Namen), nach Noahs Ja als neuen Eintrag anhängen, vergebene ids und Namen in der Anleitung ergänzen und ihm die neue Anleitung schicken.
 - Karosserie: `buildShell` in `parts.js`. Die Kabine ist ein einziges Gitter (Zeilen = Höhe `v`, Spalten = rundum), Fenster, Rahmen und Säulen sind Felder darin, darum gibt es keine Lücken. Ihr Fuß taucht ins Blech ein (`deck`), wird nie breiter als das Auto (`eng`) und nie länger als Front und Heck (`vMax`, `hMax`). Sonderformen der Mittelteile über Angaben in `MIDS` (Kommentar dort), offene Autos über `open` und `bau`.
   - Bauplan, neue freiwillige Felder: `parts.front|mid|rear.f` Formregler von -1 bis 1 (Namen in `REGLER`, fehlt = alles 0), `parts.roof` Dachteil, `glas` Scheiben (`TINTS`, fehlt = dunkel). Alles wird in `normalize()` begrenzt. `parts.mid.s[1]` ist die Dachhöhe und darf 0,55 bis 1,6.
   - `buildCar()` liefert `auspuff`: Rohrenden als `[{x, y, z, dx, dy, dz}]` in Koordinaten von `group`, leer beim E-Auto. Paketteile werden aus ihren schwarzen Rohrlöchern abgeleitet (`rohrenden`).
@@ -90,9 +90,18 @@ Seite `werkstatt/karte3d.html`, im Spiel in der Streckenliste unter „Neue 3D-S
 - Stand der Probe (31 gerenderte Fotos, Training nur auf dem Prozessor, 700 Schritte mit 200 px): alle Standorte gefunden, Platte 0,4 cm daneben, Bild verwaschen aber erkennbar, alle 6 Gegenstände gefunden und dazu 5 falsche. Regler „Hindernis ab“ und Antippen räumen die weg.
 - Ungeprüft: echte Fotos, echte Handys, Tempo und Speicher dort. Beim Fahren auf der 3D-Seite steht links oben die Bildrate, die hilft bei der Rückmeldung. Offen: Rennen zu zweit auf 3D-Strecken, eigene 3D-Maps an Freunde schicken (Dateien mehrere MB).
 
+## Mit Gemini bauen und Seite „Modelle“ (v0.15)
+Noah findet, dass Gemini schönere Modelle entwirft, und will sie selbst in der Werkstatt bauen lassen.
+- `werkstatt/gemini.js` ist das Fenster für alle Seiten: Wunsch, Bilder, dann direkt (eigener Schlüssel von Google AI Studio, nur im Browser) oder über die Gemini-App per Kopieren und Einfügen. „Gründlich“ schickt Gemini ein Bild seines Entwurfs und lässt einmal nachbessern. `geminiapi.js` spricht mit Google (Modellliste live, Reihenfolge und Kostenhinweis in `VORN` und `BEZAHLT`, Stand Dezember 2026).
+- Autos und Teile: Anleitung `werkstatt/gemini/teile.txt`, Prüfung und Reparatur `shared/paketpruefung.js`, Ablage `werkstatt/eigeneteile.js` (`tischdrift.eigene`, nicht im Konto-Abgleich). Vergebene ids gehen mit jedem Auftrag automatisch mit.
+- „Ins Spiel“ (`insspiel.js`) schreibt `shared/eigene.js` und `shared/modelle/eigene.json` per GitHub-Schlüssel, demselben wie im Map-Editor vom Angelspiel.
+- `werkstatt/modelle.html`: Rallye-Garage mit Motoren, Fahrzeugen, Teilen, Cockpits. Baukasten `shared/modell.js` (Formen in `B`, Angaben und Grenzen in `FELDER`, daraus entsteht die Liste in der Anleitung `werkstatt/gemini/modelle.txt`), Vorführwagen `shared/karosse.js`, Halle `werkstatt/halle.js`. Noch offene Teile und Cockpits aus Geminis Datei lassen sich dort einzeln bestellen.
+- Feste Modelle schreiben `tools/motoren.mjs`, `fahrzeuge.mjs`, `teile.mjs`, Werte `tools/daten.py`. Für das Rallye-Spiel: `shared/modelle/LIESMICH.md`.
+- Keine echten Automodelle oder Marken: Geminis Fahrzeugdatei nannte welche, übernommen sind nur Werte und Farben.
+- Prüfung: `python3 …/gemini.py` (nachgestelltes Google und GitHub). Mit echtem Schlüssel noch nicht gelaufen, Noahs Rückmeldung zur Qualität abwarten.
+
 ## Offen
 - Breite Radhäuser stehen an kurzen Fronten und Hecks etwas über (z. B. Breitbau oder Driftbalken an Kompakt und Steilheck). Mit dem Regler Überhang auf kurz enden sie bündig, alte Autos bleiben absichtlich, wie sie sind.
-- Mögliche Erweiterung, noch nicht beauftragt: Knopf „Paket einfügen“ in der Werkstatt.
 - Rückmeldung von Noah zu Tempo, Steuerung und Kamera auf dem echten Handy abwarten.
 - Ideen: Tastatur oder A4-Blatt automatisch als Maß erkennen, Abzeichen auf dem Tisch von selbst unkenntlich machen.
 - Weitergabe an andere bisher nur per Code (TD1 für Autos, TG1 für Gegenstände).

@@ -1,5 +1,5 @@
 // Eingaben: linker Daumen lenkt (Pfeile, Lenkrad oder Joystick), rechter Daumen bedient Gas, Bremse und Handbremse. Dazu Tastatur und Gamepad.
-import { store } from './speicher.js?v=0.14';
+import { store } from './speicher.js?v=0.15';
 
 const B = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const BILD = {

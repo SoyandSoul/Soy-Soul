@@ -2,7 +2,7 @@
 // Maße in Zentimetern (Auto rund 7 cm lang), Nase zeigt nach +x, y ist oben, z ist die linke Seite.
 // Front, Mittelteil und Heck treffen sich immer an demselben Querschnitt, darum passt jede Kombination.
 import * as THREE from '../lib/three.module.min.js';
-import { PAKETE } from './pakete.js?v=0.14';
+import { PAKETE } from './pakete.js?v=0.15';
 
 const { sin, cos, PI, max, min, abs, sqrt, sign } = Math;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -109,10 +109,12 @@ export const reglerFuer = (key, id) => { const M = key === 'mid' && MIDS.find(m 
 export const hatDach = id => { const M = by(MIDS, id); return !M.open || M.bau === 'kaefig'; };
 // Teile aus den Paketen (pakete.js) hinten an den Katalog anhängen
 const by = (list, id) => list.find(p => p.id === id) || list[0], EXTRA = {};
-for (const pk of PAKETE) {
+/** Paket in den laufenden Katalog aufnehmen */
+export function nimm(pk) {
   for (const [k, list] of [['front', FRONTS], ['mid', MIDS], ['rear', REARS]]) list.push(...pk.karosserie?.[k] || []);
   for (const [k, list] of [['head', HEADS], ['tail', TAILS], ['exhaust', EXHAUSTS], ['spoiler', SPOILERS], ['fender', FENDERS], ['wheel', WHEELS], ['roof', ROOFS]]) for (const x of pk.anbauteile?.[k] || []) { list.push(x); EXTRA[k + ':' + x.id] = x; }
 }
+PAKETE.forEach(nimm);
 export const extra = (key, id) => EXTRA[key + ':' + id];
 
 // ---------- Netz-Baukasten ----------

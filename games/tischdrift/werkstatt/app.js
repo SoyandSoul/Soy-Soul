@@ -1,14 +1,19 @@
 // Autowerkstatt: Baukasten-Editor mit Garage und Testfahrt.
 import * as THREE from '../lib/three.module.min.js';
 import { TransformControls } from '../lib/TransformControls.js';
-import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS, TINTS, REGLER, reglerFuer, hatDach } from '../shared/car.js?v=0.14';
-import { deriveParams } from '../shared/physics.js?v=0.14';
-import { PROPS } from '../shared/props.js?v=0.14';
-import { makeStage } from './buehne.js?v=0.14';
-import { setupDrive } from './fahren.js?v=0.14';
-import { store } from './speicher.js?v=0.14';
-import { MOTOREN, motorId } from '../shared/motor.js?v=0.14';
-import { setupKonto } from './konto.js?v=0.14';
+import { buildCar, normalize, encode, decode, randomCar, catOf, isBody, CATEGORIES, STATS, BUDGET, PRESETS, LIMITS, TINTS, REGLER, reglerFuer, hatDach } from '../shared/car.js?v=0.15';
+import { deriveParams } from '../shared/physics.js?v=0.15';
+import { PROPS } from '../shared/props.js?v=0.15';
+import { makeStage } from './buehne.js?v=0.15';
+import { setupDrive } from './fahren.js?v=0.15';
+import { store } from './speicher.js?v=0.15';
+import { MOTOREN, motorId } from '../shared/motor.js?v=0.15';
+import { setupKonto } from './konto.js?v=0.15';
+import { geminiDialog } from './gemini.js?v=0.15';
+import { insSpiel } from './insspiel.js?v=0.15';
+import { offeneTeile, schreibeTeile, teileFertig, probiere, raeume, speichere, loesche } from './eigeneteile.js?v=0.15';
+import { pruefePaket } from '../shared/paketpruefung.js?v=0.15';
+import { VERSION } from '../shared/version.js?v=0.15';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -75,10 +80,10 @@ const tCam = new THREE.PerspectiveCamera(26, 10 / 7, .1, 100);
 // Blickwinkel je Teil: [Drehung, Höhe, Abstand, Ziel(auto)]
 const VIEW = { front: [.95, .3, 14, d => [d.front - 1.6, .8, 0]], mid: [.62, .36, 17, () => [0, 1.1, 0]], rear: [-1.0, .34, 14.5, d => [d.back + 1.7, .95, 0]], head: [1.12, .16, 8.5, d => [d.front - .7, .95, .3]], tail: [-1.12, .2, 8.5, d => [d.back + .6, .95, .3]], fender: [.35, .2, 10, d => [d.front - 1.6, .75, .8]], wheel: [.18, .1, 7.5, d => [d.front - 1.5, .62, 1]], exhaust: [-.9, .16, 11, d => [d.back + 1.4, .8, .3]], spoiler: [-.85, .42, 13, d => [d.back + 1.2, 1.4, 0]], roof: [.7, .5, 14, d => [0, d.height - .5, 0]], all: [.72, .36, 18.5, () => [0, .85, 0]] };
 const jobs = []; let jobId = 0;
-function shoot(canvas, spec, view) {
+function shoot(canvas, spec, view, breite = 150) {
   const m = buildCar(spec, { shadows: false }), [a, e, r0, at] = VIEW[view], r = r0 * (view === 'all' || view === 'mid' ? .92 : .74), t = at(m.dims); tScene.add(m.group);
   tCam.position.set(t[0] + Math.sin(a) * Math.cos(e) * r, t[1] + Math.sin(e) * r, t[2] + Math.cos(a) * Math.cos(e) * r); tCam.lookAt(...t);
-  const pr = renderer.getPixelRatio(), W = Math.min(150, stage.clientWidth), H = W * .7, sh = renderer.shadowMap.enabled; canvas.width = W * pr | 0; canvas.height = H * pr | 0;
+  const pr = renderer.getPixelRatio(), W = Math.min(breite, stage.clientWidth, stage.clientHeight / .7), H = W * .7, sh = renderer.shadowMap.enabled; canvas.width = W * pr | 0; canvas.height = H * pr | 0;
   renderer.shadowMap.enabled = false; renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.setScissorTest(true); renderer.clear(); renderer.render(tScene, tCam);
   canvas.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - canvas.height, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
   renderer.setScissorTest(false); renderer.setViewport(0, 0, stage.clientWidth, stage.clientHeight); renderer.shadowMap.enabled = sh; m.dispose(); dirty();
@@ -131,7 +136,7 @@ function render() {
     const C = CATEGORIES.find(c => c.key === cat), id = part().id;
     h = `<div class="row cats">${CATEGORIES.map(c => `<button class="chip" data-cat="${c.key}" aria-pressed="${c.key === cat}">${c.name}</button>`).join('')}</div>`;
     if (cat === 'roof' && !hatDach(car.parts.mid.id)) h += '<p class="note ohne">Dieses Auto ist oben offen. Dachteile erscheinen, sobald es ein Dach hat.</p>';
-    if (!open) h += `<div class="row vars scrollx">${C.list.map(v => `<button class="var" data-id="${v.id}" aria-pressed="${v.id === id}"><canvas></canvas>${v.name}</button>`).join('')}</div><div class="adj"><div class="bar"><button class="chip" data-open="1">${C.name} anpassen</button></div></div>`;
+    if (!open) h += `<div class="row vars scrollx">${C.list.map(v => `<button class="var" data-id="${v.id}" aria-pressed="${v.id === id}"><canvas></canvas>${v.name}</button>`).join('')}</div><div class="adj"><div class="bar"><button class="chip" data-open="1">${C.name} anpassen</button><button class="gstern" data-gemini>Mit Gemini bauen</button></div></div>`;
     else {
       const none = id === 'kein' || id === 'glatt', tools = cat === 'wheel' ? [['move', 'Verschieben'], ['size', 'Größe']] : [['move', 'Verschieben'], ['turn', 'Drehen'], ['size', 'Größe']]; if (cat === 'wheel' && tool === 'turn') tool = 'move';
       h += `<div class="adj"><div class="bar"><button class="chip" data-open="0">Zurück zur Auswahl</button><button class="link" data-reset>Zurücksetzen</button></div>${cat === 'wheel' ? `<div class="seg">${[['both', 'Alle Räder'], ['wheelF', 'Vorn'], ['wheelR', 'Hinten']].map(([k, n]) => `<button data-axle="${k}" aria-pressed="${k === axle}">${n}</button>`).join('')}</div>` : ''}${none ? '<p class="note">Hier gibt es nichts anzupassen. Wähle zuerst ein Teil aus.</p>' : `${isBody(cat) ? '' : `<div class="seg">${tools.map(([k, n]) => `<button data-tool="${k}" aria-pressed="${k === tool}">${n}</button>`).join('')}</div>`}<div>${axes()}</div>`}</div>`;
@@ -148,6 +153,7 @@ function refresh() { $('name').value = car.name; rebuild(); render(); }
 
 pane.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('gemini' in d) return mitGemini();
   if (d.cat) { cat = d.cat; if (d.cat !== 'wheel') axle = 'both'; render(); flash(cat === 'wheel' ? 'wheelF' : cat); }
   else if (d.id) { for (const k of keys()) car.parts[k].id = d.id; car = normalize(car); rebuild(); pane.querySelectorAll('.var').forEach(v => v.setAttribute('aria-pressed', v === b)); commit(); }
   else if (d.open) { open = d.open === '1'; pane.scrollTop = 0; render(); }
@@ -174,6 +180,25 @@ $('undo').onclick = () => jump(past, future); $('redo').onclick = () => jump(fut
 addEventListener('keydown', e => { if (run.active || /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $(e.shiftKey ? 'redo' : 'undo').click(); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); $('redo').click(); } });
 $('name').oninput = e => { car.name = e.target.value; }; $('name').onchange = e => { car = normalize(car); e.target.value = car.name; commit(); }; $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('dice').onclick = () => { const s = car.stats; car = randomCar(); car.stats = s; refresh(); commit(); };
+
+function eigenHTML() { const L = offeneTeile(); return L.length ? `<p class="dh2">Meine Gemini-Teile</p><div class="eigen">${L.map(t => `<span>${esc(t.name)}<button data-ew="${esc(t.art)}" data-eid="${esc(t.id)}" aria-label="${esc(t.name)} löschen">${X}</button></span>`).join('')}</div><p class="note enote">Sie liegen nur auf diesem Gerät. Bei Rennen gegen andere fehlen sie dort, bis du sie ins Spiel übernimmst.</p><div class="code"><div><button class="p" data-spiel>Ins Spiel übernehmen</button></div></div>` : ''; }
+$('dlg').addEventListener('click', e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return; if ('gauto' in d) { $('dlg').close(); return mitGemini(true); }
+  if (d.ew) { loesche(d.ew, d.eid); car = normalize(car); refresh(); commit(); $('garage').click(); return toast('Gelöscht'); }
+  if ('spiel' in d) { $('dlg').close(); insSpiel({ punkte: offeneTeile(), bau: async lies => [{ pfad: 'shared/eigene.js', text: schreibeTeile(await lies('shared/eigene.js')) }], fertig: teileFertig }); }
+});
+// ---------- Mit Gemini bauen ----------
+let anleitungText; const TIPP = { front: 'breite, flache Schnauze mit vier runden Lampenlöchern', mid: 'kantige Kabine mit steiler Frontscheibe und drei Seitenfenstern', rear: 'kurzes, steiles Heck mit breitem Diffusor', head: 'zwei schmale Leuchtstreifen übereinander', tail: 'drei runde Rückleuchten nebeneinander', fender: 'eckige Kastenbacken', wheel: 'sechs breite Speichen mit Schrauben', exhaust: 'zwei dicke Rohre links und rechts', spoiler: 'hoher Flügel auf schrägen Stützen', roof: 'Lampenbügel mit vier Lampen' };
+function mitGemini(alsAuto = false) {
+  const C = CATEGORIES.find(c => c.key === cat), basisAuto = clone(car); geminiDialog({ titel: 'Mit Gemini bauen', art: alsAuto ? 'auto' : cat, arten: [{ id: cat, name: C.name, tipp: 'Zum Beispiel: ' + TIPP[cat] }, { id: 'auto', name: 'Ganzes Auto', tipp: 'Zum Beispiel: Flacher Keil in Mint mit orangen Felgen und großem Heckflügel' }], nimmText: 'In die Werkstatt übernehmen',
+    anleitung: async () => anleitungText ||= await (await fetch(new URL('./gemini/teile.txt', import.meta.url) + '?v=' + VERSION)).text(),
+    auftrag: (art, w) => (art === 'auto' ? 'Ein ganzes Auto in der Liste „autos“. Entwirf dafür mindestens Front, Mittelteil und Heck neu und dazu passende Anbauteile, alles in demselben Paket.' : `Nur Teile der Art „${art}“ (${C.name}), 1 Entwurf, außer der Wunsch nennt eine andere Zahl. Keine Autos, keine Gegenstände.`) + `\nVergebene ids: ${CATEGORIES.map(c => c.key + ': ' + c.list.map(x => x.id).join(' ')).join('; ')}\n\nWunsch: ${w || 'Bau die Vorlage auf dem Bild nach.'}`,
+    pruefe(j, art) { const { paket, hinweise } = pruefePaket(j); if (!paket || art === 'auto' && !paket.autos || art !== 'auto' && !Object.values({ ...paket.karosserie, ...paket.anbauteile }).length) return { ergebnis: null, hinweise: hinweise.length ? hinweise : [art === 'auto' ? 'Es ist kein Auto dabei.' : 'Es ist kein passendes Teil dabei.'] }; delete paket.gegenstaende; if (art !== 'auto') delete paket.autos; raeume(); const autos = probiere(paket, basisAuto); return { ergebnis: paket, hinweise, autos }; },
+    zeige(p, canvas) { const L = probiere(p, basisAuto), zeig = p.autos ? L.slice(-p.autos.length) : L, art = Object.keys({ ...p.karosserie, ...p.anbauteile })[0], sicht = p.autos ? ['all', 'front', 'rear'] : zeig.length > 2 ? [art] : [art, 'all'], A = zeig.slice(0, 4).flatMap(c => sicht.map(v => [c, v])), sp = Math.min(2, A.length), w = 520, h = 364; canvas.width = w * sp; canvas.height = h * Math.ceil(A.length / sp); const g = canvas.getContext('2d'), k = document.createElement('canvas'); g.fillStyle = '#1f6a5e'; g.fillRect(0, 0, canvas.width, canvas.height); A.forEach(([c, v], i) => { shoot(k, c, v, w); g.drawImage(k, i % sp * w, Math.floor(i / sp) * h, w, h); }); },
+    nimm(p) { probiere(p, basisAuto); if (!speichere(p)) return 'Speichern geht in diesem Browser nicht.'; raeume(); if (p.autos) car = normalize(p.autos[0]); else for (const [k, L] of Object.entries({ ...p.karosserie, ...p.anbauteile })) { for (const w of k === 'wheel' ? ['wheelF', 'wheelR'] : [k]) car.parts[w].id = L[0].id; cat = k; } car = normalize(car); refresh(); commit(); toast('Übernommen. Mit „Ins Spiel“ in der Garage bekommen es alle.'); } });
+  document.querySelector('dialog.gem').addEventListener('close', () => { raeume(); render(); }, { once: true });
+}
+
 let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2400); };
 
 // ---------- Garage ----------
@@ -181,7 +206,7 @@ const stock = () => { const l = store.get('garage', []); return Array.isArray(l)
 const X = '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 function garage() {
   mine = stock();
-  $('mine').innerHTML = `<p class="dh2">Meine Autos</p><div class="cars">${mine.map((c, i) => `<div class="carc"><button data-mine="${i}"><canvas></canvas><span>${esc(c.name)}</span></button><button class="del" data-del="${i}" aria-label="${esc(c.name)} löschen">${X}</button></div>`).join('')}</div><div class="code" style="padding-top:4px"><div><button class="p" data-save>„${esc(car.name)}“ speichern</button></div></div>`;
+  $('mine').innerHTML = `<p class="dh2">Meine Autos</p><div class="cars">${mine.map((c, i) => `<div class="carc"><button data-mine="${i}"><canvas></canvas><span>${esc(c.name)}</span></button><button class="del" data-del="${i}" aria-label="${esc(c.name)} löschen">${X}</button></div>`).join('')}</div><div class="code" style="padding-top:4px"><div><button class="p" data-save>„${esc(car.name)}“ speichern</button><button data-gauto>Auto von Gemini bauen lassen</button></div></div>${eigenHTML()}`;
   $('pre').innerHTML = PRESETS.map((c, i) => `<div class="carc"><button data-pre="${i}"><canvas></canvas><span>${esc(c.name)}</span></button></div>`).join(''); $('code').value = encode(car);
   jobs.length = 0; $('mine').querySelectorAll('canvas').forEach((c, i) => jobs.push([c, mine[i], 'all'])); $('pre').querySelectorAll('canvas').forEach((c, i) => jobs.push([c, PRESETS[i], 'all']));
 }

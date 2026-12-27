@@ -1,14 +1,14 @@
 // Medaillenzeiten und Vorfahrer je Strecke: im Hintergrund gerechnet, Zeiten auf dem Gerät gemerkt
-import { store } from './speicher.js?v=0.14';
-import { kennung, besteZeit } from './bestzeit.js?v=0.14';
-import { stufen, medaille, bezugszeit, vorfahrer } from '../shared/bezug.js?v=0.14';
-import { STUFEN } from '../shared/tandem.js?v=0.14';
+import { store } from './speicher.js?v=0.15';
+import { kennung, besteZeit } from './bestzeit.js?v=0.15';
+import { stufen, medaille, bezugszeit, vorfahrer } from '../shared/bezug.js?v=0.15';
+import { STUFEN } from '../shared/tandem.js?v=0.15';
 export { medaille };
 let arbeiter = null, kaputt = false, nr = 0; const wartet = new Map(), spuren = new Map();
 function rechne(was, k, w, h, runden) {
   const daten = { was, h, runden, k: { frei: k.frei, rund: k.rund, runden: k.runden, weite: k.weite, drift: 0 }, w: { zu: w.zu, flaeche: w.flaeche, kurve: w.kurve, frei: w.frei, dinge: w.dinge.map(o => ({ h: o.h, fuss: o.fuss, d: { art: o.d.art } })) } }, selbst = () => was === 'zeit' ? bezugszeit(daten.k, daten.w, h) : vorfahrer(daten.k, daten.w, runden);
   if (kaputt || typeof Worker === 'undefined') return Promise.resolve().then(selbst);
-  if (!arbeiter) { try { arbeiter = new Worker(new URL('./rechner.js?v=0.14', import.meta.url), { type: 'module' }); arbeiter.onmessage = ({ data }) => { wartet.get(data.nr)?.fertig(data.r); wartet.delete(data.nr); }; arbeiter.onerror = () => { kaputt = true; for (const q of wartet.values()) q.fertig(q.selbst()); wartet.clear(); }; } catch { kaputt = true; return Promise.resolve().then(selbst); } }
+  if (!arbeiter) { try { arbeiter = new Worker(new URL('./rechner.js?v=0.15', import.meta.url), { type: 'module' }); arbeiter.onmessage = ({ data }) => { wartet.get(data.nr)?.fertig(data.r); wartet.delete(data.nr); }; arbeiter.onerror = () => { kaputt = true; for (const q of wartet.values()) q.fertig(q.selbst()); wartet.clear(); }; } catch { kaputt = true; return Promise.resolve().then(selbst); } }
   return new Promise(fertig => { const n = ++nr; wartet.set(n, { fertig, selbst }); arbeiter.postMessage({ nr: n, ...daten }); });
 }
 const ohne = k => ({ ...k, drift: 0, art: '' }), zeiten = () => store.get('bezug', {});

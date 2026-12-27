@@ -1,5 +1,6 @@
 // Teilepakete: Entwürfe als reine Daten (JSON), z. B. von Gemini nach tools/gemini-anleitung.txt.
 // Neues Paket: geprüftes JSON als weiteren Eintrag anhängen, parts.js und car.js nehmen es automatisch auf.
+import { EIGENE } from './eigene.js?v=0.15';
 export const PAKETE = [
   { // Paket 1 (26.12.2026)
     karosserie: {
@@ -63,3 +64,7 @@ export const PAKETE = [
     },
   },
 ];
+// Dazu die eigenen: veröffentlichte (eigene.js) und die, die nur auf diesem Gerät liegen (Werkstatt, tischdrift.eigene)
+export const LOKAL = (() => { try { const p = JSON.parse(localStorage.getItem('tischdrift.eigene')); return p && typeof p === 'object' ? p : {}; } catch { return {}; } })();
+const ohne = (a, b) => { const o = {}; for (const q of ['karosserie', 'anbauteile']) for (const k in a[q] || {}) { const L = a[q][k].filter(x => !(b[q]?.[k] || []).some(y => y.id === x.id)); if (L.length) (o[q] ??= {})[k] = L; } o.autos = (a.autos || []).filter(x => !(b.autos || []).some(y => y.name === x.name)); return o; };
+PAKETE.push(EIGENE, ohne(LOKAL, EIGENE));

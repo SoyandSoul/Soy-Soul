@@ -1,6 +1,6 @@
 // Motor, Reifen, Stöße und kleine Töne, alles hier berechnet, keine Tondateien. Läuft erst nach dem ersten Tippen, vorher erlaubt es der Browser nicht.
-import { store } from './speicher.js?v=0.14';
-import { Motor } from '../shared/motor.js?v=0.14';
+import { store } from './speicher.js?v=0.15';
+import { Motor } from '../shared/motor.js?v=0.15';
 
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v, REF = 100; // Zündungen je Sekunde in der Motorschleife
 

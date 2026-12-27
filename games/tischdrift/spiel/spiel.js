@@ -1,30 +1,30 @@
 // Tischdrift: das Spiel selbst. Auto wählen, Strecke wählen, allein fahren oder einen Freund per Code einladen.
 import * as THREE from '../lib/three.module.min.js';
-import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.14';
-import { normiere, kantenArt } from '../shared/karte.js?v=0.14';
-import * as F from '../shared/foto.js?v=0.14';
-import { EINGEBAUT } from '../shared/strecken/eingebaut.js?v=0.14';
-import { makeStage, makeShoot } from '../werkstatt/buehne.js?v=0.14';
-import { setupDrive } from '../werkstatt/fahren.js?v=0.14';
-import { optionen } from '../werkstatt/steuerung.js?v=0.14';
-import { ZIELE, zahl } from '../shared/driftpunkte.js?v=0.14';
-import { rechne, TANDEMRUNDEN } from '../werkstatt/fotofahrt.js?v=0.14';
-import { store, konto, sync, rpc, SERVER, foto as holeFoto } from '../werkstatt/speicher.js?v=0.14';
-import { ausText, hole } from '../werkstatt/fotos.js?v=0.14';
-import { setupKonto } from '../werkstatt/konto.js?v=0.14';
-import { bestzeit, besteZeit, kennung } from '../werkstatt/bestzeit.js?v=0.14';
-import { stufenVon, bereite, spur, medaille, tandemBest, merkeTandem } from '../werkstatt/wertung.js?v=0.14';
-import { medaillenbild } from '../werkstatt/medaille.js?v=0.14';
-import { Uebung, uebungStand, ZAHL as UEBUNGEN } from './uebung.js?v=0.14';
-import { Duell } from './duell.js?v=0.14';
-import { Raum } from './raum.js?v=0.14';
-import { Leitung } from './leitung.js?v=0.14';
-import { qrSvg } from './qr.js?v=0.14';
-import { inApp, ANDROID, APK, VERSION, teile, kopiere, adresse, neuere, appLink } from './app.js?v=0.14';
-import * as R from './rangliste.js?v=0.14';
-import { raumStrecke } from '../shared/raumstrecke.js?v=0.14';
+import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.15';
+import { normiere, kantenArt } from '../shared/karte.js?v=0.15';
+import * as F from '../shared/foto.js?v=0.15';
+import { EINGEBAUT } from '../shared/strecken/eingebaut.js?v=0.15';
+import { makeStage, makeShoot } from '../werkstatt/buehne.js?v=0.15';
+import { setupDrive } from '../werkstatt/fahren.js?v=0.15';
+import { optionen } from '../werkstatt/steuerung.js?v=0.15';
+import { ZIELE, zahl } from '../shared/driftpunkte.js?v=0.15';
+import { rechne, TANDEMRUNDEN } from '../werkstatt/fotofahrt.js?v=0.15';
+import { store, konto, sync, rpc, SERVER, foto as holeFoto } from '../werkstatt/speicher.js?v=0.15';
+import { ausText, hole } from '../werkstatt/fotos.js?v=0.15';
+import { setupKonto } from '../werkstatt/konto.js?v=0.15';
+import { bestzeit, besteZeit, kennung } from '../werkstatt/bestzeit.js?v=0.15';
+import { stufenVon, bereite, spur, medaille, tandemBest, merkeTandem } from '../werkstatt/wertung.js?v=0.15';
+import { medaillenbild } from '../werkstatt/medaille.js?v=0.15';
+import { Uebung, uebungStand, ZAHL as UEBUNGEN } from './uebung.js?v=0.15';
+import { Duell } from './duell.js?v=0.15';
+import { Raum } from './raum.js?v=0.15';
+import { Leitung } from './leitung.js?v=0.15';
+import { qrSvg } from './qr.js?v=0.15';
+import { inApp, ANDROID, APK, VERSION, teile, kopiere, adresse, neuere, appLink } from './app.js?v=0.15';
+import * as R from './rangliste.js?v=0.15';
+import { raumStrecke } from '../shared/raumstrecke.js?v=0.15';
 import { RAEUME } from '../shared/raeume/eingebaut.js?v=0.12';
-import * as Regal from '../werkstatt/raumspeicher.js?v=0.14';
+import * as Regal from '../werkstatt/raumspeicher.js?v=0.15';
 
 const $ = id => document.getElementById(id), stage = $('stage'), panel = $('panel'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), TIPP = matchMedia('(pointer: coarse)').matches;
 const zeit = ms => { const m = Math.floor(ms / 60000), s = (ms % 60000 / 1000).toFixed(2); return (m ? m + ':' + s.padStart(5, '0') : s).replace('.', ','); }, liste = k => { const l = store.get(k, []); return Array.isArray(l) ? l : []; };
@@ -66,7 +66,7 @@ const alsRaum = (info, bild, datei = '') => { const { karte, welt } = raumStreck
 let raeume = festeRaeume; const ladeRaeume = async () => { const l = (await Regal.liste()).filter(e => e.info?.tore?.length > 1).map(e => { try { return alsRaum(e.info, e.bild); } catch { return null; } }).filter(Boolean); raeume = [...l, ...festeRaeume]; };
 let imRaum = null, splats = null, fein = 1.4; // splats: { id, S, bild }, nur die zuletzt gefahrene Map bleibt im Speicher
 async function ladeRaum(k, gilt) {
-  const id = k.raum.datei || k.raum.info.id, [{ RaumFahrt }, { SplatBild }, { liesDatei }] = await Promise.all([import('../werkstatt/raumfahrt.js?v=0.14'), import('../werkstatt/splats.js?v=0.14'), import('../shared/raumkarte.js?v=0.14')]);
+  const id = k.raum.datei || k.raum.info.id, [{ RaumFahrt }, { SplatBild }, { liesDatei }] = await Promise.all([import('../werkstatt/raumfahrt.js?v=0.15'), import('../werkstatt/splats.js?v=0.15'), import('../shared/raumkarte.js?v=0.15')]);
   if (splats?.id !== id) { let b; if (k.raum.datei) { const r = await fetch(new URL('../shared/raeume/' + k.raum.datei, import.meta.url)); if (!r.ok) throw new Error('raum'); b = await r.arrayBuffer(); } else b = await Regal.lies(k.raum.info.id); if (!b) throw new Error('raum'); const { splats: S } = await liesDatei(new Uint8Array(b), 'map.tdraum'); if (!gilt()) return false; splats?.bild.dispose(); splats = { id, S, bild: new SplatBild(S, k.raum.info.flaeche) }; splats.bild.nachSort = dirty; }
   if (!imRaum) { imRaum = new RaumFahrt(env); imRaum.kam = store.get('kamera3d', '') === 'fest' ? 'fest' : 'verfolger'; imRaum.nachKamera = a => store.set('kamera3d', a); }
   imRaum.setRaum({ splats: splats.S, info: k.raum.info }, splats.bild); fahrt = imRaum; return true;

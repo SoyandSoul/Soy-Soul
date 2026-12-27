@@ -1,12 +1,15 @@
 // Gegenstände-Editor: Rampen, Banden, Boostfelder und mehr aus Bausteinen bauen und sofort überfahren.
 import * as THREE from '../lib/three.module.min.js';
 import { TransformControls } from '../lib/TransformControls.js';
-import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.14';
-import { SHAPES, PATTERNS, FINISHES, ACTS, PROPS, LIMIT, block, normalizeProp, encodeProp, decodeProp, buildProp, bounds, steepest } from '../shared/props.js?v=0.14';
-import { makeStage } from './buehne.js?v=0.14';
-import { setupDrive } from './fahren.js?v=0.14';
-import { store } from './speicher.js?v=0.14';
-import { setupKonto } from './konto.js?v=0.14';
+import { buildCar, normalize, PRESETS } from '../shared/car.js?v=0.15';
+import { SHAPES, PATTERNS, FINISHES, ACTS, PROPS, LIMIT, block, normalizeProp, encodeProp, decodeProp, buildProp, bounds, steepest } from '../shared/props.js?v=0.15';
+import { makeStage } from './buehne.js?v=0.15';
+import { setupDrive } from './fahren.js?v=0.15';
+import { store } from './speicher.js?v=0.15';
+import { setupKonto } from './konto.js?v=0.15';
+import { geminiDialog } from './gemini.js?v=0.15';
+import { pruefePaket } from '../shared/paketpruefung.js?v=0.15';
+import { VERSION } from '../shared/version.js?v=0.15';
 
 const $ = id => document.getElementById(id), stage = $('stage'), pane = $('pane');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), clone = o => JSON.parse(JSON.stringify(o));
@@ -53,9 +56,9 @@ function view() { const b = bounds(prop.blocks), c = b.getCenter(new THREE.Vecto
 // ---------- Vorschaubilder ----------
 const tScene = new THREE.Scene(), tCam = new THREE.PerspectiveCamera(26, 10 / 7, .1, 400); tScene.environment = env; { const l = new THREE.DirectionalLight('#fff', 1.8); l.position.set(-6, 14, 9); tScene.add(l); }
 const jobs = [];
-function shoot(canvas, p) {
+function shoot(canvas, p, breite = 150) {
   const m = buildProp(p, { shadows: false }), b = bounds(p.blocks), c = b.getCenter(new THREE.Vector3()), r = Math.max(2.5, b.getSize(new THREE.Vector3()).length()) * 2.15; tScene.add(m.group);
-  tCam.position.set(c.x - r * .5, c.y + r * .42, c.z + r * .74); tCam.lookAt(c); const pr = renderer.getPixelRatio(), W = Math.min(150, stage.clientWidth), H = W * .7; canvas.width = W * pr | 0; canvas.height = H * pr | 0;
+  tCam.position.set(c.x - r * .5, c.y + r * .42, c.z + r * .74); tCam.lookAt(c); const pr = renderer.getPixelRatio(), W = Math.min(breite, stage.clientWidth, stage.clientHeight / .7), H = W * .7; canvas.width = W * pr | 0; canvas.height = H * pr | 0;
   renderer.shadowMap.enabled = false; renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.setScissorTest(true); renderer.clear(); renderer.render(tScene, tCam);
   canvas.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - canvas.height, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
   renderer.setScissorTest(false); renderer.setViewport(0, 0, stage.clientWidth, stage.clientHeight); renderer.shadowMap.enabled = true; m.dispose(); dirty();
@@ -77,7 +80,7 @@ function info() {
 }
 function render() {
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); const b = cur(); let h = '';
-  if (tab === 'bau') h = `<p class="lab">Baustein hinzufügen</p><div class="grid3">${SHAPES.map(s => `<button class="add" data-add="${s.id}"><canvas></canvas>${s.name}</button>`).join('')}</div>` + (prop.blocks.length ? `<p class="lab">In diesem Gegenstand</p><div class="row">${prop.blocks.map((q, i) => `<button class="chip" data-sel="${i}" aria-pressed="${i === sel}">${i + 1} ${SHAPES.find(s => s.id === q.t).name}</button>`).join('')}</div>` : '') + `<div class="adj"><div class="bar"><button class="chip" data-tpl>Vorlagen öffnen</button><button class="link" data-empty>Alles leeren</button></div></div>`;
+  if (tab === 'bau') h = `<div class="gzeile"><button class="gstern" data-gemini>Mit Gemini bauen</button></div><p class="lab">Baustein hinzufügen</p><div class="grid3">${SHAPES.map(s => `<button class="add" data-add="${s.id}"><canvas></canvas>${s.name}</button>`).join('')}</div>` + (prop.blocks.length ? `<p class="lab">In diesem Gegenstand</p><div class="row">${prop.blocks.map((q, i) => `<button class="chip" data-sel="${i}" aria-pressed="${i === sel}">${i + 1} ${SHAPES.find(s => s.id === q.t).name}</button>`).join('')}</div>` : '') + `<div class="adj"><div class="bar"><button class="chip" data-tpl>Vorlagen öffnen</button><button class="link" data-empty>Alles leeren</button></div></div>`;
   else if (tab === 'teil') h = !b ? '<div class="adj"><p class="note">Füge zuerst einen Baustein hinzu.</p></div>' : `<div class="adj"><div class="seg">${[['move', 'Verschieben'], ['turn', 'Drehen'], ['size', 'Größe']].map(([k, n]) => `<button data-tool="${k}" aria-pressed="${k === tool}">${n}</button>`).join('')}</div><div>${rows(KEY[tool])}</div><div class="bar" style="flex-wrap:wrap"><button class="chip" data-dup>Duplizieren</button><button class="chip" data-ground>Auf den Tisch</button><button class="link" data-del>Löschen</button></div></div><p class="lab">Farbe</p>${swatches(b.c, 'c')}<p class="lab">Muster</p>${chips(PATTERNS, b.pat, 'pat')}${b.pat === 'uni' ? '' : `<p class="lab">Farbe des Musters</p>${swatches(b.c2, 'c2')}`}<p class="lab">Oberfläche</p>${chips(FINISHES, b.fin, 'fin')}`;
   else h = `<div class="acts">${ACTS.map(a => `<button class="act" data-act="${a.id}" aria-pressed="${a.id === prop.act}"><b>${a.name}</b>${a.info}</button>`).join('')}</div>${prop.act === 'schieb' ? `<div class="adj"><div class="sl n"><b>Gewicht</b><input type="range" aria-label="Gewicht" data-mass min=".1" max="5" step=".1" value="${prop.mass}"><output>${prop.mass.toFixed(1).replace('.', ',')}</output></div></div>` : ''}<p class="warn" hidden></p><div class="facts"></div>`;
   pane.innerHTML = h; fields(); info(); pane.querySelectorAll('[data-mass]').forEach(fill); mark3d(); placeGizmo();
@@ -93,7 +96,7 @@ const act = {
 };
 pane.addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset; if (!d) return;
-  if (d.add) act.add(d.add); else if (d.sel) { sel = +d.sel; tab = 'teil'; render(); } else if ('tpl' in d) $('garage').click(); else if ('empty' in d) { prop.blocks = []; sel = 0; change(); toast('Geleert. Mit Rückgängig kommt alles zurück.'); }
+  if ('gemini' in d) mitGemini(); else if (d.add) act.add(d.add); else if (d.sel) { sel = +d.sel; tab = 'teil'; render(); } else if ('tpl' in d) $('garage').click(); else if ('empty' in d) { prop.blocks = []; sel = 0; change(); toast('Geleert. Mit Rückgängig kommt alles zurück.'); }
   else if (d.tool) { tool = d.tool; render(); } else if ('dup' in d) act.dup(); else if ('ground' in d) act.ground(); else if ('del' in d) act.del();
   else if (d.act) { prop.act = d.act; render(); commit(); } else for (const k of ['c', 'c2', 'pat', 'fin']) if (d[k]) { cur()[k] = d[k]; const y = pane.scrollTop; change(); pane.scrollTop = y; }
 });
@@ -112,6 +115,12 @@ addEventListener('keydown', e => {
   if (c && k === 'z') $(e.shiftKey ? 'redo' : 'undo').click(); else if (c && k === 'y') $('redo').click(); else if (c && k === 'd') act.dup(); else if (!c && (k === 'delete' || k === 'backspace')) act.del(); else return; e.preventDefault();
 });
 let tt; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2600); };
+
+// ---------- Mit Gemini bauen ----------
+let anleitungText; const mitGemini = () => geminiDialog({ titel: 'Mit Gemini bauen', art: 'ding', arten: [{ id: 'ding', name: 'Gegenstand', tipp: 'Zum Beispiel: Sprungrampe aus drei gestapelten Büchern' }],
+  anleitung: async () => anleitungText ||= await (await fetch(new URL('./gemini/teile.txt', import.meta.url) + '?v=' + VERSION)).text(), auftrag: (a, w) => `Genau 1 Gegenstand in der Liste „gegenstaende“ (Abschnitt 8), keine Autoteile und keine Autos.\n\nWunsch: ${w || 'Bau die Vorlage auf dem Bild nach.'}`,
+  pruefe(j) { const { paket, hinweise } = pruefePaket(j), g = paket?.gegenstaende?.[0]; if (!g) return { ergebnis: null, hinweise: ['Es ist kein Gegenstand dabei.'] }; const st = steepest(g); if (g.act === 'rampe' && st > 32) hinweise.push(`Die Rampe ist mit ${Math.round(st)}° zu steil`); buildProp(g, { shadows: false }).dispose(); return { ergebnis: g, hinweise }; },
+  zeige(g, c) { shoot(c, g, 900); const f = document.createElement('canvas'); f.width = c.width; f.height = c.height; const x = f.getContext('2d'); x.fillStyle = '#1f6a5e'; x.fillRect(0, 0, f.width, f.height); x.drawImage(c, 0, 0); c.getContext('2d').drawImage(f, 0, 0); }, nimm(g) { load(g); tab = 'bau'; render(); toast('Übernommen. Speichern kannst du ihn im Regal.'); } });
 
 // ---------- Regal ----------
 const stock = () => { const l = store.get('regal', []); return Array.isArray(l) ? l : []; }; let mine = stock();

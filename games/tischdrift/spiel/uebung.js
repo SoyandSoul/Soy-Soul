@@ -1,9 +1,9 @@
 // Übungsplatz: der Testtisch mit Aufgaben. Merkt sich, wie weit man ist.
 import * as THREE from '../lib/three.module.min.js';
-import { Drive } from '../werkstatt/testfahrt.js?v=0.14';
-import * as Phys from '../shared/physics.js?v=0.14';
-import { Uebungslauf, AUFGABEN } from '../shared/aufgaben.js?v=0.14';
-import { store } from '../werkstatt/speicher.js?v=0.14';
+import { Drive } from '../werkstatt/testfahrt.js?v=0.15';
+import * as Phys from '../shared/physics.js?v=0.15';
+import { Uebungslauf, AUFGABEN } from '../shared/aufgaben.js?v=0.15';
+import { store } from '../werkstatt/speicher.js?v=0.15';
 const FINGER = matchMedia('(pointer: coarse)').matches;
 export const uebungStand = () => Math.min(AUFGABEN.length, store.get('uebung', 0) | 0), ZAHL = AUFGABEN.length;
 

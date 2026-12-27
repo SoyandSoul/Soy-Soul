@@ -1,11 +1,11 @@
 // Fahrt mit Anzeige, Pausenmenü und Ton. Werkstatt und Spiel nutzen dieselbe. Eingaben: steuerung.js
-import { Drive } from './testfahrt.js?v=0.14';
-import { Klang } from './klang.js?v=0.14';
-import { Steuerung, TIPPS, LENKUNG, BILD, optionen, setzeOptionen } from './steuerung.js?v=0.14';
-import { quer, KANN, FINGER } from './quer.js?v=0.14';
-import { zahl } from '../shared/driftpunkte.js?v=0.14';
-import { medaillenbild } from './medaille.js?v=0.14';
-import { store } from './speicher.js?v=0.14';
+import { Drive } from './testfahrt.js?v=0.15';
+import { Klang } from './klang.js?v=0.15';
+import { Steuerung, TIPPS, LENKUNG, BILD, optionen, setzeOptionen } from './steuerung.js?v=0.15';
+import { quer, KANN, FINGER } from './quer.js?v=0.15';
+import { zahl } from '../shared/driftpunkte.js?v=0.15';
+import { medaillenbild } from './medaille.js?v=0.15';
+import { store } from './speicher.js?v=0.15';
 export { TIPPS };
 
 const I = d => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
