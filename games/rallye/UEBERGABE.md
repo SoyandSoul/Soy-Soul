@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, v0.3.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 27.12.2026, v0.3.1.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -33,18 +33,21 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 
 ## Wichtig bei Änderungen
 - Nach Änderungen an Physik, Belag oder Reifenwerten: `PHYSIK` in `shared/rangliste.js` erhöhen und `node tools/vorfahrer.mjs`. Nach Änderungen an einer mitgelieferten Strecke deren `fassung` erhöhen und ebenfalls neu rechnen.
-- Version in `shared/version.js`, `?v=` in den drei HTML-Dateien und `ver` in der Website-`index.html` gemeinsam erhöhen.
+- Version nur mit `node games/rallye/tools/version.mjs 0.4` erhöhen. Setzt `version.js`, die drei Seiten samt Importliste und die Kachel der Website. Auch nach neuen Dateien in `shared/` laufen lassen.
+- Schwache Rechner (v0.3.1): `shared/schonung.js` hat drei Schonstufen und die Rettung, wenn der Browser die 3D-Grafik abbricht. Anlass: Auf Noahs Arbeitsrechner (Edge) blieb das Bild weiß, trauriges Gesicht oben links = WebGL ausgefallen. Grafikkarte und Stufe stehen in den Einstellungen unter „Grafik“. Bild nie direkt mit `setPixelRatio(devicePixelRatio)`, immer über `bild.dichte(max)`.
 - App-ID `de.soyandsoul.rallye` und `signing/debug.keystore` nie ändern. versionCode: v0.1 hatte 1, ab v0.2 zählt die Automatik ab 101. Zum Verschicken immer die APK aus dem Release `rallye-latest` nehmen, eine von Hand gebaute bräuchte eine höhere Nummer.
 
 ## Tests und APK
 - `node tools/tests/fahrphysik.mjs [auto]`, `node tools/tests/daumen.mjs` (Daumen mit 0,16 s Verzögerung), `node tools/tests/datenbank.mjs`.
 - `python3 tools/tests/ablauf.py`: Konto, Fahrt mit echten Fingern, Ziel, Werkstatt, beide Editoren, zweites Gerät. Vorher `node tools/tests/datenbank.mjs 8767` im Hintergrund. Ohne Grafikkarte: Seite mit `?halt`, dann `__spiel.schritt(dt)`, `__spiel.versetze(s, tempo)`, in den Editoren `__editor.male()`.
 - `python3 tools/tests/gemini.py`: Gemini im Auto-Editor mit nachgestelltem Google, Motorraum in allen Autos.
+- `python3 tools/tests/grafik.py`: Ausfall der 3D-Grafik, Schonstufen, Neustart am selben Ort.
 - Testmodus für Noah: im Menü siebenmal auf die Versionsnummer tippen, alles frei und 50.000 kr. Nochmal siebenmal schaltet ihn aus.
 - APK: Push auf `main` baut sie (`.github/workflows/rallye-apk.yml`, Release `rallye-latest`). `tools/`, `server/` und diese Datei kommen nicht in die App. Noah nach jedem Update die neue APK schicken.
 
 ## Offen
 - **Datenbank:** seit 27.12.2026 im Supabase-Projekt „Revier“ angelegt (`server/rallye.sql`, Migration `rallye_konten_inhalte_rangliste`) und über die öffentliche Schnittstelle geprüft: Rangliste, Geist, Passwortprüfung, Tabellen von außen zu. Ein echtes Konto hat noch niemand angelegt. Die Hinweise des Supabase-Prüfers (Tabellen ohne Regeln, Funktionen mit erhöhten Rechten) sind so gewollt: Zugriff nur über die freigegebenen Funktionen.
+- Ob v0.3.1 auf Noahs Arbeitsrechner läuft, steht noch aus. Dort war die Ursache nur aus dem Bildschirmfoto zu schließen.
 - Gemini lief noch nie mit einem echten Schlüssel, Preise und Balance der neuen Autos hat noch niemand gespielt.
 - Noch nicht auf einem echten Handy gelaufen: v0.2 und v0.3 insgesamt, vor allem Joystickgefühl, Drift, Klang, Bildrate in Winter und Nacht, Foto-Auswahl in der App.
 - Fotoerkennung klappt bei geraden Seitenfotos (10 von 12 Testfotos sauber), schräge Bilder brauchen Handarbeit.

@@ -1,0 +1,7 @@
+// Version überall gleichzeitig setzen: node games/rallye/tools/version.mjs 0.4
+// Die Importliste in den drei Seiten hängt ?v= an jede Spieldatei, damit der Browser nach einem Update nie alte und neue Dateien mischt. Nach neuen Dateien in shared/ ebenfalls laufen lassen.
+import fs from 'node:fs'; import path from 'node:path'; const V = process.argv[2]; if (!/^\d+(\.\d+)+$/.test(V || '')) { console.error('Version fehlt, zum Beispiel 0.4'); process.exit(1); }
+const R = path.resolve(import.meta.dirname, '..'), L = fs.readdirSync(path.join(R, 'shared'), { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith('.js')).sort(), karte = `<script type="importmap">${JSON.stringify({ imports: Object.fromEntries(L.map(f => [`./shared/${f}`, `./shared/${f}?v=${V}`])) })}</script>`;
+fs.writeFileSync(path.join(R, 'shared/version.js'), `export const VERSION = '${V}';\n`);
+for (const h of ['index.html', 'auto-editor.html', 'strecken-editor.html']) { const p = path.join(R, h); let s = fs.readFileSync(p, 'utf8').replace(/<script type="importmap">.*?<\/script>\n/s, '').replace(/\?v=[\d.]+"/g, `?v=${V}"`); s = s.replace('</head>', () => karte + '\n</head>'); fs.writeFileSync(p, s); }
+const w = path.join(R, '../../index.html'), s = fs.readFileSync(w, 'utf8'), i = s.indexOf('href: "games/rallye'); if (i > 0) fs.writeFileSync(w, s.slice(0, i) + s.slice(i).replace(/ver: "v[\d.]+"/, `ver: "v${V}"`)); console.log('Nordschotter', V, L.length, 'Dateien');

@@ -18,11 +18,11 @@ const E = globalThis.__editor = { k: neueKennung(), n: 'Mein Auto', offen: false
 
 // ---------- Aufbau ----------
 function los() {
-  bild = new Bild($('bild')); bild.stimmung('halle'); szene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, .1, 200); const N = new Netz().werte(0, 0); for (let x = -9; x < 9; x++) for (let z = -9; z < 9; z++) N.farbe((x + z) & 1 ? '#3c5a5c' : '#44666a').vier([x, 0, z], [x, 0, z + 1], [x + 1, 0, z + 1], [x + 1, 0, z]); for (let i = -9; i <= 9; i++) N.farbe(i ? '#507478' : '#f2b84b').vier([i - .012, .003, -9], [i - .012, .003, 9], [i + .012, .003, 9], [i + .012, .003, -9]); const B = E.boden = new THREE.Mesh(N.geo(), dingMat()); szene.add(B); szene.background = null; bild.r.setClearColor(new THREE.Color().setRGB(.20, .33, .34, THREE.LinearSRGBColorSpace), 1);
+  bild = new Bild($('bild')); bild.wieder = () => { dirty = true; }; bild.stimmung('halle'); szene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, .1, 200); const N = new Netz().werte(0, 0); for (let x = -9; x < 9; x++) for (let z = -9; z < 9; z++) N.farbe((x + z) & 1 ? '#3c5a5c' : '#44666a').vier([x, 0, z], [x, 0, z + 1], [x + 1, 0, z + 1], [x + 1, 0, z]); for (let i = -9; i <= 9; i++) N.farbe(i ? '#507478' : '#f2b84b').vier([i - .012, .003, -9], [i - .012, .003, 9], [i + .012, .003, 9], [i + .012, .003, -9]); const B = E.boden = new THREE.Mesh(N.geo(), dingMat()); szene.add(B); szene.background = null; bild.r.setClearColor(new THREE.Color().setRGB(.20, .33, .34, THREE.LinearSRGBColorSpace), 1);
   const alt = lies('editor.auto', null); if (alt?.spec) { Object.assign(E, { k: alt.k, n: alt.n, offen: alt.offen, spec: normiere({ ...alt.spec, modell: 'eigen' }) }); } else E.spec = freshAuto(); const q = new URLSearchParams(location.search).get('auto'); if (q) oeffne(q); wagen = new Wagen(E.spec); szene.add(wagen.g); groesse(); addEventListener('resize', groesse); bedienung(); tafel(); if (!/[?&]halt/.test(location.search)) requestAnimationFrame(lauf); E.bereit = true; Object.assign(E, { male, tafel, setze, wagen: () => wagen, cam });
 }
 function oeffne(k) { const e = eigene('auto').find(q => q.k === k); if (!e) return false; Object.assign(E, { k: e.k, n: e.n, offen: e.offen, spec: normiere({ ...e.daten, name: e.n }), hist: [] }); return true; }
-function groesse() { bild.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); bild.r.setSize(innerWidth, innerHeight, false); dirty = true; }
+function groesse() { bild.r.setPixelRatio(bild.dichte(2)); bild.r.setSize(innerWidth, innerHeight, false); dirty = true; }
 /** Bereich neben der Tafel, in dem das Auto liegt */
 const feld = () => hochkant() ? { x: 0, y: 108, b: innerWidth, h: innerHeight * .54 - 108 - 66 } : { x: 0, y: 58, b: innerWidth - Math.min(370, innerWidth * .46) - 24, h: innerHeight - 58 - 60 };
 function kamera() {
@@ -120,11 +120,11 @@ function bedienung() {
 }
 
 // ---------- Bild ----------
-let vorher = 0; function lauf(t) { requestAnimationFrame(lauf); const dt = Math.min(.1, (t - vorher) / 1000); vorher = t; if (E.sicht === 'motor') { wagen.motorTakt(dt, 1400, .2, .3); dirty = true; } if (dirty) male(dt); }
+let vorher = 0; function lauf(t) { requestAnimationFrame(lauf); const dt = Math.min(.1, (t - vorher) / 1000); vorher = t; if (bild.aus) return; if (E.sicht === 'motor') { wagen.motorTakt(dt, 1400, .2, .3); dirty = true; } if (dirty) male(dt); }
 function male(dt = .05) {
   dirty = false; if (form) { form = false; wagen.aendere(E.spec); } wagen.offen = E.sicht === 'motor' ? 1 : 0; wagen.steh(0, E.sicht === 'frei' ? .32 : 0); wagen.haubeTakt(dt); if (wagen.offen && wagen.klapp < 1.1 || !wagen.offen && wagen.klapp > 0) dirty = true; const flach = !['frei', 'motor'].includes(E.sicht); E.boden.visible = E.sicht !== 'oben'; E.boden.position.y = 0; for (const k in E.fotos) E.fotos[k].stelle(); wagen.g.visible = !E.richten; kamera(); U.uAuto.value.set(0, .4, 0); const r = bild.r; r.autoClear = true; r.setViewport(0, 0, innerWidth, innerHeight); r.setScissorTest(false); r.render(szene, cam); if (flach && E.reiter !== 'ablage') klein(); maleGriffe();
 }
 /** Kleines Rundumbild in der Ecke, damit man beim Ziehen die Wirkung sieht */
 const kc = new THREE.PerspectiveCamera(30, 16 / 10, .1, 60); function klein() { const f = feld(), b = Math.min(200, f.b * .30), h = b * .62, x = 14, y = innerHeight - (f.y + 8) - h, r = bild.r; for (const k in E.fotos) E.fotos[k].M.visible = false; E.boden.visible = true; kc.position.set(5.2, 2.9, 6); kc.lookAt(0, .55, 0); kc.aspect = b / h; kc.updateProjectionMatrix(); wagen.g.visible = true; r.setScissorTest(true); r.setScissor(x, y, b, h); r.setViewport(x, y, b, h); r.render(szene, kc); r.setScissorTest(false); r.setViewport(0, 0, innerWidth, innerHeight); }
-los();
+try { los(); } catch (e) { if (!document.getElementById('grafikweg')) throw e; }
 holeBilder().then(neu => { if (neu && wagen) { wagen.motorBau(); dirty = true; } });

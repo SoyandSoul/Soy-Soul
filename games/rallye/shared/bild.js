@@ -1,6 +1,7 @@
 // Licht, Dunst, Schatten und alle Oberflächen. Ein gemeinsamer kleiner Schattierer ohne die großen three-Materialien, damit das Handy flüssig bleibt.
 // Der Schatten der ganzen Karte wird einmal beim Laden gezeichnet, nur der des Autos in jedem Bild.
 import * as THREE from '../lib/three.module.min.js';
+import { SCHON, startStufe, wache, keinBild } from './schonung.js';
 const L = h => new THREE.Color(h); // Farben kommen als sRGB und werden linear gerechnet
 
 /** Stimmungen: Farben und Sonnenstand. strahl: Sonnenstrahlen, nacht: 1 = Scheinwerfer nötig, flocken: Schneefall, name: für den Streckeneditor */
@@ -158,9 +159,13 @@ export const spurMat = () => mat('in vec2 aA; out vec3 vW; out vec2 vA; void mai
 
 export class Bild {
   constructor(canvas) {
-    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false }); r.autoClear = true; r.info.autoReset = true; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setClearColor(0x000000, 1); r.sortObjects = true;
+    this.schon = startStufe(); const o = { canvas, antialias: SCHON[this.schon].glatt, powerPreference: this.schon ? 'default' : 'high-performance', alpha: false, stencil: false }; let r; try { r = new THREE.WebGLRenderer(o); } catch (e) { keinBild(); throw e; } this.r = r; wache(this, canvas); r.autoClear = true; r.info.autoReset = true; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setClearColor(0x000000, 1); r.sortObjects = true;
     U.uRausch.value = rauschbild(); this.autoZiel = tiefe(512, 512); U.uAutoS.value = U.uSchatten.value = this.autoZiel.depthTexture; r.setRenderTarget(this.autoZiel); r.clear(); r.setRenderTarget(null); this.autoCam = new THREE.OrthographicCamera(-3.4, 3.4, 3.4, -3.4, 1, 40); this.tm = tiefeMat(); this.vor = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
   }
+  /** Bildpunkte je CSS-Punkt, höchstens max und nie mehr, als die Schonstufe erlaubt */
+  dichte(max) { return Math.min(devicePixelRatio || 1, max, Math.sqrt(SCHON[this.schon].px / (innerWidth * innerHeight || 1))); }
+  /** Programme im Hintergrund übersetzen, statt den Grafiktreiber beim ersten Bild lange zu blockieren */
+  async bereite(szene, cam) { if (this.aus) return; try { await Promise.race([this.r.compileAsync(szene, cam), new Promise(f => setTimeout(f, 12000))]); } catch { } }
   /** Bodenfarben der Landschaft */
   land(id) { const B = BODEN[id] || BODEN.wald; for (let i = 0; i < 4; i++) U.uBo.value[i].set(...B[i]); U.uBoM.value = B[4]; U.uEis.value = id === 'winter' ? 1 : 0; id === 'winter' ? U.uSpurF.value.set(.36, .42, .52) : id === 'sand' ? U.uSpurF.value.set(.30, .22, .15) : U.uSpurF.value.set(.055, .038, .03); }
   stimmung(id) { if (!STIMMUNG[id]) id = 'morgen'; const s = STIMMUNG[id], f = (u, [h, k]) => u.value.copy(L(h)).multiplyScalar(k); U.uSonne.value.set(...s.sonne).normalize(); f(U.uLicht, s.licht); f(U.uHimmel, s.himmel); f(U.uBodenL, s.boden); U.uFern.value.copy(L(s.fern)); U.uWarm.value.copy(L(s.warm)); U.uOben.value.copy(L(s.oben)); U.uMitte.value.copy(L(s.mitte)); if (id === 'halle') U.uSchattenM.value.set(0, 0, 0, 9, 0, 0, 0, 9, 0, 0, 0, 9, 0, 0, 0, 1); else if (this.karteM) U.uSchattenM.value.copy(this.karteM); this.st = s; U.uSatt.value = s.satt; U.uNacht.value = s.nacht || 0; U.uStrahl.value = s.strahl ?? 0; if (id === 'halle') U.uLampQ.value.w = 0; U.uDunst.value.set(s.dicht, s.tal, s.fall, this.talHoehe || 0); }
@@ -168,7 +173,7 @@ export class Bild {
   backeSchatten(szene, W, H, y0, y1, groesse) {
     const s = U.uSonne.value, m = new THREE.Vector3(W / 2, (y0 + y1) / 2, H / 2), cam = new THREE.OrthographicCamera(), P = new THREE.Vector3(); cam.position.copy(m).addScaledVector(s, 900); cam.lookAt(m); cam.updateMatrixWorld(true); const inv = cam.matrixWorld.clone().invert(); let a = 1e9, b = -1e9, c = 1e9, d = -1e9, n = 1e9, f = -1e9;
     for (const x of [0, W]) for (const y of [y0, y1]) for (const z of [0, H]) { P.set(x, y, z).applyMatrix4(inv); a = Math.min(a, P.x); b = Math.max(b, P.x); c = Math.min(c, P.y); d = Math.max(d, P.y); n = Math.min(n, -P.z); f = Math.max(f, -P.z); }
-    Object.assign(cam, { left: a, right: b, bottom: c, top: d, near: n - 5, far: f + 5 }); cam.updateProjectionMatrix(); this.schattenZiel?.dispose(); const G = Math.min(groesse, this.r.capabilities.maxTextureSize), z = this.schattenZiel = tiefe(G, G); const R = this.r; R.setRenderTarget(z); R.clear(); R.render(szene, cam); R.setRenderTarget(null); U.uSchatten.value = z.depthTexture; this.karteM = new THREE.Matrix4().multiplyMatrices(this.vor, cam.projectionMatrix).multiply(cam.matrixWorldInverse); U.uSchattenM.value.copy(this.karteM);
+    Object.assign(cam, { left: a, right: b, bottom: c, top: d, near: n - 5, far: f + 5 }); cam.updateProjectionMatrix(); this.schattenZiel?.dispose(); const G = Math.min(groesse, SCHON[this.schon].sch, this.r.capabilities.maxTextureSize), z = this.schattenZiel = tiefe(G, G); const R = this.r; R.setRenderTarget(z); R.clear(); R.render(szene, cam); R.setRenderTarget(null); U.uSchatten.value = z.depthTexture; this.karteM = new THREE.Matrix4().multiplyMatrices(this.vor, cam.projectionMatrix).multiply(cam.matrixWorldInverse); U.uSchattenM.value.copy(this.karteM);
   }
   autoSchatten(szene, p) { const c = this.autoCam, R = this.r; c.position.copy(p).addScaledVector(U.uSonne.value, 18); c.lookAt(p); c.updateMatrixWorld(true); szene.overrideMaterial = this.tm; R.setRenderTarget(this.autoZiel); R.clear(); R.render(szene, c); R.setRenderTarget(null); szene.overrideMaterial = null; U.uAutoM.value.multiplyMatrices(this.vor, c.projectionMatrix).multiply(c.matrixWorldInverse); }
 }
