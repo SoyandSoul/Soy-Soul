@@ -21,7 +21,7 @@ import { initEconomy, coolerFull, addToCooler, useBait, baitCount, renderCooler,
 import { GEAR, item, initGear, unlockAll, rig, has } from './shared/gear.js';
 import { BIG, tierOf, starsOf, totalStars, mapStars, MAX_STARS, LEGENDS, legendOf, legendsCaught, legendReady, legendFish, hintCount, giveHint, rollTasks, feedTasks, taskCount } from './shared/progress.js';
 import { renderShop } from './shared/shop.js';
-import { icon, starRow } from './shared/icons.js';
+import { icon, baitIcon, starRow } from './shared/icons.js';
 import { Night } from './shared/night.js';
 import { VARIANTS, KINDS, rareChance, variantCount, variantTotal, drawFishV } from './shared/variants.js';
 import { POND, POND_STARS, initPond, pondCap, pondRoom, buildPond, toPond, takeOut, pondIncome, payPond, newWish, checkWish } from './shared/pond.js';
@@ -275,7 +275,7 @@ function showCatch(I) {
 }
 
 /* ---------------- Bedienelemente ---------------- */
-function updateBaitChip() { const n = baitCount(save, fishing.bait.id); $('bBait').innerHTML = `<i style="background:${fishing.bait.color}"></i><span>${fishing.bait.name}</span><em>${isFinite(n) ? n : '∞'}</em>`; }
+function updateBaitChip() { const n = baitCount(save, fishing.bait.id); $('bBait').innerHTML = `${baitIcon(fishing.bait)}<span>${fishing.bait.name}</span><em>${isFinite(n) ? n : '∞'}</em>`; }
 updateBaitChip();
 const IC = p => `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor">${p}</svg>`;
 const ICON = {
@@ -333,8 +333,8 @@ for (const id of ['big', 'bExit', 'bPack', 'bBait']) $(id).addEventListener('tou
 function openBait() {
   if (fishing.state !== 'ready') return;
   $('baitList').innerHTML = BAITS.map(b => { const n = baitCount(save, b.id), has = n > 0;
-    return `<button data-bait="${b.id}" class="${b.id === fishing.bait.id ? 'on' : ''}" ${has ? '' : 'disabled'}><i style="background:${b.color}"></i><span><b>${b.name}${isFinite(n) ? ` · ${n}×` : ''}</b><small>${has ? b.desc : 'Im Zelt im Laden kaufen'}</small></span></button>`; }).join('');
-  $('mBait').classList.remove('hidden');
+    return `<button data-bait="${b.id}" class="${b.id === fishing.bait.id ? 'on' : ''}" ${has ? '' : 'disabled'}>${baitIcon(b)}<span><b>${b.name}${isFinite(n) ? ` · ${n}×` : ''}</b><small>${has ? b.desc : 'Im Zelt im Laden kaufen'}</small></span></button>`; }).join('');
+  $('mBait').classList.remove('hidden'); $('baitList').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }
 $('baitList').onclick = e => { const b = e.target.closest('[data-bait]'); if (!b || b.disabled) return; fishing.bait = BAITS.find(x => x.id === b.dataset.bait); save.bait = fishing.bait.id; store(); updateBaitChip(); $('mBait').classList.add('hidden'); };
 

@@ -111,9 +111,9 @@ body:not(.touch) .big{display:none}
 .sum{font-size:13px;color:var(--mute);margin:2px 0 10px}
 .eq{display:grid;gap:8px}.eq button{text-align:left;background:var(--bg2);border-radius:14px;padding:11px 13px;border:2px solid transparent;display:flex;gap:10px;align-items:center}
 .eq button.on{border-color:var(--acc)}.eq button:disabled{opacity:.45;cursor:default}.eq b{display:block}.eq small{color:var(--mute);font-size:12px}
-.eq i{width:16px;height:16px;border-radius:50%;flex:none}
+.eq .pxi{width:40px;height:40px;flex:none}
 .eq h4{margin:8px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
-.picker{width:min(380px,100%);border-radius:20px;padding:16px}.picker h3{margin:0 0 10px;font-family:var(--display)}
+.picker{width:min(380px,100%);border-radius:20px;padding:16px;max-height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column}#baitList{overflow-y:auto;min-height:0;scrollbar-width:none;touch-action:pan-y;overscroll-behavior:contain;margin:0 -4px;padding:0 4px 2px}.picker h3{margin:0 0 10px;font-family:var(--display)}
 @media (max-width:520px){.ib span{display:none}}
 </style>
 <link rel="stylesheet" href="shared/theme.css">

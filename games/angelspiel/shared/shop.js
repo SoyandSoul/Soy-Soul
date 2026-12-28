@@ -2,7 +2,7 @@
 import { BAITS } from './fishdata.js';
 import { GEAR, KINDS, item, owned, buyGear, rig } from './gear.js';
 import { ensureCss } from './economy.js';
-import { icon } from './icons.js';
+import { baitIcon, icon } from './icons.js';
 const fmt = n => (n | 0).toLocaleString('de-DE'), COIN = '<i class="eco-coin" aria-hidden="true"></i>';
 let sec = 'bait', slot = 'rod', note = null;
 export function shopSection(s) { sec = s; }
@@ -17,7 +17,7 @@ export function renderShop(root, { save, stars, onChange, onBuy, onEquip, bait }
   const stat = (n, v, max, t) => `<div class="sh-st"><span>${n}</span><i><u style="width:${Math.min(100, v / max * 100)}%"></u></i><b>${t}</b></div>`;
   let h = `<div class="sh-sec">${[['bait', 'Köder'], ['rig', 'Angel'], ['tool', 'Werkzeug'], ['camp', 'Camp']].map(([k, n]) => `<button data-sec="${k}" class="${sec === k ? 'on' : ''}">${n}</button>`).join('')}</div>${note ? `<p class="sh-note ${note.ok ? 'ok' : 'bad'}">${note.msg}</p>` : ''}`;
   if (sec === 'bait') h += BAITS.map(b => { const g = GEAR.bait[b.id], n = save.baits[b.id] | 0, use = b.id === 'bread' || n > 0;
-    return `<div class="sh-it ${(g.stars || 0) > stars && !use ? 'lock' : ''} ${bait === b.id ? 'on' : ''}"><span class="sh-ic">${icon('bait', b.color)}</span><div><b>${b.name} <em>${b.id === 'bread' ? '∞' : n + '×'}</em></b><small>${b.desc}</small>${use && bait !== b.id ? `<button class="sh-link" data-bait="${b.id}">An den Haken</button>` : bait === b.id ? '<span class="sh-use">Am Haken</span>' : ''}</div>${b.id === 'bread' ? '<em class="sh-own">Gratis</em>' : (g.stars || 0) > stars ? `<em class="sh-lock">★ ${g.stars}</em>` : `<button class="eco-btn ${money >= g.price ? 'pri' : ''}" data-buy="bait:${b.id}" ${money >= g.price ? '' : 'disabled'}><span class="eco-l">${fmt(g.price)} ${COIN}</span><small>${g.pack} Stück</small></button>`}</div>`; }).join('');
+    return `<div class="sh-it ${(g.stars || 0) > stars && !use ? 'lock' : ''} ${bait === b.id ? 'on' : ''}"><span class="sh-ic">${baitIcon(b)}</span><div><b>${b.name} <em>${b.id === 'bread' ? '∞' : n + '×'}</em></b><small>${b.desc}</small>${use && bait !== b.id ? `<button class="sh-link" data-bait="${b.id}">An den Haken</button>` : bait === b.id ? '<span class="sh-use">Am Haken</span>' : ''}</div>${b.id === 'bread' ? '<em class="sh-own">Gratis</em>' : (g.stars || 0) > stars ? `<em class="sh-lock">★ ${g.stars}</em>` : `<button class="eco-btn ${money >= g.price ? 'pri' : ''}" data-buy="bait:${b.id}" ${money >= g.price ? '' : 'disabled'}><span class="eco-l">${fmt(g.price)} ${COIN}</span><small>${g.pack} Stück</small></button>`}</div>`; }).join('');
   if (sec === 'rig') {
     h += `<div class="sh-rig">${['rod', 'reel', 'line'].map(k => `<button data-slot="${k}" class="${slot === k ? 'on' : ''}">${icon(k)}<small>${KINDS[k]}</small><b>${item(k, save[k]).name}</b></button>`).join('')}</div>
       <div class="sh-sts">${stat('Wurfweite', R.range, 30, R.range + ' m')}${stat('Balken im Drill', R.strength, 2.5, ['klein', 'mittel', 'groß', 'riesig'][Math.min(3, (R.strength - 0.8) / 0.5 | 0)])}${stat('Tempo', R.reel, 1.6, '×' + R.reel.toLocaleString('de-DE'))}${stat('Schnur hält', Math.sqrt(R.lineKg), Math.sqrt(140), kgT(R.lineKg))}</div>`;

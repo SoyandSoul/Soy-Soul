@@ -98,7 +98,7 @@ export class GameAudio {
     const sn = this._noiseSrc(true), sf = c.createBiquadFilter(), sg = c.createGain(); sf.type = 'lowpass'; sf.frequency.value = 600; sg.gain.value = 0; sn.connect(sf).connect(sg).connect(this.ambBus); sn.start(c.currentTime + 0.4); this.sea = { g: sg, f: sf, next: 0 };
     // Bach: helles Rauschen, das beim Näherkommen lauter wird
     const bn = this._noiseSrc(true), bf = c.createBiquadFilter(), bg = c.createGain(); bf.type = 'bandpass'; bf.frequency.value = 1150; bf.Q.value = 0.55; bg.gain.value = 0; bn.connect(bf).connect(bg).connect(this.ambBus); bn.start(c.currentTime + 1.7); this.brook = { g: bg };
-    this.nextLap = c.currentTime + 1; this.nextDrop = c.currentTime + 3; this.nextJump = c.currentTime + 8; this.nextDuck = c.currentTime + 12; this.nextGull = c.currentTime + 5; this.nextBird = c.currentTime + 2; this.nextCricket = c.currentTime + 1; this.nextFrog = c.currentTime + 4;
+    this.nextLap = c.currentTime + 1; this.nextDrop = c.currentTime + 3; this.nextJump = c.currentTime + 8; this.nextDuck = c.currentTime + 12; this.nextGull = c.currentTime + 5; this.nextBird = c.currentTime + 2; this.nextCricket = c.currentTime + 1;
   }
   /* Karte wechseln: eigene Musik und eigene Geräusche */
   setPlace(id) { this.place = MUSIC[id] ? id : 'waldteich'; this.mStep = 0; if (this.ctx) this.setLight(this.light); }
@@ -113,7 +113,6 @@ export class GameAudio {
     if (this.place === 'nordsee') this.birdRate *= 0.12; if (this.place === 'ostsee') this.birdRate *= 0.6; if (this.place === 'nebelmoor') this.birdRate *= 0.3; if (this.place === 'bergsee') this.birdRate *= 0.45;
     this.sea.g.gain.setTargetAtTime(this.place === 'bergsee' ? 0.035 : 0, t, 1);
     this.cricketOn = (key === 'night' || key === 'sunset') && !['nordsee', 'ostsee', 'bergsee'].includes(this.place);
-    this.frogRate = key === 'night' ? 0.8 : key === 'sunset' ? 0.4 : key === 'rain' ? 0.3 : 0;
   }
   _ambUpdate() {
     const c = this.ctx, t = c.currentTime;
@@ -131,7 +130,6 @@ export class GameAudio {
       if (t > this.sea.next) { const wild = this.weather === 'storm' ? 2.3 : this.weather === 'wind' || this.weather === 'thunder' ? 1.4 : 1, up = rnd(1.6, 2.6), down = rnd(3, 4.6) / Math.sqrt(wild), a = rnd(0.09, 0.17) * calm * wild, G = this.sea.g.gain, F = this.sea.f.frequency; G.setTargetAtTime(a, t, up / 2.4); F.setTargetAtTime(rnd(900, 1500), t, up / 2.4); G.setTargetAtTime(0.03, t + up, down / 2.6); F.setTargetAtTime(380, t + up, down / 2.2); this.sea.next = t + up + down * 0.8; }
       if (this.birdRate > 0 && t > this.nextGull) { this._gull(t + 0.05); this.nextGull = t + rnd(6, 17) / calm; }
     }
-    if (this.frogRate > 0 && !['nordsee', 'bergsee'].includes(this.place) && t > this.nextFrog) { this._frog(t + 0.02); this.nextFrog = t + rnd(3, 9) / this.frogRate; }
   }
   /* Wasser: near 0 (weit weg) bis 1 (am Ufer), frozen = Eis. Je Gewässer eigene Mischung */
   setBrook(k) { if (this.ctx && Math.abs(k - (this.brookK || 0)) > 0.01) { this.brookK = k; this.brook.g.gain.setTargetAtTime(k * k * 0.075, this.ctx.currentTime, 0.5); } }
@@ -193,14 +191,6 @@ export class GameAudio {
     for (let i = 0; i < 3; i++) { const a = t + i * 0.055; e.gain.setValueAtTime(0, a); e.gain.linearRampToValueAtTime(0.008, a + 0.012); e.gain.linearRampToValueAtTime(0, a + 0.035); }
     o.start(t); o.stop(t + 0.2);
   }
-  _frog(t) {
-    const c = this.ctx, o = c.createOscillator(), am = c.createOscillator(), amg = c.createGain(), e = c.createGain(), f = c.createBiquadFilter(), pan = c.createStereoPanner();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(rnd(110, 150), t); o.frequency.linearRampToValueAtTime(rnd(90, 120), t + 0.3);
-    am.frequency.value = rnd(22, 30); amg.gain.value = 0.5; am.connect(amg).connect(e.gain);
-    f.type = 'lowpass'; f.frequency.value = 700; pan.pan.value = rnd(-0.6, 0.6);
-    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.014, t + 0.04); e.gain.linearRampToValueAtTime(0, t + 0.32);
-    o.connect(f).connect(e).connect(pan).connect(this.ambBus); o.start(t); am.start(t); o.stop(t + 0.35); am.stop(t + 0.35);
-  }
 
   /* ---------------- Musik ---------------- */
   _startMusic() { this.mStep = 0; this.nextNote = this.ctx.currentTime + 1.5; this.mel = 3; }
@@ -223,12 +213,13 @@ export class GameAudio {
   }
   _nightStep(t, s, M) {
     const beat = 1.25, fear = this.fear, r = M.night[0], q = s % 16;
-    if (q === 0) { this._drone(t, mtof(r), beat * 8.6, 0.05 + fear * 0.035); this._pad(t, mtof(r + 12), beat * 8.2, 520); this._pad(t, mtof(r + [15, 13, 15, 18][(s / 16 | 0) % 4]), beat * 8.2, 480 + fear * 300); if (fear > 0.45) this._pad(t + beat, mtof(r + 25), beat * 6, 700); }
+    if (q === 0) { this._drone(t, mtof(r), beat * 8.6, 0.022 + fear * 0.05); this._pad(t, mtof(r + 12), beat * 8.2, 520); this._pad(t, mtof(r + [15, 13, 15, 18][(s / 16 | 0) % 4]), beat * 8.2, 480 + fear * 300); if (fear > 0.45) this._pad(t + beat, mtof(r + 25), beat * 6, 700); }
     if (Math.random() < 0.13 + fear * 0.05) this._bell(t, mtof(M.night[1 + (Math.random() * (M.night.length - 1) | 0)]), rnd(0.012, 0.028));
     if (fear > 0.55 && q % 8 === 6 && Math.random() < 0.5) this._drone(t, mtof(r + 6), beat * 2.5, 0.05 * fear);
     this.nextNote += beat / 2;
   }
-  _drone(t, f, dur, amp) { const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(130, t); lp.frequency.linearRampToValueAtTime(260 + this.fear * 260, t + dur / 2); lp.frequency.linearRampToValueAtTime(120, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + dur * 0.3); g.gain.linearRampToValueAtTime(0, t + dur); for (const d of [-9, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + dur + 0.05); } lp.connect(g).connect(this.musicBus); }
+  /* Tiefer Ton der Nachtmusik: weich und leise, erst mit der Angst kräftiger */
+  _drone(t, f, dur, amp) { const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(130, t); lp.frequency.linearRampToValueAtTime(260 + this.fear * 260, t + dur / 2); lp.frequency.linearRampToValueAtTime(120, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + dur * 0.3); g.gain.linearRampToValueAtTime(0, t + dur); for (const d of [-4, 3]) { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + dur + 0.05); } lp.connect(g).connect(this.musicBus); }
   _reed(t, f, dur, amp) { const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(), v = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1500; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + 0.07); g.gain.setValueAtTime(amp, t + dur * 0.7); g.gain.linearRampToValueAtTime(0, t + dur); for (const d of [-7, 7]) { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + dur + 0.05); } lp.connect(g).connect(this.musicBus); v.gain.value = 0.5; g.connect(v).connect(this.verb); }
   _bell(t, f, amp) { const c = this.ctx, g = c.createGain(), v = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + 3); for (const [k, a] of [[1, 1], [2.76, 0.28], [5.4, 0.1]]) { const o = c.createOscillator(), e = c.createGain(); o.frequency.value = f * k; e.gain.value = a; o.connect(e).connect(g); o.start(t); o.stop(t + 3.1); } g.connect(this.musicBus); g.connect(this.delay); v.gain.value = 0.7; g.connect(v).connect(this.verb); }
   _pad(t, f, dur, cut = 1100) {

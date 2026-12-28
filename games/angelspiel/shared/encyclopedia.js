@@ -1,7 +1,7 @@
 // Angelspiel – Fischlexikon im Zelt (Reiter "Fischbuch")
 import { KINDS, VARIANTS, drawFishV } from './variants.js';
 import { starsOf, bigLen, hugeLen } from './progress.js';
-import { starRow } from './icons.js';
+import { baitIcon, starRow } from './icons.js';
 import { FISH, FISH_BY_ID, BAITS, PHASES, SEASONS, WATER_NAMES, levelFromXp, drawFish } from './fishdata.js';
 
 const CSS = `
@@ -38,7 +38,7 @@ const CSS = `
 .enc-when .q1 u:nth-child(-n+1),.enc-when .q2 u:nth-child(-n+2),.enc-when .q3 u{background:#9cd060}
 .enc-when .q3{background:rgba(107,155,63,.34)}.enc-when .q3 small{color:#d3efaf}
 .enc-baits{display:flex;flex-wrap:wrap;gap:6px}.enc-baits span{display:inline-flex;align-items:center;gap:7px;border-radius:99px;background:rgba(0,0,0,.2);padding:7px 13px 7px 9px;font-size:14px;font-weight:600}
-.enc-baits i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.3)}.enc-baits .best{background:rgba(107,155,63,.4)}.enc-baits small{font-size:11.5px;color:#d3efaf;font-weight:600}
+.enc-baits .pxi{width:24px;height:24px;flex:none;margin:-3px 0}.enc-baits .best{background:rgba(107,155,63,.4)}.enc-baits small{font-size:11.5px;color:#d3efaf;font-weight:600}
 .enc-txt{margin:0 0 10px;font-size:14.5px;line-height:1.55}
 .enc-facts{margin:0;font-size:14px;line-height:1.45}.enc-facts div{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:8px 0;border-top:1px solid rgba(255,226,180,.13)}.enc-facts div:first-child{border-top:0}
 .enc-facts dt{color:var(--mute)}.enc-facts dd{margin:0}
@@ -110,7 +110,7 @@ export function renderEncyclopedia(root, { save = {}, maps = [], here = '', open
         ${n ? `<div class="enc-tiles"><div><b>${n}×</b><span>gefangen</span></div><div><b>${rec ? num(rec.len) + ' cm' : '–'}</b><span>Rekord</span></div><div><b>${rec ? kg(rec.weight) : '–'}</b><span>Gewicht</span></div></div>` : '<p class="enc-none">Noch nicht gefangen</p>'}</div>
       <div class="enc-r"><div class="enc-stars">${[['Fangen', 1], [`ab ${bigLen(f)} cm`, 2], [`ab ${hugeLen(f)} cm`, 3]].map(([t, k]) => `<div class="${starsOf(save, id) >= k ? 'on' : ''}">${starRow(k, k)}<small>${t}</small></div>`).join('')}</div>${n ? vars(id) : ''}<div class="enc-sec">So fängst du ihn</div>
         ${e.tipp ? `<p class="enc-tip">${esc(e.tipp)}</p>` : ''}
-        <div class="enc-lab">Köder</div><div class="enc-baits">${baits.map(([b, v], i) => { const bb = BAIT_NAME[b] || { name: b, color: '#ccc' }; return `<span class="${i ? '' : 'best'}"><i style="background:${bb.color}"></i>${esc(bb.name)}${i ? '' : ' <small>am besten</small>'}</span>`; }).join('')}</div>
+        <div class="enc-lab">Köder</div><div class="enc-baits">${baits.map(([b, v], i) => { const bb = BAIT_NAME[b] || { name: b, color: '#ccc' }; return `<span class="${i ? '' : 'best'}">${baitIcon({ id: b, ...bb })}${esc(bb.name)}${i ? '' : ' <small>am besten</small>'}</span>`; }).join('')}</div>
         <div class="enc-lab">Tageszeit</div>${when(f.times || {}, SHORT)}
         <div class="enc-lab">Jahreszeit</div>${when(f.seasons || {}, SEASONS)}
         <div class="enc-lab">Ort</div>${facts([['Karten', maps.filter(m => m.species && m.species.includes(id)).map(m => m.name).join(', ')], ['Gewässer', f.waters.map(w => WATER_NAMES[w] || w).join(', ') + (f.ice ? ', auch unter Eis' : '')], ['Standort', (HAB[f.habitat] || '–') + (f.reeds > 1.2 ? ', gern am Schilf' : '')]])}
