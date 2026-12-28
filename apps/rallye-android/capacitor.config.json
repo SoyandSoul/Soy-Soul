@@ -3,7 +3,10 @@
   "appName": "Nordschotter",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "allowNavigation": [
+      "soyandsoul.github.io"
+    ]
   },
   "android": {
     "backgroundColor": "#16292b"

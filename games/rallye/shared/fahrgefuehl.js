@@ -1,0 +1,53 @@
+// Fahrgefühl: alle Werte, die bestimmen, wie sich ein Auto lenkt und driftet. physik.js rechnet damit, das Fahrlabor (labor.js) verstellt sie live.
+// Ohne Bild, läuft auch in node. Neue Vorlagen kommen in vorlagen.json auf der Website dazu, dafür braucht es keine neue App.
+const klemme = (v, a, b) => v < a ? a : v > b ? b : v;
+
+/** Regler: n Name, g Gruppe, a/b/s Bereich und Schritt, l/r Beschriftung, e Erklärung, w Anzeige */
+const P = v => Math.round(v * 100) + ' %', GR = v => Math.round(v) + '°', X = v => (+v).toFixed(1).replace('.', ',');
+export const GRUPPEN = { einlenken: 'Einlenken', drift: 'Drift', kurve: 'Tempo in der Kurve', raus: 'Auslenken und Tricks', auto: 'Auto und Boden' };
+export const REGLER = {
+  biss: { n: 'Einlenken', g: 'einlenken', a: 1, b: 8, s: .1, l: 'träge', r: 'sofort', w: X, e: 'Wie schnell die Nase in die Kurve dreht, wenn du lenkst.' },
+  gewicht: { n: 'Schwere bei Tempo', g: 'einlenken', a: 0, b: 2, s: .05, l: 'leicht', r: 'schwer', w: P, e: 'Wie viel Zeit das Lenkrad bei hohem Tempo bis zum vollen Einschlag braucht.' },
+  einschlag: { n: 'Lenkweg', g: 'einlenken', a: .5, b: 1.8, s: .05, l: 'wenig', r: 'viel', w: P, e: 'Wie weit die Vorderräder einschlagen. Mehr zieht enger, zu viel schiebt über die Vorderräder.' },
+  winkel: { n: 'Driftwinkel', g: 'drift', a: 8, b: 70, s: 1, l: 'gerade', r: 'quer', w: GR, e: 'So quer steht das Auto bei vollem Einschlag und Vollgas.' },
+  ab: { n: 'Drift beginnt bei', g: 'drift', a: 0, b: .8, s: .02, l: 'früh', r: 'spät', w: P, e: 'Ab diesem Ausschlag am Stick geht das Auto in den Drift. Darunter fährt es sauber.' },
+  gaswinkel: { n: 'Gas macht quer', g: 'drift', a: 0, b: 1, s: .05, l: 'nur Lenkung', r: 'nur mit Gas', w: P, e: 'Wie stark das Gas den Winkel bestimmt. Hoch: Ohne Gas richtet sich das Auto auf.' },
+  heck: { n: 'Heck lose', g: 'drift', a: 0, b: 1, s: .05, l: 'klebt', r: 'rutscht', w: P, e: 'Wie viel Seitenhalt die Hinterräder unter Last verlieren.' },
+  gegen: { n: 'Gegenlenken von selbst', g: 'drift', a: 0, b: 1.4, s: .05, l: 'gar nicht', r: 'voll', w: P, e: 'Die Vorderräder zeigen im Drift von selbst in Fahrtrichtung.' },
+  halt: { n: 'Winkel halten', g: 'drift', a: 0, b: 1.6, s: .05, l: 'lose', r: 'fest', w: P, e: 'Wie fest das Auto den gewünschten Winkel hält. Niedrig fühlt sich echter an, ist aber schwerer.' },
+  grenze: { n: 'Schutz vor Drehern', g: 'drift', a: 0, b: 1.5, s: .05, l: 'aus', r: 'stark', w: P, e: 'Fängt das Auto ab, wenn es weiter ausschwenkt, als du lenkst.' },
+  schub: { n: 'Tempo im Drift halten', g: 'kurve', a: 0, b: 1, s: .05, l: 'bremst', r: 'hält Tempo', w: P, e: 'Wie viel vom Querrutschen nicht gebremst wird, solange du Gas gibst.' },
+  zug: { n: 'Zug in die Kurve', g: 'kurve', a: 0, b: 1.2, s: .05, l: 'weit', r: 'eng', w: P, e: 'Im Drift zieht das Auto stärker zur Kurveninnenseite. Je mehr, desto engere Bögen bei gleichem Tempo.' },
+  grip: { n: 'Haftung', g: 'kurve', a: .6, b: 1.5, s: .02, l: 'glatt', r: 'griffig', w: P, e: 'Haftung aller Reifen auf allen Böden.' },
+  auf: { n: 'Aufrichten', g: 'raus', a: 1, b: 8, s: .1, l: 'weich', r: 'schnell', w: X, e: 'Wie schnell das Auto wieder gerade steht, wenn du die Lenkung loslässt.' },
+  pendel: { n: 'Umsetzen', g: 'raus', a: 0, b: 1, s: .05, l: 'ruhig', r: 'schwungvoll', w: P, e: 'Schwung beim Wechsel von einer Kurve in die nächste.' },
+  lupfer: { n: 'Gas weg dreht ein', g: 'raus', a: 0, b: 1, s: .05, l: 'nein', r: 'stark', w: P, e: 'Kurz vom Gas und einlenken stellt das Auto an.' },
+  hand: { n: 'Handbremse', g: 'raus', a: 0, b: 1.5, s: .05, l: 'sanft', r: 'heftig', w: P, e: 'Wie weit die Handbremse das Heck herumwirft.' },
+  wank: { n: 'Aufbau neigt sich', g: 'auto', a: 0, b: 4, s: .1, l: 'straff', r: 'wie Gummi', w: P, e: 'Nur Optik: Neigen, Nicken und Nachwippen der Karosserie.' },
+  sinken: { n: 'Einsinken', g: 'auto', a: 0, b: 2, s: .05, l: 'gar nicht', r: 'tief', w: P, e: 'Wie tief die Räder in Schnee, Sand und Matsch einsinken.' },
+  bremst: { n: 'Weicher Boden bremst', g: 'auto', a: 0, b: 2, s: .05, l: 'gar nicht', r: 'stark', w: P, e: 'Wie viel Tempo Schnee, Sand und Matsch kosten.' },
+};
+/** Vorlagen zum Vergleichen. Die erste ist das Fahrgefühl des Spiels */
+export const VORLAGEN = [
+  { id: 'rallye', n: 'Rallye', e: 'Das Fahrgefühl des Spiels: zügig quer, Winkel über Lenkung und Gas, verzeiht viel.', w: { biss: 3.9, gewicht: .7, einschlag: 1.05, winkel: 46, ab: .22, gaswinkel: .55, heck: .5, gegen: 1, halt: 1, grenze: .95, schub: .8, zug: .62, grip: 1.04, auf: 3.4, pendel: .4, lupfer: .6, hand: .8, wank: 1.6, sinken: 1, bremst: 1 } },
+  { id: 'fluss', n: 'Lange Linie', e: 'Ruhig und weich, lange Bögen mit wenig Winkel. Früh anstellen, dann mit dem Gas spielen.', w: { biss: 2.3, gewicht: 1.2, einschlag: 1.05, winkel: 33, ab: .26, gaswinkel: .6, heck: .35, gegen: .9, halt: .8, grenze: .8, schub: .6, zug: .4, grip: 1.02, auf: 2.3, pendel: .55, lupfer: .8, hand: .7, wank: 1.8, sinken: 1, bremst: 1 } },
+  { id: 'power', n: 'Vollgas-Drift', e: 'Gas stehen lassen und quer durch jede Kurve. Viel Winkel, kaum Tempoverlust.', w: { biss: 4.4, gewicht: .5, einschlag: 1.1, winkel: 52, ab: .20, gaswinkel: .65, heck: .7, gegen: 1.05, halt: 1.1, grenze: 1, schub: .95, zug: .85, grip: 1.04, auf: 3.6, pendel: .55, lupfer: .6, hand: 1, wank: 2, sinken: 1, bremst: .8 } },
+  { id: 'gummi', n: 'Arcade Gummi', e: 'Sofort quer, sehr direkt, der Aufbau wippt kräftig. Spielzeugauto statt Rennwagen.', w: { biss: 6.4, gewicht: .15, einschlag: 1.2, winkel: 56, ab: .12, gaswinkel: .25, heck: .6, gegen: 1.1, halt: 1.3, grenze: 1.1, schub: .9, zug: 1.05, grip: 1.12, auf: 5, pendel: .8, lupfer: .3, hand: 1.2, wank: 3.4, sinken: 1, bremst: .6 } },
+  { id: 'griff', n: 'Viel Griff', e: 'Sauber und schnell, nur leicht quer. Gut für Asphalt und Bestzeiten.', w: { biss: 3.6, gewicht: .9, einschlag: 1.1, winkel: 20, ab: .40, gaswinkel: .5, heck: .2, gegen: .9, halt: 1, grenze: 1, schub: .5, zug: .35, grip: 1.16, auf: 4.2, pendel: .2, lupfer: .5, hand: .8, wank: 1.2, sinken: .8, bremst: .8 } },
+  { id: 'roh', n: 'Roh', e: 'Wenig Eingriff, das Auto tut, was die Reifen hergeben. Gegenlenken musst du zum großen Teil selbst, Dreher sind möglich.', w: { biss: 2.4, gewicht: 1, einschlag: 1.1, winkel: 46, ab: .30, gaswinkel: .8, heck: .5, gegen: .55, halt: .42, grenze: .35, schub: .3, zug: .2, grip: 1, auf: 2.2, pendel: .7, lupfer: 1, hand: 1, wank: 1.4, sinken: 1.2, bremst: 1.2 } },
+];
+export const GRUND = VORLAGEN[0].w;
+/** Was stört? Ein Tipp ändert die passenden Regler um einen kleinen Schritt. [Gruppe, Satz, { Regler: Schritt }] */
+export const HELFER = [
+  ['In die Kurve', 'Lenkt zu träge ein', { biss: .7, gewicht: -.15 }], ['In die Kurve', 'Zuckt, zu nervös', { biss: -.6, gewicht: .15 }], ['In die Kurve', 'Zu schwer bei Tempo', { gewicht: -.25 }], ['In die Kurve', 'Schiebt geradeaus', { zug: .1, einschlag: .08, biss: .3 }],
+  ['Im Drift', 'Nicht quer genug', { winkel: 5, ab: -.04, heck: .08 }], ['Im Drift', 'Zu quer', { winkel: -5, heck: -.06 }], ['Im Drift', 'Dreht sich weg', { grenze: .15, halt: .12, gegen: .08 }], ['Im Drift', 'Wie auf Schienen', { halt: -.12, grenze: -.1, gaswinkel: .08 }], ['Im Drift', 'Verliert zu viel Tempo', { schub: .12 }], ['Im Drift', 'Wird zu schnell', { schub: -.12 }], ['Im Drift', 'Gas ändert zu wenig', { gaswinkel: .12, heck: .06 }], ['Im Drift', 'Driftet zu früh', { ab: .06 }],
+  ['Linie', 'Trägt nach außen', { zug: .12, grip: .02 }], ['Linie', 'Zieht zu eng', { zug: -.12 }], ['Linie', 'Zu wenig Haftung', { grip: .04 }], ['Linie', 'Klebt am Boden', { grip: -.04 }],
+  ['Aus der Kurve', 'Kommt zu langsam gerade', { auf: .6 }], ['Aus der Kurve', 'Schnappt zu hart zurück', { auf: -.6 }], ['Aus der Kurve', 'Wechselt träge die Seite', { pendel: .12, biss: .3 }], ['Aus der Kurve', 'Pendelt zu stark', { pendel: -.12, halt: .06 }],
+  ['Gefühl', 'Karosserie wirkt steif', { wank: .5 }], ['Gefühl', 'Karosserie wippt zu viel', { wank: -.5 }], ['Gefühl', 'Handbremse zu schwach', { hand: .15 }], ['Gefühl', 'Handbremse zu heftig', { hand: -.15 }],
+];
+/** Fremde Werte prüfen, Fehlendes kommt aus der Grundvorlage */
+export function normFG(o) { const r = {}; for (const k in REGLER) { const q = REGLER[k], v = +o?.[k]; r[k] = Number.isFinite(v) ? +klemme(v, q.a, q.b).toFixed(3) : GRUND[k]; } return r; }
+export const gleich = (a, b) => Object.keys(REGLER).every(k => Math.abs(a[k] - b[k]) < 1e-3);
+/** Als kurzer Text zum Verschicken: NSF1 Name; Werte in fester Reihenfolge */
+export const alsText = (n, w) => `NSF1;${n.replace(/[;\n]/g, ' ').slice(0, 28)};${Object.keys(REGLER).map(k => k + '=' + +w[k].toFixed(3)).join(',')}`;
+export function ausText(t) { const m = /NSF1;([^;\n]*);([a-z0-9=.,\-]+)/i.exec(t || ''); if (!m) return null; const o = {}; for (const q of m[2].split(',')) { const [k, v] = q.split('='); if (k in REGLER) o[k] = +v; } return Object.keys(o).length ? { n: m[1].trim() || 'Vorlage', w: normFG(o) } : null; }

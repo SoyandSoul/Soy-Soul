@@ -1,11 +1,15 @@
 // Spielstand im Gerät. Kaputte oder fremde Daten werden stillschweigend ersetzt, der Stand aus v0.1 wird übernommen.
 import { MODELLE, MOTOREN, neuesAuto, normiere } from './teile.js';
 import { normTon } from './motorton.js';
+/** Wechsel zwischen installierter App und neuester Version auf der Website: Der Testmodus reist in der Adresse mit. Fremde Links könnten hier alles schicken, deshalb kommen nur einfache Werte durch */
+const sauber = (o, tief = 0) => { if (typeof o === 'number') return Number.isFinite(o) ? o : 0; if (typeof o === 'boolean' || o === null) return o; if (typeof o === 'string') return /^[\p{L}\p{N} _.,:+#\-*!?()]{0,80}$/u.test(o) ? o : ''; if (tief > 9 || typeof o !== 'object') return null; if (Array.isArray(o)) return o.slice(0, 600).map(q => sauber(q, tief + 1)); const r = {}; for (const k of Object.keys(o).slice(0, 400)) if (/^[\w.:\-]{1,48}$/.test(k) && k !== '__proto__') r[k] = sauber(o[k], tief + 1); return r; };
+let mitgebracht = null; if (globalThis.location?.hash?.startsWith('#ng=')) { try { mitgebracht = sauber(JSON.parse(decodeURIComponent(location.hash.slice(4)))); } catch { } history.replaceState(null, '', location.pathname + location.search); if (mitgebracht?.heim) try { sessionStorage.setItem('rallye.heim', 'app'); } catch { } }
 const PRE = 'rallye.'; export const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(PRE + k)) ?? d; } catch { return d; } }; export const schreib = (k, v) => { try { localStorage.setItem(PRE + k, JSON.stringify(v)); return true; } catch { return false; } }; export const vergiss = k => { try { localStorage.removeItem(PRE + k); } catch { } };
 export const zufallsId = (n = 12) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b & 31]).join('');
 /** Kamera hinter dem Auto: Abstand in m, Höhe als Winkel in Grad, Sichtfeld in Grad, Folge 0 träge bis 1 direkt, Blick: wie weit sie in den Drift schaut */
 export const KAMERAS = { nah: { weit: 6.6, winkel: 24, feld: 50, folge: .5, blick: .6 }, normal: { weit: 8.6, winkel: 28, feld: 46, folge: .45, blick: .6 }, hoch: { weit: 14, winkel: 38, feld: 42, folge: .4, blick: .5 }, sender: { weit: 21, winkel: 50, feld: 34, folge: .3, blick: .3 } };
 export const WAHL = { steuerung: 'stick', kamera: 0, cam: { ...KAMERAS.normal }, ton: 1, stimme: 1, stimmlaut: 'normal', ansage: 'zahl', vibration: 1, grafik: 'auto', motorton: 'neu', hilfe: 1, drifthilfe: 1, traktion: 1, gasauto: 0, zeit: 'eigen', geist: 'eigener', seiten: 0, anordnung: {}, staub: 1, wischer: 1, schwere: 1, fest: {}, bilder: 0, empfindlich: 1, v: 3 };
+if (mitgebracht?.labor) schreib('labor', mitgebracht.labor); if (mitgebracht?.einst) { const n = { ...lies('einstellungen', {}) }; for (const k in WAHL) if (typeof mitgebracht.einst[k] === typeof WAHL[k]) n[k] = mitgebracht.einst[k]; for (const k in KAMERAS.normal) if (!Number.isFinite(n.cam?.[k])) (n.cam ??= {})[k] = KAMERAS.normal[k]; schreib('einstellungen', n); } if (mitgebracht?.strecke) schreib('strecke', mitgebracht.strecke);
 const alt = lies('einstellungen', {}); export const einst = { ...WAHL, ...alt }; if (!(alt.v >= 2)) einst.steuerung = 'stick';
 // v3: automatisches Gas ist ein eigener Schalter. Wer die Lenkhilfe schon auf „Wenig“ hatte, wollte selbst lenken und bekommt jetzt wirklich keine mehr
 if (alt.v !== 3) { if (einst.steuerung === 'auto') { einst.steuerung = 'stick'; einst.gasauto = 1; } if (!einst.hilfe && Object.keys(alt).length) einst.drifthilfe = 0; einst.v = 3; } delete einst.stickfest; if (!['stick', 'pfeile', 'regler', 'neigen'].includes(einst.steuerung)) einst.steuerung = 'stick';
@@ -33,6 +37,7 @@ export function testmodus(an) {
 }
 // Der frühere Testmodus hatte keinen eigenen Stand: Den vorhandenen als echten behalten
 if (stand.frei && !lies('stand.echt', null)) schreib('stand.echt', { ...stand, frei: false });
+if (mitgebracht?.test) { if (!stand.frei) testmodus(true); const n = normStand(mitgebracht.test); n.frei = true; n.toene = mischToene(stand.toene, n.toene); ersetze(n); }
 /** Der echte Stand im Hintergrund, solange der Testmodus läuft, mit den neuesten Motorklängen */
 export const echterStand = neu => { const e = normStand(neu || lies('stand.echt', {})); e.frei = false; e.toene = mischToene(stand.toene, e.toene); if (neu) { stand.toene = e.toene; schreib('stand.echt', e); schreib('stand', stand); } return e; };
 /** Stand aus dem Konto übernehmen. Motorklänge einzeln: der neuere gewinnt, damit ein Gerät mit altem Stand keinen löscht */
