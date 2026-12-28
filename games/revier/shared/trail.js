@@ -125,14 +125,15 @@ export class StripBuffer {
     if (status === "break") { this.hold = [p]; return; }      // GPS-Sprung: erst abwarten, ob die neue Spur Bestand hat
     if (status === "back") this.hold = null;
     const a = this.hold || this.cur;
-    if (a.length) { const q = a[a.length - 1];
-      if (t - q.t > 30000 && dist(q, p) > 120) {              // Lücke (Tunnel, kein Empfang): nicht quer durch die Stadt verbinden
+    if (a.length) { const q = a[a.length - 1], d = dist(q, p);
+      if ((t - q.t > 30000 && d > 120) || d > 400) {              // Lücke (Tunnel, kein Empfang): nicht quer durch die Stadt verbinden
         if (this.hold) this.hold = [p]; else { this._close(); this.cur = [p]; }
         return;
       } }
     a.push(p);
     if (!this.t0) this.t0 = t;
-    if (this.hold && this.hold.length >= 5) { this._close(); this.cur = this.hold; this.hold = null; }
+    if (this.hold && this.hold.length >= 5 && t - this.hold[0].t > 180000) {   // so lange kann der Sprung noch zurückgehen (glitchMs)
+      this._close(); this.cur = this.hold; this.hold = null; }
   }
   _close() { if (this.cur.length > 1) this.done.push(this.cur); this.cur = []; }
 

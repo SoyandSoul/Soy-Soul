@@ -26,14 +26,15 @@ public class StripBuffer {
         List<LoopEngine.Pt> a = hold != null ? hold : cur;
         if (!a.isEmpty()) {
             LoopEngine.Pt q = a.get(a.size() - 1);
-            if (t - q.t > 30000 && dist(q, p) > 120) {                                   // Lücke: nicht quer durch die Stadt verbinden
+            double d = dist(q, p);
+            if ((t - q.t > 30000 && d > 120) || d > 400) {                                   // Lücke: nicht quer durch die Stadt verbinden
                 if (hold != null) { hold = new ArrayList<>(); hold.add(p); } else { close(); cur.add(p); }
                 return;
             }
         }
         a.add(p);
         if (t0 == 0) t0 = t;
-        if (hold != null && hold.size() >= 5) { close(); cur = hold; hold = null; }
+        if (hold != null && hold.size() >= 5 && t - hold.get(0).t > 180000) { close(); cur = hold; hold = null; }
     }
 
     private void close() { if (cur.size() > 1) done.add(cur); cur = new ArrayList<>(); }
