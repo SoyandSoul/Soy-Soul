@@ -9,7 +9,7 @@ import { pflanzenGeo } from './formen.js';
 const V3 = THREE.Vector3, klemme = (v, a, b) => v < a ? a : v > b ? b : v, WEG = [-1e4, -1e4];
 
 export class Bau3D {
-  constructor(canvas) { this.c = canvas; this.B = new Bild(canvas); this.B.wieder = () => this.W?.backe(4096); this.cam = new THREE.PerspectiveCamera(58, 1, .25, 2800); this.pos = new V3(300, 60, 300); this.yaw = 0; this.nick = -.45; this.v = new V3(); this.schub = 0; this.tasten = new Set(); this.t = 0; this.geister = new Map(); this.groesse(); }
+  constructor(canvas) { this.c = canvas; this.B = new Bild(canvas); this.B.bodenStufe(2); this.B.wieder = () => { this.B.boden = null; this.B.bodenStufe(2); this.W?.backe(4096); }; this.cam = new THREE.PerspectiveCamera(58, 1, .25, 2800); this.pos = new V3(300, 60, 300); this.yaw = 0; this.nick = -.45; this.v = new V3(); this.schub = 0; this.tasten = new Set(); this.t = 0; this.geister = new Map(); this.groesse(); }
   groesse() { this.B.r.setPixelRatio(this.B.dichte(1.5)); this.B.r.setSize(innerWidth, innerHeight, false); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); this.richte(); }
   /** Landschaft bauen. Ändern sich nur Dinge, Tore oder Bäume, bleibt der Boden stehen: das geht dreimal so schnell */
   baue(d, licht) {

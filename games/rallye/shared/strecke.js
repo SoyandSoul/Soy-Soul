@@ -1,20 +1,20 @@
 // Aus wenigen Punkten wird die ganze Landschaft: Fahrlinie, Höhenkarte, Beläge, Ansagen, Bäume und Hindernisse.
 // Reines Rechnen ohne Bild, läuft auch in node. Gleiche Saat ergibt immer dieselbe Welt.
 import { DINGE, normDinge, statteAus, haerte } from './dinge.js';
-export const BELAG = { // mu Haftung, k/a Schlupf bzw. Schräglauf mit dem besten Halt, ab Verlust beim Rutschen, pflug Bremswirkung beim Querrutschen, rau Unebenheit in m, g zugehöriger Reifenwert
-  schotter: { i: 0, mu: 1.06, k: .17, a: .22, ab: .10, roll: .020, pflug: .05, rau: .014, staub: 1, kies: 1, g: 'schotter' },
-  asphalt: { i: 1, mu: 1.22, k: .11, a: .15, ab: .20, roll: .012, pflug: 0, rau: .004, staub: .04, kies: 0, g: 'asphalt' },
-  matsch: { i: 2, mu: .80, k: .24, a: .30, ab: .05, roll: .045, pflug: .07, rau: .022, staub: 0, kies: .8, g: 'matsch' },
-  rand: { i: 3, mu: .93, k: .20, a: .27, ab: .07, roll: .034, pflug: .06, rau: .026, staub: .9, kies: 1, g: 'schotter' },
-  wald: { i: 4, mu: .92, k: .21, a: .27, ab: .06, roll: .040, pflug: .05, rau: .030, staub: .35, kies: .35, g: 'rasen' },
-  wasser: { i: 5, mu: .35, k: .3, a: .35, ab: .02, roll: .5, pflug: .1, rau: .02, staub: 0, kies: 0, g: 'matsch' },
-  sand: { i: 6, mu: .88, k: .24, a: .30, ab: .04, roll: .042, pflug: .09, rau: .020, staub: 1.3, kies: .5, g: 'sand' },
-  rasen: { i: 7, mu: .93, k: .20, a: .26, ab: .08, roll: .036, pflug: .05, rau: .024, staub: .15, kies: .7, g: 'rasen' },
-  schnee: { i: 8, mu: .64, k: .22, a: .28, ab: .06, roll: .024, pflug: .07, rau: .012, staub: .9, kies: .5, g: 'schnee' },
-  tiefschnee: { i: 9, mu: .59, k: .28, a: .34, ab: .04, roll: .070, pflug: .08, rau: .024, staub: 1.6, kies: .6, g: 'schnee' },
-  duene: { i: 10, mu: .82, k: .26, a: .32, ab: .03, roll: .065, pflug: .08, rau: .026, staub: 1.5, kies: .4, g: 'sand' },
-  wiese: { i: 11, mu: .92, k: .21, a: .27, ab: .06, roll: .040, pflug: .05, rau: .026, staub: .2, kies: .8, g: 'rasen' },
-  feldweg: { i: 12, mu: 1.0, k: .19, a: .25, ab: .09, roll: .027, pflug: .05, rau: .024, staub: .45, kies: .8, g: 'rasen' },
+export const BELAG = { // mu Haftung, k/a Schlupf bzw. Schräglauf mit dem besten Halt, ab Verlust beim Rutschen, pflug Bremswirkung beim Querrutschen, rau Unebenheit in m, tief Einsinken in m, g zugehöriger Reifenwert
+  schotter: { i: 0, mu: 1.06, k: .17, a: .22, ab: .10, roll: .020, pflug: .05, rau: .014, staub: 1, kies: 1, g: 'schotter', tief: .012 },
+  asphalt: { i: 1, mu: 1.22, k: .11, a: .15, ab: .20, roll: .012, pflug: 0, rau: .004, staub: .04, kies: 0, g: 'asphalt', tief: 0 },
+  matsch: { i: 2, mu: .80, k: .24, a: .30, ab: .05, roll: .045, pflug: .07, rau: .022, staub: 0, kies: .8, g: 'matsch', tief: .065 },
+  rand: { i: 3, mu: .93, k: .20, a: .27, ab: .07, roll: .034, pflug: .06, rau: .026, staub: .9, kies: 1, g: 'schotter', tief: .02 },
+  wald: { i: 4, mu: .92, k: .21, a: .27, ab: .06, roll: .040, pflug: .05, rau: .030, staub: .35, kies: .35, g: 'rasen', tief: .022 },
+  wasser: { i: 5, mu: .35, k: .3, a: .35, ab: .02, roll: .5, pflug: .1, rau: .02, staub: 0, kies: 0, g: 'matsch', tief: 0 },
+  sand: { i: 6, mu: .88, k: .24, a: .30, ab: .04, roll: .042, pflug: .09, rau: .020, staub: 1.3, kies: .5, g: 'sand', tief: .060 },
+  rasen: { i: 7, mu: .93, k: .20, a: .26, ab: .08, roll: .036, pflug: .05, rau: .024, staub: .15, kies: .7, g: 'rasen', tief: .018 },
+  schnee: { i: 8, mu: .64, k: .22, a: .28, ab: .06, roll: .024, pflug: .07, rau: .012, staub: .9, kies: .5, g: 'schnee', tief: .055 },
+  tiefschnee: { i: 9, mu: .59, k: .28, a: .34, ab: .04, roll: .070, pflug: .08, rau: .024, staub: 1.6, kies: .6, g: 'schnee', tief: .11 },
+  duene: { i: 10, mu: .82, k: .26, a: .32, ab: .03, roll: .065, pflug: .08, rau: .026, staub: 1.5, kies: .4, g: 'sand', tief: .085 },
+  wiese: { i: 11, mu: .92, k: .21, a: .27, ab: .06, roll: .040, pflug: .05, rau: .026, staub: .2, kies: .8, g: 'rasen', tief: .024 },
+  feldweg: { i: 12, mu: 1.0, k: .19, a: .25, ab: .09, roll: .027, pflug: .05, rau: .024, staub: .45, kies: .8, g: 'rasen', tief: .016 },
 };
 export const BELAEGE = ['schotter', 'asphalt', 'matsch', 'sand', 'rasen', 'schnee', 'feldweg'];
 /** Landschaften: Untergrund neben der Straße, Pflanzenarten und Dichte. Aussehen dazu in bild.js (BODEN) und formen.js */
