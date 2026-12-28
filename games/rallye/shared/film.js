@@ -9,12 +9,13 @@ const wickel = v => { while (v > Math.PI) v -= 2 * Math.PI; while (v < -Math.PI)
 
 /** Läuft während der Fahrt mit. p x y z, q, v, Lenkung, Drehzahl, Gas, Druck, Gang, Bremse, Wank, Nick, je Rad: Federweg, Drehung, Drehzahl, Rutschen, Belag */
 export class Mitschnitt {
-  constructor(spec, zustand, dreck) { this.spec = structuredClone(spec); this.zustand = structuredClone(zustand); this.dreck = dreck; this.d = new Float32Array(F * RATE * 90); this.n = 0; this.E = []; this.tore = []; }
+  constructor(spec, zustand, dreck, t0 = 0) { this.t0 = t0; this.spec = structuredClone(spec); this.zustand = structuredClone(zustand); this.dreck = dreck; this.d = new Float32Array(F * RATE * 90); this.n = 0; this.E = []; this.tore = []; }
   takt(t, a, bremse = 0) {
+    t -= this.t0;
     while (this.n / RATE <= t + 1e-6) { if ((this.n + 1) * F > this.d.length) { const n = new Float32Array(this.d.length * 2); n.set(this.d); this.d = n; } let o = this.n++ * F; const d = this.d, s = v => { d[o++] = v; }; a.p.forEach(s); a.q.forEach(s); a.v.forEach(s); s(a.lenk); s(a.u); s(a.gas); s(a.druck || 0); s(a.gang); s(bremse); s(a.wank); s(a.nick); for (const r of a.raeder) { s(r.t ?? 0); s(r.dreh); s(r.om); s(r.rutsch); s((r.belag?.i || 0) * 2 + (r.boden ? 1 : 0)); } }
   }
   /** Ereignis: { art: 'weich', h } oder { art: 'schlag', t } */
-  merke(t, e) { if (this.E.length < 4000) this.E.push({ z: t, ...e }); }
+  merke(t, e) { if (this.E.length < 4000) this.E.push({ z: t - this.t0, ...e }); }
   get dauer() { return Math.max(0, (this.n - 1) / RATE); }
 }
 /** Stellt ein Auto auf einen Augenblick des Mitschnitts */

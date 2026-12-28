@@ -20,7 +20,7 @@ export function normStand(s) {
   s = s && typeof s === 'object' ? s : {}; const r = { v: 2, geld: Math.max(0, Math.round(zahl(s.geld, 0))), besitz: Array.isArray(s.besitz) && s.v === 2 ? [...new Set(s.besitz.filter(b => typeof b === 'string'))].slice(0, 200) : [], garage: [], aktiv: 0, medaillen: s.medaillen && typeof s.medaillen === 'object' ? { ...s.medaillen } : {}, fahrten: zahl(s.fahrten) | 0, name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', zeit: zahl(s.zeit), frei: s.frei === true, toene: normToene(s.toene) };
   if (s.v === 2 && Array.isArray(s.garage)) r.garage = s.garage.slice(0, 24).map(inGarage); if (!r.garage.length) r.garage = [inGarage({ spec: neuesAuto(MODELLE[0].id) })]; r.aktiv = Math.min(r.garage.length - 1, Math.max(0, zahl(s.aktiv) | 0)); if (s.v !== 2 && Number.isFinite(s.geld)) r.medaillen = {}; return r;
 }
-export const stand = normStand(lies('stand', {})); export const wagenJetzt = () => stand.garage[stand.aktiv];
+export const stand = normStand(lies('stand', {})); let leih = null; /** Leihwagen auf dem Testgelände, null: wieder das eigene Auto */ export const setzeLeih = a => { leih = a; }; export const wagenJetzt = () => leih || stand.garage[stand.aktiv];
 const hoerer = new Set(); export const beiStand = f => hoerer.add(f);
 export const merkeStand = () => { stand.zeit = Date.now(); const ok = schreib('stand', stand); for (const f of hoerer) f(); return ok; };
 /** Von zwei Ständen gewinnt je Motor der neuere Klang */
