@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 28.12.2026, v0.7.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 28.12.2026, v0.8.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -19,6 +19,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Startbildschirm mit Anmeldung. Umgesetzt: Name und Passwort oder als Gast. Google oder E-Mail wäre möglich, dafür müsste Noah im Google- und Supabase-Konto etwas einrichten.
 - Updates dieses Spiels dürfen direkt auf `main`.
 - v0.7 (Noahs Wünsche vom 28.12., nachts allein umgesetzt, Einzelheiten von mir entschieden): Tasten und Anzeigen je Kamera frei anordnen mit Vorlagen, männlicher und verständlicher Beifahrer, Auto soll seine Kraft auf die Straße bringen, Wischer öfter, weniger Staub, schlichte Minikarte, mehr und engere Strecken mit Feldwegen und Höhen, Bergrennen, Reifen je Straßentyp. Vorbilder dafür: Art of Rally, Motor Town.
+- v0.8 (Noahs Wünsche vom 28.12., v0.7 gefiel ihm): lieber Übersteuern und Power-Drifts als Untersteuern, der Straßenrand darf nicht bestrafen. In der Werkstatt gilt: Antippen zeigt nur, gekauft und eingebaut wird immer mit einem sichtbaren Knopf (Kaufen, Einbauen, Auswählen). Jede Änderung an Reifen und Teilen soll man am Auto sehen. Schieber dürfen sich beim Scrollen nicht verstellen. Piktogramme aus einer freien Sammlung im ganzen Spiel. Im Menü muss man sehen, ob die Klasse zur Strecke passt, die Werkstatt tunt auf Wunsch selbst auf eine Klasse.
 
 ## Aufbau
 - `spiel.js` Ablauf, Kameras, Menüs, Kameraprobe. `shared/laden.js` Bedienung der Werkstatt, `shared/werkstatt.js` die Halle.
@@ -38,6 +39,11 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Beifahrer (v0.7): `shared/beifahrer.js` spielt fertige Sätze aus `ton/stimme.mp3` (Stimme Thorsten, CC0, gebaut mit `tools/ton/stimme.py`), macht den Motor solange leiser und nennt Kurve, Folgekurve, Entfernung oder neuen Belag. `ansage()` in `spiel.js` stellt die Sätze zusammen, `S.hinweise` sind Belagwechsel und Engstellen. Neue Sätze erst ins Skript, sonst bleibt er stumm.
 - Anordnung (v0.7): `shared/anordnung.js`. `TEILE`, `VORLAGEN` (quer und hochkant), gespeichert in `einst.anordnung` unter Kamera + `q`/`h`, nur Abweichungen. Alle Teile im `#hud` liegen einzeln, `lege()` setzt sie, `Steuerung.maße()` misst danach neu. Bei neuen Anzeigen: in `TEILE` und beiden Grundanordnungen eintragen.
 - Reifen (v0.7): Reiter „Reifen“ in `laden.js`. `haftung(auto, sorte, luft, profil)` und `passend()` in `teile.js`, Anteile der Böden aus `Strecke.anteile()`. Luftdruck und Profil zählen nicht für die Leistungsklasse.
+- Werkstatt (v0.8): `laden.js` baut alles aus `karte()` und `tu()`. `probe` ist ein Teil zur Ansicht, `schau` ein Auto zur Ansicht, `spec` das, was gerade in der Halle steht. `blicke()` stellt Kamera, Haube, abgenommenes Rad (`radAb`, für die Bremse), Bodenringe (Antrieb) und den Blick ins Cockpit (`innen`, für Schalthebel und Cockpit) ein. Werte unten links aus `kennwerte.js` (`kennwerte()` rechnet 0 auf 100, Spitze, Bremsweg; `tunen()` sucht den günstigsten und den besten Umbau für eine Klasse, Reifen bleiben). `schiene.js` ist die Leiste zum Scrollen, festgehaltene Schieber stehen in `einst.fest`.
+- Räder (v0.8): `REIFENBILD` und `BREMSBILD` in `karosserie.js` bestimmen, wie jede Reifensorte und Bremse aussieht, `rad()` dreht sich, `sattel()` (Scheibe und Sattel) nicht. Räder lassen sich putzen: `aRad` und `uPutzM` in `bild.js` fragen das Putzgitter am Ort des Autos ab. Langer Hebel mit rotem Kopf im Cockpit = sequentielles Getriebe.
+- Nach dem Wischen in der Werkstatt schluckte der Browser den nächsten Tipp (auch schon in v0.7). Deshalb das `touchstart` mit `preventDefault` in `knoepfe()`, nicht entfernen.
+- Piktogramme (v0.8): `shared/pikto.js` aus den Material Design Icons (Pictogrammers, Apache 2.0). Neue Zeichen in `tools/piktogramme.json` eintragen, dann `tools/pikto.mjs`. Im HTML `<i data-pk="name">`, sonst `pikto('name')`.
+- Fahrgefühl (v0.8): Belag neben der Straße griffiger und mit weniger Rollwiderstand, Gräben halb so tief. `einschlag` in `physik.js` zählt, wie lange zu einer Seite gelenkt wird, daraus kommt der Power-Drift mit Vollgas. `bremsGriff`: bessere Bremsen verkürzen den Weg jetzt wirklich. `PHYSIK` 4, alle Bestzeiten neu.
 - `shared/medaillen.js` Medaillen, Preisgeld, Maßauto je Klasse. `shared/fahrer.js` gerechneter Fahrer, `bestfahrt()` liefert Geist und Zielzeiten, bei eigenen Strecken rechnet das Spiel sie beim ersten Laden selbst.
 - `shared/bild.js` Schattierer: `STIMMUNG` (Morgen, Mittag, Abend, Winter, Dünen, Nacht, Dämmerung, Sonnenaufgang, Sonnenuntergang; `lampen` = Stärke der Scheinwerfer), `BODEN` je Landschaft, Scheinwerfer (`uLamp…`), Scheibe. `shared/welt.js`, `shared/formen.js` Landschaft und Pflanzen, `shared/effekte.js` Staub, Schnee, Brocken, Spuren.
 - Licht (v0.6): `lampeV()` Scheinwerfer, `lampeR()` Rück- und Bremslicht in `bild.js`, beide wirken auf Boden, Pflanzen und Dinge. `wagen.leuchte()` setzt sie, die Lampenplätze findet `lampen()` selbst in der Karosserie. `scheinMat` zeichnet den weichen Schein und die Lichtbahnen. Tageszeit wählt `einst.zeit` im Menü, `himmel()` in `spiel.js` backt die Schatten neu.
@@ -50,7 +56,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 
 ## Wichtig bei Änderungen
 - Nach Änderungen an Physik, Belag oder Reifenwerten: `PHYSIK` in `shared/rangliste.js` erhöhen und `node tools/vorfahrer.mjs`. Nach Änderungen an einer mitgelieferten Strecke deren `fassung` erhöhen und ebenfalls neu rechnen.
-- Version nur mit `node games/rallye/tools/version.mjs 0.7` erhöhen. Setzt `version.js`, die vier Seiten samt Importliste und die Kachel der Website. Auch nach neuen Dateien in `shared/` laufen lassen.
+- Version nur mit `node games/rallye/tools/version.mjs 0.8` erhöhen. Setzt `version.js`, die vier Seiten samt Importliste und die Kachel der Website. Auch nach neuen Dateien in `shared/` laufen lassen.
 - Schwache Rechner (v0.3.1): `shared/schonung.js` hat drei Schonstufen und die Rettung, wenn der Browser die 3D-Grafik abbricht. Anlass: Auf Noahs Arbeitsrechner (Edge) blieb das Bild weiß, trauriges Gesicht oben links = WebGL ausgefallen. Grafikkarte und Stufe stehen in den Einstellungen unter „Grafik“. Bild nie direkt mit `setPixelRatio(devicePixelRatio)`, immer über `bild.dichte(max)`.
 - `motorsynth.js` darf nichts importieren, es läuft auch im Tonfaden. Klang lässt sich hier nur messen, nicht hören: nach Änderungen `tools/tests/motorklang.mjs`, das vergleicht mit den echten Aufnahmen (Klangfarbe, Ordnungen) und prüft extreme Regler und Rechenlast. Neue Regler in `FELDER` eintragen, dann kennen sie Editor, Prüfung und Gemini.
 - App-ID `de.soyandsoul.rallye` und `signing/debug.keystore` nie ändern. versionCode: v0.1 hatte 1, ab v0.2 zählt die Automatik ab 101. Zum Verschicken immer die APK aus dem Release `rallye-latest` nehmen, eine von Hand gebaute bräuchte eine höhere Nummer.
@@ -61,6 +67,8 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - `python3 tools/tests/gemini.py`: Gemini im Auto-Editor mit nachgestelltem Google, Motorraum in allen Autos.
 - `node tools/tests/motorklang.mjs`, `python3 tools/tests/motoreditor.py` (Editor am PC und Handy, Ton gemessen, Aufnahme, Gemini nachgestellt), `python3 tools/tests/motorspiel.py` (Klang in der Fahrt, Umschalten, Abgleich).
 - `python3 tools/tests/grafik.py`: Ausfall der 3D-Grafik, Schonstufen, Neustart am selben Ort.
+- `python3 tools/tests/werkstatt.py`: Ansehen ist nicht Kaufen, Kaufen, Einbauen, Tunen auf eine Klasse, Schieber und Schloss, Scroll-Leiste, Räder putzen, Klassen-Hinweis im Menü.
+- `node tools/tests/rand.mjs`: Straßenrand und Power-Drift für alle Autos.
 - `node tools/tests/umstieg.mjs`: alte Spielstände auf die neuen Autos.
 - `node tools/tests/ohnehilfe.mjs`: ohne Hilfe nie gegen den Fahrer gelenkt, Drift von Hand haltbar, alle Strecken fahrbar.
 - `node tools/tests/strecken.mjs`: alle Strecken (Linie, Steigung, Hindernisse, alle Sätze vorhanden), Anfahren ohne Durchdrehen, Reifenempfehlung.
@@ -76,7 +84,8 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - **Datenbank:** seit 27.12.2026 im Supabase-Projekt „Revier“ angelegt (`server/rallye.sql`, Migration `rallye_konten_inhalte_rangliste`) und über die öffentliche Schnittstelle geprüft: Rangliste, Geist, Passwortprüfung, Tabellen von außen zu. Ein echtes Konto hat noch niemand angelegt. Die Hinweise des Supabase-Prüfers (Tabellen ohne Regeln, Funktionen mit erhöhten Rechten) sind so gewollt: Zugriff nur über die freigegebenen Funktionen.
 - Ob v0.3.1 auf Noahs Arbeitsrechner läuft, steht noch aus. Dort war die Ursache nur aus dem Bildschirmfoto zu schließen.
 - Gemini lief noch nie mit einem echten Schlüssel, Preise und Balance der neuen Autos hat noch niemand gespielt.
-- Noch nicht auf einem echten Handy gelaufen: v0.2 bis v0.7 insgesamt, vor allem Joystickgefühl, Fahren ganz ohne Hilfe, Drift, Klang, Bildrate in Winter und Nacht, Foto-Auswahl in der App.
+- v0.7 hat Noah gespielt und gemocht, seine Kritik steckt in v0.8. v0.8 lief noch auf keinem echten Handy, vor allem das neue Driftgefühl braucht sein Urteil.
 - Fotoerkennung klappt bei geraden Seitenfotos (10 von 12 Testfotos sauber), schräge Bilder brauchen Handarbeit.
 - v0.7: Die Stimme hat noch kein Mensch gehört. Eine Spracherkennung versteht die Ansagen auch bei laufendem Motor. Die neuen Strecken zeichnen bis zur Hälfte mehr Dreiecke als die alten (Birkenmoor am meisten), auf dem Pixel auf Ruckeln achten.
+- Vorschläge an Noah nach v0.8 (noch nicht beauftragt): Regen mit nasser Straße und Pfützen, mehr Untergründe mit eigenem Aussehen, Klang und Rütteln, Zuschauer und Leben an der Strecke, Wiederholung nach dem Ziel, Meisterschaft aus mehreren Strecken.
 - Ideen: Google-Anmeldung, Regen, Wiederholung nach dem Ziel, Rennen gegen mehrere Geister, weitere Karosserieteile.

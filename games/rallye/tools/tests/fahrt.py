@@ -30,12 +30,13 @@ async def f(pg):
     g0 = await J("()=>[__spiel.stand.geld,__spiel.stand.garage.length]"); await tipp('#mTest'); await tipp('#fInhalt [data-a=testAn]'); ok(await J("()=>__spiel.stand.frei&&__spiel.stand.garage.length>=9&&!document.querySelector('.skarte.zu')"), 'Testmodus: alle Autos und Strecken frei'); await tipp('#bStart'); await pg.wait_for_function("()=>__spiel.phase=='start'"); await lauf(30); await tipp('#bPause'); await tipp('[data-a=sprungZiel]'); await J("()=>{__spiel.ki(1);__spiel.lauf(20)}"); ok(await J("()=>__spiel.phase") == 'ziel', 'vors Ziel gesprungen und angekommen'); await pg.wait_for_selector('.erg'); ok('zählt nicht' in await pg.inner_text('.erg'), 'gesprungene Zeit zählt nicht'); await tipp('.erg [data-a=werk]')
     await tipp('[data-r=pflege]'); await tipp('[data-w=testdreck]'); ok(await J("()=>__spiel.halle.waesche"), 'zum Testen schmutzig gemacht')
     for r in range(9):
-        P = await J("()=>{const G=__spiel,l=[];for(let y=120;y<330;y+=24){const z=[];for(let x=20;x<500;x+=6)if(G.halle.treffe(x,y,G.cam))z.push([x,y]);if(z.length>3)l.push([z[0],z[z.length-1]])}return l}")
+        P = await J("()=>{const G=__spiel,l=[];for(let y=64;y<330;y+=24){const z=[];for(let x=20;x<500;x+=6)if(G.halle.treffe(x,y,G.cam))z.push([x,y]);if(z.length>3)l.push([z[0],z[z.length-1]])}return l}")
         for (a, b) in P:
             await finger((a[0] + 3, a[1])); n = max(3, int((b[0] - a[0]) / 22))
             for i in range(1, n + 1): await finger((a[0] + 3 + (b[0] - a[0] - 6) * i / n, a[1] + (5 if i % 2 else -5)), art='touchMove'); await J("()=>__spiel.schritt(.034,false)")
             await finger()
         if r == 0: await foto(pg, AUS + '/f4.png', .02)
+        if os.environ.get("LAUT"): print(await J("()=>{const W=__spiel.halle.w3,q=L=>{let s=0;for(const c of L)s+=Math.min(1,W.v[c]*1.6);return s/L.length};return [W.anteil,q(W.rad),W.haut.length,W.rad.length,__spiel.halle.waesche]}"), len(P))
         if not await J("()=>__spiel.halle.waesche"): break
         await J("()=>{__spiel.halle.w+=1.05;for(let i=0;i<3;i++)__spiel.schritt(.03,false)}")
     ok(await J("()=>__spiel.wagenJetzt().dreck===0&&__spiel.wagen.u.uDreck.value===0"), f'mit der Bürste blitzsauber nach {r + 1} Ansichten'); await pg.wait_for_timeout(1000)

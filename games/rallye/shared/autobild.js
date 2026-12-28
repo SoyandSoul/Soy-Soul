@@ -4,7 +4,7 @@ import { Wagen } from './wagen.js';
 import { sicher } from './anzeige.js';
 const B = 240, H = 132, fertig = new Map(), offen = new Map(); let ziel = null, szene, cam;
 const nur = s => ({ modell: s.modell, form: s.form, farben: s.farben, felge: s.felge, felgenfarbe: s.felgenfarbe, fluegel: s.fluegel, muster: s.muster, licht: s.licht, nr: s.nr, bau: s.bau, anbau: s.anbau, reifen: s.reifen });
-export const schluessel = spec => { const t = JSON.stringify(nur(spec)); let a = 5381; for (let i = 0; i < t.length; i++) a = Math.imul(a, 33) ^ t.charCodeAt(i); return 'b' + (a >>> 0).toString(36) + t.length; };
+export const schluessel = spec => { const t = JSON.stringify(nur(spec)); let a = 5381; for (let i = 0; i < t.length; i++) a = Math.imul(a, 33) ^ t.charCodeAt(i); return 'c' + (a >>> 0).toString(36) + t.length; };
 /** HTML für das Bild eines Autos. Ist es noch nicht gezeichnet, steht erst ein leerer Platz da */
 export function autoBild(spec, klasse = 'abild') { const k = schluessel(spec), da = fertig.get(k); if (!da) offen.set(k, spec); return `<img class="${klasse}${da ? '' : ' leer'}" data-bild="${k}" alt="${sicher(spec.name || 'Auto')}" src="${da || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}">`; }
 /** Ein wartendes Bild zeichnen. r: Zeichner, Licht muss auf „Halle“ stehen. → true, wenn etwas zu tun war */

@@ -5,14 +5,14 @@ export const BELAG = { // mu Haftung, k/a Schlupf bzw. Schräglauf mit dem beste
   asphalt: { i: 1, mu: 1.22, k: .11, a: .15, ab: .20, roll: .012, pflug: 0, rau: .004, staub: .04, kies: 0, g: 'asphalt' },
   matsch: { i: 2, mu: .80, k: .24, a: .30, ab: .05, roll: .045, pflug: .07, rau: .022, staub: 0, kies: .8, g: 'matsch' },
   rand: { i: 3, mu: .93, k: .20, a: .27, ab: .07, roll: .034, pflug: .06, rau: .026, staub: .9, kies: 1, g: 'schotter' },
-  wald: { i: 4, mu: .70, k: .24, a: .30, ab: .06, roll: .075, pflug: .07, rau: .050, staub: .35, kies: .35, g: 'rasen' },
+  wald: { i: 4, mu: .92, k: .21, a: .27, ab: .06, roll: .040, pflug: .05, rau: .030, staub: .35, kies: .35, g: 'rasen' },
   wasser: { i: 5, mu: .35, k: .3, a: .35, ab: .02, roll: .5, pflug: .1, rau: .02, staub: 0, kies: 0, g: 'matsch' },
   sand: { i: 6, mu: .88, k: .24, a: .30, ab: .04, roll: .042, pflug: .09, rau: .020, staub: 1.3, kies: .5, g: 'sand' },
   rasen: { i: 7, mu: .93, k: .20, a: .26, ab: .08, roll: .036, pflug: .05, rau: .024, staub: .15, kies: .7, g: 'rasen' },
   schnee: { i: 8, mu: .64, k: .22, a: .28, ab: .06, roll: .024, pflug: .07, rau: .012, staub: .9, kies: .5, g: 'schnee' },
-  tiefschnee: { i: 9, mu: .50, k: .28, a: .34, ab: .04, roll: .13, pflug: .13, rau: .030, staub: 1.6, kies: .6, g: 'schnee' },
-  duene: { i: 10, mu: .68, k: .28, a: .34, ab: .03, roll: .12, pflug: .12, rau: .035, staub: 1.5, kies: .4, g: 'sand' },
-  wiese: { i: 11, mu: .80, k: .22, a: .28, ab: .06, roll: .062, pflug: .06, rau: .036, staub: .2, kies: .8, g: 'rasen' },
+  tiefschnee: { i: 9, mu: .59, k: .28, a: .34, ab: .04, roll: .070, pflug: .08, rau: .024, staub: 1.6, kies: .6, g: 'schnee' },
+  duene: { i: 10, mu: .82, k: .26, a: .32, ab: .03, roll: .065, pflug: .08, rau: .026, staub: 1.5, kies: .4, g: 'sand' },
+  wiese: { i: 11, mu: .92, k: .21, a: .27, ab: .06, roll: .040, pflug: .05, rau: .026, staub: .2, kies: .8, g: 'rasen' },
   feldweg: { i: 12, mu: 1.0, k: .19, a: .25, ab: .09, roll: .027, pflug: .05, rau: .024, staub: .45, kies: .8, g: 'rasen' },
 };
 export const BELAEGE = ['schotter', 'asphalt', 'matsch', 'sand', 'rasen', 'schnee', 'feldweg'];
@@ -84,7 +84,7 @@ export class Strecke {
     for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) {
       const k = z * gw + x; if (idx[k] < 0) { const a = x / Q | 0, b = z / Q | 0, u = x / Q - a, v = z / Q - b, e = b * qw + a; h[k] = (G[e] * (1 - u) + G[e + 1] * u) * (1 - v) + (G[e + qw] * (1 - u) + G[e + qw + 1] * u) * v; continue; } const nat = this.gelaende(x, z); this.fein(x, z, idx[k], o); const d = Math.abs(o.d), b = o.b, i = o.s / SCHRITT, a = Math.min(N - 2, i | 0), t = i - a, y0 = misch(this.y[a], this.y[a + 1], t), q = misch(this.quer[a], this.quer[a + 1], t); D[k] = o.d;
       const bahn = y0 - .035 * Math.min(1, (d / b) ** 2) * b / 3 + -q * klemme(o.d, -b - 1.5, b + 1.5); // leicht gewölbt, in Kurven geneigt (innen tiefer)
-      const rand = schnee ? .34 * Math.exp(-(((d - b - 1.3) / .7) ** 2)) : -.30 * Math.exp(-(((d - b - 2.2) / .8) ** 2)); h[k] = misch(bahn, nat, weich(b + 1.6, b + 14, d)) + rand; // Winter: Schneewall, sonst Graben
+      const rand = schnee ? .20 * Math.exp(-(((d - b - 1.3) / .7) ** 2)) : -.15 * Math.exp(-(((d - b - 2.4) / 1.0) ** 2)); h[k] = misch(bahn, nat, weich(b + 1.6, b + 14, d)) + rand; // Winter: Schneewall, sonst Graben
     }
     // Am Hang liegen zwei Kehren oft dicht übereinander. Wo ihre Böschungen sich treffen, wird die Kante weich gezogen
     if (this.d.berge?.length) for (let q = 0; q < 5; q++) { const alt = h.slice(); for (let z = 1; z < H; z++) for (let x = 1; x < W; x++) { const k = z * gw + x, i = idx[k]; if (i < 0 || Math.abs(D[k]) < this.b[i] + 2.6) continue; h[k] = (alt[k] * 2 + alt[k - 1] + alt[k + 1] + alt[k - gw] + alt[k + gw]) / 6; } }

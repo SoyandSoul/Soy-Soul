@@ -1,0 +1,10 @@
+// Straßenrand und Power-Drift: Neben der Straße darf das Auto nicht wegziehen oder stecken bleiben, und mit Vollgas in der Kurve soll das Heck kommen, nicht die Nase schieben.  node tools/tests/rand.mjs
+import { Auto, DT } from '../../shared/physik.js'; import { werte, neuesAuto, MODELLE } from '../../shared/teile.js'; import { BELAG } from '../../shared/strecke.js';
+let fehler = 0, bel = () => BELAG.schotter; const ok = (b, t) => { console.log(b ? 'ok    ' : 'FEHLER', t); if (!b) fehler++; }, S = { W: 9000, H: 9000, hoehe: () => 0, normale: (x, z, n) => { const q = n || [0, 1, 0]; q[0] = 0; q[1] = 1; q[2] = 0; return q; }, belag: (x, z) => bel(x, z), lage: (x, z, o) => { o.i = 5; o.s = z; o.d = 0; o.b = 9; return o; }, nahe() { }, punkt: () => ({ x: 4500, y: 0, z: 4500, tx: 0, tz: 1, b: 5, k: 0 }) };
+const start = (id, v) => { const a = new Auto(S, werte(neuesAuto(id))); a.setze(0); for (let i = 0; i < 60; i++) a.takt({ gas: 0, bremse: 0, hand: 0, lenk: 0 }); a.v = [0, 0, v]; for (const r of a.raeder) r.om = v / a.P.radR; a.gang = v > 17 ? 3 : v ? 2 : 1; return a; };
+for (const { id } of MODELLE) {
+  bel = () => BELAG.schotter; let a = start(id, 15), w = 0; for (let i = 0; i < 120 * 4; i++) { a.takt({ gas: 1, bremse: 0, hand: 0, lenk: 1 }); w = Math.max(w, Math.abs(a.beta) * 57.3); } ok(w > 10 && w < 60, `${id}: Vollgas in der Kurve, Heck kommt ${w.toFixed(0)}° und fängt sich`);
+  let weg = 0, lahm = 99; for (const ne of ['wald', 'wiese', 'duene']) { bel = x => x > 4500.2 ? BELAG[ne] : BELAG.schotter; a = start(id, 20); for (let i = 0; i < 240; i++) a.takt({ gas: .6, bremse: 0, hand: 0, lenk: 0 }); weg = Math.max(weg, Math.abs(a.p[0] - 4500)); bel = () => BELAG[ne]; a = start(id, 0); for (let i = 0; i < 120 * 5; i++) a.takt({ gas: 1, bremse: 0, hand: 0, lenk: 0 }); lahm = Math.min(lahm, a.tempo * 3.6); }
+  ok(weg < 2.5, `${id}: zwei Räder im Gras ziehen in 2 s nur ${weg.toFixed(1)} m zur Seite`); ok(lahm > 38, `${id}: fährt auch ganz neben der Straße an, nach 5 s ${lahm.toFixed(0)} km/h`);
+}
+console.log(fehler ? `${fehler} FEHLER` : 'Alles gut'); process.exit(fehler ? 1 : 0);
