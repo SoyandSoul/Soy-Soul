@@ -114,8 +114,8 @@ export class Wagen {
   /** Innenraum an- oder ausschalten */
   sicht(innen, hinten = false) { if (!this.innenraum) return; this.innenraum.visible = this.scheibe.visible = innen; this.fahrerN.visible = hinten; this.u.uSchnitt.value = innen && hinten ? this.innenraum.position.z - .30 : -99; }
   /** Schmutz auf der Scheibe. Ab einem gewissen Grad wischt der Wischer von selbst. → true, wenn er gerade anläuft */
-  scheibeTakt(dt, dazu) {
-    const U = this.scheibeU, S = this.sch ??= { rand: 0, feld: 0, t: -1, alt: 0, n: 0 }; if (!U) return false; S.rand = Math.min(1, S.rand + dazu * dt); S.feld = Math.min(1, S.feld + dazu * dt); let los = false; if (S.t < 0 && S.feld > .55) { S.t = 0; S.n = 2; S.alt = S.feld; los = true; } let w = 0, hin = 1; if (S.t >= 0) { S.t += dt / .52; const q = S.t % 2; hin = q < 1 ? 1 : 0; const e = q < 1 ? q : 2 - q; w = .5 - .5 * Math.cos(e * Math.PI); if (q >= 1 && S.vor < 1) { S.feld *= .16; S.alt = S.feld; } S.vor = q; if (S.t >= S.n * 2) { S.t = -1; w = 0; } } U.uWisch.value.set(S.rand, S.feld, w, hin); return los;
+  scheibeTakt(dt, dazu, ab = .24) {
+    const U = this.scheibeU, S = this.sch ??= { rand: 0, feld: 0, t: -1, alt: 0, n: 0 }; if (!U) return false; S.rand = Math.min(1, S.rand + dazu * dt * .45); S.feld = Math.min(1, S.feld + dazu * dt); let los = false; S.pause = (S.pause ?? 9) + dt; if (S.t < 0 && S.feld >= ab && S.pause > .5) { S.t = 0; S.n = S.feld > .34 ? 2 : 1; S.alt = S.feld; los = S.n; } let w = 0, hin = 1; if (S.t >= 0) { S.t += dt / .52; const q = S.t % 2; hin = q < 1 ? 1 : 0; const e = q < 1 ? q : 2 - q; w = .5 - .5 * Math.cos(e * Math.PI); if (q >= 1 && S.vor < 1) { S.feld *= .16; S.alt = S.feld; } S.vor = q; if (S.t >= S.n * 2) { S.t = -1; w = 0; S.pause = 0; } } U.uWisch.value.set(S.rand, S.feld, w, hin); return los;
   }
   putze() { this.sch = { rand: 0, feld: 0, t: -1, alt: 0, n: 0 }; this.scheibeU?.uWisch.value.set(0, 0, 0, 1); }
   /** Lenkrad und Arme. lenk = Radwinkel */

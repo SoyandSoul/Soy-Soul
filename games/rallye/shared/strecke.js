@@ -1,20 +1,21 @@
 // Aus wenigen Punkten wird die ganze Landschaft: Fahrlinie, Höhenkarte, Beläge, Ansagen, Bäume und Hindernisse.
 // Reines Rechnen ohne Bild, läuft auch in node. Gleiche Saat ergibt immer dieselbe Welt.
 export const BELAG = { // mu Haftung, k/a Schlupf bzw. Schräglauf mit dem besten Halt, ab Verlust beim Rutschen, pflug Bremswirkung beim Querrutschen, rau Unebenheit in m, g zugehöriger Reifenwert
-  schotter: { i: 0, mu: .98, k: .17, a: .22, ab: .10, roll: .020, pflug: .05, rau: .014, staub: 1, kies: 1, g: 'schotter' },
-  asphalt: { i: 1, mu: 1.14, k: .11, a: .15, ab: .20, roll: .012, pflug: 0, rau: .004, staub: .04, kies: 0, g: 'asphalt' },
-  matsch: { i: 2, mu: .72, k: .24, a: .30, ab: .05, roll: .045, pflug: .07, rau: .022, staub: 0, kies: .8, g: 'matsch' },
-  rand: { i: 3, mu: .84, k: .20, a: .27, ab: .07, roll: .034, pflug: .06, rau: .026, staub: .9, kies: 1, g: 'schotter' },
-  wald: { i: 4, mu: .64, k: .24, a: .30, ab: .06, roll: .075, pflug: .07, rau: .050, staub: .35, kies: .35, g: 'rasen' },
+  schotter: { i: 0, mu: 1.06, k: .17, a: .22, ab: .10, roll: .020, pflug: .05, rau: .014, staub: 1, kies: 1, g: 'schotter' },
+  asphalt: { i: 1, mu: 1.22, k: .11, a: .15, ab: .20, roll: .012, pflug: 0, rau: .004, staub: .04, kies: 0, g: 'asphalt' },
+  matsch: { i: 2, mu: .80, k: .24, a: .30, ab: .05, roll: .045, pflug: .07, rau: .022, staub: 0, kies: .8, g: 'matsch' },
+  rand: { i: 3, mu: .93, k: .20, a: .27, ab: .07, roll: .034, pflug: .06, rau: .026, staub: .9, kies: 1, g: 'schotter' },
+  wald: { i: 4, mu: .70, k: .24, a: .30, ab: .06, roll: .075, pflug: .07, rau: .050, staub: .35, kies: .35, g: 'rasen' },
   wasser: { i: 5, mu: .35, k: .3, a: .35, ab: .02, roll: .5, pflug: .1, rau: .02, staub: 0, kies: 0, g: 'matsch' },
-  sand: { i: 6, mu: .80, k: .24, a: .30, ab: .04, roll: .042, pflug: .09, rau: .020, staub: 1.3, kies: .5, g: 'sand' },
-  rasen: { i: 7, mu: .84, k: .20, a: .26, ab: .08, roll: .036, pflug: .05, rau: .024, staub: .15, kies: .7, g: 'rasen' },
-  schnee: { i: 8, mu: .56, k: .22, a: .28, ab: .06, roll: .024, pflug: .07, rau: .012, staub: .9, kies: .5, g: 'schnee' },
-  tiefschnee: { i: 9, mu: .44, k: .28, a: .34, ab: .04, roll: .13, pflug: .13, rau: .030, staub: 1.6, kies: .6, g: 'schnee' },
-  duene: { i: 10, mu: .60, k: .28, a: .34, ab: .03, roll: .12, pflug: .12, rau: .035, staub: 1.5, kies: .4, g: 'sand' },
-  wiese: { i: 11, mu: .72, k: .22, a: .28, ab: .06, roll: .062, pflug: .06, rau: .036, staub: .2, kies: .8, g: 'rasen' },
+  sand: { i: 6, mu: .88, k: .24, a: .30, ab: .04, roll: .042, pflug: .09, rau: .020, staub: 1.3, kies: .5, g: 'sand' },
+  rasen: { i: 7, mu: .93, k: .20, a: .26, ab: .08, roll: .036, pflug: .05, rau: .024, staub: .15, kies: .7, g: 'rasen' },
+  schnee: { i: 8, mu: .64, k: .22, a: .28, ab: .06, roll: .024, pflug: .07, rau: .012, staub: .9, kies: .5, g: 'schnee' },
+  tiefschnee: { i: 9, mu: .50, k: .28, a: .34, ab: .04, roll: .13, pflug: .13, rau: .030, staub: 1.6, kies: .6, g: 'schnee' },
+  duene: { i: 10, mu: .68, k: .28, a: .34, ab: .03, roll: .12, pflug: .12, rau: .035, staub: 1.5, kies: .4, g: 'sand' },
+  wiese: { i: 11, mu: .80, k: .22, a: .28, ab: .06, roll: .062, pflug: .06, rau: .036, staub: .2, kies: .8, g: 'rasen' },
+  feldweg: { i: 12, mu: 1.0, k: .19, a: .25, ab: .09, roll: .027, pflug: .05, rau: .024, staub: .45, kies: .8, g: 'rasen' },
 };
-export const BELAEGE = ['schotter', 'asphalt', 'matsch', 'sand', 'rasen', 'schnee'];
+export const BELAEGE = ['schotter', 'asphalt', 'matsch', 'sand', 'rasen', 'schnee', 'feldweg'];
 /** Landschaften: Untergrund neben der Straße, Pflanzenarten und Dichte. Aussehen dazu in bild.js (BODEN) und formen.js */
 export const LANDSCHAFT = {
   wald: { name: 'Nordwald', neben: 'wald', grund: 'schotter', nadel: ['fichte', 'fichte2'], laub: 'birke', laubab: .42, dichte: .74, busch: 'busch', farn: 'farn', blume: 'blume', gras: 'gras', grasmal: 1, stein: 'stein', stamm: 'stamm', schilf: 'schilf', welle: 1 },
@@ -22,6 +23,8 @@ export const LANDSCHAFT = {
   sand: { name: 'Dünen', neben: 'duene', grund: 'sand', nadel: ['kiefer', 'kiefer2'], laub: 'kiefer', laubab: 9, dichte: .17, busch: 'heide', farn: null, blume: null, gras: 'strandgras', grasmal: .75, stein: 'steinB', stamm: 'stamm', schilf: 'strandgras', welle: .8 },
   wiese: { name: 'Hügelwiesen', neben: 'wiese', grund: 'rasen', nadel: ['fichte', 'eiche'], laub: 'eiche', laubab: .12, dichte: .13, busch: 'busch', farn: 'blume', blume: 'blume', gras: 'gras', grasmal: 1.25, stein: 'stein', stamm: 'ballen', schilf: 'schilf', welle: 1.2 },
   kueste: { name: 'Küste', neben: 'wiese', grund: 'asphalt', nadel: ['kiefer', 'kiefer2'], laub: 'birke', laubab: .5, dichte: .32, busch: 'heide', farn: 'heide', blume: 'blume', gras: 'strandgras', grasmal: 1, stein: 'stein', stamm: 'stamm', schilf: 'schilf', welle: 1 },
+  felder: { name: 'Felder', neben: 'wiese', grund: 'feldweg', nadel: ['eiche', 'eiche'], laub: 'birke', laubab: .5, dichte: .13, busch: 'busch', farn: 'blume', blume: 'blume', gras: 'gras', grasmal: 1.1, stein: 'stein', stamm: 'ballen', schilf: 'schilf', korn: 'weizen', welle: .8 },
+  gebirge: { name: 'Gebirge', neben: 'wiese', grund: 'asphalt', nadel: ['fichte', 'fichte2'], laub: 'birke', laubab: .8, dichte: .5, busch: 'busch', farn: 'farn', blume: 'blume', gras: 'gras', grasmal: 1, stein: 'stein', stamm: 'stamm', schilf: null, welle: 1 },
 };
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v, misch = (a, b, t) => a + (b - a) * t, weich = (a, b, v) => { const t = klemme((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const zufall = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -30,9 +33,10 @@ export function rausch(x, z, s) { const a = Math.floor(x), b = Math.floor(z); le
 
 /** Prüft und begrenzt Streckendaten, auch fremde aus dem Netz oder dem Editor. null, wenn nichts Fahrbares herauskommt */
 export function normStrecke(o) {
-  if (!o || typeof o !== 'object' || !Array.isArray(o.punkte)) return null; const z = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? klemme(+v, a, b) : d, L = LANDSCHAFT[o.landschaft] ? o.landschaft : 'wald', W = z(o.groesse?.[0], 300, 900, 600), H = z(o.groesse?.[1], 300, 900, 600), p = o.punkte.slice(0, 90).filter(q => Array.isArray(q) && Number.isFinite(+q[0]) && Number.isFinite(+q[1])).map(q => [+klemme(+q[0], 28, W - 28).toFixed(1), +klemme(+q[1], 28, H - 28).toFixed(1), +z(q[2], 3, 8, 5).toFixed(2)]); if (p.length < 4) return null;
+  if (!o || typeof o !== 'object' || !Array.isArray(o.punkte)) return null; const z = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? klemme(+v, a, b) : d, L = LANDSCHAFT[o.landschaft] ? o.landschaft : 'wald', W = Math.round(z(o.groesse?.[0], 300, 1200, 600)), H = Math.round(Math.min(z(o.groesse?.[1], 300, 1500, 600), 1.2e6 / W)), p = o.punkte.slice(0, 140).filter(q => Array.isArray(q) && Number.isFinite(+q[0]) && Number.isFinite(+q[1])).map(q => [+klemme(+q[0], 28, W - 28).toFixed(1), +klemme(+q[1], 28, H - 28).toFixed(1), +z(q[2], 3, 8, 5).toFixed(2)]); if (p.length < 4) return null;
   const an = (l, f, n) => (Array.isArray(l) ? l : []).slice(0, n).map(f).filter(Boolean), text = (t, n, d) => String(t ?? d).replace(/[<>&"]/g, '').trim().slice(0, n) || d; let see = null; if (o.see && Number.isFinite(+o.see.x) && Number.isFinite(+o.see.z)) see = { x: z(o.see.x, -300, W + 300, 0), z: z(o.see.z, -300, H + 300, 0), r: z(o.see.r, 12, 420, 40) };
-  return { id: /^[a-z0-9-]{1,32}$/.test(o.id) ? o.id : 'eigen', fassung: Math.round(z(o.fassung, 1, 9999, 1)), name: text(o.name, 28, 'Neue Strecke'), ort: text(o.ort, 28, LANDSCHAFT[L].name), groesse: [W, H], saat: Math.round(z(o.saat, 1, 99999, 7)), landschaft: L, stimmung: text(o.stimmung, 12, 'morgen').replace(/[^a-z]/g, ''), grund: BELAEGE.includes(o.grund) ? o.grund : LANDSCHAFT[L].grund, huegel: z(o.huegel, 0, 2, 1), dichte: z(o.dichte, 0, 1.6, 1), punkte: p, see, schau: Number.isFinite(+o.schau) && o.schau !== null ? z(o.schau, 5, 3000, 40) : null, klasse: ['C', 'B', 'A', 'S'].includes(o.klasse) ? o.klasse : 'C',
+  return { id: /^[a-z0-9-]{1,32}$/.test(o.id) ? o.id : 'eigen', fassung: Math.round(z(o.fassung, 1, 9999, 1)), name: text(o.name, 28, 'Neue Strecke'), ort: text(o.ort, 28, LANDSCHAFT[L].name), groesse: [W, H], saat: Math.round(z(o.saat, 1, 99999, 7)), landschaft: L, stimmung: text(o.stimmung, 12, 'morgen').replace(/[^a-z]/g, ''), grund: BELAEGE.includes(o.grund) ? o.grund : LANDSCHAFT[L].grund, huegel: z(o.huegel, 0, 2, 1), dichte: z(o.dichte, 0, 1.6, 1), saum: z(o.saum, 2.4, 9, 3.9), gruen: z(o.gruen, 0, 2.2, 1), steil: z(o.steil, .08, .24, .15), laubab: Number.isFinite(+o.laubab) && o.laubab != null ? z(o.laubab, -1.5, 9, 9) : null, modus: o.modus === 'berg' ? 'berg' : 'rallye', punkte: p, see, schau: Number.isFinite(+o.schau) && o.schau !== null ? z(o.schau, 5, 3000, 40) : null, klasse: ['C', 'B', 'A', 'S'].includes(o.klasse) ? o.klasse : 'C',
+    berge: an(o.berge, k => Array.isArray(k) && k.slice(0, 4).every(v => Number.isFinite(+v)) && k.length > 3 ? [z(k[0], -1500, 3000, 0), z(k[1], -1500, 3000, 0), z(k[2], -120, 320, 0), z(k[3], 40, 1600, 200)] : null, 8), hecke: an(o.hecke, k => Array.isArray(k) ? [z(k[0], 0, 1, 0), z(k[1], 0, 1, 0), Math.sign(z(k[2], -1, 1, 0))] : null, 24), zaun: an(o.zaun, k => Array.isArray(k) ? [z(k[0], 0, 1, 0), z(k[1], 0, 1, 0), Math.sign(z(k[2], -1, 1, 0))] : null, 24),
     kuppen: an(o.kuppen, k => Array.isArray(k) && Number.isFinite(+k[0]) ? [z(k[0], .02, .97, .5), z(k[1], -2.5, 3.2, 1), z(k[2], 7, 26, 10)] : null, 24).sort((a, b) => a[0] - b[0]), belag: an(o.belag, k => Array.isArray(k) && BELAEGE.includes(k[2]) ? [z(k[0], 0, 1, 0), z(k[1], 0, 1, 0), k[2]] : null, 24), tore: an(o.tore, t => Number.isFinite(+t) ? z(t, .05, .96, .5) : null, 9).sort((a, b) => a - b), haus: an(o.haus, h => Array.isArray(h) && Number.isFinite(+h[0]) && Number.isFinite(+h[1]) ? [z(h[0], 10, W - 10, 50), z(h[1], 10, H - 10, 50), z(h[2], -7, 7, 0)] : null, 16) };
 }
 
@@ -57,14 +61,17 @@ export class Strecke {
   }
 
   // ---------- Höhen ----------
-  natur(x, z) { const s = this.d.saat, h = (this.d.huegel ?? 1) * this.L.welle; if (this.d.landschaft === 'sand') { const k = 1 - Math.abs(rausch(x / 74 + z / 160, z / 74, s + 1)); return (rausch(x / 170, z / 170, s) * 8 + k * k * 6.5 + rausch(x / 19, z / 19, s + 2) * .7) * h; } return (rausch(x / 170, z / 170, s) * 13 + rausch(x / 62, z / 62, s + 1) * 4.2 + rausch(x / 21, z / 21, s + 2) * .9) * h; }
+  /** Große Berge und Täler: weiche Glocken [x, z, Höhe, Radius], auch außerhalb der Karte */
+  gebirge(x, z) { let y = 0; for (const [a, b, h, r] of this.d.berge) y += h * Math.exp(-((x - a) ** 2 + (z - b) ** 2) / (r * r)); return y; }
+  natur(x, z) { return this.d.berge?.length ? this.huegel(x, z) + this.gebirge(x, z) : this.huegel(x, z); }
+  huegel(x, z) { const s = this.d.saat, h = (this.d.huegel ?? 1) * this.L.welle; if (this.d.landschaft === 'sand') { const k = 1 - Math.abs(rausch(x / 74 + z / 160, z / 74, s + 1)); return (rausch(x / 170, z / 170, s) * 8 + k * k * 6.5 + rausch(x / 19, z / 19, s + 2) * .7) * h; } return (rausch(x / 170, z / 170, s) * 13 + rausch(x / 62, z / 62, s + 1) * 4.2 + rausch(x / 21, z / 21, s + 2) * .9) * h; }
   seeAbstand(x, z) { const q = this.d.see; if (!q) return 1e3; const a = Math.atan2(z - q.z, x - q.x), k = Math.min(1, 60 / q.r); return Math.hypot(x - q.x, z - q.z) - q.r * (1 + (.16 * Math.sin(a * 2 + 1) + .09 * Math.sin(a * 5) + .05 * Math.sin(a * 9 + 2)) * k); }
   /** Gelände ohne Straße, auch jenseits des Kartenrands */
   gelaende(x, z) { let n = this.natur(x, z); const sd = this.seeAbstand(x, z); if (sd < 60 && n < this.wasser + .7) n = misch(this.wasser + .7, n, weich(30, 60, sd)); return sd < 26 ? misch(this.d.landschaft === 'winter' ? this.wasser - .03 + weich(-1, 3, sd) * .5 : this.wasser - 2.6 + weich(-14, 3, sd) * 3.1, n, weich(2, 26, sd)) : n; }
   landschaft() {
     const { W, H, n: N } = this;
     // Höhe der Fahrbahn: Gelände stark geglättet, Steigung begrenzt, dazu Kuppen
-    let y = Float32Array.from({ length: N }, (_, i) => this.natur(this.x[i], this.z[i])); const glatt = r => { const o = new Float32Array(N); for (let i = 0; i < N; i++) { let m = 0, w = 0; for (let k = -r; k <= r; k++) { const j = klemme(i + k, 0, N - 1), g = r + 1 - Math.abs(k); m += y[j] * g; w += g; } o[i] = m / w; } y = o; }; glatt(18); glatt(12); glatt(8); for (let q = 0; q < 6; q++) { let steil = 0; for (let i = 1; i < N; i++) steil = Math.max(steil, Math.abs(y[i] - y[i - 1]) / SCHRITT); if (steil < .15) break; glatt(14); }
+    let y = Float32Array.from({ length: N }, (_, i) => this.natur(this.x[i], this.z[i])); const glatt = r => { const o = new Float32Array(N); for (let i = 0; i < N; i++) { let m = 0, w = 0; for (let k = -r; k <= r; k++) { const j = klemme(i + k, 0, N - 1), g = r + 1 - Math.abs(k); m += y[j] * g; w += g; } o[i] = m / w; } y = o; }; glatt(18); glatt(12); glatt(8); for (let q = 0; q < 6; q++) { let steil = 0; for (let i = 1; i < N; i++) steil = Math.max(steil, Math.abs(y[i] - y[i - 1]) / SCHRITT); if (steil < (this.d.steil ?? .15)) break; glatt(14); }
     if (this.d.see) { let tief = 1e9; for (let i = 0; i < N; i++) if (this.seeAbstand(this.x[i], this.z[i]) < 40) tief = Math.min(tief, y[i]); if (tief > 1e8) { tief = 1e9; for (let i = 0; i < 12; i++) tief = Math.min(tief, this.natur(this.d.see.x + Math.cos(i) * this.d.see.r, this.d.see.z + Math.sin(i) * this.d.see.r)); } this.wasser = tief - 1.5; } else this.wasser = -1e3;
     for (const [a, h, w] of this.d.kuppen || []) for (let i = 0; i < N; i++) { const e = (i - a * N) * SCHRITT / w; y[i] += h * Math.exp(-e * e / 2); } this.y.set(y);
     for (let i = 0; i < N; i++) this.quer[i] = klemme(this.kr[i] * 1.6, -.06, .06); // Kurven leicht überhöht
@@ -72,11 +79,15 @@ export class Strecke {
     const gw = this.gw = W + 1, gh = this.gh = H + 1, naeh = new Float32Array(gw * gh).fill(1e9), idx = this.idx = new Int16Array(gw * gh).fill(-1), R = 38;
     for (let i = 0; i < N; i++) { const cx = this.x[i], cz = this.z[i], x0 = Math.max(0, Math.ceil(cx - R)), x1 = Math.min(W, Math.floor(cx + R)), z0 = Math.max(0, Math.ceil(cz - R)), z1 = Math.min(H, Math.floor(cz + R)); for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const q = (x - cx) ** 2 + (z - cz) ** 2, k = z * gw + x; if (q < naeh[k] && q < R * R) { naeh[k] = q; idx[k] = i; } } }
     const h = this.h = new Float32Array(gw * gh), D = this.dd = new Float32Array(gw * gh).fill(60), o = {}, schnee = this.d.landschaft === 'winter';
+    // Fern der Straße reicht ein grobes Raster, das spart auf dem Handy gut die Hälfte der Ladezeit
+    const Q = 4, qw = Math.ceil(W / Q) + 2, qh = Math.ceil(H / Q) + 2, G = new Float32Array(qw * qh); for (let b = 0; b < qh; b++) for (let a = 0; a < qw; a++) G[b * qw + a] = this.gelaende(a * Q, b * Q);
     for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) {
-      const k = z * gw + x, nat = this.gelaende(x, z); if (idx[k] < 0) { h[k] = nat; continue; } this.fein(x, z, idx[k], o); const d = Math.abs(o.d), b = o.b, i = o.s / SCHRITT, a = Math.min(N - 2, i | 0), t = i - a, y0 = misch(this.y[a], this.y[a + 1], t), q = misch(this.quer[a], this.quer[a + 1], t); D[k] = o.d;
+      const k = z * gw + x; if (idx[k] < 0) { const a = x / Q | 0, b = z / Q | 0, u = x / Q - a, v = z / Q - b, e = b * qw + a; h[k] = (G[e] * (1 - u) + G[e + 1] * u) * (1 - v) + (G[e + qw] * (1 - u) + G[e + qw + 1] * u) * v; continue; } const nat = this.gelaende(x, z); this.fein(x, z, idx[k], o); const d = Math.abs(o.d), b = o.b, i = o.s / SCHRITT, a = Math.min(N - 2, i | 0), t = i - a, y0 = misch(this.y[a], this.y[a + 1], t), q = misch(this.quer[a], this.quer[a + 1], t); D[k] = o.d;
       const bahn = y0 - .035 * Math.min(1, (d / b) ** 2) * b / 3 + -q * klemme(o.d, -b - 1.5, b + 1.5); // leicht gewölbt, in Kurven geneigt (innen tiefer)
       const rand = schnee ? .34 * Math.exp(-(((d - b - 1.3) / .7) ** 2)) : -.30 * Math.exp(-(((d - b - 2.2) / .8) ** 2)); h[k] = misch(bahn, nat, weich(b + 1.6, b + 14, d)) + rand; // Winter: Schneewall, sonst Graben
     }
+    // Am Hang liegen zwei Kehren oft dicht übereinander. Wo ihre Böschungen sich treffen, wird die Kante weich gezogen
+    if (this.d.berge?.length) for (let q = 0; q < 5; q++) { const alt = h.slice(); for (let z = 1; z < H; z++) for (let x = 1; x < W; x++) { const k = z * gw + x, i = idx[k]; if (i < 0 || Math.abs(D[k]) < this.b[i] + 2.6) continue; h[k] = (alt[k] * 2 + alt[k - 1] + alt[k + 1] + alt[k - gw] + alt[k + gw]) / 6; } }
   }
   /** Genaue Lage zur Strecke ausgehend von einer Stützstelle: s Meter ab Start, d seitlicher Abstand (links positiv), b halbe Breite */
   fein(x, z, i, o) {
@@ -87,6 +98,8 @@ export class Strecke {
   normale(x, z, o) { const e = .9, a = this.hoehe(x - e, z) - this.hoehe(x + e, z), b = this.hoehe(x, z - e) - this.hoehe(x, z + e), l = 1 / Math.hypot(a, 2 * e, b); o[0] = a * l; o[1] = 2 * e * l; o[2] = b * l; return o; }
   /** Belag unter einem Punkt */
   belag(x, z) { const o = this.lage(x, z, this._o ??= {}); const nass = this.d.landschaft === 'winter' ? BELAG.schnee : BELAG.wasser; if (o.i < 0) return this.wasserHier(x, z) ? nass : this.neben; const d = Math.abs(o.d), b = this.bel[o.i]; if (d < o.b - .3) return LISTE[b]; if (d < o.b + 1) return b === 0 || b === 1 ? this.neben.i === 9 ? this.neben : BELAG.rand : LISTE[b]; return this.wasserHier(x, z) ? nass : this.neben; }
+  /** Wie viel der gewerteten Strecke liegt auf welchem Untergrund? Schlüssel wie die Reifenwerte */
+  anteile() { const r = {}, a = Math.round(this.start / SCHRITT), b = Math.round(this.ziel / SCHRITT); for (let i = a; i <= b; i++) { const g = LISTE[this.bel[i]].g; r[g] = (r[g] || 0) + 1 / (b - a + 1); } return r; }
   wasserHier(x, z) { return this.seeAbstand(x, z) < 6 && this.wasser > this.hoehe(x, z); }
   punkt(s, d = 0, o = {}) { const i = klemme(s / SCHRITT, 0, this.n - 1.001), a = i | 0, t = i - a; o.tx = misch(this.tx[a], this.tx[a + 1], t); o.tz = misch(this.tz[a], this.tz[a + 1], t); const l = Math.hypot(o.tx, o.tz) || 1; o.tx /= l; o.tz /= l; o.x = misch(this.x[a], this.x[a + 1], t) + o.tz * d; o.z = misch(this.z[a], this.z[a + 1], t) - o.tx * d; o.b = misch(this.b[a], this.b[a + 1], t); o.k = misch(this.kr[a], this.kr[a + 1], t); o.y = this.h ? this.hoehe(o.x, o.z) : 0; return o; }
 
@@ -99,25 +112,29 @@ export class Strecke {
       let w = 0; for (let k = a; k <= e; k++) w += Math.abs(K[k]) * SCHRITT; if (w < .16) continue; const r = 1 / max, grad = r < 18 && w > 1.7 ? 1 : r < 25 ? 2 : r < 37 ? 3 : r < 54 ? 4 : r < 80 ? 5 : 6; // 1 = Kehre
       L.push({ art: 'kurve', s: a * SCHRITT, e: e * SCHRITT, v, grad, lang: (e - a) * SCHRITT > 62, zu: (wo - a) / (e - a || 1) > .68 && grad < 5, winkel: w });
     }
-    for (const [a, h] of this.d.kuppen || []) if (h > .6) L.push({ art: 'kuppe', s: a * this.laenge - 8, e: a * this.laenge + 6 }); L.sort((a, b) => a.s - b.s); this.notizen = L; this.engste = K.reduce((m, k) => Math.max(m, Math.abs(k)), 0);
+    for (const [a, h] of this.d.kuppen || []) if (h > .6) L.push({ art: 'kuppe', s: a * this.laenge - 8, e: a * this.laenge + 6, sprung: h > 1.75 }); L.sort((a, b) => a.s - b.s); this.notizen = L;
+    // Was der Beifahrer nebenbei sagt: neuer Belag und Engstellen
+    const Q = this.hinweise = []; for (let i = 12; i < N - 20; i++) { if (this.bel[i] !== this.bel[i - 1]) Q.push({ s: i * SCHRITT, k: Object.keys(BELAG)[this.bel[i]].replace('feldweg', 'rasen') }); else if (i > 40 && this.b[i] < 4.1 && this.b[i - 20] > this.b[i] + .8 && !(Q.at(-1)?.k === 'schmal' && i * SCHRITT - Q.at(-1).s < 200)) Q.push({ s: i * SCHRITT, k: 'schmal' }); } this.engste = K.reduce((m, k) => Math.max(m, Math.abs(k)), 0);
   }
 
   // ---------- Bäume, Steine, Gras ----------
   bewuchs() {
     const R = zufall(this.d.saat), F = this.pflanzen = {}, hart = this.hindernisse = [], o = {}, s = this.d.saat, L = this.L, neu = (art, x, z, gr, ton = R()) => { if (art) (F[art] ??= []).push(x, this.hoehe(x, z), z, gr, R() * 6.283, ton, R(), 0); };
-    const haeuser = (this.d.haus || []).map(h => ({ x: h[0], z: h[1] })), frei = (x, z, d) => haeuser.every(h => Math.hypot(h.x - x, h.z - z) > d), dm = L.dichte * (this.d.dichte ?? 1), offen = L.dichte < .4;
+    const haeuser = (this.d.haus || []).map(h => ({ x: h[0], z: h[1] })), frei = (x, z, d) => haeuser.every(h => Math.hypot(h.x - x, h.z - z) > d), dm = L.dichte * (this.d.dichte ?? 1), offen = L.dichte < .4, SA = this.d.saum ?? 3.9, gruen = this.d.gruen ?? 1, hoch = this.d.berge?.length ? this.y.reduce((m, y) => Math.max(m, y), -1e9) : 0, tief = hoch ? this.y.reduce((m, y) => Math.min(m, y), 1e9) : 0, grenze = this.grenze = (x, z, y = this.hoehe(x, z)) => this.d.landschaft === 'gebirge' ? 1 - weich(.52, .86, (y - tief) / (hoch - tief || 1) + rausch(x / 40, z / 40, s + 60) * .10) : 1; // im Gebirge wird der Wald nach oben licht
     // Wald auf versetztem Raster. Dichte aus Rauschen: Lichtungen lassen Licht auf die Straße
     const T = 4.4; for (let gz = 0; gz * T < this.H; gz++) for (let gx = 0; gx * T < this.W; gx++) {
       const x = (gx + .15 + R() * .7) * T, z = (gz + .15 + R() * .7) * T, r1 = R(), r2 = R(), r3 = R(); if (x >= this.W || z >= this.H) continue; this.lage(x, z, o); const d = Math.abs(o.d), sd = this.seeAbstand(x, z); if (sd < 3.5 || !frei(x, z, 11)) continue;
-      const licht = rausch(x / 34, z / 34, s + 7), birke = rausch(x / 58, z / 58, s + 9) + rausch(x / 13, z / 13, s + 10) * .35, rand = o.b + 3.9 + r3 * 2.4; if (d < rand) continue;
-      const dicht = klemme(offen ? dm * (.35 + Math.max(0, licht) * 3.2) : dm + licht * .85, offen ? 0 : .08 * (this.d.dichte ?? 1), 1) * (d < rand + 7 ? .62 : 1) * (sd < 34 ? .10 + .25 * weich(20, 34, sd) : 1); if (r1 > dicht) continue;
-      const laub = birke > L.laubab, art = laub ? L.laub : L.nadel[r3 > .5 ? 0 : 1], breit = art === 'eiche', g = laub && !breit ? .8 + r2 * .5 : breit ? .75 + r2 * .5 : (.62 + r2 * r2 * .75) * (d < rand + 4 ? .85 : 1); neu(art, x, z, g); if (d < 34) hart.push({ x, z, r: (breit ? .34 : laub ? .17 : .24) * g, h: 6, art: 'baum' });
+      const licht = rausch(x / 34, z / 34, s + 7), birke = rausch(x / 58, z / 58, s + 9) + rausch(x / 13, z / 13, s + 10) * .35, rand = o.b + SA + r3 * 2.4; if (d < rand) continue;
+      const dicht = klemme(offen ? dm * (.35 + Math.max(0, licht) * 3.2) : dm + licht * .85, offen ? 0 : .08 * (this.d.dichte ?? 1), 1) * (d < rand + 7 ? .62 : 1) * (sd < 34 ? .10 + .25 * weich(20, 34, sd) : 1); if (r1 > dicht) continue; if (this.d.landschaft === 'gebirge') { const w = grenze(x, z); if (r1 > dicht * w) { if (r2 < .13 && d > rand + 1) { const g = .5 + r3 * r3 * 2.1; neu(L.stein, x, z, g); if (g > .62 && d < 34) hart.push({ x, z, r: .62 * g, h: .8 * g, art: 'stein' }); } continue; } }
+      const laub = birke > (this.d.laubab ?? L.laubab), art = laub ? L.laub : L.nadel[r3 > .5 ? 0 : 1], breit = art === 'eiche', g = laub && !breit ? .8 + r2 * .5 : breit ? .75 + r2 * .5 : (.62 + r2 * r2 * .75) * (d < rand + 4 ? .85 : 1); neu(art, x, z, g); if (d < 34) hart.push({ x, z, r: (breit ? .34 : laub ? .17 : .24) * g, h: 6, art: 'baum' });
     }
     for (let i = 0; i < this.laenge * .29; i++) { const q = this.punkt(R() * this.laenge), v = R() < .5 ? -1 : 1, d = q.b + 2.6 + R() * R() * 22, x = q.x + q.tz * d * v, z = q.z - q.tx * d * v; if (x < 2 || z < 2 || x > this.W - 2 || z > this.H - 2) continue; this.lage(x, z, o); if (Math.abs(o.d) < o.b + 2.3 || !frei(x, z, 7)) continue; const g = .35 + R() ** 3 * 1.9; if (g > 1 && Math.abs(o.d) < o.b + 3.4 + g) continue; neu(L.stein, x, z, g); if (g > .62) hart.push({ x, z, r: .62 * g, h: .8 * g, art: 'stein' }); }
     // Bodenwuchs entlang der Strecke
     for (let i = 0; i < this.n; i++) for (let v = -1; v <= 1; v += 2) {
       const dichte = .5 + .5 * rausch(this.x[i] / 19, this.z[i] / 19, s + 21 + v), viele = (a, n, von, tief, gr, art) => { if (!art) return; for (let k = 0; k < n; k++) if (R() < a) { const d = this.b[i] + von + R() ** 1.6 * tief, l = (R() - .5) * SCHRITT, x = this.x[i] + this.tz[i] * d * v + this.tx[i] * l, z = this.z[i] - this.tx[i] * d * v + this.tz[i] * l; if (x < 1 || z < 1 || x > this.W - 1 || z > this.H - 1) continue; this.lage(x, z, o); if (Math.abs(o.d) < o.b + von * .8 || this.seeAbstand(x, z) < .5 || !frei(x, z, 5.5)) continue; neu(art, x, z, gr * (.7 + R() * .6), dichte); } };
-      const m = L.grasmal; viele((.6 + .4 * dichte) * Math.min(1, m), m > 1 ? 18 : 15, .35, 6, 1, L.gras); viele(.6 * Math.min(1, m), m > 1 ? 12 : 8, 4, 16, 1.1, L.gras); viele(.42, 2, 2.4, 15, 1, L.farn); viele(offen ? .22 : .3, 2, 2.8, 17, 1, L.busch); if (rausch(this.x[i] / 26, this.z[i] / 26, s + 30 + v) > (offen ? 0 : .2)) viele(.6, 3, 1, 5, 1, L.blume);
+      const m = L.grasmal; viele((.6 + .4 * dichte) * Math.min(1, m), m > 1 ? 18 : 15, .35, 6, 1, L.gras); viele(.6 * Math.min(1, m), m > 1 ? 12 : 8, 4, 16, 1.1, L.gras); viele(.42, Math.round(2 * gruen), Math.min(2.4, SA - .9), 15, 1, L.farn); viele((offen ? .22 : .3) * Math.min(1.8, gruen), 2, Math.min(2.8, SA - .5), 17, 1, L.busch); if (gruen > 1.2) viele(.5, Math.round(3 * (gruen - 1)), 1.1, 9, .8, L.farn);
+      const a0 = i / this.n; for (const [von, bis, seite] of this.d.hecke || []) if (a0 >= von && a0 <= bis && (!seite || seite === v)) for (let k = 0; k < 2; k++) { const d = this.b[i] + 2.1 + R() * .5, l = (k - .5) * SCHRITT * .55, x = this.x[i] + this.tz[i] * d * v + this.tx[i] * l, z = this.z[i] - this.tx[i] * d * v + this.tz[i] * l; if (x < 1 || z < 1 || x > this.W - 1 || z > this.H - 1) continue; this.lage(x, z, o); if (Math.abs(o.d) > o.b + 1.7 && frei(x, z, 6)) neu(L.busch, x, z, 1.25 + R() * .55, .3 + R() * .4); }
+      if (L.korn && rausch(this.x[i] / 80 + v * 9, this.z[i] / 80, s + 50) > -.12) viele(.92, 30, 3.4, 26, 1.25, L.korn); if (rausch(this.x[i] / 26, this.z[i] / 26, s + 30 + v) > (offen ? 0 : .2)) viele(.6, 3, 1, 5, 1, L.blume);
     }
     // Stämme oder Heuballen zum Liegenlassen, Schilf am See
     for (let i = 0; i < 46; i++) { const q = this.punkt(R() * this.laenge), v = R() < .5 ? -1 : 1, d = q.b + 6.5 + R() * 12, x = q.x + q.tz * d * v, z = q.z - q.tx * d * v; if (x < 4 || z < 4 || x > this.W - 4 || z > this.H - 4) continue; this.lage(x, z, o); if (Math.abs(o.d) > o.b + 5.5 && this.seeAbstand(x, z) > 3 && frei(x, z, 9)) { neu(L.stamm, x, z, .8 + R() * .5); if (L.stamm === 'ballen') hart.push({ x, z, r: .8, h: 1.3, art: 'ballen' }); } }

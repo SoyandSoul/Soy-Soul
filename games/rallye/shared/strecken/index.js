@@ -1,6 +1,8 @@
 // Alle mitgelieferten Strecken als reine Daten. Punkte: [x, z, halbe Breite] in Metern, geglättet wird in strecke.js.
 // kuppen: [Anteil der Strecke, Höhe, Weite] · belag: [von, bis, Art], sonst gilt grund · klasse: Autoklasse, an der sich die Medaillenzeiten messen · ab: so viele Punkte aus Medaillen schalten sie frei
-export const STRECKEN = [
+import { WEGE } from './wege.js';
+import { BERGE } from './berge.js';
+const ALT = [
   {
     id: 'nebelforst', fassung: 2, name: 'Nebelforst', ort: 'Nordwald', groesse: [600, 600], saat: 4711, landschaft: 'wald', stimmung: 'morgen', grund: 'schotter', huegel: 1, dichte: 1, klasse: 'C', ab: 0, schau: 80,
     punkte: [
@@ -56,4 +58,6 @@ export const STRECKEN = [
     kuppen: [[.06, 1.2, 11], [.29, 1.4, 11], [.41, 1.6, 11], [.56, 1.8, 11], [.7, 1.4, 10], [.93, 2.0, 12]], belag: [[.15, .3, 'asphalt'], [.44, .53, 'matsch'], [.62, .74, 'asphalt']], see: { x: 300, z: 410, r: 24 }, tore: [.15, .3, .45, .6, .75, .88], haus: [[520, 548, 1.6], [290, 142, .8], [130, 600, 1.7]],
   },
 ];
+/** modus: 'berg' sind Bergrennen, alles andere Rallye. Im Menü nach Freischaltung sortiert */
+export const STRECKEN = [...[...ALT, ...WEGE].sort((a, b) => a.ab - b.ab), ...BERGE];
 export const streckeZu = id => STRECKEN.find(s => s.id === id) || null;

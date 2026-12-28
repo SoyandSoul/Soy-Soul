@@ -10,3 +10,5 @@
 | Leerlauf und Schubbetrieb | WRX - Exhaust sounds (273334) | ulose2piranha |
 | Bremsen auf Schotter | S016_Brake_Gravel_Mono (385934) | Pól |
 | Blech, Stein, Kunststoff | S021 (385937), S020 (385938), S022 (385940) | Pól |
+
+`stimme.mp3` und `stimme.json` sind die Ansagen des Beifahrers, seit v0.7. Gesprochen von einem Rechner mit der Stimme **Thorsten** (Thorsten Müller, Thorsten-Voice, Datensatz und Modell gemeinfrei nach CC0) und dem Programm Piper, gebaut mit `tools/ton/stimme.py`. Das Skript hebt den Sprachbereich an, gleicht die Lautheit an und lässt jeden Satz von einer Spracherkennung gegenhören. Piper und die Erkennung werden nur zum Bauen gebraucht und liegen nicht im Spiel.

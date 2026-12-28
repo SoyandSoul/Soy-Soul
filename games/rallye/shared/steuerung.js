@@ -2,6 +2,8 @@
 // Jeder Finger wird einzeln verfolgt und darf von Knopf zu Knopf rutschen, wie man es von Rennspielen am Handy kennt.
 import { einst } from './speicher.js';
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v;
+/** Wie weit ein Finger neben einer Taste liegen darf, in Bildpunkten */
+const ZONE = { hand: 8, bremse: 14, gas: 28, links: 80, rechts: 80 };
 export class Steuerung {
   constructor(feld) {
     this.f = feld; this.ein = { gas: 0, bremse: 0, hand: 0, lenk: 0 }; this.finger = new Map(); this.tasten = new Set(); this.K = {}; for (const id of ['links', 'rechts', 'gas', 'bremse', 'hand', 'stick', 'regler']) this.K[id] = feld.querySelector('[data-k=' + id + ']'); this.neig = 0; this.sanft = 0;
@@ -11,18 +13,19 @@ export class Steuerung {
     addEventListener('devicemotion', e => { const g = e.accelerationIncludingGravity; if (!g || g.x == null) return; const w = (screen.orientation?.angle ?? window.orientation ?? 0), a = w * Math.PI / 180, x = g.x * Math.cos(a) + g.y * Math.sin(a), n = Math.hypot(g.x, g.y, g.z) || 9.8; this.neig += (x / n - this.neig) * .35; }); this.maße();
   }
   los() { this.finger.clear(); this.tasten.clear(); this.sanft = 0; this.lies(); }
-  maße() { this.R = {}; for (const k in this.K) { const r = this.K[k]?.getBoundingClientRect(); this.R[k] = r && r.width ? r : null; } }
-  drin(p, r, z) { return r && p.x > r.left - z && p.x < r.right + z && p.y > r.top - z && p.y < r.bottom + z; }
+  maße() { const alt = this.R?.stick; this.R = {}; for (const k in this.K) { const r = this.K[k]?.getBoundingClientRect(); this.R[k] = r && r.width ? r : null; } if (this.K.stick?.classList.contains('an') && alt) this.R.stick = alt; }
+  /** Abstand eines Fingers zu einer Taste, 0 = darauf */
+  weit(p, r) { return Math.hypot(Math.max(r.left - p.x, 0, p.x - r.right), Math.max(r.top - p.y, 0, p.y - r.bottom)); }
   lies() {
-    const T = this.T = { l: 0, r: 0, gas: 0, bremse: 0, hand: 0, stick: null, regler: null }, R = this.R, a = einst.steuerung; for (const p of this.finger.values()) {
-      const seite = einst.seiten ? p.x > innerWidth / 2 : p.x < innerWidth / 2; if (p.k !== a && this.drin(p, R.hand, 6)) { T.hand = 1; if (!einst.gasauto && this.drin(p, R.gas, 14)) T.gas = 1; continue; }
-      // Joystick und Regler halten ihren Finger fest, auch wenn er weit zur Mitte wandert
-      if (a === 'stick' && (p.k === a || seite)) { p.k = a; const r = 58 / einst.empfindlich, d = p.x - p.x0; if (Math.abs(d) > r * 1.35) p.x0 = p.x - Math.sign(d) * r * 1.35; T.stick = klemme((p.x - p.x0) / r, -1, 1); T.sx = p.x0; T.sy = p.y0; T.hoch = klemme((p.y - p.y0) / 58, -1, 1); continue; }
-      if (a === 'regler' && R.regler && (p.k === a || seite && p.y > R.regler.top - 110)) { p.k = a; const w = (R.regler.width - R.regler.height) / 2; T.regler = klemme((p.x - (R.regler.left + R.regler.right) / 2) / (w / Math.max(1, einst.empfindlich)), -1, 1); continue; }
-      if (seite && R.links) { const m = (R.links.right + R.rechts.left) / 2; if (p.y > R.links.top - 90) p.x < m ? T.l = 1 : T.r = 1; continue; }
-      if (this.drin(p, R.bremse, 12)) T.bremse = 1; else if (this.drin(p, R.gas, 26)) T.gas = 1; }
-    const m = (k, v) => this.K[k]?.classList.toggle('an', !!v); m('links', T.l); m('rechts', T.r); m('gas', T.gas); m('bremse', T.bremse); m('hand', T.hand); m('regler', T.regler != null); const s = this.K.stick; if (s) { s.classList.toggle('an', T.stick != null); if (T.stick != null) { s.style.left = T.sx + 'px'; s.style.top = T.sy + 'px'; s.firstElementChild.style.transform = `translate(${T.stick * 44}px, ${(T.hoch || 0) * 26}px)`; } else { s.style.left = s.style.top = ''; s.firstElementChild.style.transform = ''; } }
-    const q = this.K.regler; if (q && R.regler) q.firstElementChild.style.transform = T.regler != null ? `translateX(${T.regler * (R.regler.width - R.regler.height) / 2}px)` : '';
+    const T = this.T = { l: 0, r: 0, gas: 0, bremse: 0, hand: 0, stick: null, regler: null }, R = this.R, a = einst.steuerung, G = this.stickG || 1, heim = a === 'stick' && R.stick || a === 'regler' && R.regler, seite = heim ? (heim.left + heim.right) / 2 > innerWidth / 2 : false; for (const p of this.finger.values()) {
+      const lenkt = p.k === a; // Joystick und Regler halten ihren Finger fest, auch wenn er weit zur Mitte wandert
+      if (!lenkt) { // die Taste mit dem kleinsten Abstand gewinnt, jede hat einen unsichtbaren Rand
+        let k = null, m = 1e9; for (const n in ZONE) if (R[n]) { const d = this.weit(p, R[n]), z = heim && (p.x > innerWidth / 2) === seite && a === 'stick' ? 8 : ZONE[n]; const mitte = Math.hypot(p.x - (R[n].left + R[n].right) / 2, p.y - (R[n].top + R[n].bottom) / 2) * 1e-3; if (d <= z && d + mitte < m) { m = d + mitte; k = n; } }
+        if (k) { if (k === 'links') T.l = 1; else if (k === 'rechts') T.r = 1; else T[k] = 1; /* zwischen Gas und Handbremse gilt beides, so geht Handbremse mit Gas an einem Daumen */ const neben = (n, z) => { if (!R[n]) return false; const d = this.weit(p, R[n]); return d > 0 && d < z; }; if (k === 'hand' && neben('gas', 14) || k === 'gas' && neben('hand', 6)) T.gas = T.hand = 1; continue; } }
+      if (a === 'stick' && (lenkt || heim && (p.x > innerWidth / 2) === seite)) { p.k = a; const r = 58 * G / einst.empfindlich, d = p.x - p.x0; if (Math.abs(d) > r * 1.35) p.x0 = p.x - Math.sign(d) * r * 1.35; T.stick = klemme((p.x - p.x0) / r, -1, 1); T.sx = p.x0; T.sy = p.y0; T.hoch = klemme((p.y - p.y0) / 58 / G, -1, 1); continue; }
+      if (a === 'regler' && heim && (lenkt || p.x > heim.left - 40 && p.x < heim.right + 40 && p.y > heim.top - 110 && p.y < heim.bottom + 40)) { p.k = a; const w = (heim.width - heim.height) / 2; T.regler = klemme((p.x - (heim.left + heim.right) / 2) / (w / Math.max(1, einst.empfindlich)), -1, 1); } }
+    const m = (k, v) => this.K[k]?.classList.toggle('an', !!v); m('links', T.l); m('rechts', T.r); m('gas', T.gas); m('bremse', T.bremse); m('hand', T.hand); m('regler', T.regler != null); const s = this.K.stick; if (s) { const an = T.stick != null, war = s.classList.contains('an'); s.classList.toggle('an', an); if (an) { Object.assign(s.style, { left: T.sx + 'px', top: T.sy + 'px', right: 'auto', bottom: 'auto', transformOrigin: '50% 50%', transform: `translate(-50%, -50%) scale(${G})` }); s.firstElementChild.style.transform = `translate(${T.stick * 44}px, ${(T.hoch || 0) * 26}px)`; } else if (war) { s.firstElementChild.style.transform = ''; this.heim?.(); } }
+    const q = this.K.regler; if (q && R.regler) q.firstElementChild.style.transform = T.regler != null ? `translateX(${T.regler * 82}px)` : '';
   }
   /** Einmal je Bild. tempo in m/s, frei: Auto darf fahren (für automatisches Gas) */
   takt(dt, tempo, frei) {

@@ -11,7 +11,7 @@ export class Auto {
     const P = this.P = werte; this.S = strecke; this.p = [0, 0, 0]; this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.R = new Float64Array(9); // R: Spalten links, hoch, vorn
     P.ansatz = P.radR + P.weg - P.statisch - (HOEHE + P.hoehe - .40); // Federbein so hoch am Aufbau, dass die gewünschte Bodenfreiheit entsteht
     this.raeder = [0, 1, 2, 3].map(i => ({ x: (i & 1 ? -1 : 1) * P.spur, z: i < 2 ? P.vorn : P.hinten, vorn: i < 2, om: 0, dreh: 0, druck: 0, druckAlt: 0, last: 0, boden: false, belag: BELAG.schotter, rutsch: 0, fx: 0, rau: 0, spurFehler: 0 })); const b = P.halbB, l = P.halbL, m = P.mitteZ; this.ecken = [[b, -.24, m + l - .1], [-b, -.24, m + l - .1], [b, -.24, m - l + .1], [-b, -.24, m - l + .1], [.54, .82, .1], [-.54, .82, .1], [.54, .82, -.9], [-.54, .82, -.9], [0, .25, m + l], [0, .25, m - l]];
-    this.schaden = { motor: 0, lenkung: 0, federung: [0, 0, 0, 0] }; this.lenk = 0; this.stell = 0; this.gang = 1; this.schalt = 0; this.u = P.motor.leer; this.gas = 0; this.lader = 0; this.druck = 0; this.treffer = []; this.luftZeit = 0; this.kopfZeit = 0; this.lage = { i: -1, s: 0, d: 0, b: 3 }; this.n = [0, 1, 0]; this.hilfe = 1; this.drifthilfe = 1; this.drift = 0; this.beta = 0; this.lupf = 9; this.kursrate = 0; this.kurs = null; this.blase = 0; this.sperrZeit = 0; this.wank = 0; this.nick = 0;
+    this.schaden = { motor: 0, lenkung: 0, federung: [0, 0, 0, 0] }; this.lenk = 0; this.stell = 0; this.gang = 1; this.schalt = 0; this.u = P.motor.leer; this.gas = 0; this.lader = 0; this.druck = 0; this.treffer = []; this.luftZeit = 0; this.kopfZeit = 0; this.lage = { i: -1, s: 0, d: 0, b: 3 }; this.n = [0, 1, 0]; this.hilfe = 1; this.drifthilfe = 1; this.traktion = 1; this.fest = 0; this.drift = 0; this.beta = 0; this.lupf = 9; this.kursrate = 0; this.kurs = null; this.blase = 0; this.sperrZeit = 0; this.wank = 0; this.nick = 0;
   }
   get ruhe() { return HOEHE + this.P.hoehe - .40; }
   setze(s, d = 0) { const q = this.S.punkt(s, d), n = this.S.normale(q.x, q.z, this.n), P = this.P; this.p = [q.x, q.y + this.ruhe + .01, q.z]; this.richte(Math.atan2(q.tx, q.tz), n); this.v = [0, 0, 0]; this.w = [0, 0, 0]; for (const r of this.raeder) { r.om = 0; r.druck = r.druckAlt = P.statisch; } this.gang = 1; this.stell = this.lenk = 0; this.u = P.motor.leer; this.luftZeit = this.kopfZeit = 0; this.drift = 0; this.lupf = 9; this.kurs = null; this.kursrate = 0; this.lader = 0; this.gas = 0; this.dreh(); this.S.lage(q.x, q.z, this.lage); }
@@ -50,7 +50,7 @@ export class Auto {
     const k0 = tempo > 3 ? Math.atan2(v[0], v[2]) : null; if (k0 !== null && this.kurs !== null) this.kursrate += (wickel(k0 - this.kurs) / DT - this.kursrate) * .09; else this.kursrate = 0; this.kurs = k0;
     // Drift: Handbremse, Lastwechsel beim Einlenken, Anbremsen in die Kurve oder durchdrehende Hinterräder lösen das Heck
     const hint = (RA[2].rutsch + RA[3].rutsch) / 2; let D = this.drift; if (vz > 6.5 && this.boden > 1) { const quer = Math.abs(beta); if (ein.hand > .3) D += DT * 7; else if (this.lupf < .75 && ast > .5) D += DT * 4.5; else if (br > .35 && ast > .55) D += DT * 1.8; else if (gas > .8 && ast > .72 && hint > 3.4 && P.vornAnteil < .9) D += DT * 2.2; else if (gas > .45 && (D > .5 ? quer > .14 : quer > .32 && ast > .3)) D += DT * 1.5; else D -= DT * (ast < .2 && quer < .12 ? 4 : gas < .3 ? 1.5 : 1.1); } else D -= DT * 5; this.drift = D = klemme(D, 0, 1);
-    const mub = this.muB ?? .9, max = misch(.60, misch(.60, .25, klemme((tempo - 3) / 25, 0, 1) ** .7), H), wunsch = Math.sign(st) * Math.pow(ast, misch(1.55, 1.2, H)) * max, betaV = vz > 3 ? Math.atan2(vx + gier * P.vorn, Math.max(vz, 1)) : 0;
+    const mub = this.muB ?? .9, max = misch(.68, misch(.60, .25, klemme((tempo - 3) / 25, 0, 1) ** .7), H), wunsch = Math.sign(st) * Math.pow(ast, misch(1.55, 1.2, H)) * max, betaV = vz > 3 ? Math.atan2(vx + gier * P.vorn, Math.max(vz, 1)) : 0;
     // Lenkhilfe (H): weniger Einschlag bei Tempo, die Räder laufen dem Rutschen nach. Drifthilfe (HD): lenkt im Drift selbst gegen und hält den Winkel.
     // Beide aus: Die Räder stehen genau da, wo der Fahrer sie hinstellt, und die Reifen sind vorn und hinten ausgeglichen, damit das Auto sich nicht von allein eindreht.
     let soll0 = wunsch + betaV * .82 * H * misch(1 - ast, 1, HD); if (HD < .5 && soll0 * Math.sign(wunsch) < Math.abs(wunsch) * .35) soll0 = wunsch ? wunsch * .35 : soll0; // ohne Drifthilfe nie gegen den Fahrer
@@ -63,19 +63,21 @@ export class Auto {
     const M = this._motor(this.schalt ? gas * .3 : gas); this.last = klemme(M / (M0.nm[2] * (1 + (M0.turbo || 0) * .84)), -.3, 1.2); const kupp = this.schalt > 0 || ein.hand > .3 ? 0 : 1, antrieb = M * ue * .9 * kupp, Irad = P.radI + (kupp && gas + br < 1.5 && br < .3 ? M0.im * ue * ue * .25 : 0); // Schwungmasse hängt über den Gang an den Rädern
 
     // ---------- Federbeine ----------
-    let boden = 0; const co = [0, 0, 0, 0]; let mus = 0;
+    let boden = 0, fest = 0; const co = [0, 0, 0, 0]; let mus = 0;
     for (let k = 0; k < 4; k++) {
       const r = RA[k], hx = R[0] * r.x + R[3] * P.ansatz + R[6] * r.z, hy = R[1] * r.x + R[4] * P.ansatz + R[7] * r.z, hz = R[2] * r.x + R[5] * P.ansatz + R[8] * r.z, ax = p[0] + hx, ay = p[1] + hy, az = p[2] + hz; const uy = Math.max(.25, R[4]), lang0 = P.weg + P.radR;
       let t = P.weg; for (let q = 0; q < 2; q++) t = (ay - S.hoehe(ax - R[3] * t, az - R[5] * t)) / uy; const wx = ax - R[3] * t, wz = az - R[5] * t; r.belag = S.belag(wx, wz); const rohr = Math.sin(wx * 5.1 + wz * 2.3) * .5 + Math.sin(wx * 1.9 - wz * 6.7) * .5 + Math.sin(wx * 11.3 + 2.1) * Math.sin(wz * 9.7) * .55 + Math.sin(wx * .9 + wz * 1.3) * .5; r.rau += (rohr * r.belag.rau - r.rau) * .38; t -= r.rau;
-      const lang = t - P.radR, druck = P.weg - lang; r.boden = druck > 0 && R[4] > .1; r.t = Math.min(lang, P.weg); r.druck = r.boden ? Math.min(druck, P.weg + .12) : Math.max(0, r.druck - DT * 2.2); co[k] = r.boden ? r.druck : 0; r.wx = wx; r.wz = wz; r.wy = ay - R[4] * t; if (r.boden) { boden++; mus += r.belag.mu * P.grip[r.belag.g]; }
+      const lang = t - P.radR, druck = P.weg - lang; r.boden = druck > 0 && R[4] > .1; r.t = Math.min(lang, P.weg); r.druck = r.boden ? Math.min(druck, P.weg + .12) : Math.max(0, r.druck - DT * 2.2); co[k] = r.boden ? r.druck : 0; r.wx = wx; r.wz = wz; r.wy = ay - R[4] * t; if (r.boden) { boden++; mus += r.belag.mu * P.grip[r.belag.g]; if (r.belag.i === 1) fest++; }
     }
-    this.boden = boden; this.muB = boden ? mus / boden : this.muB; this.luftZeit = boden ? 0 : this.luftZeit + DT; const n = this.nR ??= [0, 1, 0], ab = 1.1 * vz * vz; let staub = 0;
+    this.boden = boden; this.fest = boden ? fest / boden : this.fest; this.muB = boden ? mus / boden : this.muB; this.luftZeit = boden ? 0 : this.luftZeit + DT; const n = this.nR ??= [0, 1, 0], ab = 1.1 * vz * vz; let staub = 0;
     const om0 = this._om ??= [0, 0, 0, 0]; for (let k = 0; k < 4; k++) om0[k] = RA[k].om;
 
     // ---------- Räder ----------
+    // Traktionshilfe: nimmt Gas weg, sobald ein Antriebsrad mehr Schlupf hat, als der Reifen in Vortrieb umsetzt. Wer driftet oder hart einlenkt, darf die Räder durchdrehen lassen
+    const TR = this.traktion, los = klemme(Math.max(D, klemme((Math.abs(beta) - .10) / .22, 0, 1), ast > .6 && vz > 6 ? (ast - .6) * 1.6 : 0), 0, 1);
     for (let k = 0; k < 4; k++) {
       const r = RA[k], B = r.belag, voll = r.boden ? B.mu * P.grip[B.g] * r.last * P.radR : 1e9; let bremsM = br * P.bremse * (r.vorn ? P.bremsVorn : 1 - P.bremsVorn) / 2 + (r.vorn ? 0 : ein.hand * P.hand / 2);
-      const anteil = (r.vorn ? va : 1 - va) / 2, sperre = P.sperre * (om0[k ^ 1] - om0[k]) * (anteil > 0 ? 1 : 0) + (va > 0 && va < 1 && ein.hand < .3 ? P.sperre * .5 * (om0[(k + 2) & 3] - om0[k]) : 0), kappe = voll * misch(1.25, 3.2, Math.max(D, 1 - H * .8)), mAn = klemme(antrieb * anteil, -voll * .85, kappe) + sperre, I = anteil > 0 ? Irad : P.radI;
+      const anteil = (r.vorn ? va : 1 - va) / 2, sperre = P.sperre * (om0[k ^ 1] - om0[k]) * (anteil > 0 ? 1 : 0) + (va > 0 && va < 1 && ein.hand < .3 ? P.sperre * .5 * (om0[(k + 2) & 3] - om0[k]) : 0), kappe = voll * 3.2, mAn = klemme(antrieb * anteil, -voll * .85, kappe) + sperre, I = anteil > 0 ? Irad : P.radI;
       // Bremshilfe: kurz vor dem Blockieren, beim Einlenken früher, damit das Auto auch mit voll gedrückter Bremse lenkbar bleibt
       if (ein.hand < .3 || r.vorn) bremsM = Math.min(bremsM, voll * (.95 - .40 * ast) * (vz > 1.5 ? 1 : 2));
       let om = r.om + mAn / I * DT; r.fx = 0; r.rutsch = 0;
@@ -89,7 +91,7 @@ export class Auto {
         const kr = (o, was) => { const sk = (o * P.radR - vl) / bez / B.k, s = Math.sqrt(sk * sk + sq * sq), d = s < 1 ? s * (2 - s) : 1 - B.ab * (1 - Math.exp(-(s - 1) * .7)), f0 = s > 1e-5 ? mu * N * d / s : mu * N * 2; return was ? -f0 * sq : f0 * sk; };
         // Drehzahl so lösen, dass Antrieb, Bremse und Reifenkraft im Gleichgewicht sind (Halbierung, immer stabil)
         const rollt = vl / P.radR, dI = DT / I, brems = o => klemme(o / 1.5, -1, 1) * bremsM; let a = Math.min(om, rollt) - bremsM * dI * .02 - .01, b = Math.max(om, rollt) + bremsM * dI * .02 + .01; if (bremsM > 0) { a = Math.min(a, 0); b = Math.max(b, 0); }
-        for (let q = 0; q < 14; q++) { const m = (a + b) / 2; if (m - om + dI * (P.radR * kr(m, 0) + brems(m)) > 0) b = m; else a = m; } r.om = om = (a + b) / 2;
+        for (let q = 0; q < 14; q++) { const m = (a + b) / 2; if (m - om + dI * (P.radR * kr(m, 0) + brems(m)) > 0) b = m; else a = m; } om = (a + b) / 2; if (TR > 0 && anteil > 0 && antrieb > 0) { const g = (vl + bez * B.k * (1.12 + (1 - TR) * 3 + los * 2.6)) / P.radR; if (om > g) om = Math.max(g, om - (om - g) * .5); } r.om = om;
         let Fl = kr(om, 0), Fq = kr(om, 1); r.fx = Fl; const rutsch = Math.hypot(om * P.radR - vl, vq); r.rutsch = rutsch; const roll = B.roll * N * klemme(vl / 1.5, -1, 1), pflug = B.pflug * N * klemme(Math.abs(vq) / 6, 0, 1), vb = Math.hypot(vl, vq) + .5; Fl -= roll + pflug * vl / vb; Fq -= pflug * vq / vb; if (B.i === 5) { Fl -= vl * 260; Fq -= vq * 260; }
         // Seitenkraft greift nah am Rollzentrum an: Der Aufbau neigt sich sichtbar, kippt aber nicht
         this._kraft(n[0] * N, n[1] * N, n[2] * N, rx, ry, rz); this._kraft(lx * Fq, ly * Fq, lz * Fq, rx, ry + .17, rz); this._kraft(fx * Fl, fy * Fl, fz * Fl, rx, ry + .10, rz); staub += rutsch;
@@ -103,7 +105,7 @@ export class Auto {
     if (boden) {
       const L = P.vorn - P.hinten, grenze = mub * 10.2 / Math.max(vz, 4), normal = klemme(vz * wunsch / L, -grenze, grenze); // so schnell sollte sich das Auto im Griff drehen
       // Im Drift hält die Hilfe den Winkel, den der Fahrer mit dem Stick verlangt, statt das Heck einzufangen. Ohne Gas richtet sich das Auto auf
-      const weit = .74 * (1 - .72 * va * va - .25 * va) * (this.muB > 1 ? .62 : 1), bs = -st * weit * misch(.55, 1, klemme(gas * 1.4, 0, 1)), quer = klemme(this.kursrate + 3.4 * (beta - bs), -2.3, 2.3), soll = misch(normal, quer, D), ab2 = klemme(gier - soll, -1.3, 1.3), kraft = vz > 4 ? STUETZE * P.masse * misch(H, HD, D) * (boden / 4) * misch(1, .9, D) * (ein.hand > .3 ? .55 : 1) : 0, halt = -ab2 * kraft - gier * 120;
+      const weit = .64 * (1 - .72 * va * va - .25 * va) * (1 - .38 * this.fest), bs = -st * weit * misch(.55, 1, klemme(gas * 1.4, 0, 1)), quer = klemme(this.kursrate + 3.4 * (beta - bs), -2.3, 2.3), soll = misch(normal, quer, D), ab2 = klemme(gier - soll, -1.3, 1.3), kraft = vz > 4 ? STUETZE * P.masse * misch(H, HD, D) * (boden / 4) * misch(1, .9, D) * (ein.hand > .3 ? .55 : 1) : 0, halt = -ab2 * kraft - gier * 120;
       T[0] += R[3] * halt; T[1] += R[4] * halt; T[2] += R[5] * halt;
     } else { T[0] -= w[0] * 900; T[1] -= w[1] * 500; T[2] -= w[2] * 700; }
     // Karosserie am Boden

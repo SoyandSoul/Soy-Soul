@@ -3,7 +3,9 @@ import { lies, schreib, stand } from './speicher.js';
 import { rpc, geraet } from './netz.js';
 import { marke } from './konto.js';
 /** Erhöhen, sobald sich Fahrphysik oder Reifenwerte ändern: Bestzeiten und Ranglisten beginnen dann neu */
-export const PHYSIK = 2;
+export const PHYSIK = 3;
+/** Bestzeiten und Geister aus älteren Fassungen der Fahrphysik zeigt das Spiel nirgends mehr, sie belegen nur Platz */
+try { for (const k of Object.keys(localStorage)) { const m = /^rallye\.(?:best|test|letzte|letzteT)\.[a-z0-9-]+:\d+:(\d+):[CBAS]$/.exec(k); if (m && +m[1] < PHYSIK) localStorage.removeItem(k); } } catch { }
 export const brett = (d, k) => `${d.id}:${d.fassung}:${PHYSIK}:${k}`;
 /** Zeiten aus dem Testmodus liegen getrennt und gehen nie in die Rangliste */
 const ort = (d, k) => (stand.frei ? 'test.' : 'best.') + brett(d, k);
