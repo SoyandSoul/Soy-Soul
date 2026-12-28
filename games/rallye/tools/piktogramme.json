@@ -120,5 +120,16 @@
 "figur": "walk",
 "einsteigen": "car-door",
 "testgelaende": "go-kart-track",
-"zoom": "magnify"
+"zoom": "magnify",
+"wahl": "cursor-default-click",
+"wellen": "sine-wave",
+"huegel": "terrain",
+"wald": "tree",
+"roden": "axe",
+"see": "waves",
+"kopie": "content-copy",
+"drehen": "rotate-right",
+"karte": "map",
+"hell": "brightness-7",
+"vor": "redo"
 }

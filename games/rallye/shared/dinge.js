@@ -31,8 +31,9 @@ export const DINGE = {
 };
 export const MARKEN = ['NORDSCHOTTER', 'SOY & SOUL', 'FJELLÖL', 'KEHRE SIEBEN', 'STAUBWOLKE', 'ELCHLIMO', 'MOOSWERK', 'POLARFUNK', 'HOLZWURM', 'RASTHOF NORD', 'BIRKENSAFT', 'SCHRAUBKASTEN']; // alles erfunden
 const zufall = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+export const MAXDINGE = 1200; // mehr passt nicht sicher in den Speicher auf dem Server (60 KB je Strecke)
 /** Fremde Liste prüfen: [[Art, x, z, Drehung, Größe, Variante], …] */
-export const normDinge = (l, W, H) => (Array.isArray(l) ? l : []).slice(0, 600).map(k => { if (!Array.isArray(k) || !DINGE[k[0]] || ![k[1], k[2]].every(v => Number.isFinite(+v))) return null; const z = (v, a, b, d) => Number.isFinite(+v) && v != null ? Math.min(b, Math.max(a, +v)) : d; return [k[0], +z(k[1], 2, W - 2, 0).toFixed(1), +z(k[2], 2, H - 2, 0).toFixed(1), +z(k[3], -7, 7, 0).toFixed(2), +z(k[4], .3, 4, 1).toFixed(2), Math.round(z(k[5], 0, 15, 0))]; }).filter(Boolean);
+export const normDinge = (l, W, H) => (Array.isArray(l) ? l : []).slice(0, MAXDINGE).map(k => { if (!Array.isArray(k) || !DINGE[k[0]] || ![k[1], k[2]].every(v => Number.isFinite(+v))) return null; const z = (v, a, b, d) => Number.isFinite(+v) && v != null ? Math.min(b, Math.max(a, +v)) : d; return [k[0], +z(k[1], 2, W - 2, 0).toFixed(1), +z(k[2], 2, H - 2, 0).toFixed(1), +z(k[3], -7, 7, 0).toFixed(2), +z(k[4], .3, 4, 1).toFixed(2), Math.round(z(k[5], 0, 15, 0))]; }).filter(Boolean);
 
 /** Stellt Banner, Zelte, Lampen und Zuschauer auf. Ergebnis: S.deko [{ art, x, y, z, w, gr, v, b }] und S.leute [{ x, z, w }] */
 export function statteAus(S) {
