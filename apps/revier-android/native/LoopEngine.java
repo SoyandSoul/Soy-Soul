@@ -60,10 +60,11 @@ public class LoopEngine {
 
     /** Neuer GPS-Punkt. Gibt die geschlossene Runde als [[lon,lat],…] zurück oder null. */
     public List<double[]> add(double lat, double lon, double acc, long t) {
-        if (acc > maxAcc) { status = "weak"; return null; }
+        if (acc > 60 || (acc > maxAcc && pts.isEmpty())) { status = "weak"; return null; }
         if (pts.isEmpty()) { push(lat, lon, t); status = "ok"; return null; }
         Pt q = pts.get(pts.size() - 1);
         double d = hyp(lon * kx - q.x, lat * M - q.y);
+        if (acc > maxAcc && d < acc * 2.5) { status = "weak"; return null; }   // in Bus und Bahn: ungenauer, dafür große Schritte
         if (d < Math.max(minStep, Math.min(acc, 30) * 0.6)) { status = "still"; return null; }
         double kmh = d / Math.max((t - q.t) / 1000.0, 0.5) * 3.6;
         if (kmh > maxKmh || d > maxGapM) {
@@ -135,7 +136,9 @@ public class LoopEngine {
         return pts.isEmpty() ? 0 : pts.get(pts.size() - 1).s - pts.get(claimIdx).s;
     }
 
-    private List<double[]> simplify(int from, int to, double eps) {
+    private List<double[]> simplify(int from, int to, double eps) { return simplify(pts, from, to, eps); }
+
+    static List<double[]> simplify(List<Pt> pts, int from, int to, double eps) {
         boolean[] keep = new boolean[to - from + 1];
         keep[0] = keep[to - from] = true;
         ArrayDeque<int[]> st = new ArrayDeque<>();

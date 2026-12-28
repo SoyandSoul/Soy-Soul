@@ -15,7 +15,8 @@ export async function rpc(fn, body, timeout = 15000) {
 export const api = {
   async join(p) { return online ? rpc("revier_join", { p_invite: p.invite, p_name: p.name, p_pin: p.pin, p_color: p.color }) : (await getDemo()).join(p); },
   async sync(token, since) { return online ? rpc("revier_sync", { p_token: token, p_since: since }) : (await getDemo()).sync(token, since); },
-  async claim(token, ring, uid, at) { return online ? rpc("revier_claim", { p_token: token, p_ring: ring, p_uid: uid, p_at: new Date(at).toISOString() }, 25000) : (await getDemo()).claim(token, ring); },
+  async track(token, line, uid, at) { return online ? rpc("revier_track", { p_token: token, p_line: line, p_uid: uid, p_at: new Date(at).toISOString() }, 25000) : (await getDemo()).track(token, line); },
+  async claim(token, ring, uid, at, strips) { return online ? rpc("revier_claim", { p_token: token, p_ring: ring, p_uid: uid, p_at: new Date(at).toISOString(), ...(strips ? { p_strips: true } : {}) }, 25000) : (await getDemo()).claim(token, ring); },
   async avatar(token, img) { return online ? rpc("revier_avatar", { p_token: token, p_img: img }, 25000) : (await getDemo()).avatar(token, img); },
   async since(token, at) { return online ? rpc("revier_since", { p_token: token, p_at: at }) : (await getDemo()).since(token, at); },
   async spot(token, lon, lat) { return online ? rpc("revier_spot", { p_token: token, p_lon: lon, p_lat: lat }) : (await getDemo()).spot(token, lon, lat); },
@@ -33,7 +34,7 @@ export class World {
     const ids = new Set(s.ids); for (const id of [...this.players.keys()]) if (!ids.has(id)) this.players.delete(id);
     if (s.field) this.field = s.field;
     for (const a of s.avatars || []) if (a.img && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.img)) this.avatars.set(a.id, a.img); else this.avatars.delete(a.id);
-    this.stats = new Map((s.stats || []).map(x => [x.id, x])); this.duels = s.duels || []; this.history = s.history || []; this.now = s.now;
+    this.stats = new Map((s.stats || []).map(x => [x.id, x])); this.duels = s.duels || []; this.history = s.history || []; this.now = s.now; this.v = s.v || 0;
     Object.assign(this, { rev: s.rev, month: s.month, settings: s.settings, fieldName: s.fieldName, fieldArea: s.fieldArea, feed: s.feed, seasons: s.seasons });
     if (s.me) this.me = s.me;
     return true;

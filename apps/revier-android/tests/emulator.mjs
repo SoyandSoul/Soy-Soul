@@ -15,11 +15,15 @@ console.log(adb(`install -r ${process.argv[2]}`)); adb("logcat -c"); adb("emu ge
 adb(`shell am start -n ${PKG}/.MainActivity`); await sleep(15000); shot("1-anmelden");
 await js(`(async()=>{inv.value=${JSON.stringify(code)};nm.value="Noah";pin.value="1234";jgo.click();await new Promise(r=>setTimeout(r,4000));return document.querySelector("#jerr").textContent})()`).then(x => check("Anmelden", !x, x));
 await sleep(3000); shot("2-rechte"); check("App-Brücke", await js("!!window.capacitorExports && window.capacitorExports.Capacitor.isNativePlatform()"));
+await sleep(1500); await js(`document.querySelector('#ask [data-s="1"]').click()`); check("Strecken eingeschaltet", await js("document.querySelector('#ask').hidden && window.__revier.tracker.strips"));
 for (const p of ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "POST_NOTIFICATIONS"]) adb(`shell pm grant ${PKG} android.permission.${p}`); adb(`shell dumpsys deviceidle whitelist +${PKG}`); await sleep(2000);
 if (!adb(`shell pidof ${PKG}`).trim()) { adb(`shell am start -n ${PKG}/.MainActivity`); await sleep(8000); }
 await js(`document.querySelector("#go").click()`); await sleep(6000); shot("3-aufzeichnung"); check("Dienst läuft", running());
 console.log("Zustand", await js("JSON.stringify(window.__revier.tracker.state)"));
-adb("shell input keyevent KEYCODE_HOME"); await sleep(2000); await walk(50.1240, 8.6870, .003, .0018, () => claims().length > 0);
+adb("shell input keyevent KEYCODE_HOME"); await sleep(2000);
+const tracks = () => (fs.readFileSync("/tmp/server.log", "utf8").match(/TRACK .*/g) || []);
+for (const d of [1, -1]) for (let k = 1; k <= 12; k++) { adb(`emu geo fix ${(8.6870 + (d > 0 ? k : 12 - k) * .0004).toFixed(6)} 50.124000 100 9`); await sleep(4300); }
+await sleep(4000); check("Hin und zurück ergibt Fläche, ohne Runde", tracks().some(t => /"gained":[1-9]/.test(t)) && claims().length === 0, tracks().join(" ")); await walk(50.1240, 8.6870, .003, .0018, () => claims().length > 0);
 await sleep(4000); check("Runde im Hintergrund erobert", claims().length === 1, claims().join(" ")); adb("shell cmd statusbar expand-notifications"); await sleep(1500); shot("4-benachrichtigung"); adb("shell cmd statusbar collapse");
 const task = () => (adb("shell dumpsys activity recents").match(new RegExp("Task\\{[^\\n]*#(\\d+)[^\\n]*" + PKG.replace(/\./g, "\\."))) || [])[1];
 const tid = task(); console.log("Task", tid, adb(`shell am stack remove ${tid}`)); await sleep(4000); check("App ist aus der Übersicht entfernt", tid && !task());

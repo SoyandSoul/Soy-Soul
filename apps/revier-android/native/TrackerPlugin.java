@@ -62,6 +62,9 @@ public class TrackerPlugin extends Plugin {
         TrackService.prefs(getContext()).edit()
             .putString("url", c.getString("url", "")).putString("key", c.getString("key", "")).putString("token", c.getString("token", ""))
             .putFloat("maxKmh", c.getFloat("maxKmh", 300f)).putFloat("minArea", c.getFloat("minArea", 500f)).apply();
+        // Strecken zählen erst ab dem Moment, in dem sie eingeschaltet werden, nie rückwirkend
+        boolean strips = Boolean.TRUE.equals(c.getBoolean("strips", false)), before = TrackService.prefs(getContext()).getBoolean("strips", false);
+        if (strips != before) TrackService.prefs(getContext()).edit().putBoolean("strips", strips).putLong("lineT", System.currentTimeMillis()).commit();
         if (TrackService.live != null) TrackService.live.applyConfig();
         c.resolve();
     }

@@ -58,13 +58,23 @@ async function sync() {
     if (!s.ok) { if (s.err === "auth") { ses = null; store.set(SK, null); tracker.token = null; busy = false; if (tracker.state.running) tracker.stop(); showJoin(); toast("Bitte melde dich neu an."); return; } throw 0; }
     fails = 0; $("#net").hidden = true;
     const changed = world.merge(s); if (s.now || world.now) world.seen = s.now || world.seen;
-    if (changed) { store.set("cfg", 1); render(); if (cfgKey !== JSON.stringify(world.settings)) { cfgKey = JSON.stringify(world.settings); tracker.configure(ses.token, world.settings); } }
+    if (changed) { store.set("cfg", 1); render(); configure(); }
     else if (tab === "feed") drawBody();
-    await sinceCheck();
+    await sinceCheck(); askStrips();
   } catch { if (++fails > 1) $("#net").hidden = false; }
   busy = false; if (!document.hidden) timer = setTimeout(sync, fails ? Math.min(30000, 4000 * fails) : 4000);
 }
 let cfgKey = "";
+// Strecken gibt es erst, wenn die Datenbank sie kennt (revier.sql ab v0.3)
+const stripW = () => world.v >= 3 ? world.settings.stripWidth ?? 5 : 0, stripsOn = () => stripW() > 0 && store.get("strips", null) === true;
+function configure() { const k = JSON.stringify([world.settings, stripsOn()]); if (cfgKey === k) return; cfgKey = k; tracker.configure(ses.token, world.settings, stripsOn()); }
+// Einmal fragen: Strecken zeigen den Mitspielern, wo man unterwegs war
+function askStrips() {
+  if (stripW() <= 0 || store.get("strips", null) !== null || !$("#since").hidden || !$("#ask").hidden) return;
+  $("#ask div").innerHTML = `<h2>Jetzt zählt jede Strecke</h2><p>Jeder Weg wird ein ${stripW()} m breiter Streifen in deiner Farbe. Auch hin und zurück auf derselben Straße, auch mit Bus, Bahn oder Auto.</p><p class="note"><b>Das sehen deine Mitspieler dann:</b> welche Wege du genommen hast, wo du losgehst und wo du ankommst. Neue Stücke erscheinen schon nach wenigen Minuten auf der Karte.</p><div class="acts"><button class="btn main" data-s="1">Strecken zählen lassen</button><button class="btn" data-s="0">Nur Runden</button></div><p class="hint">Unter „Mehr“ kannst du das jederzeit ändern.</p>`;
+  $("#ask").hidden = false;
+}
+function setStrips(v) { store.set("strips", v); configure(); drawBody(); toast(v ? "Ab jetzt zählt jede Strecke." : "Nur geschlossene Runden zählen."); }
 let hiddenAt = 0, followed = false;
 document.addEventListener("visibilitychange", () => { if (document.hidden) { hiddenAt = Date.now(); return; } if (Date.now() - hiddenAt > 180000) followed = false; if (hiddenAt && Date.now() - hiddenAt > 600000) fresh = true; sync(); });
 window.addEventListener("online", sync);
@@ -94,7 +104,8 @@ async function sinceCheck() {
   }
   store.set(LK(), { at: world.seen || new Date().toISOString(), local: now, area: me.area, pos: me.pos, month: world.month });
 }
-$("#since").onclick = e => { const b = e.target.closest("[data-s]"); if (e.target.id !== "since" && !b) return; $("#since").hidden = true; if (b && b.dataset.s === "p") openCard(+b.dataset.id); };
+$("#ask").onclick = e => { const b = e.target.closest("[data-s]"); if (!b) return; $("#ask").hidden = true; setStrips(b.dataset.s === "1"); };
+$("#since").onclick = e => { const b = e.target.closest("[data-s]"); if (e.target.id !== "since" && !b) return; $("#since").hidden = true; askStrips(); if (b && b.dataset.s === "p") openCard(+b.dataset.id); };
 
 // ---------- Spielerkarte ----------
 let card = null;
@@ -153,8 +164,8 @@ function drawRec() {
   else if (!s.running) { t = "Aufzeichnung ist aus"; u = native ? "Starten, dann läuft sie im Hintergrund weiter" : "Starten und die Seite offen lassen"; }
   else if (s.mode === "still") { t = "Bereit"; u = "Läuft automatisch weiter, wenn du losgehst"; }
   else if (s.mode === "wait") { t = "Suche GPS"; u = "Draußen geht es am schnellsten"; }
-  else { t = s.openLen > 20 ? `${dist(s.openLen)} unterwegs` : "Du bist unterwegs"; u = "Kreuze deine Spur, um das Gebiet zu erobern"; }
-  if (s.pending) u = `${s.pending} ${s.pending === 1 ? "Runde wartet" : "Runden warten"} auf Internet`;
+  else { t = s.openLen > 20 ? `${dist(s.openLen)} unterwegs` : "Du bist unterwegs"; u = stripsOn() ? "Jeder Meter zählt. Schließ eine Runde für das ganze Gebiet" : "Kreuze deine Spur, um das Gebiet zu erobern"; }
+  if (s.pending) u = `${s.pending} ${s.pending === 1 ? "Eroberung wartet" : "Eroberungen warten"} auf Internet`;
   $("#rT").textContent = t; $("#rS").textContent = u;
 }
 tracker.addEventListener("state", () => {
@@ -164,7 +175,8 @@ tracker.addEventListener("state", () => {
 });
 let permKey = "";
 tracker.addEventListener("claim", e => {
-  const r = e.detail; if (r.ring) map.flash(r.ring);
+  const r = e.detail; if (r.line) { if (r.gained > 0) sync(); return; }   // Strecken laufen still mit
+  if (r.ring) map.flash(r.ring);
   if (r.gained > 0) {
     const st = (r.stolen || []).map(x => { const p = world.players.get(x.id); return p ? `${area(x.m2)} von ${p.name}` : ""; }).filter(Boolean);
     const all = st.length === 1 && r.stolen[0].m2 >= r.gained * .97;
@@ -203,10 +215,10 @@ function drawBody(top) {
 const who = id => world.players.get(id);
 const VIEWS = {
   rank: () => !rows.length ? "" : rows.map(r => `<button class="rk" data-player="${r.id}" style="--c:${r.color};--w:${rows[0].area ? r.area / rows[0].area * 100 : 0}%"><span class="p">${r.pos}</span>${face(world, r.id, 40)}<span class="n">${esc(r.name)}${r.id === world.me ? " <em>(du)</em>" : ""}</span><span class="s">${pct(r.share)}</span><span class="d"><span>${area(r.area)}</span><span>${pct(r.city)} der Stadt</span></span><span class="b"><i></i></span></button>`).join("") + `<p class="hint">Große Zahl: Anteil an allem, was erobert ist. Klein: Anteil an ${esc(world.fieldName || "")} (${area(world.fieldArea || 0)}).</p>`,
-  feed: () => !world.feed.length ? `<p class="empty">Noch hat niemand etwas erobert. Lauf die erste Runde.</p>` : world.feed.filter(f => who(f.player)).map(f => {
+  feed: () => !world.feed.length ? `<p class="empty">Noch hat niemand etwas erobert. Geh los und hol dir das erste Gebiet.</p>` : world.feed.filter(f => who(f.player)).map(f => {
     const p = who(f.player), st = f.stolen.filter(s => who(s.id)), hurt = st.find(s => s.id === world.me), me = f.player === world.me;
     const other = st.filter(s => s !== hurt).map(s => esc(who(s.id).name));
-    const tx = hurt ? `${esc(p.name)} hat dir ${area(hurt.m2)} abgenommen` : `${me ? "Du hast" : esc(p.name) + " hat"} ${area(f.gained)} erobert${other.length ? `, auch von ${other.join(" und ")}` : ""}`;
+    const tx = hurt ? `${esc(p.name)} hat dir ${area(hurt.m2)} abgenommen` : `${me ? "Du hast" : esc(p.name) + " hat"} ${f.kind === "line" ? `auf ${dist(f.len)} Strecke ` : ""}${area(f.gained)} erobert${other.length ? `, auch von ${other.join(" und ")}` : ""}`;
     return `<button class="ev${hurt ? " hurt" : ""}" data-player="${p.id}">${face(world, p.id, 34)}<span>${tx}</span><time>${ago(f.at)}</time></button>`;
   }).join(""),
   stats: () => statsTab(world),
@@ -214,10 +226,11 @@ const VIEWS = {
     const p = tracker.state.perms || {}, th = store.get("theme", "auto"), me = who(world.me);
     const step = (ok, a, t, h) => `<div class="perm"><span>${t}<small>${h}</small></span>${ok ? "<b>Erledigt</b>" : `<button class="btn sm main" data-perm="${a}">Erlauben</button>`}</div>`;
     return (update ? `<div class="set"><h3>Neue Version verfügbar</h3><p>Einfach über die alte App installieren, dein Spielstand bleibt.</p><button class="btn main" data-a="update">Herunterladen</button></div>` : "")
-    + (native ? `<div class="set"><h3>Aufzeichnung im Hintergrund</h3><p>Die App erfasst deinen Standort auch dann, wenn sie geschlossen ist, um deine Runden zu erkennen. Übertragen werden nur fertige Flächen. Dein Weg und dein aktueller Standort bleiben auf dem Handy.</p>${step(p.fine, "fine", "Standort", "Genauen Standort bei Nutzung der App zulassen")}${step(p.notify, "notify", "Hinweis in der Statusleiste", "Zeigt dir, dass aufgezeichnet wird")}${step(p.always, "always", "Immer zulassen", "Damit es nach einem Neustart weiterläuft")}${step(p.battery, "battery", "Akku nicht einschränken", "Sonst beendet Android die Aufzeichnung")}</div>`
+    + (native ? `<div class="set"><h3>Aufzeichnung im Hintergrund</h3><p>Die App erfasst deinen Standort auch dann, wenn sie geschlossen ist, um deine Runden und Strecken zu erkennen. ${stripsOn() ? "Übertragen werden geschlossene Runden und deine Wege als schmale Streifen." : "Übertragen werden nur geschlossene Runden, dein Weg bleibt auf dem Handy."}</p>${step(p.fine, "fine", "Standort", "Genauen Standort bei Nutzung der App zulassen")}${step(p.notify, "notify", "Hinweis in der Statusleiste", "Zeigt dir, dass aufgezeichnet wird")}${step(p.always, "always", "Immer zulassen", "Damit es nach einem Neustart weiterläuft")}${step(p.battery, "battery", "Akku nicht einschränken", "Sonst beendet Android die Aufzeichnung")}</div>`
       : `<div class="set"><h3>Android-App</h3><p>Im Browser wird nur aufgezeichnet, solange die Seite offen ist. Die App läuft im Hintergrund weiter.</p><a class="btn" style="text-decoration:none;color:inherit" href="https://github.com/${APK_REPO}/releases/download/${APK_TAG}/Revier.apk">App herunterladen</a></div>`)
     + (!online ? `<div class="set"><h3>Testlauf</h3><p>Läuft eine Runde in der Nähe der Kartenmitte für dich ab. So siehst du, wie das Erobern funktioniert.</p><button class="btn" data-a="sim">Testlauf starten</button></div>` : "")
-    + `<div class="set"><h3>So geht's</h3><ul><li>Zu Fuß, mit Rad, Auto oder Bahn: Jede Runde zählt, sobald du deine eigene Spur wieder erreichst.</li><li>Hin und zurück auf derselben Straße ergibt keine Fläche.</li><li>Läufst du um fremdes Gebiet, gehört es dir.</li><li>Tipp auf ein Gebiet, um zu sehen, wem es gehört und wer es vorher hatte.</li><li>Am Monatsende gewinnt, wer am meisten hält.${world.settings.clearMonthly ? " Danach startet die Karte leer." : ""}</li></ul></div>`
+    + (stripW() > 0 ? `<div class="set"><h3>Strecken zählen</h3><p>${stripsOn() ? `An. Jeder Weg wird ein ${stripW()} m breiter Streifen. Deine Mitspieler sehen, wo du unterwegs warst.` : "Aus. Nur geschlossene Runden zählen, niemand sieht deine Wege."}</p><button class="btn sm" data-a="strips">${stripsOn() ? "Ausschalten" : "Einschalten"}</button></div>` : "")
+    + `<div class="set"><h3>So geht's</h3><ul>${stripW() > 0 ? `<li>Jeder Weg wird ein ${stripW()} m breiter Streifen, auch hin und zurück.</li>` : ""}<li>Erreichst du deine eigene Spur wieder, gehört dir alles, was du umrundet hast.</li><li>${(world.settings.maxKmh || 300) >= 100 ? "Zu Fuß, mit Rad, Bus, Bahn oder Auto: Alles zählt. In Tunneln fehlt das GPS, dort entsteht nichts." : `Es zählt nur Tempo bis ${world.settings.maxKmh} km/h.`}</li><li>Läufst du durch fremdes Gebiet, nimmst du dir den Streifen. Läufst du drum herum, das Ganze.</li><li>Tipp auf ein Gebiet, um zu sehen, wem es gehört und wer es vorher hatte.</li><li>Am Monatsende gewinnt, wer am meisten hält.${world.settings.clearMonthly ? " Danach startet die Karte leer." : ""}</li></ul></div>`
     + `<div class="set"><h3>Darstellung</h3><select id="th" aria-label="Darstellung"><option value="auto">Wie das Gerät</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>`
     + `<div class="set"><div class="mine">${face(world, world.me, 52)}<div><h3>${me ? esc(me.name) : ""}</h3><button class="lnk" data-a="me">Profil und Bild ändern</button></div></div><p>Version ${VERSION}${tracker.state.build ? ` (App ${tracker.state.build})` : ""}</p><button class="btn sm" data-a="logout">Abmelden</button></div>`;
   }
@@ -231,6 +244,7 @@ $("#body").onclick = async e => {
   const pm = e.target.closest("[data-perm]"); if (pm) { await plugin.requestPerm({ what: pm.dataset.perm }); const p = await plugin.checkPerms(); if (pm.dataset.perm === "fine" && p.fine && !tracker.state.running) await tracker.start(); return tracker.pull(); }
   const a = e.target.closest("[data-a]"); if (!a) return;
   if (a.dataset.a === "logout") { if (!confirm("Abmelden? Mit Name und PIN kommst du wieder rein.")) return; await tracker.stop(); if (native) await plugin.forget(); ses = null; store.set(SK, null); location.reload(); }
+  if (a.dataset.a === "strips") return setStrips(!stripsOn());
   if (a.dataset.a === "me") return openCard(world.me);
   if (a.dataset.a === "sim") simRun();
   if (a.dataset.a === "update") window.open(update, "_system");

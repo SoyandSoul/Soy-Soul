@@ -37,6 +37,12 @@ export function offset(p, m) {
   const co = new C.ClipperOffset(2, 0.25 * S); co.AddPaths(p, C.JoinType.jtMiter, C.EndType.etClosedPolygon);
   const out = new C.Paths(); co.Execute(out, m * S); return out;
 }
+// Linie als Streifen mit Breite w (m)
+export function strip(path, w) {
+  if (path.length < 2) return [];
+  const co = new C.ClipperOffset(2, 0.25 * S); co.AddPath(path, C.JoinType.jtMiter, C.EndType.etOpenSquare);
+  const out = new C.Paths(); co.Execute(out, w / 2 * S); return out;
+}
 // dünne Zipfel entfernen (z. B. Hin- und Rückweg auf derselben Straße)
 export const open = (p, m = 4) => offset(offset(p, -m), m);
 // schmale Lücken zwischen eigenen Nachbarflächen schließen (gegenüberliegende Straßenseiten)

@@ -1,6 +1,6 @@
 # Revier
 
-Lauf eine Runde, und das Gebiet darin gehört dir. Läuft jemand anderes drum herum, wechselt es den Besitzer.
+Jeder Weg wird ein 5 m breiter Streifen in der eigenen Farbe. Wer eine Runde schließt, bekommt alles darin. Kommt jemand anderes, wechselt das Gebiet den Besitzer.
 Am Monatsende gewinnt, wer am meisten hält.
 
 - **Spiel:** `games/revier/` (Browser) und Android-App (`Revier.apk`, siehe `apps/revier-android/`)
@@ -27,14 +27,15 @@ Der kostenlose Tarif pausiert Projekte, die eine Woche lang niemand nutzt; im Su
 ## Regeln
 
 - Eine Runde ist zu, sobald man die eigene Spur kreuzt oder ihr auf 25 m nahe kommt. Sie darf bis zu 24 Stunden offen bleiben.
-- Hin und zurück auf derselben Straße ergibt keine Fläche. Mindestens 500 m² (einstellbar).
+- Jede Strecke zählt als Streifen (Breite im Admin einstellbar), auch hin und zurück und mit jedem Verkehrsmittel. Jeder Spieler entscheidet selbst, ob seine Strecken zählen und damit sichtbar sind.
+- Runden zählen ab 500 m² (einstellbar).
 - Gewertet wird nur innerhalb des Spielfelds, voreingestellt ist die Stadtgrenze Frankfurt.
 - Prozent groß: Anteil an allem, was erobert ist. Prozent klein: Anteil am Spielfeld.
 - Tempogrenze, größte Fläche pro Runde und Monatswechsel stellt man im Admin ein.
 
 ## Datenschutz
 
-Die gelaufene Spur und der aktuelle Standort bleiben auf dem Gerät. Übertragen wird nur der Umriss einer fertigen Runde und, wenn man will, ein Profilbild. Das Bild wird vorher auf dem Gerät auf 192 × 192 Pixel verkleinert, Aufnahmeort und andere Bilddaten gehen dabei verloren.
+Übertragen wird der Umriss fertiger Runden und, wenn man will, ein Profilbild. Wer „Strecken zählen“ einschaltet, überträgt zusätzlich seine Wege in Stücken von etwa 400 m; Mitspieler sehen damit, wo man unterwegs war. Die App fragt das einmal ab. Das Bild wird vorher auf dem Gerät auf 192 × 192 Pixel verkleinert, Aufnahmeort und andere Bilddaten gehen dabei verloren.
 Lesen kann den Spielstand nur, wer mit Gruppencode angemeldet ist.
 
 ## Technik

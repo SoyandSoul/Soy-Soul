@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Revier · Soy &amp; Soul</title>
-<meta name="description" content="Lauf eine Runde und das Gebiet gehört dir. Wer am Monatsende am meisten von der Stadt hält, gewinnt.">
+<meta name="description" content="Jeder Weg färbt die Stadt in deiner Farbe, jede Runde gehört dir ganz. Wer am Monatsende am meisten von der Stadt hält, gewinnt.">
 <meta name="theme-color" content="#14202e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314202e'/%3E%3Cpath d='M14 20 34 12l18 14-8 24-26 2z' fill='%23e8462e' stroke='%23fff' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="lib/maplibre-gl.css">
@@ -124,8 +124,8 @@
   <div class="body" id="body"></div>
 </section>
 <div class="join" id="join" hidden><a class="btn sm home" href="../../#games">Zurück zur Seite</a><form id="jf" autocomplete="off">
-  <h1>Revier</h1><p class="lead">Lauf eine Runde, und das Gebiet darin gehört dir. Bis jemand anderes drum herumläuft.</p>
-  <p class="note" id="jDemo" hidden>Das ist die Demo mit simulierten Mitspielern. Deine Runden bleiben auf diesem Gerät.</p>
+  <h1>Revier</h1><p class="lead">Jeder Weg färbt die Stadt in deiner Farbe. Schließt du eine Runde, gehört dir alles darin. Bis jemand anderes kommt.</p>
+  <p class="note" id="jDemo" hidden>Das ist die Demo mit simulierten Mitspielern. Alles bleibt auf diesem Gerät.</p>
   <label class="fld" id="jInv"><span>Gruppencode</span><input type="text" id="inv" autocapitalize="characters" maxlength="12"></label>
   <div class="two"><label class="fld"><span>Dein Name</span><input type="text" id="nm" maxlength="20" autocomplete="nickname"></label>
   <label class="fld"><span>PIN (4 Ziffern)</span><input type="text" id="pin" inputmode="numeric" maxlength="8" autocomplete="off"></label></div>
@@ -136,6 +136,7 @@
 </form></div>
 <section class="card" id="card" aria-label="Spieler" hidden></section>
 <div class="since" id="since" role="dialog" aria-modal="true" aria-label="Seit deinem letzten Besuch" hidden><div></div></div>
+<div class="since" id="ask" role="dialog" aria-modal="true" aria-label="Strecken zählen" hidden><div></div></div>
 <input type="file" id="file" accept="image/*" hidden>
 <div class="toast" id="toast" role="status"></div>
 <script src="lib/maplibre-gl.js"></script>

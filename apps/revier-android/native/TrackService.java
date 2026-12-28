@@ -52,7 +52,7 @@ import org.json.JSONObject;
  * Akku: Wer länger als vier Minuten an einem Ort bleibt, wird nur noch grob einmal pro Minute geprüft.
  * Der Bewegungssensor schaltet beim Losgehen sofort wieder auf genaues GPS.
  *
- * Datenschutz: Die Spur bleibt auf dem Handy. Übertragen wird nur eine fertige Runde (Umriss der Fläche).
+ * Datenschutz: Übertragen werden fertige Runden. Strecken (als schmale Streifen) nur, wenn man das in der App eingeschaltet hat.
  */
 public class TrackService extends Service {
 
@@ -72,6 +72,8 @@ public class TrackService extends Service {
     private Sensor motion;
     private SharedPreferences prefs;
     private final LoopEngine engine = new LoopEngine();
+    private final StripBuffer strip = new StripBuffer();
+    private boolean strips = false;
     private String mode = "wait";
     private Location last, anchor;
     private long anchorT;
@@ -99,7 +101,7 @@ public class TrackService extends Service {
     static void stop(Context c) {
         prefs(c).edit().putBoolean("on", false).apply();
         TrackService s = live;
-        if (s != null) s.dropTrail(); else trailFile(c).delete();
+        if (s != null) { s.sendStrips(true); s.dropTrail(); } else trailFile(c).delete();
         c.stopService(new Intent(c, TrackService.class));
     }
 
@@ -159,6 +161,8 @@ public class TrackService extends Service {
         synchronized (LOCK) {
             engine.maxKmh = prefs.getFloat("maxKmh", 300);
             engine.minArea = prefs.getFloat("minArea", 500);
+            boolean on = prefs.getBoolean("strips", false);
+            if (on != strips) { strips = on; strip.reset(); }
         }
     }
 
@@ -169,6 +173,7 @@ public class TrackService extends Service {
         try {
             lm.removeUpdates(loc);
             boolean still = m.equals("still");
+            if (still) sendStrips(true);
             long every = still ? 60000 : 4000;
             boolean fused = Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER);
             if (fused) {
@@ -205,6 +210,7 @@ public class TrackService extends Service {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!mode.equals("still") && System.currentTimeMillis() - anchorT > STILL_AFTER) request("still");
+            sendStrips(false);
             upload();
             h.postDelayed(this, 60000);
         }
@@ -234,6 +240,7 @@ public class TrackService extends Service {
         synchronized (LOCK) {
             ring = engine.add(l.getLatitude(), l.getLongitude(), acc, l.getTime() > 0 ? l.getTime() : now);
             st = engine.status;
+            if (strips) strip.push(st, l.getLatitude(), l.getLongitude(), l.getTime() > 0 ? l.getTime() : now);
         }
         if (mode.equals("wait") && !st.equals("weak")) { mode = "move"; }
         if (!st.equals("ok") && !st.equals("break") && !st.equals("back")) { changed(); return; }
@@ -242,7 +249,8 @@ public class TrackService extends Service {
         if (st.equals("back")) { Log.i(TAG, "GPS-Sprung vorbei, alte Spur geht weiter"); fresh = false; }
         if (fresh && engine.pts.size() >= 5) { fresh = false; saveTrail(true); }
         else if (!fresh) saveTrail(ring != null || st.equals("back"));
-        if (ring != null) enqueue(ring, now);
+        sendStrips(ring != null);
+        if (ring != null) enqueue(ring, now, false);
         updateNote();
         changed();
     }
@@ -276,6 +284,7 @@ public class TrackService extends Service {
         if (!f.exists()) return;
         synchronized (LOCK) {
             try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+                long lt = prefs.getLong("lineT", Long.MAX_VALUE);   // Strecke, die beim Beenden noch nicht abgegeben war
                 long min = System.currentTimeMillis() - engine.maxAgeMs, ct = prefs.getLong("claimT", 0);
                 String line;
                 while ((line = r.readLine()) != null) {
@@ -285,6 +294,7 @@ public class TrackService extends Service {
                     if (t < min) continue;
                     engine.push(Double.parseDouble(a[0]), Double.parseDouble(a[1]), t);
                     if (t <= ct) engine.claimIdx = engine.pts.size() - 1;
+                    if (strips && t >= lt) strip.push("ok", Double.parseDouble(a[0]), Double.parseDouble(a[1]), t);
                 }
                 engine.contact = prefs.getBoolean("contact", false);
             } catch (Exception e) { Log.w(TAG, "Spur nicht lesbar", e); engine.reset(); }
@@ -293,7 +303,7 @@ public class TrackService extends Service {
     }
 
     void dropTrail() {
-        synchronized (LOCK) { engine.reset(); savedPts = 0; }
+        synchronized (LOCK) { engine.reset(); strip.reset(); savedPts = 0; }
         trailFile(this).delete();
     }
 
@@ -317,11 +327,24 @@ public class TrackService extends Service {
 
     static boolean online(Context c) { return !prefs(c).getString("url", "").isEmpty() && !prefs(c).getString("token", "").isEmpty(); }
 
-    private void enqueue(List<double[]> ring, long at) {
+    void sendStrips(boolean force) {
+        if (!strips) return;
+        List<List<double[]>> parts;
+        long now = System.currentTimeMillis();
+        synchronized (LOCK) {
+            parts = strip.take(now, force);
+            if (parts.isEmpty()) return;
+            long t = strip.cur.isEmpty() ? now : strip.cur.get(strip.cur.size() - 1).t;
+            prefs.edit().putLong("lineT", t).apply();
+        }
+        for (List<double[]> p : parts) enqueue(p, now, true);
+    }
+
+    private void enqueue(List<double[]> ring, long at, boolean line) {
         try {
             JSONArray r = new JSONArray();
             for (double[] p : ring) r.put(new JSONArray().put(p[0]).put(p[1]));
-            synchronized (LOCK) { JSONArray q = readQueue(this); q.put(new JSONObject().put("uid", UUID.randomUUID().toString()).put("at", at).put("ring", r)); writeQueue(this, q); }
+            synchronized (LOCK) { JSONArray q = readQueue(this); q.put(new JSONObject().put("uid", UUID.randomUUID().toString()).put("at", at).put("line", line).put("strips", strips).put("ring", r)); writeQueue(this, q); }
         } catch (Exception e) { Log.w(TAG, "Runde nicht gemerkt", e); }
         upload();
     }
@@ -341,6 +364,7 @@ public class TrackService extends Service {
                     if (!res.optBoolean("ok") && "auth".equals(res.optString("err"))) break;
                     synchronized (LOCK) { JSONArray n = readQueue(this); n.remove(0); writeQueue(this, n); }
                     res.put("ring", l.getJSONArray("ring"));
+                    res.put("line", l.optBoolean("line"));
                     result(res);
                 }
             } catch (Exception e) { Log.i(TAG, "Runde wartet auf Internet: " + e.getMessage()); }
@@ -353,13 +377,15 @@ public class TrackService extends Service {
     private JSONObject post(JSONObject l) throws Exception {
         String url = prefs.getString("url", ""), key = prefs.getString("key", "");
         while (url.endsWith("/")) url = url.substring(0, url.length() - 1);
-        HttpURLConnection c = (HttpURLConnection) new URL(url + "/rest/v1/rpc/revier_claim").openConnection();
+        boolean line = l.optBoolean("line");
+        HttpURLConnection c = (HttpURLConnection) new URL(url + "/rest/v1/rpc/" + (line ? "revier_track" : "revier_claim")).openConnection();
         try {
             c.setRequestMethod("POST"); c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("apikey", key);
             java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
             iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
-            JSONObject b = new JSONObject().put("p_token", prefs.getString("token", "")).put("p_ring", l.getJSONArray("ring")).put("p_uid", l.getString("uid")).put("p_at", iso.format(new java.util.Date(l.getLong("at"))));
+            JSONObject b = new JSONObject().put("p_token", prefs.getString("token", "")).put(line ? "p_line" : "p_ring", l.getJSONArray("ring")).put("p_uid", l.getString("uid")).put("p_at", iso.format(new java.util.Date(l.getLong("at"))));
+            if (!line && l.optBoolean("strips")) b.put("p_strips", true);
             try (OutputStream o = c.getOutputStream()) { o.write(b.toString().getBytes(StandardCharsets.UTF_8)); }
             int code = c.getResponseCode();
             if (code != 200) throw new Exception("HTTP " + code + " " + (c.getErrorStream() == null ? "" : slurp(c.getErrorStream())));
@@ -381,7 +407,7 @@ public class TrackService extends Service {
             synchronized (LOCK) {
                 try { JSONArray a = new JSONArray(prefs.getString("results", "[]")); a.put(r); prefs.edit().putString("results", a.toString()).apply(); } catch (Exception ignored) {}
             }
-        } else if (r.optDouble("gained", 0) >= 100) {
+        } else if (!r.optBoolean("line") && r.optDouble("gained", 0) >= 100) {   // Strecken melden sich nicht einzeln
             double lost = 0;
             JSONArray s = r.optJSONArray("stolen");
             for (int i = 0; s != null && i < s.length(); i++) lost += s.optJSONObject(i).optDouble("m2", 0);

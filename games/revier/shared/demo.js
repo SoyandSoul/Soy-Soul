@@ -20,7 +20,7 @@ export class DemoServer {
   }
   _fresh() {
     return { rev: 1, fieldRev: 1, month: month(), nextId: 1, invite: "DEMO", fieldName: FIELD_NAME, field: FIELD,
-      settings: { minArea: 500, maxArea: 0, maxKmh: 300, clearMonthly: 1 }, players: [], claims: [], seasons: [] };
+      settings: { minArea: 500, maxArea: 0, maxKmh: 300, clearMonthly: 1, stripWidth: 5 }, players: [], claims: [], seasons: [] };
   }
   _upgrade() { this.d.history ||= []; this.d.monthStart ||= 0; for (const p of this.d.players) { p.life ||= {}; p.avRev ||= 0; } }
   _setField() {
@@ -49,7 +49,7 @@ export class DemoServer {
     const p = bots[Math.floor(Math.random() * bots.length)], home = (BOTS.find(b => b[0] === p.name) || BOTS[0])[2];
     const pool = Math.random() < .65 ? ROUTES.filter(r => r.name === home) : ROUTES;
     if (attack) { const h = this.d.players.find(x => !x.bot && x.paths.length), hit = h ? ROUTES.filter(r => G.area(G.inter(h.paths, [this.g.path(r.pts)])) > 3000 || G.area(G.inter(h.paths, [this.g.path(r.pts).reverse()])) > 3000) : []; if (hit.length) pool.splice(0, pool.length, ...hit); }
-    this._claim(p, pool[Math.floor(Math.random() * pool.length)].pts, "walk", at); p.lastSeen = at || Date.now();
+    const rt = pool[Math.floor(Math.random() * pool.length)].pts; this._claim(p, rt, "line", at); if (attack || Math.random() < .55) this._claim(p, rt, "walk", at); p.lastSeen = at || Date.now();
   }
   startBots(cb) { clearInterval(this.t); this.t = setInterval(() => { if (document.hidden) return; this._bot(); this.d.active = Date.now(); this._save(); cb && cb(); }, 25000); }
 
@@ -57,30 +57,32 @@ export class DemoServer {
     if (!ring || ring.length < 3) return [];
     return G.dropSmall(G.open(G.union([this.g.path(ring)]), 5), 100);
   }
-  _apply(p, shape) {
-    let s = G.inter(shape, this.field); const size = G.area(s), min = this.d.settings.minArea ?? 500;
+  _of(c) { return c.kind === "line" ? G.strip(this.g.path(c.ring), c.w || 5) : this._shape(c.ring); }
+  _apply(p, shape, min = 0) {
+    let s = G.inter(shape, this.field); const size = G.area(s);
     if (!s.length) return { gained: 0, size: 0, stolen: [], why: "outside" };
     if (p && size < min) return { gained: 0, size, stolen: [], why: "small" };
     const stolen = [];
     for (const o of this.d.players) if (o !== p && o.paths.length) {
-      const n = G.dropSmall(G.open(G.diff(o.paths, s), 4), 300), a = G.area(n);
+      const n = G.dropSmall(G.diff(o.paths, s), 20), a = G.area(n);
       if (o.area - a < 1) continue;
       stolen.push({ id: o.id, m2: Math.round(o.area - a) }); o.paths = n; o.area = a; o.rev = this.d.rev;
     }
     if (!p) return { gained: 0, size, stolen };
-    let own = G.weld(G.union(p.paths, s));
+    let own = G.union(G.weld(G.union(p.paths, s), 4), s);
     for (const o of this.d.players) if (o !== p && o.paths.length) own = G.diff(own, o.paths);
-    own = G.dropSmall(G.inter(own, this.field), 100);
+    own = G.dropSmall(G.inter(own, this.field), 20);
     const a = G.area(own), gained = Math.max(0, Math.round(a - p.area)); p.paths = own; p.area = a; p.rev = this.d.rev;
     return { gained, size: Math.round(size), stolen };
   }
   _claim(p, ring, kind, at) {
-    const shape = this._shape(ring); if (!shape.length) return { ok: true, gained: 0, stolen: [], why: "small" };
+    const w = this.d.settings.stripWidth ?? 5; if (kind === "line" && !w) return { ok: true, gained: 0, stolen: [], why: "off" };
+    const shape = this._of({ kind, ring, w }); if (!shape.length) return { ok: true, gained: 0, stolen: [], why: "small" };
     const max = this.d.settings.maxArea; if (kind === "walk" && max > 0 && G.area(shape) > max) return { ok: true, gained: 0, stolen: [], why: "big" };
     this.d.rev++;
-    const r = this._apply(p, shape);
+    const r = this._apply(p, shape, kind === "walk" ? this.d.settings.minArea ?? 500 : 0);
     if (r.why) { this.d.rev--; return { ok: true, ...r }; }
-    this.d.claims.push({ id: this.d.nextId++, player: p ? p.id : null, kind, ring, gained: r.gained, size: r.size, stolen: r.stolen, at: at || Date.now() });
+    this.d.claims.push({ id: this.d.nextId++, player: p ? p.id : null, kind, ring, w: kind === "line" ? w : undefined, len: kind === "line" ? Math.round(G.area(shape) / w) : undefined, gained: r.gained, size: r.size, stolen: r.stolen, at: at || Date.now() });
     if (this.d.claims.length > 400) this.d.claims.splice(0, 100);
     this._log(berlin(at || Date.now()));
     return { ok: true, ...r };
@@ -92,14 +94,14 @@ export class DemoServer {
     for (const c of this.d.claims) if (c.at >= this.d.monthStart && c.player) {
       for (const s of c.stolen) if (s.id === id) o.lost += s.m2;
       if (c.player !== id || c.kind === "admin") continue;
-      const h = new Date(c.at).getHours(); o.rounds++; o.gained += c.gained; o.best = Math.max(o.best, c.size); o.len += this._len(c.ring); days.add(berlin(c.at)); if (h >= 4 && h < 7) o.early++; if (h >= 22 || h < 4) o.night++;
-      for (const s of c.stolen) o.stolen += s.m2;
+      const h = new Date(c.at).getHours(); o.gained += c.gained; o.len += c.kind === "line" ? c.len : this._len(c.ring); days.add(berlin(c.at)); for (const s of c.stolen) o.stolen += s.m2; if (c.kind === "line") continue;
+      o.rounds++; o.best = Math.max(o.best, c.size); if (h >= 4 && h < 7) o.early++; if (h >= 22 || h < 4) o.night++;
     }
     o.days = days.size; o.len = Math.round(o.len); return o;
   }
   _replay() {
     this.d.rev++; for (const p of this.d.players) { p.paths = []; p.area = 0; p.rev = this.d.rev; }
-    for (const c of this.d.claims) { const r = this._apply(this.d.players.find(p => p.id === c.player) || null, this._shape(c.ring)); c.gained = r.gained; c.stolen = r.stolen; }
+    for (const c of this.d.claims) { const r = this._apply(this.d.players.find(p => p.id === c.player) || null, this._of(c)); c.gained = r.gained; c.stolen = r.stolen; }
     this._log(berlin(Date.now()));
   }
   _standings() { return this.d.players.filter(p => p.active && p.area > 0).sort((a, b) => b.area - a.area).map(p => ({ id: p.id, name: p.name, color: p.color, area: Math.round(p.area) })); }
@@ -113,17 +115,24 @@ export class DemoServer {
   }
   _roll() { if (this.d.month !== month()) { this._close(this.d.month, true); this._save(); } }
 
+  _feed() {
+    const out = [], day = {};
+    for (const c of this.d.claims) { if (!c.player) continue; if (c.kind !== "line") { if (c.gained >= 100) out.push({ id: c.id, player: c.player, gained: c.gained, stolen: c.stolen, kind: c.kind, at: c.at }); continue; }
+      const k = c.player + berlin(c.at); let f = day[k]; if (!f) out.push(f = day[k] = { player: c.player, kind: "line", gained: 0, len: 0, stolen: [], day: berlin(c.at) });
+      f.id = c.id; f.at = c.at; f.gained += c.gained; f.len += c.len; for (const s of c.stolen) { const q = f.stolen.find(x => x.id === s.id); if (q) q.m2 += s.m2; else f.stolen.push({ ...s }); } }
+    return out.sort((a, b) => b.at - a.at).slice(0, 60);
+  }
   _snapshot(since) {
     const d = this.d; if (d.rev === since) return { ok: true, rev: d.rev, same: true };
     const duels = {}; for (const c of d.claims) if (c.player && c.at >= d.monthStart) for (const s of c.stolen) { const k = c.player + "|" + s.id; duels[k] = (duels[k] || 0) + s.m2; }
-    return { ok: true, now: new Date().toISOString(), rev: d.rev, month: d.month, settings: d.settings, fieldName: d.fieldName, fieldArea: Math.round(this.fieldArea),
+    return { ok: true, v: 3, now: new Date().toISOString(), rev: d.rev, month: d.month, settings: d.settings, fieldName: d.fieldName, fieldArea: Math.round(this.fieldArea),
       field: d.fieldRev > since ? d.field : null,
       stats: d.players.filter(p => p.active).map(p => ({ id: p.id, m: this._stats(p.id), l: p.life, since: p.created, parts: p.paths.filter(q => G.isOuter(q)).length })),
       duels: Object.entries(duels).map(([k, m2]) => ({ a: +k.split("|")[0], b: +k.split("|")[1], m2 })), history: d.history,
       avatars: d.players.filter(p => p.avRev > since).map(p => ({ id: p.id, img: p.avatar || null })),
       ids: d.players.filter(p => p.active).map(p => p.id),
       players: d.players.filter(p => p.active && p.rev > since).map(p => ({ id: p.id, name: p.name, color: p.color, area: Math.round(p.area), geom: this.g.toGeoJSON(p.paths) })),
-      feed: d.claims.filter(c => c.player && c.gained >= 100).slice(-40).reverse().map(c => ({ id: c.id, player: c.player, gained: c.gained, stolen: c.stolen, kind: c.kind, at: c.at })),
+      feed: this._feed(),
       seasons: d.seasons };
   }
 
@@ -141,19 +150,20 @@ export class DemoServer {
   }
   _me(token) { return this.d.players.find(p => "demo-" + p.id === token && p.active); }
   async sync(token, since) { const p = this._me(token); if (!p) return { ok: false, err: "auth" }; this._roll(); return { ...this._snapshot(since), me: p.id }; }
+  async track(token, line) { const p = this._me(token); if (!p) return { ok: false, err: "auth" }; p.lastSeen = Date.now(); const r = this._claim(p, line, "line"); this._save(); return r; }
   async claim(token, ring) { const p = this._me(token); if (!p) return { ok: false, err: "auth" }; p.lastSeen = Date.now(); const r = this._claim(p, ring, "walk"); this._save(); return r; }
 
   async avatar(token, img) { const p = this._me(token); if (!p) return { ok: false, err: "auth" }; p.avatar = img; p.avRev = ++this.d.rev; this._save(); return { ok: true }; }
   async since(token, at) {
     const p = this._me(token); if (!p) return { ok: false, err: "auth" };
-    const from = Math.max(new Date(at).getTime(), this.d.monthStart), took = {}, lost = {}; let rounds = 0, gained = 0;
-    for (const c of this.d.claims) if (c.at > from && c.player) { if (c.player === p.id) { rounds++; gained += c.gained; for (const s of c.stolen) took[s.id] = (took[s.id] || 0) + s.m2; } else for (const s of c.stolen) if (s.id === p.id) lost[c.player] = (lost[c.player] || 0) + s.m2; }
+    const from = Math.max(new Date(at).getTime(), this.d.monthStart), took = {}, lost = {}; let rounds = 0, gained = 0, len = 0;
+    for (const c of this.d.claims) if (c.at > from && c.player) { if (c.player === p.id) { if (c.kind === "line") len += c.len; else rounds++; gained += c.gained; for (const s of c.stolen) took[s.id] = (took[s.id] || 0) + s.m2; } else for (const s of c.stolen) if (s.id === p.id) lost[c.player] = (lost[c.player] || 0) + s.m2; }
     const l = o => Object.entries(o).map(([id, m2]) => ({ id: +id, m2 })).sort((a, b) => b.m2 - a.m2);
-    return { ok: true, rounds, gained, took: l(took), lost: l(lost) };
+    return { ok: true, rounds, len, gained, took: l(took), lost: l(lost) };
   }
   async spot(token, lon, lat) {
     const q = this.g.path([[lon - 5e-6, lat - 5e-6], [lon + 5e-6, lat - 5e-6], [lon + 5e-6, lat + 5e-6], [lon - 5e-6, lat + 5e-6]]), log = [];
-    for (let i = this.d.claims.length - 1; i >= 0 && log.length < 6; i--) { const c = this.d.claims[i]; if (G.area(G.inter(this._shape(c.ring), [q])) > 0) log.push({ id: c.id, player: c.player, kind: c.kind, at: c.at, size: c.size }); }
+    for (let i = this.d.claims.length - 1; i >= 0 && log.length < 6; i--) { const c = this.d.claims[i]; if (G.area(G.inter(this._of(c), [q])) > 0) log.push({ id: c.id, player: c.player, kind: c.kind, at: c.at, size: c.size }); }
     return { ok: true, log };
   }
 
@@ -161,8 +171,8 @@ export class DemoServer {
     const d = this.d, p = d.players.find(x => x.id === a.id); let out = { ok: true };
     switch (action) {
       case "state": { const s = this._snapshot(a.since || 0); if (s.same) return s;
-        return { ...s, invite: d.invite, roster: d.players.map(x => ({ id: x.id, name: x.name, color: x.color, active: x.active, avatar: !!x.avatar, area: Math.round(x.area), lastSeen: x.lastSeen, created: x.created, claims: d.claims.filter(c => c.player === x.id).length })).sort((x, y) => y.area - x.area),
-          claims: d.claims.slice(-100).reverse().map(c => ({ id: c.id, player: c.player, kind: c.kind, gained: c.gained, size: c.size, at: c.at, geom: this.g.toGeoJSON(this._shape(c.ring)) })) }; }
+        return { ...s, invite: d.invite, roster: d.players.map(x => ({ id: x.id, name: x.name, color: x.color, active: x.active, avatar: !!x.avatar, area: Math.round(x.area), lastSeen: x.lastSeen, created: x.created, claims: d.claims.filter(c => c.player === x.id && c.kind !== "line").length, len: this._stats(x.id).len })).sort((x, y) => y.area - x.area),
+          claims: d.claims.slice(-100).reverse().map(c => ({ id: c.id, player: c.player, kind: c.kind, gained: c.gained, size: c.size, at: c.at, geom: this.g.toGeoJSON(this._of(c)) })) }; }
       case "settings": Object.assign(d.settings, a.settings); d.rev++; break;
       case "player_edit":
         if (!a.name || a.name.trim().length < 2) return { ok: false, err: "name" };
@@ -172,7 +182,7 @@ export class DemoServer {
       case "player_pin": p.pin = String(10000 + Math.floor(Math.random() * 90000)); out.pin = p.pin; break;
       case "avatar_delete": p.avatar = null; p.avRev = ++d.rev; break;
       case "player_delete": d.players = d.players.filter(x => x !== p); d.claims = d.claims.filter(c => c.player !== a.id); this._replay(); break;
-      case "paint": out = this._claim(a.player ? d.players.find(x => x.id === a.player) : null, a.ring, a.player ? a.kind || "admin" : "erase"); if (out.why) out = { ...out, ok: false, err: "shape" }; break;
+      case "paint": out = this._claim(a.player ? d.players.find(x => x.id === a.player) : null, a.line || a.ring, a.line ? "line" : a.player ? a.kind || "admin" : "erase"); if (out.why) out = { ...out, ok: false, err: "shape" }; break;
       case "claim_delete": d.claims = d.claims.filter(c => c.id !== a.id); this._replay(); break;
       case "field": d.field = a.geojson; d.fieldName = a.name || "Spielfeld"; this._setField(); this._replay(); d.fieldRev = d.rev; break;
       case "season_close": this._close(d.month, true); break;

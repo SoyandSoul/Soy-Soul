@@ -304,7 +304,7 @@ begin
   return jsonb_build_object('ok', true, 'rev', c.rev, 'month', c.month, 'settings', c.settings,
     'fieldName', c.field_name, 'fieldArea', round(c.field_area),
     'field', case when c.field_rev > p_since then st_asgeojson(st_transform(c.field, 4326), 5)::jsonb end,
-    'now', now(),
+    'now', now(), 'v', 3,
     'stats', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'm', x.s, 'l', p.life, 'since', p.created_at, 'parts', coalesce(st_numgeometries(p.geom), 0))), '[]')
               from revier_players p join revier__stats() x on x.id = p.id where p.active),
     'duels', (select coalesce(jsonb_agg(d), '[]') from (
