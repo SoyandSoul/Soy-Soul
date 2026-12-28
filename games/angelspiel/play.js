@@ -11,6 +11,7 @@ import { bindCharPanel } from './shared/character.js';
 import { styleOf, STYLES as FIGHT_STYLES } from './shared/fight.js';
 import { Fishing } from './shared/fishing.js';
 import { initAdmin } from './shared/admin.js';
+import { HEADS } from './shared/heads.js';
 import { FISH, FISH_BY_ID, BAITS, levelFromXp, speciesWeights, makeFish, drawFish, drawFishProcedural } from './shared/fishdata.js';
 import { GameAudio, DEFAULT_SOUND } from './shared/audio.js';
 import { DayClock, applyEnvironment } from './shared/daynight.js';
@@ -142,7 +143,7 @@ function updLevel() { const n = totalStars(save), m = nextMap(), from = Math.max
 updLevel(); const pond = new PondScene(world, scene, { splash: s => audio.splash(s), eat: () => audio.jump(0.35) }); if (save.own.camp.length || decoOf(save).length || save.pond.lv) { placeCamp(map); if (save.pond.lv) world.rebuildDeco(); world.rebuildProps(); pond.set(map.objects.find(o => o.t === 'campteich') || null, save.pond.fish); }
 
 /* ---------------- Figur & Angeln ---------------- */
-const player = new Player(world, scene, world.grad, design.char); if (save.skin) { player.skin = SKINS[save.skin]; player.setChar(player.char); } player.spawn();
+const player = new Player(world, scene, world.grad, design.char); if (save.skin) { player.skin = SKINS[save.skin]; player.setChar(player.char); } if (ADMIN && HEADS[save.head]) { player.mask = save.head; player.setChar(player.char); } player.spawn();
 player.onStep = s => { audio.step(s); if (s === 'water' && fishing.school && !has(save, 'waders')) fishing.school.scare(player, 1.5); }; // wer ins Wasser stapft, verscheucht Fische in der Nähe
 player.atPond = p => pond.near(p.x, p.z, p.rot);
 player.texts = {
@@ -543,7 +544,9 @@ let sleeping = false;
 $('sleepBtn').onclick = goSleep;
 $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (b.dataset.tab === 'char') { openChar(); return; } tab = b.dataset.tab; renderTent(); };
 /* Figur anpassen */
-function openChar() { $('mTent').classList.add('hidden'); player.mode = 'free'; player.freeSide = 1.05; player.freeYaw = 18; player.lock = true; $('pChar').classList.remove('hidden'); document.body.classList.add('charing'); bindCharPanel($('charBody'), () => player.char, c => { player.setChar(c); design.char = player.char; saveDesign('char', player.char); }, Object.fromEntries(hatsOf(save).map(h => [h, HATS[h]]))); updateControls(); }
+function openChar() { $('mTent').classList.add('hidden'); player.mode = 'free'; player.freeSide = 1.05; player.freeYaw = 18; player.lock = true; $('pChar').classList.remove('hidden'); document.body.classList.add('charing'); bindCharPanel($('charBody'), () => player.char, c => { player.setChar(c); design.char = player.char; saveDesign('char', player.char); }, Object.fromEntries(hatsOf(save).map(h => [h, HATS[h]])), ADMIN ? { get: () => save.head, set: setHead } : null); updateControls(); }
+/* Sonderkopf (Fisch, Regenwurm): nur im Testmodus, liegt in dessen eigenem Spielstand */
+function setHead(k) { if (!ADMIN) return; save.head = HEADS[k] ? k : ''; player.mask = save.head || null; player.setChar(player.char); store(); }
 $('charOk').onclick = () => { $('pChar').classList.add('hidden'); document.body.classList.remove('charing'); player.mode = 'walk'; player.lock = false; updateControls(); };
 $('closeTent').onclick = () => $('mTent').classList.add('hidden');
 $('lvl').onclick = () => openTent('travel');
@@ -561,7 +564,7 @@ $('vibTest').onclick = testVib;
 $('sAdmin').onchange = e => { store(); settings.admin = e.target.checked; storeSettings(); location.reload(); };
 if (ADMIN) {
   document.body.classList.add('admin'); $('bAdmin').classList.remove('hidden');
-  initAdmin({ clock, weather: { sun: 'Sonne', cloud: 'Wolken', rain: 'Regen', fog: 'Nebel', wind: 'Wind', thunder: 'Gewitter', storm: 'Sturm', snow: 'Schnee' }, seasons: SEASON_DE, season: () => settings.seasonMode || 'auto', setSeason: s => { settings.seasonMode = s; storeSettings(); syncQual(); }, maps: () => MAPS, mapId: () => map.id, fish: [...FISH].sort((a, b) => a.name.localeCompare(b.name, 'de')), travel: travelTo, fishing, box: $('pAdmin'), button: $('bAdmin'),
+  initAdmin({ clock, weather: { sun: 'Sonne', cloud: 'Wolken', rain: 'Regen', fog: 'Nebel', wind: 'Wind', thunder: 'Gewitter', storm: 'Sturm', snow: 'Schnee' }, seasons: SEASON_DE, season: () => settings.seasonMode || 'auto', setSeason: s => { settings.seasonMode = s; storeSettings(); syncQual(); }, maps: () => MAPS, mapId: () => map.id, fish: [...FISH].sort((a, b) => a.name.localeCompare(b.name, 'de')), travel: travelTo, fishing, heads: HEADS, head: () => save.head || '', setHead, box: $('pAdmin'), button: $('bAdmin'),
     actions: [['stars', 'Alle Sterne'], ['hints', 'Alle Hinweise'], ['tasks', 'Neue Aufträge'], ['mut', 'Mut fast leer'], ['shoal', 'Schwarm'], ['shoot', 'Sternschnuppen'], ['bow', 'Regenbogen'], ['rare', 'Seltener Fisch'], ['troph', 'Alle Trophäen'], ['pond', 'Teich ausbauen'], ['pondf', 'Teich füllen'], ['tut', 'Einführung zeigen'], ['money', '+10.000 Münzen'], ['fill', 'Vorräte auffüllen'], ['empty', 'Kühlbox leeren'], ['reset', 'Testspielstand neu']],
     onAction: k => { if (k === 'rare') rareNow(); if (k === 'pond') { save.pond.hearts = Math.max(save.pond.hearts, 9); save.money = Math.max(save.money, 20000); if (save.pond.lv < 4) growPond(); else toast('Der Teich ist schon ganz ausgebaut.'); } if (k === 'pondf') fillPond(); if (k === 'troph') { for (const t of TROPHIES) save.troph[t.id] = 1; decoNow(); toast('Alle Trophäen sind frei. Belohnungen liegen im Zelt unter Aufträge.'); } if (k === 'stars') for (const f of FISH) { save.counts[f.id] = save.counts[f.id] || 1; save.medals[f.id] = 2; save.records[f.id] = save.records[f.id] || { len: f.len[1], weight: Math.round(f.a * f.len[1] ** f.b) }; } if (k === 'hints') for (const L of LEGENDS) save.hints[L.map] = 3; if (k === 'tasks') newTasks(); if (k === 'shoal') surprises.start(player.x, player.z); if (k === 'shoot') { clock.time = 22.5; clock.setWeather('sun', true); surprises.starsOn = true; surprises.told = false; } if (k === 'bow') { clock.time = 11; clock.setWeather('sun', true); storm.bowT = 40; } if (k === 'mut') nightMode.mut = 34; if (k === 'tut') { save.tut = 0; tutorial.shown = -1; tutorial.at = null; tutorial.tent = false; } if (k === 'money') save.money += 10000; if (k === 'fill') unlockAll(save, true); if (k === 'empty') save.cooler = []; if (k === 'reset') { try { localStorage.removeItem(SAVE_STORE); } catch (e) { } save.v = 0; location.reload(); return; } store(); updLevel(); updateBaitChip(); toast('Erledigt', 1200); } });
 }

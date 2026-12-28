@@ -64,7 +64,7 @@ export class Player {
   hide() { this.mesh.visible = false; }
   /* Sichtbare Ausrüstung wechseln; neu gebaut wird nur, wenn sich etwas geändert hat. Der Köder hängt lose an der Schnur */
   setKit(k) { const key = q => ['rod', 'reel', 'lamp', 'lantern', 'net', 'thermos', 'waders'].map(n => q[n] || '').join(); const old = this.kit; if (this.mesh.userData.stood) return; this.kit = { ...KIT0, ...k }; if (key(old) !== key(this.kit)) this.setChar(this.char); }
-  setChar(c) { const old = this.mesh, vis = old.visible; this.char = normalizeChar(c); this.mesh = makeAngler(this.grad, this.char, this.skin, this.kit); this.mesh.visible = vis; this.mesh.position.copy(old.position); this.mesh.rotation.copy(old.rotation); this.scene.add(this.mesh); this.scene.remove(old); old.userData.dispose(); }
+  setChar(c) { const old = this.mesh, vis = old.visible; this.char = normalizeChar(c); this.mesh = makeAngler(this.grad, this.char, this.skin, this.kit, this.mask); this.mesh.visible = vis; this.mesh.position.copy(old.position); this.mesh.rotation.copy(old.rotation); this.scene.add(this.mesh); this.scene.remove(old); old.userData.dispose(); }
   canStand(x, z) {
     const w = this.world, r = 0.22;
     return w.walkable(x, z) && w.walkable(x + r, z) && w.walkable(x - r, z) && w.walkable(x, z + r) && w.walkable(x, z - r);

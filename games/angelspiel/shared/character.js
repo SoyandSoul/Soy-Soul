@@ -1,6 +1,7 @@
 // Angelspiel – Figur: 3D-Angler mit Pixel-Gesicht, frei anpassbar (Editor und Spiel nutzen dieselben Optionen)
 import * as THREE from 'three';
 import { toonGradient } from './world.js';
+import { buildHead, HEADS, HEAD_LOOK } from './heads.js';
 import { fillRod, halo, LAMP_AT, makeHeadlamp, makeLantern, makeNet, makeThermos } from './tackle.js';
 
 export const CHAR_OPTIONS = {
@@ -112,9 +113,10 @@ function fillLight(sh) {
 }
 
 /* Figur bauen. Gelenke in userData: body, torso, head, legL/R (knee, foot), armL/R (elbow, hand), rod */
-export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = null, kit = {}) { // kit: sichtbare Ausrüstung { rod, reel, lamp, lantern, net, thermos, waders }
-  // skin: Rutenfarbe aus trophies.js
-  const c = normalizeChar(char), mats = {}, texs = [];
+export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = null, kit = {}, mask = null) { // kit: sichtbare Ausrüstung { rod, reel, lamp, lantern, net, thermos, waders }
+  // skin: Rutenfarbe aus trophies.js, mask: Sonderkopf aus heads.js
+  const c = normalizeChar(char); if (!HEADS[mask]) mask = null; else c.skin = HEAD_LOOK[mask].skin;
+  const LA = mask ? HEAD_LOOK[mask].lamp : LAMP_AT[c.hat] || [0.28, 0.205], mats = {}, texs = [];
   const M = col => mats[col] || (mats[col] = new THREE.MeshToonMaterial({ color: col, gradientMap: grad }));
   const TM = tex => { texs.push(tex); return new THREE.MeshToonMaterial({ map: tex, gradientMap: grad }); };
   const F = MODELS[c.body], LG = { hip: F.l1 + F.l2 + F.ankle + 0.003, l1: F.l1, l2: F.l2, ankle: F.ankle }, few = n => F.flat && n > 6 && n < 13 ? 6 : n;
@@ -186,10 +188,11 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = nu
     torso.add(at(cyl(0.011, 0.011, 0.09, 6, '#4a3020', -0.205 * bw * tx, -0.035, 0.05), 0.1, 0, 0), at(rb(0.02, 0.1, 0.036, '#6e4528', -0.2 * bw * tx, -0.02, 0.05, 0.008), 0.1)); // Messer am Gürtel
   }
   // Kopf: rund, mit Ohren, Nase und Haarsträhnen
-  const head = pivot(0, 0.45 * F.T[1] - 0.012, 0.012); torso.add(head); const hs = c.head * F.head; head.scale.setScalar(hs);
+  const head = pivot(0, 0.45 * F.T[1] - 0.012, 0.012); torso.add(head); const hs = c.head * F.head; head.scale.setScalar(hs); const skD = shade(c.skin, 0.94), skN = shade(c.skin, 1.04);
   const sk = M(c.skin), H = c.hairC, HD = shade(H, 0.82), HL = shade(H, 1.15), hasHair = c.hair !== 'bald', hw = 0.35, hh = 0.34, hd = 0.33, face = TM(faceTex(c)), blink = faceTex(c, true); texs.push(blink);
+  if (mask) buildHead(mask, { add: (...o) => head.add(...o), mesh, ball, cyl, M });
+  else {
   head.add(mesh(rbox(hw, hh, hd, 0.105, 5, 1.02, 1), [sk, sk, hasHair ? M(H) : sk, sk, face, hasHair ? M(H) : sk], 0, hh / 2, 0));
-  const skD = shade(c.skin, 0.94), skN = shade(c.skin, 1.04);
   for (const s of [1, -1]) head.add(ball(0.038, skD, s * (hw / 2 + 0.008), 0.145, -0.01, 0.6, 1.1, 0.9), ball(0.02, shade(c.skin, 0.78), s * (hw / 2 + 0.022), 0.145, -0.002, 0.4, 1, 0.8, 6));
   head.add(ball(0.034, skN, 0, 0.125, hd / 2 + 0.012, 0.95, 0.85, 0.95));
   if (hasHair) { head.add(rb(hw + 0.03, 0.19, hd - 0.06, H, 0, 0.245, -0.045, 0.03), rb(hw + 0.01, 0.2, 0.07, H, 0, 0.19, -hd / 2 + 0.005, 0.03)); for (let i = 0; i < 5; i++) head.add(at(rb(0.06, 0.1, 0.035, i % 2 ? HD : H, (i - 2) * 0.066, 0.1 + (i % 2) * 0.012, -hd / 2 - 0.004, 0.014), 0.12)); for (const s of [1, -1]) head.add(rb(0.022, 0.13, 0.06, HD, s * (hw / 2 + 0.004), 0.2, 0.06, 0.01)); }
@@ -224,7 +227,8 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = nu
     head.add(ball(0.04, skN, 0, 0.12, hd / 2 + 0.018, 1.05, 0.86, 1.0, 9), ball(0.02, skN, 0.03, 0.112, hd / 2 + 0.01, 1, 0.8, 1, 6), ball(0.02, skN, -0.03, 0.112, hd / 2 + 0.01, 1, 0.8, 1, 6));
     if (c.beard === 'long' || c.beard === 'full') { const n = 7, lg = c.beard === 'long'; for (let i = 0; i < n; i++) { const q = i / (n - 1) * 2 - 1, a = q * 1.02, len = lg ? 0.25 - Math.abs(q) * 0.13 : 0.1; head.add(at(mesh(new THREE.ConeGeometry(0.04, len, 6), M([H, HL, HD][i % 3]), Math.sin(a) * 0.128, (lg ? -0.1 : -0.055) + Math.abs(q) * 0.055, Math.cos(a) * 0.075 + hd / 2 - 0.055), Math.PI - 0.1, 0, q * 0.2)); } for (const s of [1, -1]) head.add(rb(0.05, 0.15, 0.075, H, s * (hw / 2 - 0.004), 0.06, hd / 2 - 0.075, 0.02)); }
   }
-  if (kit.lamp) { const n = makeHeadlamp(M, glow, c.hat); n.updateMatrix(); for (const m of [...n.children]) { m.updateMatrix(); m.applyMatrix4(n.matrix); head.add(m); } }
+  }
+  if (kit.lamp) { const n = makeHeadlamp(M, glow, c.hat, mask && LA); if (mask) { n.position.z = LA[2]; n.children[0].scale.x = n.children[1].scale.x = LA[3]; } n.updateMatrix(); for (const m of [...n.children]) { m.updateMatrix(); m.applyMatrix4(n.matrix); head.add(m); } }
   // Arme: Schulter, Ärmel, Unterarm und Hand mit Daumen
   const armL = pivot(F.sh * bw, 0.352 * F.T[1], 0), armR = pivot(-F.sh * bw, 0.352 * F.T[1], 0), am = am2(), cuff = c.top === 'plain' || c.top === 'stripes' ? td : tc, roll = c.top === 'plaid';
   for (const arm of [armL, armR]) {
@@ -245,32 +249,33 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = nu
   const joints = [body, torso, head, rod]; for (const l of [legL, legR]) joints.push(l, l.userData.knee, l.userData.foot); for (const a of [armL, armR]) joints.push(a, a.userData.elbow, a.userData.hand); joints.push(crank); if (lantern) joints.push(lantern);
   const fuse = (g, parts, mat, key) => {
     if (parts.length < 2) return; const flat = F.flat && !key; const P3 = [], N3 = [], C3 = [], U = [];
-    for (const o of parts) { o.updateMatrix(); const q = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix), n = q.attributes.position.count, k = o.material.color; for (const v of q.attributes.position.array) P3.push(v); for (const v of q.attributes.normal.array) N3.push(v); if (key) for (const v of q.attributes.uv.array) U.push(v); else for (let i = 0; i < n; i++) { const f = 0.93 + 0.09 * q.attributes.normal.getY(i); C3.push(k.r * f, k.g * f, k.b * f); } q.dispose(); o.geometry.dispose(); g.remove(o); }
+    for (const o of parts) { o.updateMatrix(); const q = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix), n = q.attributes.position.count, k = o.material.color, vc = q.attributes.color?.array; for (const v of q.attributes.position.array) P3.push(v); for (const v of q.attributes.normal.array) N3.push(v); if (key) for (const v of q.attributes.uv.array) U.push(v); else for (let i = 0; i < n; i++) { const f = 0.93 + 0.09 * q.attributes.normal.getY(i); vc ? C3.push(vc[i * 3] * f, vc[i * 3 + 1] * f, vc[i * 3 + 2] * f) : C3.push(k.r * f, k.g * f, k.b * f); } q.dispose(); o.geometry.dispose(); g.remove(o); }
     const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(N3, 3)); if (key) bg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); else bg.setAttribute('color', new THREE.Float32BufferAttribute(C3, 3));
     if (flat) { bg.computeVertexNormals(); const Q = bg.attributes.position.count; for (let i = 0; i < Q; i += 3) { const l = 0.95 + 0.075 * ((i * 7919) % 97) / 97; for (let j = 0; j < 9; j++) C3[i * 3 + j] *= l; } bg.setAttribute('color', new THREE.Float32BufferAttribute(C3, 3)); } // kantig: jede Fläche für sich
     const bm = new THREE.Mesh(bg, mat); bm.castShadow = true; g.add(bm);
   };
   for (const g of joints) { fuse(g, g.children.filter(o => o.isMesh && o.material !== glow && !Array.isArray(o.material) && !o.material.map), vm); fuse(g, g.children.filter(o => o.isMesh && o.material === am), am, true); }
   root.traverse(o => { for (const m of [].concat(o.material || [])) m.onBeforeCompile = fillLight; }); // vor den Lichthöfen
-  const halos = [lantern && halo(0.62, 0, -0.123, 0), kit.lamp && halo(0.5, 0, LAMP_AT[c.hat]?.[0] ?? 0.28, (LAMP_AT[c.hat]?.[1] ?? 0.205) + 0.09)].map((h, i) => h && ((i ? head : lantern).add(h), h)).filter(Boolean); // Lichthof im Dunkeln
+  const halos = [lantern && halo(0.62, 0, -0.123, 0), kit.lamp && halo(0.5, 0, LA[0], LA[1] + 0.09 + (mask ? LA[2] : 0))].map((h, i) => h && ((i ? head : lantern).add(h), h)).filter(Boolean); // Lichthof im Dunkeln
   const open = face.map; let shut = false;
-  root.userData = { body, torso, head, legL, legR, armL, armR, rod, pole, crank, lantern, glow, halos, rodL, rodB, F, LEG: LG, bodyY: LG.hip, blink(on) { if (on !== shut) { shut = on; face.map = on ? blink : open; } }, dispose() { for (const t of texs) t.dispose(); root.traverse(o => o.geometry && o.geometry.dispose()); } };
+  root.userData = { body, torso, head, legL, legR, armL, armR, rod, pole, crank, lantern, glow, halos, rodL, rodB, F, LEG: LG, bodyY: LG.hip, blink(on) { if (!mask && on !== shut) { shut = on; face.map = on ? blink : open; } }, dispose() { for (const t of texs) t.dispose(); root.traverse(o => o.geometry && o.geometry.dispose()); } };
   return root;
 }
 
 /* Bedienfeld (HTML) für Editor und Spiel */
-export function charPanelHTML(c, hats = {}) { // hats: freigeschaltete Trophäenhüte { id: Name }
+export function charPanelHTML(c, hats = {}, mask) { // hats: freigeschaltete Trophäenhüte { id: Name }, mask: { get, set } für Sonderköpfe (nur Testmodus)
   const chip = (k, v, n) => `<button data-ck="${k}" data-cv="${v}" class="${c[k] === v ? 'on' : ''}" aria-pressed="${c[k] === v}">${n}</button>`;
-  return `<div class="ch-sec"><b>Vorlagen</b><div class="ch-chips">${CHAR_PRESETS.map((p, i) => `<button data-cpreset="${i}">${p[0]}</button>`).join('')}<button data-crand="1">Zufall</button></div></div>
+  return `${mask ? `<div class="ch-sec"><b>Kopf (Testmodus)</b><div class="ch-chips">${Object.entries({ '': 'Mensch', ...HEADS }).map(([v, n]) => `<button data-mask="${v}" class="${(mask.get() || '') === v ? 'on' : ''}" aria-pressed="${(mask.get() || '') === v}">${n}</button>`).join('')}</div></div>` : ''}<div class="ch-sec"><b>Vorlagen</b><div class="ch-chips">${CHAR_PRESETS.map((p, i) => `<button data-cpreset="${i}">${p[0]}</button>`).join('')}<button data-crand="1">Zufall</button></div></div>
     <div class="ch-sec"><b>Kopfgröße</b><input type="range" min="90" max="160" value="${Math.round(c.head * 100)}" data-chead aria-label="Kopfgröße"></div>
     ${Object.entries(CHAR_OPTIONS).map(([k, o]) => `<div class="ch-sec"><b>${o.name}</b><div class="ch-chips">${Object.entries(k === 'hat' ? { ...o.opts, ...hats } : o.opts).map(([v, n]) => chip(k, v, n)).join('')}</div></div>`).join('')}
     ${Object.entries(CHAR_COLORS).map(([k, o]) => `<div class="ch-sec"><b>${o.name}</b><div class="ch-cols">${o.cols.map(v => `<button data-ck="${k}" data-cv="${v}" class="${c[k] === v ? 'on' : ''}" aria-label="${o.name} ${v}" style="background:${v}"></button>`).join('')}<label class="ch-own" title="Eigene Farbe"><input type="color" data-cc="${k}" value="${c[k]}"></label></div></div>`).join('')}`;
 }
-export function bindCharPanel(root, get, set, hats) {
-  const re = () => { const s = root.scrollTop; root.innerHTML = charPanelHTML(get(), hats); root.scrollTop = s; };
+export function bindCharPanel(root, get, set, hats, mask) {
+  const re = () => { const s = root.scrollTop; root.innerHTML = charPanelHTML(get(), hats, mask); root.scrollTop = s; };
   root.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.cpreset) set({ ...CHAR_PRESETS[+b.dataset.cpreset][1] });
+    if (b.dataset.mask !== undefined) mask.set(b.dataset.mask);
+    else if (b.dataset.cpreset) set({ ...CHAR_PRESETS[+b.dataset.cpreset][1] });
     else if (b.dataset.crand) { const o = { ...get() }, pick = a => a[(Math.random() * a.length) | 0]; for (const k in CHAR_OPTIONS) o[k] = pick(Object.keys(CHAR_OPTIONS[k].opts)); for (const k in CHAR_COLORS) o[k] = pick(CHAR_COLORS[k].cols); o.head = 1 + Math.random() * 0.45; set(o); }
     else if (b.dataset.ck) set({ ...get(), [b.dataset.ck]: b.dataset.cv }); else return;
     re();

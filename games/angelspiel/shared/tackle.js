@@ -76,8 +76,8 @@ export function makeBait(M, id, s = 1) {
 /* Stirnlampe am Kopf (Kopfmaße der Figur), Laterne am Rucksack oder in der Hand. glow: Material, das nachts leuchtet */
 /* Sitz der Stirnlampe je Hut: Höhe und Umfang am Kopf */
 export const LAMP_AT = { bucket: [0.345, 0.237], straw: [0.345, 0.237], cap: [0.29, 0.226], beanie: [0.29, 0.236], captain: [0.3, 0.222], frog: [0.285, 0.238], viking: [0.285, 0.238], fish: [0.285, 0.238], pirate: [0.235, 0.215], star: [0.33, 0.24], crown: [0.27, 0.212], none: [0.28, 0.21] };
-export function makeHeadlamp(M, glow, hat) {
-  const K = kit(M), { at, cyl, box } = K, g = new THREE.Group(), [y, r] = LAMP_AT[hat] || LAMP_AT.none;
+export function makeHeadlamp(M, glow, hat, seat) { // seat: eigener Sitz für Sonderköpfe
+  const K = kit(M), { at, cyl, box } = K, g = new THREE.Group(), [y, r] = seat || LAMP_AT[hat] || LAMP_AT.none;
   g.add(cyl(r, r + 0.003, 0.034, 18, '#23262b', 0, y, 0), cyl(r + 0.002, r + 0.004, 0.01, 18, '#e8743b', 0, y, 0));
   g.add(box(0.1, 0.062, 0.04, '#2c3036', 0, y + 0.004, r + 0.012), at(cyl(0.031, 0.027, 0.036, 12, '#c9d0d6', 0, y + 0.006, r + 0.045), HALF), at(cyl(0.025, 0.025, 0.012, 12, glow, 0, y + 0.006, r + 0.062), HALF), box(0.02, 0.012, 0.02, '#d8322c', 0.03, y + 0.038, r + 0.012));
   return g;
