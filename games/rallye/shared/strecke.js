@@ -1,5 +1,6 @@
 // Aus wenigen Punkten wird die ganze Landschaft: Fahrlinie, Höhenkarte, Beläge, Ansagen, Bäume und Hindernisse.
 // Reines Rechnen ohne Bild, läuft auch in node. Gleiche Saat ergibt immer dieselbe Welt.
+import { DINGE, normDinge, statteAus, haerte } from './dinge.js';
 export const BELAG = { // mu Haftung, k/a Schlupf bzw. Schräglauf mit dem besten Halt, ab Verlust beim Rutschen, pflug Bremswirkung beim Querrutschen, rau Unebenheit in m, g zugehöriger Reifenwert
   schotter: { i: 0, mu: 1.06, k: .17, a: .22, ab: .10, roll: .020, pflug: .05, rau: .014, staub: 1, kies: 1, g: 'schotter' },
   asphalt: { i: 1, mu: 1.22, k: .11, a: .15, ab: .20, roll: .012, pflug: 0, rau: .004, staub: .04, kies: 0, g: 'asphalt' },
@@ -31,19 +32,22 @@ export const zufall = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.
 const hash = (x, z, s) => { let h = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s, 1442695041) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 export function rausch(x, z, s) { const a = Math.floor(x), b = Math.floor(z); let u = x - a, v = z - b; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return misch(misch(hash(a, b, s), hash(a + 1, b, s), u), misch(hash(a, b + 1, s), hash(a + 1, b + 1, s), u), v) * 2 - 1; }
 
+/** Unebenheiten auf der Fahrbahn: Name, Hub in m bei voller Stärke, Feinrütteln der Räder */
+export const UNEBEN = { wellen: { n: 'Bodenwellen', rau: .3 }, loecher: { n: 'Schlaglöcher', rau: .5 }, waschbrett: { n: 'Waschbrett', rau: 1.6 }, felsig: { n: 'Felsig und grob', rau: 1.2 } };
+export const UNEBENE = Object.keys(UNEBEN);
 /** Prüft und begrenzt Streckendaten, auch fremde aus dem Netz oder dem Editor. null, wenn nichts Fahrbares herauskommt */
 export function normStrecke(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.punkte)) return null; const z = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? klemme(+v, a, b) : d, L = LANDSCHAFT[o.landschaft] ? o.landschaft : 'wald', W = Math.round(z(o.groesse?.[0], 300, 1200, 600)), H = Math.round(Math.min(z(o.groesse?.[1], 300, 1500, 600), 1.2e6 / W)), p = o.punkte.slice(0, 140).filter(q => Array.isArray(q) && Number.isFinite(+q[0]) && Number.isFinite(+q[1])).map(q => [+klemme(+q[0], 28, W - 28).toFixed(1), +klemme(+q[1], 28, H - 28).toFixed(1), +z(q[2], 3, 8, 5).toFixed(2)]); if (p.length < 4) return null;
   const an = (l, f, n) => (Array.isArray(l) ? l : []).slice(0, n).map(f).filter(Boolean), text = (t, n, d) => String(t ?? d).replace(/[<>&"]/g, '').trim().slice(0, n) || d; let see = null; if (o.see && Number.isFinite(+o.see.x) && Number.isFinite(+o.see.z)) see = { x: z(o.see.x, -300, W + 300, 0), z: z(o.see.z, -300, H + 300, 0), r: z(o.see.r, 12, 420, 40) };
   return { id: /^[a-z0-9-]{1,32}$/.test(o.id) ? o.id : 'eigen', fassung: Math.round(z(o.fassung, 1, 9999, 1)), name: text(o.name, 28, 'Neue Strecke'), ort: text(o.ort, 28, LANDSCHAFT[L].name), groesse: [W, H], saat: Math.round(z(o.saat, 1, 99999, 7)), landschaft: L, stimmung: text(o.stimmung, 12, 'morgen').replace(/[^a-z]/g, ''), grund: BELAEGE.includes(o.grund) ? o.grund : LANDSCHAFT[L].grund, huegel: z(o.huegel, 0, 2, 1), dichte: z(o.dichte, 0, 1.6, 1), saum: z(o.saum, 2.4, 9, 3.9), gruen: z(o.gruen, 0, 2.2, 1), steil: z(o.steil, .08, .24, .15), laubab: Number.isFinite(+o.laubab) && o.laubab != null ? z(o.laubab, -1.5, 9, 9) : null, modus: o.modus === 'berg' ? 'berg' : 'rallye', punkte: p, see, schau: Number.isFinite(+o.schau) && o.schau !== null ? z(o.schau, 5, 3000, 40) : null, klasse: ['C', 'B', 'A', 'S'].includes(o.klasse) ? o.klasse : 'C',
     berge: an(o.berge, k => Array.isArray(k) && k.slice(0, 4).every(v => Number.isFinite(+v)) && k.length > 3 ? [z(k[0], -1500, 3000, 0), z(k[1], -1500, 3000, 0), z(k[2], -120, 320, 0), z(k[3], 40, 1600, 200)] : null, 8), hecke: an(o.hecke, k => Array.isArray(k) ? [z(k[0], 0, 1, 0), z(k[1], 0, 1, 0), Math.sign(z(k[2], -1, 1, 0))] : null, 24), zaun: an(o.zaun, k => Array.isArray(k) ? [z(k[0], 0, 1, 0), z(k[1], 0, 1, 0), Math.sign(z(k[2], -1, 1, 0))] : null, 24),
-    kuppen: an(o.kuppen, k => Array.isArray(k) && Number.isFinite(+k[0]) ? [z(k[0], .02, .97, .5), z(k[1], -2.5, 3.2, 1), z(k[2], 7, 26, 10)] : null, 24).sort((a, b) => a[0] - b[0]), belag: an(o.belag, k => Array.isArray(k) && BELAEGE.includes(k[2]) ? [z(k[0], 0, 1, 0), z(k[1], 0, 1, 0), k[2]] : null, 24), tore: an(o.tore, t => Number.isFinite(+t) ? z(t, .05, .96, .5) : null, 9).sort((a, b) => a - b), haus: an(o.haus, h => Array.isArray(h) && Number.isFinite(+h[0]) && Number.isFinite(+h[1]) ? [z(h[0], 10, W - 10, 50), z(h[1], 10, H - 10, 50), z(h[2], -7, 7, 0)] : null, 16) };
+    kuppen: an(o.kuppen, k => Array.isArray(k) && Number.isFinite(+k[0]) ? [z(k[0], .02, .97, .5), z(k[1], -2.5, 3.2, 1), z(k[2], 7, 26, 10)] : null, 24).sort((a, b) => a[0] - b[0]), belag: an(o.belag, k => Array.isArray(k) && BELAEGE.includes(k[2]) ? [z(k[0], 0, 1, 0), z(k[1], 0, 1, 0), k[2]] : null, 24), uneben: an(o.uneben, k => Array.isArray(k) && UNEBEN[k[3]] ? [z(k[0], 0, 1, 0), z(k[1], 0, 1, 0), z(k[2], 0, 1.5, .5), k[3]] : null, 40), schmuck: z(o.schmuck, 0, 1, 1), dinge: normDinge(o.dinge, W, H), tore: an(o.tore, t => Number.isFinite(+t) ? z(t, .05, .96, .5) : null, 9).sort((a, b) => a - b), haus: an(o.haus, h => Array.isArray(h) && Number.isFinite(+h[0]) && Number.isFinite(+h[1]) ? [z(h[0], 10, W - 10, 50), z(h[1], 10, H - 10, 50), z(h[2], -7, 7, 0)] : null, 16) };
 }
 
 const SCHRITT = 2; // Abstand der Stützstellen auf der Linie
 export class Strecke {
   /** nurLinie: für den Editor, ohne Höhen und Bewuchs */
-  constructor(d, nurLinie = false) { this.d = d; this.id = d.id; this.name = d.name; this.L = LANDSCHAFT[d.landschaft] || LANDSCHAFT.wald; this.neben = BELAG[this.L.neben];[this.W, this.H] = d.groesse; this.linie(); if (nurLinie) { this.ansagen(); return; } this.landschaft(); this.ansagen(); this.bewuchs(); }
+  constructor(d, nurLinie = false) { this.d = d; this.id = d.id; this.name = d.name; this.L = LANDSCHAFT[d.landschaft] || LANDSCHAFT.wald; this.neben = BELAG[this.L.neben];[this.W, this.H] = d.groesse; this.linie(); if (nurLinie) { this.ansagen(); return; } this.landschaft(); this.ansagen(); statteAus(this); this.bewuchs(); }
 
   // ---------- Fahrlinie ----------
   linie() {
@@ -57,10 +61,18 @@ export class Strecke {
     const roh2 = F(); for (let i = 1; i < N - 1; i++) { const a = Math.atan2(this.tx[i - 1], this.tz[i - 1]), b = Math.atan2(this.tx[i + 1], this.tz[i + 1]); let e = b - a; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI; roh2[i] = e / (2 * SCHRITT); }
     for (let i = 0; i < N; i++) { let m = 0, w = 0; for (let k = -3; k <= 3; k++) { const j = klemme(i + k, 0, N - 1), g2 = 4 - Math.abs(k); m += roh2[j] * g2; w += g2; } this.kr[i] = m / w; }
     for (const [a, b, art] of this.d.belag || []) for (let i = Math.round(a * N); i < Math.min(N, Math.round(b * N)); i++) this.bel[i] = BELAG[art].i;
+    this.un = new Float32Array(N); this.unA = new Uint8Array(N); for (const [a, b, m, art] of this.d.uneben || []) for (let i = Math.round(a * N); i < Math.min(N, Math.round(b * N)); i++) { const e = Math.min(i - a * N, b * N - i) / 5; this.un[i] = m * klemme(e, 0, 1); this.unA[i] = UNEBENE.indexOf(art); }
     this.start = 14; this.ziel = this.laenge - Math.min(34, this.laenge * .1); let t = this.d.tore || []; if (!t.length) { const n = klemme(Math.round(this.laenge / 330), 1, 7); t = Array.from({ length: n }, (_, i) => (i + 1) / (n + 1)); } this.tore = t.map(q => q * this.laenge).filter(q => q > this.start + 25 && q < this.ziel - 25);
   }
 
   // ---------- Höhen ----------
+  /** Höhe der Unebenheit an einer Stelle der Fahrbahn. s längs, d quer */
+  buckel(x, z, i, s, d, b) {
+    const m = this.un[i]; if (m < .01 || Math.abs(d) > b + 1.5) return 0; const k = m * (1 - weich(b - .2, b + 1.4, Math.abs(d))), a = this.unA[i], n = this.d.saat;
+    if (a === 0) return k * (rausch(x / 4.6, z / 4.6, n + 81) * .15 + rausch(x / 9, z / 9, n + 82) * .12); if (a === 2) return k * .045 * Math.sin(s * 2.1);
+    if (a === 1) { let y = 0; for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) { const u = Math.floor(x / 3.4) + q, v = Math.floor(z / 3.4) + w; if (hash(u, v, n + 83) > .52) continue; const e = Math.hypot((u + .2 + .6 * hash(u, v, n + 84)) * 3.4 - x, (v + .2 + .6 * hash(u, v, n + 85)) * 3.4 - z) / (.85 + .75 * hash(u, v, n + 86)); if (e < 1.25) y = Math.min(y, -(1 - weich(.25, 1.1, e)) * .20 + .03 * Math.exp(-(((e - 1.1) / .2) ** 2))); } return y * k; }
+    const r = q => 1 - Math.abs(rausch(x / q, z / q, n + 87)); return k * (r(3.1) ** 3 * .42 + r(6.8) ** 2 * .40 + rausch(x / 1.7, z / 1.7, n + 88) * .09 - .22);
+  }
   /** Große Berge und Täler: weiche Glocken [x, z, Höhe, Radius], auch außerhalb der Karte */
   gebirge(x, z) { let y = 0; for (const [a, b, h, r] of this.d.berge) y += h * Math.exp(-((x - a) ** 2 + (z - b) ** 2) / (r * r)); return y; }
   natur(x, z) { return this.d.berge?.length ? this.huegel(x, z) + this.gebirge(x, z) : this.huegel(x, z); }
@@ -84,7 +96,7 @@ export class Strecke {
     for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) {
       const k = z * gw + x; if (idx[k] < 0) { const a = x / Q | 0, b = z / Q | 0, u = x / Q - a, v = z / Q - b, e = b * qw + a; h[k] = (G[e] * (1 - u) + G[e + 1] * u) * (1 - v) + (G[e + qw] * (1 - u) + G[e + qw + 1] * u) * v; continue; } const nat = this.gelaende(x, z); this.fein(x, z, idx[k], o); const d = Math.abs(o.d), b = o.b, i = o.s / SCHRITT, a = Math.min(N - 2, i | 0), t = i - a, y0 = misch(this.y[a], this.y[a + 1], t), q = misch(this.quer[a], this.quer[a + 1], t); D[k] = o.d;
       const bahn = y0 - .035 * Math.min(1, (d / b) ** 2) * b / 3 + -q * klemme(o.d, -b - 1.5, b + 1.5); // leicht gewölbt, in Kurven geneigt (innen tiefer)
-      const rand = schnee ? .20 * Math.exp(-(((d - b - 1.3) / .7) ** 2)) : -.15 * Math.exp(-(((d - b - 2.4) / 1.0) ** 2)); h[k] = misch(bahn, nat, weich(b + 1.6, b + 14, d)) + rand; // Winter: Schneewall, sonst Graben
+      const rand = schnee ? .20 * Math.exp(-(((d - b - 1.3) / .7) ** 2)) : -.15 * Math.exp(-(((d - b - 2.4) / 1.0) ** 2)); h[k] = misch(bahn, nat, weich(b + 1.6, b + 14, d)) + rand + this.buckel(x, z, a, o.s, o.d, b); // Winter: Schneewall, sonst Graben
     }
     // Am Hang liegen zwei Kehren oft dicht übereinander. Wo ihre Böschungen sich treffen, wird die Kante weich gezogen
     if (this.d.berge?.length) for (let q = 0; q < 5; q++) { const alt = h.slice(); for (let z = 1; z < H; z++) for (let x = 1; x < W; x++) { const k = z * gw + x, i = idx[k]; if (i < 0 || Math.abs(D[k]) < this.b[i] + 2.6) continue; h[k] = (alt[k] * 2 + alt[k - 1] + alt[k + 1] + alt[k - gw] + alt[k + gw]) / 6; } }
@@ -98,6 +110,8 @@ export class Strecke {
   normale(x, z, o) { const e = .9, a = this.hoehe(x - e, z) - this.hoehe(x + e, z), b = this.hoehe(x, z - e) - this.hoehe(x, z + e), l = 1 / Math.hypot(a, 2 * e, b); o[0] = a * l; o[1] = 2 * e * l; o[2] = b * l; return o; }
   /** Belag unter einem Punkt */
   belag(x, z) { const o = this.lage(x, z, this._o ??= {}); const nass = this.d.landschaft === 'winter' ? BELAG.schnee : BELAG.wasser; if (o.i < 0) return this.wasserHier(x, z) ? nass : this.neben; const d = Math.abs(o.d), b = this.bel[o.i]; if (d < o.b - .3) return LISTE[b]; if (d < o.b + 1) return b === 0 || b === 1 ? this.neben.i === 9 ? this.neben : BELAG.rand : LISTE[b]; return this.wasserHier(x, z) ? nass : this.neben; }
+  /** Feines Rütteln an der Stelle, die belag() zuletzt nachgesehen hat */
+  ruettel() { const o = this._o; if (!(o?.i >= 0) || Math.abs(o.d) > o.b + .5) return 0; const m = this.un[o.i]; return m ? m * UNEBEN[UNEBENE[this.unA[o.i]]].rau : 0; }
   /** Wie viel der gewerteten Strecke liegt auf welchem Untergrund? Schlüssel wie die Reifenwerte */
   anteile() { const r = {}, a = Math.round(this.start / SCHRITT), b = Math.round(this.ziel / SCHRITT); for (let i = a; i <= b; i++) { const g = LISTE[this.bel[i]].g; r[g] = (r[g] || 0) + 1 / (b - a + 1); } return r; }
   wasserHier(x, z) { return this.seeAbstand(x, z) < 6 && this.wasser > this.hoehe(x, z); }
@@ -120,7 +134,8 @@ export class Strecke {
   // ---------- Bäume, Steine, Gras ----------
   bewuchs() {
     const R = zufall(this.d.saat), F = this.pflanzen = {}, hart = this.hindernisse = [], o = {}, s = this.d.saat, L = this.L, neu = (art, x, z, gr, ton = R()) => { if (art) (F[art] ??= []).push(x, this.hoehe(x, z), z, gr, R() * 6.283, ton, R(), 0); };
-    const haeuser = (this.d.haus || []).map(h => ({ x: h[0], z: h[1] })), frei = (x, z, d) => haeuser.every(h => Math.hypot(h.x - x, h.z - z) > d), dm = L.dichte * (this.d.dichte ?? 1), offen = L.dichte < .4, SA = this.d.saum ?? 3.9, gruen = this.d.gruen ?? 1, hoch = this.d.berge?.length ? this.y.reduce((m, y) => Math.max(m, y), -1e9) : 0, tief = hoch ? this.y.reduce((m, y) => Math.min(m, y), 1e9) : 0, grenze = this.grenze = (x, z, y = this.hoehe(x, z)) => this.d.landschaft === 'gebirge' ? 1 - weich(.52, .86, (y - tief) / (hoch - tief || 1) + rausch(x / 40, z / 40, s + 60) * .10) : 1; // im Gebirge wird der Wald nach oben licht
+    const haeuser = this.haeuser.map(h => ({ x: h[0], z: h[1] })), NG = new Map(), platz = this.deko.filter(e => e.A.frei).concat(this.leute.map(l => ({ x: l.x, z: l.z, A: { frei: 1.3 } }))); for (const e of platz) { const k = (e.x >> 4) * 4096 + (e.z >> 4); (NG.get(k) || NG.set(k, []).get(k)).push(e); }
+    /* d >= 9: große Pflanzen, die auch von Bannern, Zelten und Zuschauern Abstand halten */ const frei = (x, z, d) => { if (!haeuser.every(h => Math.hypot(h.x - x, h.z - z) > d)) return false; const g = d >= 7 ? 1 : .45; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = NG.get(((x >> 4) + a) * 4096 + (z >> 4) + b); if (l) for (const e of l) if (Math.hypot(e.x - x, e.z - z) < e.A.frei * g + (d >= 9 ? .6 : 0)) return false; } return true; }, dm = L.dichte * (this.d.dichte ?? 1), offen = L.dichte < .4, SA = this.d.saum ?? 3.9, gruen = this.d.gruen ?? 1, hoch = this.d.berge?.length ? this.y.reduce((m, y) => Math.max(m, y), -1e9) : 0, tief = hoch ? this.y.reduce((m, y) => Math.min(m, y), 1e9) : 0, grenze = this.grenze = (x, z, y = this.hoehe(x, z)) => this.d.landschaft === 'gebirge' ? 1 - weich(.52, .86, (y - tief) / (hoch - tief || 1) + rausch(x / 40, z / 40, s + 60) * .10) : 1; // im Gebirge wird der Wald nach oben licht
     // Wald auf versetztem Raster. Dichte aus Rauschen: Lichtungen lassen Licht auf die Straße
     const T = 4.4; for (let gz = 0; gz * T < this.H; gz++) for (let gx = 0; gx * T < this.W; gx++) {
       const x = (gx + .15 + R() * .7) * T, z = (gz + .15 + R() * .7) * T, r1 = R(), r2 = R(), r3 = R(); if (x >= this.W || z >= this.H) continue; this.lage(x, z, o); const d = Math.abs(o.d), sd = this.seeAbstand(x, z); if (sd < 3.5 || !frei(x, z, 11)) continue;
@@ -139,7 +154,9 @@ export class Strecke {
     // Stämme oder Heuballen zum Liegenlassen, Schilf am See
     for (let i = 0; i < 46; i++) { const q = this.punkt(R() * this.laenge), v = R() < .5 ? -1 : 1, d = q.b + 6.5 + R() * 12, x = q.x + q.tz * d * v, z = q.z - q.tx * d * v; if (x < 4 || z < 4 || x > this.W - 4 || z > this.H - 4) continue; this.lage(x, z, o); if (Math.abs(o.d) > o.b + 5.5 && this.seeAbstand(x, z) > 3 && frei(x, z, 9)) { neu(L.stamm, x, z, .8 + R() * .5); if (L.stamm === 'ballen') hart.push({ x, z, r: .8, h: 1.3, art: 'ballen' }); } }
     if (this.d.see && L.schilf) for (let i = 0; i < Math.min(1500, this.d.see.r * 14); i++) { const a = R() * 6.283, r = this.d.see.r * (.7 + R() * .5), x = this.d.see.x + Math.cos(a) * r, z = this.d.see.z + Math.sin(a) * r, q = this.seeAbstand(x, z); if (x < 1 || z < 1 || x > this.W - 1 || z > this.H - 1) continue; if (q > -3.6 && q < 1.4 && rausch(x / 9, z / 9, s + 40) > -.25) { neu(L.schilf, x, z, .8 + R() * .7); const f = F[L.schilf]; f[f.length - 7] = Math.max(this.wasser - .1, this.hoehe(x, z)); } }
-    for (const [x, z, w] of this.d.haus || []) { const c = Math.cos(w), t = Math.sin(w); for (let a = -2.5; a <= 2.5; a += 1.25) for (let b = -1.8; b <= 1.8; b += 1.8) hart.push({ x: x + a * t + b * c, z: z + a * c - b * t, r: .9, h: 3, art: 'haus' }); }
+    for (const [art, x, z, w, gr] of this.d.dinge || []) { const A = DINGE[art]; if (!A.pflanze) continue; const n = art === 'fichteS' || this.d.landschaft !== 'winter' ? art : { fichte: 'fichteS', birke: 'birkeK', busch: 'buschS', stein: 'steinS', stamm: 'stammS' }[art] || art; (F[n] ??= []).push(x, this.hoehe(x, z), z, gr, w, .5, .5, 0); if (A.r) hart.push({ x, z, r: A.r * gr, h: A.h * gr, art: ['stein', 'ballen'].includes(art) ? art : 'baum' }); }
+    this.deko.forEach((e, i) => { hart.push(...haerte(e, i)); });
+    for (const [x, z, w] of this.haeuser) { const c = Math.cos(w), t = Math.sin(w); for (let a = -2.5; a <= 2.5; a += 1.25) for (let b = -1.8; b <= 1.8; b += 1.8) hart.push({ x: x + a * t + b * c, z: z + a * c - b * t, r: .9, h: 3, art: 'haus' }); }
     // Kurvenschilder und Torstangen, die umfallen dürfen
     this.schilder = []; for (const k of this.notizen) if (k.art === 'kurve' && k.grad <= 3) for (let q = k.s + 6; q < k.e - 2; q += 9) { const p = this.punkt(q, 0), d = -k.v * (p.b + 1.7), P = this.punkt(q, d); this.lage(P.x, P.z, o); if (Math.abs(o.d) < o.b + 1) continue; this.schilder.push({ x: P.x, z: P.z, y: this.hoehe(P.x, P.z), w: Math.atan2(p.tx, p.tz), v: k.v }); hart.push({ x: P.x, z: P.z, r: .12, h: 1.2, art: 'schild', nr: this.schilder.length - 1, weich: 1 }); }
     this.torStangen = [this.start, ...this.tore, this.ziel].map((q, i, a) => { const p = this.punkt(q); return { s: q, p, art: i === 0 ? 'start' : i === a.length - 1 ? 'ziel' : 'tor' }; });

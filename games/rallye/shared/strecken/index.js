@@ -60,4 +60,11 @@ const ALT = [
 ];
 /** modus: 'berg' sind Bergrennen, alles andere Rallye. Im Menü nach Freischaltung sortiert */
 export const STRECKEN = [...[...ALT, ...WEGE].sort((a, b) => a.ab - b.ab), ...BERGE];
+/** Unebenheiten der mitgelieferten Strecken (seit v0.9): [von, bis, Stärke, Art], Arten in UNEBEN (strecke.js) */
+const RAU = {
+  nebelforst: [[.30, .40, .45, 'wellen'], [.66, .74, .4, 'loecher']], huegelwiesen: [[.22, .36, .5, 'wellen'], [.60, .70, .35, 'wellen']], aehrenweg: [[.12, .20, .45, 'loecher'], [.44, .54, .5, 'wellen'], [.78, .84, .45, 'loecher']], birkenmoor: [[.18, .27, .5, 'loecher'], [.58, .66, .45, 'wellen']], schneetal: [[.35, .48, .45, 'wellen']],
+  duenenpiste: [[.20, .38, .5, 'waschbrett'], [.62, .74, .55, 'waschbrett']], kammweg: [[.15, .24, .35, 'felsig'], [.55, .63, .45, 'loecher'], [.80, .88, .4, 'wellen']], heidepiste: [[.18, .32, .55, 'waschbrett'], [.60, .70, .5, 'wellen']], nachtpass: [[.40, .50, .4, 'wellen'], [.72, .80, .4, 'loecher']], fischerpfad: [[.45, .52, .3, 'loecher']],
+  steinbruch: [[.12, .22, .4, 'felsig'], [.48, .58, .5, 'loecher'], [.76, .84, .4, 'felsig']], kiesgrat: [[.25, .36, .45, 'waschbrett'], [.70, .78, .4, 'loecher']], himmelsweg: [[.38, .48, .4, 'waschbrett']],
+};
+for (const d of STRECKEN) d.uneben ??= RAU[d.id] || [];
 export const streckeZu = id => STRECKEN.find(s => s.id === id) || null;

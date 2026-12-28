@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 28.12.2026, v0.8.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 28.12.2026, v0.9.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -20,6 +20,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Updates dieses Spiels dürfen direkt auf `main`.
 - v0.7 (Noahs Wünsche vom 28.12., nachts allein umgesetzt, Einzelheiten von mir entschieden): Tasten und Anzeigen je Kamera frei anordnen mit Vorlagen, männlicher und verständlicher Beifahrer, Auto soll seine Kraft auf die Straße bringen, Wischer öfter, weniger Staub, schlichte Minikarte, mehr und engere Strecken mit Feldwegen und Höhen, Bergrennen, Reifen je Straßentyp. Vorbilder dafür: Art of Rally, Motor Town.
 - v0.8 (Noahs Wünsche vom 28.12., v0.7 gefiel ihm): lieber Übersteuern und Power-Drifts als Untersteuern, der Straßenrand darf nicht bestrafen. In der Werkstatt gilt: Antippen zeigt nur, gekauft und eingebaut wird immer mit einem sichtbaren Knopf (Kaufen, Einbauen, Auswählen). Jede Änderung an Reifen und Teilen soll man am Auto sehen. Schieber dürfen sich beim Scrollen nicht verstellen. Piktogramme aus einer freien Sammlung im ganzen Spiel. Im Menü muss man sehen, ob die Klasse zur Strecke passt, die Werkstatt tunt auf Wunsch selbst auf eine Klasse.
+- v0.9 bis v0.12 (Noahs Wunschliste vom 28.12., abends, in vier Paketen): Kotflügel gleichmäßig breit. Lenkung mit Gewicht bei Tempo auch ohne Fahrhilfen (Vorbild Art of Rally), Autos sollen später und weicher unter- und übersteuern. Unebenheiten je Abschnitt einstellbar. Zuschauer weichen aus. Staub, runde Steine und Laub statt Dreiecken. Mehr Details, Werbebanner (Marken alle erfunden). Beleuchtung für die Nacht. Wiederholung mit Kameras und Aufnahme. Editor am PC mit Creative Mode, in der App nicht mehr nötig. Testgelände mit Parkplatz, Aussteigen und der Figur aus dem Angelspiel.
 
 ## Aufbau
 - `spiel.js` Ablauf, Kameras, Menüs, Kameraprobe. `shared/laden.js` Bedienung der Werkstatt, `shared/werkstatt.js` die Halle.
@@ -44,6 +45,10 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Nach dem Wischen in der Werkstatt schluckte der Browser den nächsten Tipp (auch schon in v0.7). Deshalb das `touchstart` mit `preventDefault` in `knoepfe()`, nicht entfernen.
 - Piktogramme (v0.8): `shared/pikto.js` aus den Material Design Icons (Pictogrammers, Apache 2.0). Neue Zeichen in `tools/piktogramme.json` eintragen, dann `tools/pikto.mjs`. Im HTML `<i data-pk="name">`, sonst `pikto('name')`.
 - Fahrgefühl (v0.8): Belag neben der Straße griffiger und mit weniger Rollwiderstand, Gräben halb so tief. `einschlag` in `physik.js` zählt, wie lange zu einer Seite gelenkt wird, daraus kommt der Power-Drift mit Vollgas. `bremsGriff`: bessere Bremsen verkürzen den Weg jetzt wirklich. `PHYSIK` 4, alle Bestzeiten neu.
+- Lenkung (v0.9): `stell` folgt dem Fahrer mit begrenzter Geschwindigkeit (`flott`, Einstellung `einst.schwere`), Gegenlenken bleibt schnell (`fang`). `eng` ist der größte sinnvolle Einschlag bei diesem Tempo und Belag. Gilt mit und ohne Hilfen. `PHYSIK` 5.
+- Ausstattung (v0.9): `shared/dinge.js` Katalog `DINGE` (Maße, Hindernisse, Licht), `statteAus()` stellt Banner, Zelte, Lampen, Leute automatisch auf (`schmuck` 0..1 je Strecke, `d.dinge` = von Hand gesetzt). `shared/deko.js` baut sie in Feldern von 64 m, löst umgefahrene Teile (`loese`, `heil`), Zuschauer in `Leute`. Unebenheiten: `d.uneben` [von, bis, Stärke, Art], `UNEBEN` und `buckel()` in `strecke.js`, die der eigenen Strecken in `strecken/index.js` (`RAU`).
+- Licht (v0.9): `lampeP()` in `bild.js` rechnet die acht nächsten festen Lampen, `lampenSchatten()` zeichnet je Bild den Schatten aus Sicht der Scheinwerfer. Negatives Leuchten (`werte(0, -3)`) macht eine Fläche zum Rückstrahler.
+- Laub (v0.9): `laub()` und `wirbel()` in `effekte.js`.
 - `shared/medaillen.js` Medaillen, Preisgeld, Maßauto je Klasse. `shared/fahrer.js` gerechneter Fahrer, `bestfahrt()` liefert Geist und Zielzeiten, bei eigenen Strecken rechnet das Spiel sie beim ersten Laden selbst.
 - `shared/bild.js` Schattierer: `STIMMUNG` (Morgen, Mittag, Abend, Winter, Dünen, Nacht, Dämmerung, Sonnenaufgang, Sonnenuntergang; `lampen` = Stärke der Scheinwerfer), `BODEN` je Landschaft, Scheinwerfer (`uLamp…`), Scheibe. `shared/welt.js`, `shared/formen.js` Landschaft und Pflanzen, `shared/effekte.js` Staub, Schnee, Brocken, Spuren.
 - Licht (v0.6): `lampeV()` Scheinwerfer, `lampeR()` Rück- und Bremslicht in `bild.js`, beide wirken auf Boden, Pflanzen und Dinge. `wagen.leuchte()` setzt sie, die Lampenplätze findet `lampen()` selbst in der Karosserie. `scheinMat` zeichnet den weichen Schein und die Lichtbahnen. Tageszeit wählt `einst.zeit` im Menü, `himmel()` in `spiel.js` backt die Schatten neu.
@@ -56,7 +61,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 
 ## Wichtig bei Änderungen
 - Nach Änderungen an Physik, Belag oder Reifenwerten: `PHYSIK` in `shared/rangliste.js` erhöhen und `node tools/vorfahrer.mjs`. Nach Änderungen an einer mitgelieferten Strecke deren `fassung` erhöhen und ebenfalls neu rechnen.
-- Version nur mit `node games/rallye/tools/version.mjs 0.8` erhöhen. Setzt `version.js`, die vier Seiten samt Importliste und die Kachel der Website. Auch nach neuen Dateien in `shared/` laufen lassen.
+- Version nur mit `node games/rallye/tools/version.mjs 0.9` erhöhen. Setzt `version.js`, die vier Seiten samt Importliste und die Kachel der Website. Auch nach neuen Dateien in `shared/` laufen lassen.
 - Schwache Rechner (v0.3.1): `shared/schonung.js` hat drei Schonstufen und die Rettung, wenn der Browser die 3D-Grafik abbricht. Anlass: Auf Noahs Arbeitsrechner (Edge) blieb das Bild weiß, trauriges Gesicht oben links = WebGL ausgefallen. Grafikkarte und Stufe stehen in den Einstellungen unter „Grafik“. Bild nie direkt mit `setPixelRatio(devicePixelRatio)`, immer über `bild.dichte(max)`.
 - `motorsynth.js` darf nichts importieren, es läuft auch im Tonfaden. Klang lässt sich hier nur messen, nicht hören: nach Änderungen `tools/tests/motorklang.mjs`, das vergleicht mit den echten Aufnahmen (Klangfarbe, Ordnungen) und prüft extreme Regler und Rechenlast. Neue Regler in `FELDER` eintragen, dann kennen sie Editor, Prüfung und Gemini.
 - App-ID `de.soyandsoul.rallye` und `signing/debug.keystore` nie ändern. versionCode: v0.1 hatte 1, ab v0.2 zählt die Automatik ab 101. Zum Verschicken immer die APK aus dem Release `rallye-latest` nehmen, eine von Hand gebaute bräuchte eine höhere Nummer.
@@ -68,6 +73,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - `node tools/tests/motorklang.mjs`, `python3 tools/tests/motoreditor.py` (Editor am PC und Handy, Ton gemessen, Aufnahme, Gemini nachgestellt), `python3 tools/tests/motorspiel.py` (Klang in der Fahrt, Umschalten, Abgleich).
 - `python3 tools/tests/grafik.py`: Ausfall der 3D-Grafik, Schonstufen, Neustart am selben Ort.
 - `python3 tools/tests/werkstatt.py`: Ansehen ist nicht Kaufen, Kaufen, Einbauen, Tunen auf eine Klasse, Schieber und Schloss, Scroll-Leiste, Räder putzen, Klassen-Hinweis im Menü.
+- `python3 tools/tests/leben.py`: Zuschauer weichen aus, Banner fallen und stehen wieder, Laub, Lampen, Rechenzeit.
 - `node tools/tests/rand.mjs`: Straßenrand und Power-Drift für alle Autos.
 - `node tools/tests/umstieg.mjs`: alte Spielstände auf die neuen Autos.
 - `node tools/tests/ohnehilfe.mjs`: ohne Hilfe nie gegen den Fahrer gelenkt, Drift von Hand haltbar, alle Strecken fahrbar.
