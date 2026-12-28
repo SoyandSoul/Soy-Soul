@@ -1,6 +1,6 @@
 # Revier
 
-Jeder Weg wird ein 5 m breiter Streifen in der eigenen Farbe. Wer eine Runde schließt, bekommt alles darin. Kommt jemand anderes, wechselt das Gebiet den Besitzer.
+Jeder Weg wird ein 15 m breiter Streifen in der eigenen Farbe. Wer eine Runde schließt, bekommt alles darin. Kommt jemand anderes, wechselt das Gebiet den Besitzer.
 Am Monatsende gewinnt, wer am meisten hält.
 
 - **Spiel:** `games/revier/` (Browser) und Android-App (`Revier.apk`, siehe `apps/revier-android/`)

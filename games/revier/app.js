@@ -66,7 +66,7 @@ async function sync() {
 }
 let cfgKey = "";
 // Strecken gibt es erst, wenn die Datenbank sie kennt (revier.sql ab v0.3)
-const stripW = () => world.v >= 3 ? world.settings.stripWidth ?? 5 : 0, stripsOn = () => stripW() > 0 && store.get("strips", null) === true;
+const stripW = () => world.v >= 3 ? world.settings.stripWidth ?? 15 : 0, stripsOn = () => stripW() > 0 && store.get("strips", null) === true;
 function configure() { const k = JSON.stringify([world.settings, stripsOn()]); if (cfgKey === k) return; cfgKey = k; tracker.configure(ses.token, world.settings, stripsOn()); }
 // Einmal fragen: Strecken zeigen den Mitspielern, wo man unterwegs war
 function askStrips() {

@@ -20,7 +20,7 @@ export class DemoServer {
   }
   _fresh() {
     return { rev: 1, fieldRev: 1, month: month(), nextId: 1, invite: "DEMO", fieldName: FIELD_NAME, field: FIELD,
-      settings: { minArea: 500, maxArea: 0, maxKmh: 300, clearMonthly: 1, stripWidth: 5 }, players: [], claims: [], seasons: [] };
+      settings: { minArea: 500, maxArea: 0, maxKmh: 300, clearMonthly: 1, stripWidth: 15 }, players: [], claims: [], seasons: [] };
   }
   _upgrade() { this.d.history ||= []; this.d.monthStart ||= 0; for (const p of this.d.players) { p.life ||= {}; p.avRev ||= 0; } }
   _setField() {
@@ -57,7 +57,7 @@ export class DemoServer {
     if (!ring || ring.length < 3) return [];
     return G.dropSmall(G.open(G.union([this.g.path(ring)]), 5), 100);
   }
-  _of(c) { return c.kind === "line" ? G.strip(this.g.path(c.ring), c.w || 5) : this._shape(c.ring); }
+  _of(c) { return c.kind === "line" ? G.strip(this.g.path(c.ring), c.w || 15) : this._shape(c.ring); }
   _apply(p, shape, min = 0) {
     let s = G.inter(shape, this.field); const size = G.area(s);
     if (!s.length) return { gained: 0, size: 0, stolen: [], why: "outside" };
@@ -76,13 +76,13 @@ export class DemoServer {
     return { gained, size: Math.round(size), stolen };
   }
   _claim(p, ring, kind, at) {
-    const w = this.d.settings.stripWidth ?? 5; if (kind === "line" && !w) return { ok: true, gained: 0, stolen: [], why: "off" };
+    const w = this.d.settings.stripWidth ?? 15; if (kind === "line" && !w) return { ok: true, gained: 0, stolen: [], why: "off" };
     const shape = this._of({ kind, ring, w }); if (!shape.length) return { ok: true, gained: 0, stolen: [], why: "small" };
     const max = this.d.settings.maxArea; if (kind === "walk" && max > 0 && G.area(shape) > max) return { ok: true, gained: 0, stolen: [], why: "big" };
     this.d.rev++;
     const r = this._apply(p, shape, kind === "walk" ? this.d.settings.minArea ?? 500 : 0);
     if (r.why) { this.d.rev--; return { ok: true, ...r }; }
-    this.d.claims.push({ id: this.d.nextId++, player: p ? p.id : null, kind, ring, w: kind === "line" ? w : undefined, len: kind === "line" ? Math.round(G.area(shape) / w) : undefined, gained: r.gained, size: r.size, stolen: r.stolen, at: at || Date.now() });
+    this.d.claims.push({ id: this.d.nextId++, player: p ? p.id : null, kind, ring, w: kind === "line" ? w : undefined, len: kind === "line" ? Math.max(0, Math.round(G.area(shape) / w - w)) : undefined, gained: r.gained, size: r.size, stolen: r.stolen, at: at || Date.now() });
     if (this.d.claims.length > 400) this.d.claims.splice(0, 100);
     this._log(berlin(at || Date.now()));
     return { ok: true, ...r };
