@@ -1,6 +1,6 @@
 // Passt das von "npx cap add android" erzeugte Android-Projekt an:
 //  - Bildschirmdrehung frei (Hoch- und Querformat, folgt der Auto-Drehen-Einstellung)
-//  - Vibration und gesprochene Ansagen (native/VibrationPlugin.java, native/StimmePlugin.java)
+//  - Vibration und gesprochene Ansagen (native/VibrationPlugin.java, native/StimmePlugin.java), Videos in die Galerie (native/FilmPlugin.java)
 //  - Vollbild, Zurück-Taste, Bildschirm bleibt an (eigene MainActivity aus native/)
 //  - App-Icon (adaptiv + klassisch) und dunkler Startbildschirm
 //  - fester Signatur-Schlüssel, damit neue APKs sich über alte installieren lassen
@@ -71,7 +71,7 @@ if (!existsSync(join(MAIN, 'AndroidManifest.xml'))) fail('android/ fehlt – zue
   if (!pkg) fail('package-Zeile in MainActivity.java nicht gefunden');
   const src = read(join(APP, 'native/MainActivity.java')).replace(/^package\s+[\w.]+;/m, `package ${pkg};`);
   writeFileSync(target, src);
-  for (const f of ['VibrationPlugin.java', 'StimmePlugin.java']) writeFileSync(join(dirname(target), f), read(join(APP, 'native', f)).replace(/^package\s+[\w.]+;/m, `package ${pkg};`));
+  for (const f of ['VibrationPlugin.java', 'StimmePlugin.java', 'FilmPlugin.java']) writeFileSync(join(dirname(target), f), read(join(APP, 'native', f)).replace(/^package\s+[\w.]+;/m, `package ${pkg};`));
   log(`MainActivity ersetzt (${pkg}): Vollbild mit Wisch-Einblendung`);
 }
 

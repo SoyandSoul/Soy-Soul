@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 28.12.2026, v0.9.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 28.12.2026, v0.10.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -49,6 +49,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Ausstattung (v0.9): `shared/dinge.js` Katalog `DINGE` (Maße, Hindernisse, Licht), `statteAus()` stellt Banner, Zelte, Lampen, Leute automatisch auf (`schmuck` 0..1 je Strecke, `d.dinge` = von Hand gesetzt). `shared/deko.js` baut sie in Feldern von 64 m, löst umgefahrene Teile (`loese`, `heil`), Zuschauer in `Leute`. Unebenheiten: `d.uneben` [von, bis, Stärke, Art], `UNEBEN` und `buckel()` in `strecke.js`, die der eigenen Strecken in `strecken/index.js` (`RAU`).
 - Licht (v0.9): `lampeP()` in `bild.js` rechnet die acht nächsten festen Lampen, `lampenSchatten()` zeichnet je Bild den Schatten aus Sicht der Scheinwerfer. Negatives Leuchten (`werte(0, -3)`) macht eine Fläche zum Rückstrahler.
 - Laub (v0.9): `laub()` und `wirbel()` in `effekte.js`.
+- Wiederholung (v0.10): `shared/film.js`. `Mitschnitt` nimmt in `rechne()` 30 Lagen je Sekunde und in `treffer()` die Ereignisse auf (nur im Speicher, letzte Fahrt). `Film` (Phase `film`) spielt sie mit einem eigenen `Auto` ab, `springe(t)` stellt Umgefahrenes und Beulen zu jedem Zeitpunkt her. Kameras in `KAMERAS`/`FEST`, Streckenkameras sucht `randKameras()` nach freier Sicht. Video über `canvas.captureStream` und `MediaRecorder` (Ton aus `klang.ausgang`), in der App legt `native/FilmPlugin.java` die Datei stückweise in die Galerie (Filme/Nordschotter), im Browser Download. Test: `tools/tests/film.py`.
 - `shared/medaillen.js` Medaillen, Preisgeld, Maßauto je Klasse. `shared/fahrer.js` gerechneter Fahrer, `bestfahrt()` liefert Geist und Zielzeiten, bei eigenen Strecken rechnet das Spiel sie beim ersten Laden selbst.
 - `shared/bild.js` Schattierer: `STIMMUNG` (Morgen, Mittag, Abend, Winter, Dünen, Nacht, Dämmerung, Sonnenaufgang, Sonnenuntergang; `lampen` = Stärke der Scheinwerfer), `BODEN` je Landschaft, Scheinwerfer (`uLamp…`), Scheibe. `shared/welt.js`, `shared/formen.js` Landschaft und Pflanzen, `shared/effekte.js` Staub, Schnee, Brocken, Spuren.
 - Licht (v0.6): `lampeV()` Scheinwerfer, `lampeR()` Rück- und Bremslicht in `bild.js`, beide wirken auf Boden, Pflanzen und Dinge. `wagen.leuchte()` setzt sie, die Lampenplätze findet `lampen()` selbst in der Karosserie. `scheinMat` zeichnet den weichen Schein und die Lichtbahnen. Tageszeit wählt `einst.zeit` im Menü, `himmel()` in `spiel.js` backt die Schatten neu.
