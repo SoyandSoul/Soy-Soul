@@ -9,7 +9,7 @@ def ok(b, t, w=''):
     if not b: fehler.append(t)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader']); c = b.new_context(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True); g = c.new_page(); g.set_default_timeout(120000); c.route('**/rest/v1/**', lambda r: r.abort())
-    g.add_init_script("""localStorage.setItem('rallye.einstellungen','{"grafik":"niedrig","v":3}');if(!localStorage.getItem('rallye.stand'))localStorage.setItem('rallye.stand','{"v":2,"geld":90000,"garage":[{"spec":{"modell":"jungfuchs"}},{"spec":{"modell":"schotterstern"}}],"aktiv":1}')""")
+    g.add_init_script("""localStorage.setItem('rallye.einstellungen','{"grafik":"niedrig","v":4}');if(!localStorage.getItem('rallye.stand'))localStorage.setItem('rallye.stand','{"v":2,"geld":90000,"garage":[{"spec":{"modell":"jungfuchs"}},{"spec":{"modell":"schotterstern"}}],"aktiv":1}')""")
     g.on('pageerror', lambda e: (print('ERR', e.stack[:900]), fehler.append('Seitenfehler'))); J = g.evaluate
     g.goto(f'http://127.0.0.1:{helfer.PORT}/games/rallye/index.html?halt&strecke=nebelforst'); g.wait_for_function('window.__spiel?.bereit'); J("()=>{document.getElementById('lade')?.remove();window.lauf=n=>{for(let i=0;i<n;i++)__spiel.schritt(1/60,false)};__spiel.menue()}")
     g.click('[data-reihe=platz]'); g.wait_for_function("()=>__spiel.d.id==='testgelaende'&&__spiel.phase==='menue'"); ok(J("()=>document.querySelectorAll('#mStrecken .skarte').length") == 5, 'Reiter Testgelände mit fünf Rundkursen'); g.click('#bRang'); ok('Oval' in g.inner_text('#fInhalt'), 'Bestzeiten statt Rangliste'); g.click('#fInhalt [data-a=zu]')

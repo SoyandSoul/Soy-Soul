@@ -9,7 +9,7 @@ export function rollen(v, raeder, innen) {
 export class Bodenklang {
   constructor(c, ziel, rausch) {
     this.c = c; this.g = c.createGain(); this.g.gain.value = 0; this.g.connect(ziel);
-    this.f = c.createBiquadFilter(); this.f.type = 'lowpass'; this.f.Q.value = -3; this.f.frequency.value = 420; this.f.connect(this.g);
+    this.f = c.createBiquadFilter(); this.f.type = 'lowpass'; this.f.Q.value = -3; this.f.frequency.value = 420; this.f.connect(this.g); try { this.f.frequency.automationRate = 'k-rate'; } catch { }
     const h = c.createBiquadFilter(); h.type = 'highpass'; h.Q.value = -3; h.frequency.value = 110; h.connect(this.f);
     const q = c.createBufferSource(); q.buffer = rausch; q.loop = true; q.connect(h); q.start(0, Math.random() * rausch.duration);
   }

@@ -1,18 +1,23 @@
-// Wie viel Grafik schafft das Gerät? Beim ersten Start einer Version wird hinter der Blende gemessen, was ein Bild wirklich kostet (mit Warten auf die Grafikkarte), und die passende Sprosse gewählt.
+// Handys (SCHLICHT) zeichnen auf „Automatisch“ das leichte Bild von v0.14: kein neues Licht, keine Nachbearbeitung, keine Messung, nur die Schärfe gibt nach, wenn es eng wird.
+// Am PC gilt: Wie viel Grafik schafft das Gerät? Beim ersten Start einer Version wird hinter der Blende gemessen, was ein Bild wirklich kostet (mit Warten auf die Grafikkarte), und die passende Sprosse gewählt.
 // Beim Fahren wacht takt() weiter. Alles wird gemerkt, der nächste Start beginnt also gleich richtig und nicht mit Ruckeln.
 import { lies, schreib } from './speicher.js';
 import { VERSION } from './version.js';
 /** Sprossen: Stufe der Nachbearbeitung (nachbild.js), Anteil der Bildschärfe */
-export const LEITER = [[3, 1], [2, 1], [2, .86], [2, .74], [1, .86], [1, .72], [1, .6], [0, .72], [0, .55]];
+const finger = () => !!globalThis.matchMedia?.('(pointer: coarse)').matches || /[?&]schlicht\b/.test(globalThis.location?.search || '');
+/** Steht beim Laden der Seite fest, weil davon abhängt, was überhaupt in den Schattierern steht (bild.js). Umstellen heißt neu laden */
+export const schlicht = () => { const g = lies('einstellungen', {}), w = g?.v >= 4 ? g.grafik || 'auto' : 'auto'; return w === 'niedrig' || w === 'auto' && finger(); };
+export const SCHLICHT = schlicht();
+export const LEITER = SCHLICHT ? [[0, 1], [0, .86], [0, .74], [0, .63], [0, .53]] : [[3, 1], [2, 1], [2, .86], [2, .74], [1, .86], [1, .72], [1, .6], [0, .72], [0, .55]];
 const ZIEL = 10.5; // ms je Bild beim Messen. 16,7 wären erlaubt, der Rest ist Luft für schwere Stellen und ein warmes Handy
 /** Läuft das Spiel diesmal voraussichtlich mit Nachbearbeitung? Muss vor dem Anlegen der Leinwand feststehen */
-export const mitNach = () => { const g = lies('einstellungen', {})?.grafik || 'auto', m = lies('tempo', null); return g !== 'niedrig' && !(g === 'auto' && m?.v === VERSION && LEITER[m.i]?.[0] === 0); };
+export const mitNach = () => { if (SCHLICHT) return false; const g = lies('einstellungen', {})?.grafik || 'auto', m = lies('tempo', null); return g !== 'niedrig' && !(g === 'auto' && m?.v === VERSION && LEITER[m.i]?.[0] === 0); };
 export class Tempo {
-  constructor() { const m = lies('tempo', null); this.gut = 0; if (m?.v === VERSION && LEITER[m.i]) { this.i = m.i; this.boden = m.b ?? 0; this.ms = m.ms; this.fertig = !!m.f; } else { this.i = 1; this.boden = 0; this.ms = null; this.fertig = false; } }
+  constructor() { const m = lies('tempo', null); this.gut = 0; if (SCHLICHT) { /* bei jedem Start eine Sprosse schärfer versuchen, beim Fahren geht es nur abwärts */ this.i = m?.v === VERSION && LEITER[m.i] ? Math.max(0, m.i - 1) : 0; this.boden = LEITER.length; this.ms = null; this.fertig = true; } else if (m?.v === VERSION && LEITER[m.i]) { this.i = m.i; this.boden = m.b ?? 0; this.ms = m.ms; this.fertig = !!m.f; } else { this.i = 1; this.boden = 0; this.ms = null; this.fertig = false; } }
   get stufe() { return LEITER[this.i][0]; } get skala() { return LEITER[this.i][1]; }
   merke() { schreib('tempo', { v: VERSION, i: this.i, b: this.boden, ms: this.ms, f: this.fertig }); }
   /** Grafik neu gewählt: von vorn */
-  neu() { this.i = 1; this.boden = 0; this.fertig = false; this.ms = null; this.gut = 0; schreib('tempo', null); }
+  neu() { if (SCHLICHT) { this.i = 0; schreib('tempo', null); return; } this.i = 1; this.boden = 0; this.fertig = false; this.ms = null; this.gut = 0; schreib('tempo', null); }
   /** Alle Sprossen von oben probieren, bis eine schnell genug ist. stelle(): Sprosse anwenden, male(): ein Bild zeichnen, warte(): auf die Grafikkarte warten */
   async messe(stelle, male, warte) {
     const oben = globalThis.matchMedia?.('(pointer: coarse)').matches ? 1 : 0; /* Auf dem Handy nie die vierfache Glättung, sie kostet Speicherbandbreite und macht warm */ const t0 = performance.now(), L = []; let i = oben; for (; i < LEITER.length; i++) { this.i = i; stelle(); let best = 1e9; for (let k = 0; k < 7; k++) { const t = performance.now(); male(); warte(); const ms = performance.now() - t; if (k > 1) best = Math.min(best, ms); if (ms > 90 && k > 0) { best = Math.min(best, ms); break; } } L.push(+best.toFixed(1)); if (best <= ZIEL || performance.now() - t0 > 2600) break; await new Promise(f => setTimeout(f, 0)); }

@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 29.12.2026, v0.18.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 30.12.2026, v0.19.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -131,3 +131,15 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - v0.7: Die Stimme hat noch kein Mensch gehört. Eine Spracherkennung versteht die Ansagen auch bei laufendem Motor. Die neuen Strecken zeichnen bis zur Hälfte mehr Dreiecke als die alten (Birkenmoor am meisten), auf dem Pixel auf Ruckeln achten.
 - Vorschläge an Noah nach v0.8 (noch nicht beauftragt): Regen mit nasser Straße und Pfützen, mehr Untergründe mit eigenem Aussehen, Klang und Rütteln, Zuschauer und Leben an der Strecke, Wiederholung nach dem Ziel, Meisterschaft aus mehreren Strecken.
 - Ideen: Google-Anmeldung, Regen, Wiederholung nach dem Ziel, Rennen gegen mehrere Geister, weitere Karosserieteile.
+
+## v0.19: Rückbau für flüssiges Fahren (30.12.2026)
+
+Noah: Das Spiel hing auch mit v0.18 noch, sogar der Ton setzte aus. Sein Wunsch: zurücknehmen, was bremst.
+
+- **Leichtes Bild auf dem Handy** (`SCHLICHT` in `shared/tempo.js`): „Automatisch“ zeichnet auf Geräten mit Fingerbedienung wieder wie v0.14, ohne neues Licht, Lichtkarte, Nahschatten, Spiegelung und Nachbearbeitung (13 Durchgänge je Bild weniger). `leicht()` in `bild.js` macht aus den Schaltern feste Nullen, dadurch fällt der Code ganz aus den Schattierern heraus. Steht beim Laden fest, Umstellen lädt die Seite neu. Zum Testen am PC: `?schlicht`.
+- „Mittel“ und „Hoch“ bringen das neue Licht zurück, am PC bleibt es bei „Automatisch“. Alte Einstellungen wurden einmal auf „Automatisch“ gesetzt (`v: 4`).
+- Keine Messung hinter der Blende mehr auf dem Handy. Die Schärfe gibt beim Fahren nur noch nach und wird erst beim nächsten Start wieder höher versucht.
+- **Ton:** Puffer 60 ms statt des kleinsten, Filter mit k-rate, der alte Motorstrang ist ausgesteckt, solange der gerechnete läuft.
+- Tacho, Uhr und Minikarte jedes zweite Bild. Fenstergröße gemerkt (`FB`, `FH`), die Abfrage erzwang in jedem Bild ein neues Layout. Der Schattierer der Reifenrillen wird beim Laden übersetzt statt mitten in der Fahrt.
+- Gemessen am Rechner mit sechsfach gebremstem Prozessor: Rechenzeit je Bild 21 → 16 ms gegenüber v0.14, längster Aussetzer 67 bis 83 → 50 ms. **Auf Noahs Pixel nicht geprüft.**
+- Neuer Test: `tools/tests/schlicht.py`. Neue Effekte künftig immer zuerst dort und mit gebremstem Prozessor messen.

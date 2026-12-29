@@ -10,7 +10,7 @@ def pruefe(ok, t, w=''):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'])
     c = b.new_context(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True, accept_downloads=True); g = c.new_page(); g.set_default_timeout(120000)
-    g.add_init_script("""localStorage.setItem('rallye.einstellungen','{"grafik":"niedrig","v":3,"geist":"aus"}');localStorage.setItem('rallye.stand','{"v":2,"garage":[{"spec":{"modell":"schotterstern"}}]}')""")
+    g.add_init_script("""localStorage.setItem('rallye.einstellungen','{"grafik":"niedrig","v":4,"geist":"aus"}');localStorage.setItem('rallye.stand','{"v":2,"garage":[{"spec":{"modell":"schotterstern"}}]}')""")
     g.on('pageerror', lambda e: (print('ERR', e.stack[:900]), fehler.append('Seitenfehler'))); c.route('**/rest/v1/**', lambda r: r.abort())
     g.goto(f'http://127.0.0.1:{helfer.PORT}/games/rallye/index.html?halt&strecke=nebelforst'); g.wait_for_function('window.__spiel?.bereit')
     r = g.evaluate("""async () => { const G = __spiel, F = await import('./shared/fahrer.js'); document.getElementById('lade')?.remove(); await G.starte(); const f = new F.Fahrer(G.S, { mut: .7 }), alt = G.st.takt.bind(G.st); window.weg = [];

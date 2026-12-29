@@ -2,6 +2,7 @@
 // Der Schatten der ganzen Karte wird einmal beim Laden gezeichnet, nur der des Autos in jedem Bild.
 import * as THREE from '../lib/three.module.min.js';
 import { SCHON, startStufe, wache, keinBild } from './schonung.js';
+import { SCHLICHT } from './tempo.js';
 import { baueBoden, KACHEL, MITTEL } from './bodenbild.js';
 const v0 = new THREE.Vector3(), L = h => new THREE.Color(h); // Farben kommen als sRGB und werden linear gerechnet
 
@@ -91,7 +92,9 @@ float sonneWeich(vec3 w, vec3 nw){ return sonneFlaeche(w, nw) * wolke(w); }
 const FERTIG = /* glsl */`
 vec3 fertig(vec3 c){ if (uRoh > .5) return c; c = c / (1. + c * .28) * 1.12; c = pow(max(c, 0.), vec3(.4545)); float g = dot(c, vec3(.3, .59, .11)); c = mix(vec3(g), c, uSatt); return mix(c, c * c * (3. - 2. * c), .28); }
 `;
-export const mat = (vs, fs, o = {}, u = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...u }, vertexShader: GEMEIN + (o.schattenV ? SCHATTEN : '') + vs, fragmentShader: 'out vec4 aus;\n' + GEMEIN + (o.schattenF ? SCHATTEN : '') + FERTIG + fs.replace(/uniform sampler2D uRausch;/g, '').replace(/uniform sampler2D uRausch, /g, 'uniform sampler2D '), side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, depthWrite: o.depthWrite ?? !o.transparent, blending: o.blending ?? THREE.NormalBlending, defines: o.defines || {}, polygonOffset: !!o.offset, polygonOffsetFactor: o.offset || 0, polygonOffsetUnits: o.offset || 0 });
+/** Leichtes Bild: Schalter des neuen Lichts sind feste Nullen. Der Übersetzer wirft damit alles weg, was daran hängt, statt es je Bildpunkt zu prüfen */
+const leicht = SCHLICHT ? s => s.replace('uKarteH, uTiefe, uWolken, uRoh;', 'uKarteH; const float uTiefe = 0., uWolken = 0., uRoh = 0.;').replace('uniform vec2 uSpA;', 'const vec2 uSpA = vec2(0.);').replace('uniform float uNahA;', 'const float uNahA = 0.;').replace('uNacht, uFeucht;', 'uNacht; const float uFeucht = 0.;') : s => s;
+export const mat = (vs, fs, o = {}, u = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...u }, vertexShader: leicht(GEMEIN + (o.schattenV ? SCHATTEN : '') + vs), fragmentShader: 'out vec4 aus;\n' + leicht(GEMEIN + (o.schattenF ? SCHATTEN : '') + FERTIG) + leicht(fs).replace(/uniform sampler2D uRausch;/g, '').replace(/uniform sampler2D uRausch, /g, 'uniform sampler2D '), side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, depthWrite: o.depthWrite ?? !o.transparent, blending: o.blending ?? THREE.NormalBlending, defines: o.defines || {}, polygonOffset: !!o.offset, polygonOffsetFactor: o.offset || 0, polygonOffsetUnits: o.offset || 0 });
 
 /** Boden mit Straße: Kanten und Spuren entstehen je Bildpunkt aus dem Abstand zur Fahrlinie, Körnung und Relief kommen aus bodenbild.js, frische Rillen aus spurkarte.js. aB: Anteil Asphalt, Matsch, Sand, Rasen, aD.w: Schnee, der Rest ist Schotter. uBoQ: 0 ohne Texturen, 1 nur Farbe, 2 mit Relief */
 const GL = v => { const t = String(+v.toFixed(4)); return t.includes('.') ? t : t + '.'; };
@@ -270,7 +273,7 @@ export class Bild {
   /** Neues Licht (Himmelslicht nach Karte, Wolken, Nässe) an oder aus. In der Werkstatt und auf schwachen Rechnern bleibt es beim einfachen */
   lichtStufe() { const s = this.st, an = !!s && !this.halle && this.schon < 2 && !!this.licht; U.uTiefe.value = an ? 1 : 0; U.uWolken.value = an ? s.wolken || 0 : 0; U.uFeucht.value = an && !U.uEis.value && !this.trocken ? s.feucht || 0 : 0; if (!s) return; U.uLicht.value.copy(L(s.licht[0])).multiplyScalar(s.licht[1] * (an ? 1.12 : 1)); U.uHimmel.value.copy(L(s.himmel[0])).multiplyScalar(s.himmel[1] * (an ? 1.04 : 1)); }
   /** Karte der Strecke von oben (lichtkarte.js) */
-  karte(K) { this.licht?.tex.dispose(); this.licht = K; if (K) { U.uKarte.value = K.tex; U.uKarteM.value.set(...K.M); U.uKarteH.value = K.h0; } this.lichtStufe(); }
+  karte(K) { if (SCHLICHT) return; this.licht?.tex.dispose(); this.licht = K; if (K) { U.uKarte.value = K.tex; U.uKarteM.value.set(...K.M); U.uKarteH.value = K.h0; } this.lichtStufe(); }
   /** Feine Schattenkarte, 72 m breit um m. szene: fertig zusammengestellt in Welt.nahSchatten() */
   nahSchatten(szene, m) {
     const R = this.r, c = this.nahCam ??= new THREE.OrthographicCamera(-36, 36, 36, -36, 1, 190), G = 2048; this.nahZiel ??= tiefe(G, G); c.position.copy(m).addScaledVector(U.uSonne.value, 95); c.lookAt(m); c.updateMatrixWorld(true); /* auf ganze Bildpunkte rasten, sonst kriechen die Kanten */ const a = v0.setFromMatrixPosition(c.matrixWorld).applyQuaternion(c.quaternion.clone().invert()), p = 72 / G; c.translateX(Math.round(a.x / p) * p - a.x); c.translateY(Math.round(a.y / p) * p - a.y); c.updateMatrixWorld(true); U.uNahS.value = this.autoZiel.depthTexture; R.setRenderTarget(this.nahZiel); R.clear(); R.render(szene, c); R.setRenderTarget(null); U.uNahS.value = this.nahZiel.depthTexture; U.uNahM.value.multiplyMatrices(this.vor, c.projectionMatrix).multiply(c.matrixWorldInverse); U.uNahA.value = 1;

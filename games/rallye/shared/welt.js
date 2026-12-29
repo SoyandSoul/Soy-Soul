@@ -7,6 +7,7 @@ import { Netz, pflanzenGeo, hatWeit } from './formen.js';
 import { zufall, rausch } from './strecke.js';
 import { Deko, Leute, raenge } from './deko.js';
 import { baueLichtkarte } from './lichtkarte.js';
+import { SCHLICHT } from './tempo.js';
 const K = 32, RAND = 128, klemme = (v, a, b) => v < a ? a : v > b ? b : v;
 // Sichtweite je Art in m und ab wann die einfache Form reicht
 const N1 = { w: 235, fern: 52 }, L1 = { w: 225, fern: 58 }, G1 = { w: 54, gras: 1 }, ARTEN = { fichte: N1, fichte2: N1, fichteS: N1, fichteS2: N1, kiefer: L1, kiefer2: L1, birke: L1, birkeK: L1, eiche: { w: 240, fern: 64 }, stein: { w: 120 }, steinS: { w: 120 }, steinB: { w: 120 }, stamm: { w: 110 }, stammS: { w: 110 }, ballen: { w: 170 }, gras: G1, grasS: G1, strandgras: G1, farn: { w: 52, gras: 1 }, busch: { w: 74 }, buschS: { w: 74 }, heide: { w: 74 }, blume: { w: 54, gras: 1 }, schilf: { w: 110, gras: 1 }, weizen: { w: 84, gras: 1 } };
@@ -27,7 +28,7 @@ function schrift(N, text, y, g, z, seite, farbe, glanz) { N.farbe(farbe).werte(0
 function buendle(L, mat) { const g = new THREE.BufferGeometry(); let n = 0; const I = []; for (const M of L) { for (const i of M.geometry.index.array) I.push(i + n); n += M.geometry.attributes.position.count; } for (const k in L[0].geometry.attributes) { const s = L[0].geometry.attributes[k].itemSize, a = new Float32Array(n * s); let o = 0; for (const M of L) { const q = M.geometry.attributes[k].array; a.set(q, o); o += q.length; } g.setAttribute(k, new THREE.BufferAttribute(a, s)); } g.setIndex(I); g.computeBoundingSphere(); const M = new THREE.Mesh(g, mat), c = g.boundingSphere; M.matrixAutoUpdate = false; M.renderOrder = 2; M.cx = c.center.x; M.cz = c.center.z; M.r = c.radius; for (const q of L) q.geometry.dispose(); return M; }
 
 export class Welt {
-  constructor(S, bild) { this.S = S; this.bild = bild; bild.land(S.d.landschaft); this.szene = new THREE.Scene(); this.szene.matrixWorldAutoUpdate = true; this.detail = 1; this.boden(); this.see(); this.himmel(); this.fest = new Set(this.szene.children); this.wald(); this.bauten(); this.ausstattung(); this.licht(); this.rauch(); bild.karte(baueLichtkarte(S)); this.spiegelbar(); this.fr = new THREE.Frustum(); this.pv = new THREE.Matrix4(); this.kugel = new THREE.Sphere(); }
+  constructor(S, bild) { this.S = S; this.bild = bild; bild.land(S.d.landschaft); this.szene = new THREE.Scene(); this.szene.matrixWorldAutoUpdate = true; this.detail = 1; this.boden(); this.see(); this.himmel(); this.fest = new Set(this.szene.children); this.wald(); this.bauten(); this.ausstattung(); this.licht(); this.rauch(); SCHLICHT || bild.karte(baueLichtkarte(S)); this.spiegelbar(); this.fr = new THREE.Frustum(); this.pv = new THREE.Matrix4(); this.kugel = new THREE.Sphere(); }
   aussen(x, z) { const S = this.S; return x >= 0 && z >= 0 && x <= S.W && z <= S.H ? S.hoehe(x, z) : S.gelaende(x, z); }
 
   boden() {
@@ -145,7 +146,7 @@ export class Welt {
   /** Alles aus dem Grafikspeicher räumen, bevor eine andere Strecke kommt */
   weg() { U.uNahA.value = 0; this.nahS?.arten.forEach(A => A.g.dispose()); this.nahS = null; const M = new Set(); this.szene.traverse(o => { if (o.geometry && !o.behalten) { o.geometry.dispose(); M.add(o.material); } }); for (const m of M) m?.dispose?.(); this.szene.clear(); this.arten.length = this.kacheln.length = 0; }
   /** Für den Editor: Pflanzen, Bauten und Dinge neu aufstellen, der Boden bleibt */
-  neuBelebt() { for (const o of [...this.szene.children]) if (!this.fest.has(o)) { o.traverse(q => { if (q.geometry && !q.behalten) q.geometry.dispose(); }); o.removeFromParent(); } this.wald(); this.bauten(); this.ausstattung(); this.licht(); this.rauch(); this.nahS = null; this.bild.karte(baueLichtkarte(this.S)); this.spiegelbar(); }
+  neuBelebt() { for (const o of [...this.szene.children]) if (!this.fest.has(o)) { o.traverse(q => { if (q.geometry && !q.behalten) q.geometry.dispose(); }); o.removeFromParent(); } this.wald(); this.bauten(); this.ausstattung(); this.licht(); this.rauch(); this.nahS = null; SCHLICHT || this.bild.karte(baueLichtkarte(this.S)); this.spiegelbar(); }
   /** Einmal beim Laden: alles, was Schatten wirft, aus Sicht der Sonne */
   backe(groesse) {
     const sz = new THREE.Scene(), t = pflanzenTiefe(), tm = tiefeMat(), S = this.S, weg = []; for (const id of WIRFT) { const A = S.pflanzen[id]; if (!A) continue; const g0 = pflanzenGeo(id), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', g0.attributes.position); const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(A), 8); g.setAttribute('iP', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iQ', new THREE.InterleavedBufferAttribute(buf, 4, 4)); g.instanceCount = A.length / 8; const M = new THREE.Mesh(g, t); M.frustumCulled = false; sz.add(M); weg.push(g); }

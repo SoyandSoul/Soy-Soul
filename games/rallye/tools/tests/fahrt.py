@@ -9,7 +9,7 @@ async def f(pg):
     async def mitte(w): return tuple(await J("w=>{const r=document.querySelector(w).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}", w))
     async def tipp(w): await pg.wait_for_timeout(60); await J("w=>document.querySelector(w).scrollIntoView({block:'nearest',inline:'nearest'})", w); await pg.tap(w)
     lauf = lambda n: J(f"()=>{{for(let i=0;i<{n};i++)__spiel.schritt(1/60,false)}}"); lenk = lambda: J("()=>__spiel.st.ein.lenk"); sieht = lambda w: J("w=>{const e=document.querySelector(w);return !!e&&getComputedStyle(e).display!='none'&&e.getBoundingClientRect().width>0}", w)
-    await J(KI); ok(await J("()=>__spiel.einst.steuerung==='stick'&&__spiel.einst.gasauto===1&&__spiel.einst.hilfe===0&&__spiel.einst.drifthilfe===0&&__spiel.einst.v===3"), 'alte Einstellungen übernommen: Joystick, Gas automatisch, ohne jede Hilfe'); await tipp('[data-a=los]')
+    await J(KI); ok(await J("()=>__spiel.einst.steuerung==='stick'&&__spiel.einst.gasauto===1&&__spiel.einst.hilfe===0&&__spiel.einst.drifthilfe===0&&__spiel.einst.v===4"), 'alte Einstellungen übernommen: Joystick, Gas automatisch, ohne jede Hilfe'); await tipp('[data-a=los]')
     # ---------- Einstellungen ----------
     await tipp('#bEin'); await foto(pg, AUS + '/f0.png', .02); await tipp('[data-e=gasauto][data-w2="0"]'); await tipp('[data-e=hilfe][data-w2="1"]'); await tipp('[data-e=drifthilfe][data-w2="0"]'); ok(await J("()=>__spiel.auto().hilfe===1&&__spiel.auto().drifthilfe===0"), 'Lenkhilfe und Drifthilfe getrennt einstellbar'); await tipp('[data-e=drifthilfe][data-w2="1"]'); ok(await J("()=>__spiel.auto().drifthilfe===1"), 'Drifthilfe wirkt sofort')
     # ---------- Regler und Knöpfe ----------

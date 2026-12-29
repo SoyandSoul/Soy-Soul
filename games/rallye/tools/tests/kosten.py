@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 helfer.srv()
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader']); c=b.new_context(viewport={'width':915,'height':412},device_scale_factor=1); g=c.new_page(); g.set_default_timeout(280000); c.route('**/rest/v1/**',lambda r:r.abort()); g.on('pageerror',lambda e:print('ERR',e.stack[:500]))
-    g.add_init_script("""localStorage.setItem('rallye.einstellungen','{"grafik":"hoch","v":3}');localStorage.setItem('rallye.stand','{"v":2,"geld":90000,"garage":[{"spec":{"modell":"schotterstern"}}],"aktiv":0}')""")
+    g.add_init_script("""localStorage.setItem('rallye.einstellungen','{"grafik":"hoch","v":4}');localStorage.setItem('rallye.stand','{"v":2,"geld":90000,"garage":[{"spec":{"modell":"schotterstern"}}],"aktiv":0}')""")
     g.goto(f'http://127.0.0.1:{helfer.PORT}/games/rallye/index.html?halt&strecke=nebelforst'); g.wait_for_function('window.__spiel?.bereit')
     g.evaluate("""async()=>{const G=__spiel;await G.starte();G.versetze(500,18);for(let i=0;i<3;i++)G.schritt(1/60);const gl=G.bild.r.getContext(),px=new Uint8Array(4);G.phase='pause';window.mess=(n=6)=>{const f=()=>{G.weitesBild(G.wagen.g.position);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)};f();const t=performance.now();for(let i=0;i<n;i++)f();return +((performance.now()-t)/n).toFixed(0)}}""")
     def m(n,js,zur='()=>{}'):
