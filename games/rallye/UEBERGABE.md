@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 29.12.2026, v0.15.1.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 29.12.2026, v0.15.2.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -27,6 +27,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - v0.14 (gleicher Wunsch): Schotter soll wie Schotter aussehen, ebenso Schnee und Sand, das Auto darf leicht einsinken, ohne das Fahren zu sehr einzuschränken. Damit gilt „ohne Texturen“ von früher für den Boden nicht mehr, Bäume, Autos und Dinge bleiben glatt.
 
 - v0.15 (Noahs Wunsch vom 29.12., 01:47): mehr Schatten und Spiegelungen, besseres Licht, mehr Tiefe und Atmosphäre, Rauch oder Nebel an passenden Stellen, der Stil soll bleiben. Fahrgeräusche je Untergrund neu, Schotter klang ihm zu blubbernd (Ursache: die alten Klicks waren kurze abklingende Töne, genau wie Blasen im Wasser).
+- v0.15.2 (Noahs Wunsch vom 29.12., 03:25): Die Geräusche je Untergrund gefielen ihm auch als echte Aufnahmen nicht. Ein schlichtes, leises Rollen für alles, nicht wieder je Belag aufteilen. Außerdem will er Higgsfield verbinden (eigener Konnektor in Claude, https://mcp.higgsfield.ai/mcp), um bessere Assets im Stil des Spiels zu bauen.
 
 ## Aufbau
 - `spiel.js` Ablauf, Kameras, Menüs, Kameraprobe. `shared/laden.js` Bedienung der Werkstatt, `shared/werkstatt.js` die Halle.
@@ -60,7 +61,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Licht (v0.15): `shared/lichtkarte.js` rechnet beim Laden eine Karte von oben (Boden, Kronenhöhe, Dichte, Nebel). Damit dunkelt `himmelsoffen()` in `bild.js` den Wald ab, `umgebung()` spiegelt Himmel und Kronen in Lack und Wasser. `wolke()` lässt Wolkenschatten ziehen. `Welt.nahSchatten()` zeichnet rund ums Auto feine Schatten auch von Gras und Leuten. Je Stimmung: `wolken`, `feucht` (Pfützen, nasse Straße), `nebel`, `ton` in `STIMMUNG`.
 - Nachbearbeitung (v0.15): `shared/nachbild.js`. Die Szene wird in linearem Licht gezeichnet (`uRoh` = 1, `fertig()` lässt die Farbe dann roh), danach Bodennebel mit Lichtstrahlen, Kontaktschatten, Leuchten, Farbabstufung. Stufe 3 bis 0, `Bild.zeichne()` entscheidet. Zu langsam: `sparen()` nimmt eine Stufe weg und merkt es sich bis zur nächsten Version (`rallye.nachbild`). Spiegelbild: `Nachbild.spiegle()` mit der Ebene aus `Welt.spiegel()`, gezeichnet wird nur, was auf Ebene 2 liegt (`spiegelbar()`). Neue Materialien immer über `mat()` und `fertig()` bauen, sonst stimmt die Farbe nicht. Grafik niedrig oder Schonstufe 2 zeichnet direkt wie bis v0.14.
 - Rauch (v0.15): `Welt.rauch()` aus Schornsteinen und Lagerfeuern, bewegt sich allein im Schattierer. Regler für Licht im Fahrlabor (Reiter Licht), im Code als `NSL1;…`.
-- Fahrgeräusche (v0.15): `shared/bodenklang.js` mischt je Rad nach Belag (`BODENTON`: Rollen, Rutschen, Steine) aus `ton/boden.mp3`. Gebaut mit `tools/ton/boden.py` aus gemeinfreien Aufnahmen, Quellen in `ton/QUELLEN.md`.
+- Fahrgeräusch (v0.15.2): `shared/bodenklang.js`, ein gefiltertes Rauschen, auf jedem Belag gleich, nur nach Tempo und etwas nach Rutschen. Keine Aufnahmen mehr. Test: `tools/tests/ton.py`.
 - Ausstattung (v0.9): `shared/dinge.js` Katalog `DINGE` (Maße, Hindernisse, Licht), `statteAus()` stellt Banner, Zelte, Lampen, Leute automatisch auf (`schmuck` 0..1 je Strecke, `d.dinge` = von Hand gesetzt). `shared/deko.js` baut sie in Feldern von 64 m, löst umgefahrene Teile (`loese`, `heil`), Zuschauer in `Leute`. Unebenheiten: `d.uneben` [von, bis, Stärke, Art], `UNEBEN` und `buckel()` in `strecke.js`, die der eigenen Strecken in `strecken/index.js` (`RAU`).
 - Licht (v0.9): `lampeP()` in `bild.js` rechnet die acht nächsten festen Lampen, `lampenSchatten()` zeichnet je Bild den Schatten aus Sicht der Scheinwerfer. Negatives Leuchten (`werte(0, -3)`) macht eine Fläche zum Rückstrahler.
 - Laub (v0.9): `laub()` und `wirbel()` in `effekte.js`.
@@ -105,7 +106,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - APK: Push auf `main` baut sie (`.github/workflows/rallye-apk.yml`, Release `rallye-latest`). `tools/`, `server/` und diese Datei kommen nicht in die App. Noah nach jedem Update die neue APK schicken.
 
 ## Offen
-- v0.15 ist nur mit Softwaregrafik geprüft, das Tempo auf Noahs Pixel ist offen. In der Softwaregrafik kostet Stufe 3 rund 40 % mehr als Stufe 0. Der Klang ist gemessen, nicht gehört: Lautstärke gegen den Motor nach seiner Rückmeldung in `mischung()` stellen.
+- v0.15 ist nur mit Softwaregrafik geprüft, das Tempo auf Noahs Pixel ist offen. In der Softwaregrafik kostet Stufe 3 rund 40 % mehr als Stufe 0. Das Rollgeräusch (v0.15.2) ist gemessen, nicht gehört: Lautstärke in `rollen()` (`bodenklang.js`) nach seiner Rückmeldung stellen.
 - Fahrgefühl v0.13 und Bodentexturen v0.14 sind nur gerechnet und am Bild geprüft, noch nicht auf Noahs Pixel. Zu fragen: Welche Vorlage, welcher Code, läuft es flüssig (sonst `lage()` sparsamer machen, `bodenStufe` 1). Der Wechsel „Neueste Version fahren“ aus der App ist auf keinem echten Gerät erprobt.
 - Stärkstes Auto (Blitz) ist mit Vollgas-Vorlage auf Dünen und Schnee noch grenzwertig, dort hilft früher bremsen.
 - Motorklänge v0.5 hat Noah noch nicht gehört. Gemessen liegen sie je nach Motor 8 bis 11 dB neben den Aufnahmen (die sind selbst verschieden weit weg aufgenommen). Für V10, V12, Dreizylinder, Boxer und V6 gibt es keine Aufnahme zum Vergleichen, die sind aus der Bauart abgeleitet.
