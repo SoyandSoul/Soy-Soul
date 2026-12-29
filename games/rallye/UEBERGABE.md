@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 29.12.2026, v0.15.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 29.12.2026, v0.15.1.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.

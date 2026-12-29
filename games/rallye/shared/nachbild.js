@@ -40,6 +40,10 @@ void main(){ float z = li(vU), w = 0.; vec4 s = vec4(0.); for (int y = -2; y < 2
   stelle(wunsch) { const s = this.kann ? Math.min(wunsch, this.grenze, [3, 1, 0][this.b.schon]) : 0; if (s === this.stufe) return; this.stufe = s; if (!s) this.weg(); U.uSpA.value.set(0, 0); if (s < 2) U.uNahA.value = 0; }
   /** Zu langsam: eine Stufe zurück, gilt bis zur nächsten Version. → true, wenn es noch etwas zu sparen gab */
   sparen() { if (this.stufe < 2) return false; this.grenze = this.stufe - 1; schreib('nachbild', { v: VERSION, g: this.grenze }); this.stelle(this.grenze); return true; }
+  /** Grafik neu gewählt: wieder mit allem anfangen */
+  neu() { this.grenze = 3; schreib('nachbild', null); }
+  /** Alle Programme einmal benutzen, solange der Ladeschirm steht, damit es beim Losfahren nicht stockt */
+  waerme(szene, cam) { if (!this.stufe || this.warm === this.stufe) return; this.warm = this.stufe; try { this.male(szene, cam, this.stufe > 1 ? { p: new THREE.Vector3(cam.position.x, cam.position.y - 4, cam.position.z), n: new THREE.Vector3(0, 1, 0), art: 'weg' } : null); } catch (e) { console.warn('Nachbild', e); } }
   weg() { U.uSpT.value = this.klar; for (const k of ['Z', 'N1', 'N2', 'E1', 'E2', 'Sp']) { this[k]?.dispose(); this[k] = null; } for (const z of this.G || []) z.dispose(); this.G = null; this.mass = ''; }
   ziele() {
     const v = this.r.getDrawingBufferSize(new THREE.Vector2()), glatt = this.stufe > 1 ? 4 : 2, id = v.x + 'x' + v.y + 's' + this.stufe; if (this.mass === id) return; this.weg(); this.mass = id; const ziel = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(2, Math.round(w)), Math.max(2, Math.round(h)), { type: HALB, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
