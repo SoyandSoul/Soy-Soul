@@ -73,6 +73,8 @@ export class Wagen {
 
   // ---------- Bewegen ----------
   /** Aus der Physik: a = Auto, dt für Federn der Anbauteile. Karosserie neigt sich sichtbar stärker als gerechnet, die Räder bleiben am Boden */
+/** Auch im Spiegelbild der Pfützen zu sehen */
+  spiegelbar() { if (this.spTeile === this.g.children.length) return; this.spTeile = this.g.children.length; this.g.traverse(o => o.layers.enable(2)); this.schein?.layers.enable(2); }
   folge(a, dt = 0) {
     this.g.position.set(a.p[0], a.p[1], a.p[2]); this.g.quaternion.set(a.q[0], a.q[1], a.q[2], a.q[3]); const P = a.P; for (let i = 0; i < 4; i++) { const r = a.raeder[i], h = this.raeder[i], l = r.t ?? P.weg; h.position.y += (P.ansatz - l - h.position.y) * (dt ? Math.min(1, dt * 60) : 1); h.rotation.y = i < 2 ? a.lenk : 0; h.rad.rotation.x = r.dreh; h.rotation.z = (i & 1 ? 1 : -1) * a.schaden.federung[i] * .16; }
     /* Aufbau auf weichen Federn: neigt sich mit etwas Überschwingen. fg.wank stellt Weg und Nachwippen */ const f = a.fg?.wank ?? 1.6, gz = .055 + .036 * f, gx = .04 + .022 * f, w = klemme((a.wank || 0) / P.spur * .72 * f, -gz, gz), n = klemme((a.nick || 0) / 2.4 * .82 * f, -gx, gx); if (dt) { const k = 150 - 14 * f, c = 2 * Math.sqrt(k) * klemme(.92 - .15 * f, .3, 1), m = Math.max(1, Math.ceil(dt * 120)), h = Math.min(dt, .1) / m; for (let i = 0; i < m; i++) { this.vz = (this.vz || 0) + ((w - (this.wz || 0)) * k - (this.vz || 0) * c) * h; this.wz = (this.wz || 0) + this.vz * h; this.vx = (this.vx || 0) + ((n - (this.wx || 0)) * k - (this.vx || 0) * c) * h; this.wx = (this.wx || 0) + this.vx * h; } } else { this.wz = w; this.wx = n; this.vz = this.vx = 0; } this.k.rotation.z = -this.wz; this.k.rotation.x = this.wx; this.haubeTakt(dt, Math.hypot(a.v[0], a.v[1], a.v[2]));

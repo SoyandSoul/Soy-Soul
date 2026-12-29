@@ -1,0 +1,22 @@
+// Eine Karte der Strecke von oben, einmal beim Laden gerechnet: wie hoch der Boden liegt, wie hoch die Kronen darüber reichen, wie dicht sie den Himmel verdecken und wo Nebel steht.
+// Daraus kommen das dunklere Himmelslicht im Wald, die Spiegelung der Baumkronen im Lack und der Bodennebel (nachbild.js).
+import * as THREE from '../lib/three.module.min.js';
+import { pflanzenGeo } from './formen.js';
+import { rausch } from './strecke.js';
+const N = 512, RAND = 72, klemme = (v, a, b) => v < a ? a : v > b ? b : v, weich = (a, b, v) => { v = klemme((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+const HOCH = ['fichte', 'fichte2', 'fichteS', 'fichteS2', 'kiefer', 'kiefer2', 'birke', 'birkeK', 'eiche'], maß = {};
+/** Zweimal Kastenmittel in beiden Richtungen, r in Feldern */
+function mittle(A, rx, rz) { const T = new Float32Array(N * N); const lauf = (Q, Z, r, da, db) => { for (let b = 0; b < N; b++) { let s = 0; const o = b * db; for (let i = -r; i <= r; i++) s += Q[o + klemme(i, 0, N - 1) * da]; for (let a = 0; a < N; a++) { Z[o + a * da] = s / (2 * r + 1); s += Q[o + Math.min(N - 1, a + r + 1) * da] - Q[o + Math.max(0, a - r) * da]; } } }; for (let k = 0; k < 2; k++) { lauf(A, T, rx, 1, N); lauf(T, A, rz, N, 1); } return A; }
+/** feucht: Grundmenge Bodennebel der Landschaft. → { tex, M: [x0, z0, 1/Breite, 1/Tiefe], h0 } */
+export function baueLichtkarte(S) {
+  const x0 = -RAND, z0 = -RAND, bx = S.W + 2 * RAND, bz = S.H + 2 * RAND, dx = bx / N, dz = bz / N, H = new Float32Array(N * N), K = new Float32Array(N * N), D = new Float32Array(N * N), F = new Float32Array(N * N); let h0 = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = x0 + (i + .5) * dx, z = z0 + (j + .5) * dz, h = S.hoehe(x, z); H[j * N + i] = h; h0 += h / (N * N); }
+  for (const id of HOCH) { const A = S.pflanzen?.[id]; if (!A) continue; const m = maß[id] ??= (() => { const g = pflanzenGeo(id); g.computeBoundingBox(); const b = g.boundingBox; return [b.max.y, Math.max(b.max.x, b.max.z)]; })(); for (let q = 0; q < A.length; q += 8) { const g = A[q + 3], hoch = m[0] * g, r = m[1] * g * .85, cx = (A[q] - x0) / dx - .5, cz = (A[q + 2] - z0) / dz - .5, ri = r / dx, rj = r / dz; for (let j = Math.max(0, Math.floor(cz - rj)); j <= Math.min(N - 1, Math.ceil(cz + rj)); j++) for (let i = Math.max(0, Math.floor(cx - ri)); i <= Math.min(N - 1, Math.ceil(cx + ri)); i++) { const d = Math.hypot((i - cx) / ri, (j - cz) / rj); if (d >= 1) continue; const k = j * N + i; K[k] = Math.max(K[k], hoch * (1 - d * .8)); D[k] = Math.max(D[k], 1 - d * d * .5); } } }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = x0 + (i + .5) * dx, z = z0 + (j + .5) * dz; if (x < 0 || z < 0 || x > S.W || z > S.H) { D[j * N + i] = .35; K[j * N + i] = 5; } } // hinter dem Kartenrand steht dünner Wald
+  mittle(K, 1, 1); mittle(D, Math.max(1, Math.round(4.5 / dx)), Math.max(1, Math.round(4.5 / dz)));
+  // Nebel: in Senken, am Wasser, über nassen Stellen, ein wenig zwischen den Bäumen, in großen Flecken
+  const tief = mittle(H.slice(), Math.round(34 / dx), Math.round(34 / dz)), nass = new Float32Array(N * N); for (let i = 0; i < S.n; i += 3) if (S.bel[i] === 2 || S.bel[i] === 5) { const cx = Math.round((S.x[i] - x0) / dx), cz = Math.round((S.z[i] - z0) / dz), r = Math.round(16 / dx); for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const k = (cz + b) * N + cx + a; if (cx + a >= 0 && cx + a < N && k >= 0 && k < N * N) nass[k] = Math.max(nass[k], 1 - Math.hypot(a, b) / r); } }
+  const see = S.d.see, winter = S.d.landschaft === 'winter', trocken = S.d.landschaft === 'sand' ? .25 : winter ? .7 : 1; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, x = x0 + (i + .5) * dx, z = z0 + (j + .5) * dz, fleck = weich(-.25, .45, rausch(x / 46, z / 46, 61) + .4 * rausch(x / 17, z / 17, 62)); let f = .16 + .55 * weich(.6, 4.5, tief[k] - H[k]) + .45 * nass[k] + .22 * D[k]; if (see) f += .45 * (1 - weich(-4, 26, S.seeAbstand(x, z))); F[k] = klemme(f * (.35 + .95 * fleck) * trocken, 0, 1); } mittle(F, 2, 2);
+  const T = new Uint16Array(N * N * 4), h = THREE.DataUtils.toHalfFloat; for (let k = 0; k < N * N; k++) { T[k * 4] = h(H[k] - h0); T[k * 4 + 1] = h(K[k]); T[k * 4 + 2] = h(D[k]); T[k * 4 + 3] = h(F[k]); }
+  const t = new THREE.DataTexture(T, N, N, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.needsUpdate = true; return { tex: t, M: [x0, z0, 1 / bx, 1 / bz], h0 };
+}
