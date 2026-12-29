@@ -28,6 +28,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 
 - v0.15 (Noahs Wunsch vom 29.12., 01:47): mehr Schatten und Spiegelungen, besseres Licht, mehr Tiefe und Atmosphäre, Rauch oder Nebel an passenden Stellen, der Stil soll bleiben. Fahrgeräusche je Untergrund neu, Schotter klang ihm zu blubbernd (Ursache: die alten Klicks waren kurze abklingende Töne, genau wie Blasen im Wasser).
 - v0.15.2 (Noahs Wunsch vom 29.12., 03:25): Die Geräusche je Untergrund gefielen ihm auch als echte Aufnahmen nicht. Ein schlichtes, leises Rollen für alles, nicht wieder je Belag aufteilen. Außerdem will er Higgsfield verbinden (eigener Konnektor in Claude, https://mcp.higgsfield.ai/mcp), um bessere Assets im Stil des Spiels zu bauen.
+- Higgsfield ist seit 29.12. verbunden. Vorlagen liegen in `tools/vorlagen/` (nicht in der App): 7 Gebäude, 9 Banner (banner1/2 sind Bögen mit je 4 übereinander), 12 Dinge für den Streckenrand (kram1/2), Titelbild, 6 Landschaftsbilder. Noch nichts davon im Spiel: Gebäude und Dinge in 3D nachbauen, Banner und Bilder einbauen. Modell `nano_banana_3` war in der Testphase frei, höchstens 2 Bilder gleichzeitig. Noah will die Testphase vor dem 01.01.2027, 3:32 Uhr kündigen.
 
 ## Aufbau
 - `spiel.js` Ablauf, Kameras, Menüs, Kameraprobe. `shared/laden.js` Bedienung der Werkstatt, `shared/werkstatt.js` die Halle.
