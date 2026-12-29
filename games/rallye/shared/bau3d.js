@@ -44,7 +44,7 @@ export class Bau3D {
   /** Ein einzelnes Ding im Nullpunkt, das man verschieben kann */
   ding(art, v = 0) {
     const A = DINGE[art], g = new THREE.Group(); if (A.pflanze) { const n = this.G?.d.landschaft === 'winter' ? { fichte: 'fichteS', birke: 'birkeK', busch: 'buschS', stein: 'steinS', stamm: 'stammS' }[art] || art : art, g0 = pflanzenGeo(n), G = new THREE.InstancedBufferGeometry(); for (const k in g0.attributes) G.setAttribute(k, g0.attributes[k]); const P = new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 0, 1]), 4), Q = new THREE.InstancedBufferAttribute(new Float32Array([0, .5, .5, 0]), 4); G.setAttribute('iP', P); G.setAttribute('iQ', Q); G.instanceCount = 1; const M = new THREE.Mesh(G, pflanzenMat({ nah: !!A.r, wiegen: 1, glanz: .4 })); M.frustumCulled = false; g.add(M); g.pflanze = [P, Q]; return g; }
-    if (art === 'haus') { g.add(this.W.hausNetz(this.G.d.landschaft === 'winter')); return g; } const D = new Deko({ haeuser: [] }, g, [{ art, x: 0, y: 0, z: 0, w: 0, gr: 1, v, A, b: 5.5 }]); for (const f of D.felder) for (const M of f.Ms) if (M) M.frustumCulled = false; return g;
+    if (art === 'haus') { g.add(this.W.hausNetz(this.G.d.landschaft === 'winter', v)); return g; } const D = new Deko({ haeuser: [] }, g, [{ art, x: 0, y: 0, z: 0, w: 0, gr: 1, v, A, b: 5.5 }]); for (const f of D.felder) for (const M of f.Ms) if (M) M.frustumCulled = false; return g;
   }
   setze(g, x, z, w, gr, y = this.G.hoehe(x, z)) { if (g.pflanze) { const [P, Q] = g.pflanze; P.array.set([x, y, z, gr]); Q.array[0] = w; P.needsUpdate = Q.needsUpdate = true; } else { g.position.set(x, y, z); g.rotation.y = w; g.scale.setScalar(gr); } }
   /** Vorschau-Dinge an diese Stellen setzen: [[art, x, z, w, gr, v], …] */

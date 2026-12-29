@@ -1,5 +1,7 @@
 // Baut aus einer Strecke die sichtbare Landschaft. Boden in Kacheln (nah an der Straße 1 m fein, sonst 4 m), Pflanzen in wenigen Sammelaufrufen.
 import * as THREE from '../lib/three.module.min.js';
+import { BAUTEN, fuss } from './bauten.js';
+import { baueHaus } from './bauten3d.js';
 import { U, bodenMat, pflanzenMat, pflanzenTiefe, tiefeMat, dingMat, himmelMat, fernMat, wasserMat, strahlMat, schwadenMat, rauchMat } from './bild.js';
 import { Netz, pflanzenGeo } from './formen.js';
 import { zufall, rausch } from './strecke.js';
@@ -68,7 +70,7 @@ export class Welt {
   // ---------- Bauten, Tore, Zuschauer ----------
   bauten() {
     const S = this.S, N = new Netz(), R = zufall(99), auf = (x, z, w, y = S.hoehe(x, z)) => N.lage(new THREE.Matrix4().makeRotationY(w).setPosition(x, y, z)), O = '#e2653a', C = '#f3ead6', D = '#23343a';
-    const winter = S.d.landschaft === 'winter'; for (const [x, z, w] of S.haeuser) { auf(x, z, w, S.hoehe(x, z) - .1); this.haus(N, winter); }
+    const winter = S.d.landschaft === 'winter'; for (const h of S.haeuser) { auf(h[0], h[1], h[2], fuss(S, h)); baueHaus(N, h[3] || 0, winter); } N.lage(null);
     const band = (s0, s1, v) => { let l = null; for (let s = s0; s <= s1; s += 3) { const p = S.punkt(s), d = (p.b + 4) * v, x = p.x + p.tz * d, z = p.z - p.tx * d, y = S.hoehe(x, z); N.lage(null).farbe('#d8c9a8').rohr([x, y - .2, z], [x, y + .95, z], .035, .03, 4); if (l) { const k = 4; for (let i = 0; i < k; i++) { const m = t => [l[0] + (x - l[0]) * t, l[1] + (y - l[1]) * t + .8 - .1 * Math.sin(t * 3.14), l[2] + (z - l[2]) * t], a = m(i / k), b = m((i + 1) / k); N.farbe(i & 1 ? C : O).werte(.12, .05).vier(a, b, [b[0], b[1] + .1, b[2]], [a[0], a[1] + .1, a[2]]); } N.werte(0, 0); } l = [x, y, z]; } };
     // Holzzäune am Feldweg
     for (const [von, bis, seite] of S.d.zaun || []) for (const v of seite ? [seite] : [-1, 1]) { let l = null; const n = Math.round((bis - von) * S.laenge / 3.4); for (let i = 0; i <= n; i++) { const s = von * S.laenge + i * 3.4, p = S.punkt(s), d = (p.b + 2.5) * v, x = p.x + p.tz * d, z = p.z - p.tx * d, o = S.lage(x, z); if (Math.abs(o.d) < o.b + 1.8 || S.haeuser.some(h => Math.hypot(h[0] - x, h[1] - z) < 8)) { l = null; continue; } const y = S.hoehe(x, z), h = 1.02 + R() * .12; N.lage(null).farbe(['#8a6a48', '#7a5c3e', '#94754f'][i % 3]).rohr([x, y - .25, z], [x, y + h, z], .07, .06, 5); if (l) for (const q of [.42, .82]) N.farbe(q < .5 ? '#8f7150' : '#9a7b56').rohr([l[0], l[1] + q, l[2]], [x, y + q, z], .042, .042, 4); l = [x, y, z]; } }
@@ -118,10 +120,7 @@ export class Welt {
   lampenSchatten(an) { for (const [M, Q] of this.lampPaare) M.visible = Q.visible; this.bild.lampenSchatten(this.lampSzene, an); }
   /** Linie quer über die Straße, dem Boden folgend. Zwei Farben ergeben Karos */
   linie(N, t, [a, b]) { const S = this.S, p = t.p, karo = a !== b, n = Math.round(p.b * 2 / .5), z = p.b * 2 / n, reihen = karo ? 2 : 1, tief = karo ? z : .38, P = (i, k) => { const q = -p.b + i * z, l = (k - reihen / 2) * tief, x = p.x + p.tz * q + p.tx * l, y = p.z - p.tx * q + p.tz * l; return [x, S.hoehe(x, y) + .035, y]; }; N.lage(null).werte(0, karo ? .05 : .22); for (let i = 0; i < n; i++) for (let k = 0; k < reihen; k++) if (karo || i % 2 === 0) N.farbe((i + k) & 1 && karo ? b : a).vier(P(i, k), P(i, k + 1), P(i + 1, k + 1), P(i + 1, k)); N.werte(0, 0); }
-  hausNetz(winter) { const N = new Netz(); this.haus(N, winter); const M = new THREE.Mesh(N.geo(), this.dinge.material); M.frustumCulled = false; M.renderOrder = 1; return M; }
-  haus(N, winter) {
-    const L = 3.1, B = 2.2, H = 2.5, F = 4.3, rot = '#9c3526', weiss = '#efe7d6', dach = winter ? '#eef3f9' : '#3a3f45'; N.farbe('#6d6a66').quader(0, .1, 0, L * 2 + .1, .6, B * 2 + .1); N.farbe(rot).quader(0, H / 2 + .3, 0, L * 2, H, B * 2); for (const v of [-1, 1]) { N.farbe(rot).drei([v * L, H + .3, -B * v], [v * L, H + .3, B * v], [v * L, F, 0]); N.farbe(dach).vier([-L - .4, H + .1, v * (B + .45)], [L + .4, H + .1, v * (B + .45)], [L + .4, F + .12, 0], [-L - .4, F + .12, 0]); N.farbe(weiss); for (const x of [-L, L]) N.quader(x, H / 2 + .3, v * B, .16, H, .16); N.quader(v * (L + .38), (H + F) / 2 + .1, -B / 2 - .1, .06, .16, 2.9, 0, -.68).quader(v * (L + .38), (H + F) / 2 + .1, B / 2 + .1, .06, .16, 2.9, 0, .68); for (const x of [-1.7, 1.7]) { N.farbe(weiss).quader(x, 1.75, v * (B + .02), 1.1, 1.05, .08); N.farbe('#f2c56b').werte(0, .55).quader(x, 1.75, v * (B + .05), .84, .8, .06).werte(0, 0); N.farbe(weiss).quader(x, 1.75, v * (B + .08), .07, .8, .05).quader(x, 1.75, v * (B + .08), .84, .07, .05); } N.farbe(weiss).quader(0, 1.35, v * (B + .02), 1.1, 2.1, .08); N.farbe('#2f6f6a').quader(0, 1.3, v * (B + .05), .88, 1.95, .06); } N.farbe('#7b4a3a').quader(1.5, F, .5, .6, 1.3, .6);
-  }
+  hausNetz(winter, v = 0) { const N = new Netz(); baueHaus(N, v % BAUTEN.length, winter); const M = new THREE.Mesh(N.geo(), this.dinge.material); M.frustumCulled = false; M.renderOrder = 1; return M; }
 
   // ---------- Sonnenstrahlen und Nebel ----------
   licht() {
@@ -131,7 +130,7 @@ export class Welt {
   }
   /** Rauch: jedes Haus hat einen Schornstein, dazu die Lagerfeuer der Zuschauer */
   rauch() {
-    const S = this.S, Q = [], R = zufall(77); for (const [x, z, w] of S.haeuser || []) { const c = Math.cos(w), s = Math.sin(w); if (R() < .85) Q.push([x + 1.5 * c + .5 * s, S.hoehe(x, z) + 4.85, z - 1.5 * s + .5 * c, .62, 7.5 + R() * 3, .50, .80]); } for (const e of S.deko || []) if (e.art === 'feuer') Q.push([e.x, e.y + .9 * e.gr, e.z, .50, 5, .42, .52]); if (!Q.length) return;
+    const S = this.S, Q = [], R = zufall(77); for (const h of S.haeuser || []) { const [x, z, w] = h, c = Math.cos(w), s = Math.sin(w), k = BAUTEN[h[3] || 0].rauch; if (k && R() < .85) Q.push([x + k[0] * c + k[2] * s, fuss(S, h) + k[1], z - k[0] * s + k[2] * c, .62, 7.5 + R() * 3, .50, .80]); } for (const e of S.deko || []) if (e.art === 'feuer') Q.push([e.x, e.y + .9 * e.gr, e.z, .50, 5, .42, .52]); if (!Q.length) return;
     const n = 12, a = [], b = []; for (const [x, y, z, g, h, d, f] of Q) { const o = R(); for (let i = 0; i < n; i++) { a.push(x, y, z, g * (.85 + R() * .3)); b.push(o + i / n, h, d, f); } } const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3)); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); g.setAttribute('iQ', new THREE.InstancedBufferAttribute(new Float32Array(b), 4)); g.instanceCount = a.length / 4; const M = this.rauchM = new THREE.Mesh(g, rauchMat()); M.frustumCulled = false; M.renderOrder = 7.5; this.szene.add(M);
   }
   /** Alles aus dem Grafikspeicher räumen, bevor eine andere Strecke kommt */
