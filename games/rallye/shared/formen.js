@@ -66,4 +66,11 @@ const FORMEN = {
   stamm() { const N = new Netz(); N.farbe('#6b4b36').rohr([-2.6, .24, 0], [2.4, .3, .3], .27, .22, 7); N.farbe('#d9b98a').rohr([2.4, .3, .3], [2.42, .3, .3], .2, .2, 7); N.farbe('#6b4b36').rohr([-.6, .3, .1], [-.9, .95, .5], .07, .03, 4); N.farbe('#6f8a45').klumpen(-1.3, .42, .02, .33, { sy: .4, saat: 2 }); return N; },
   schilf() { const N = new Netz(), R = zufall(4); for (let i = 0; i < 9; i++) { const x = (R() - .5) * 1.1, z = (R() - .5) * 1.1, h = 1.1 + R() * .8, b = R() * 6.28; N.farbe(i & 1 ? '#a0a45a' : '#86954a').drei([x - .03, 0, z], [x + .03, 0, z], [x + Math.cos(b) * .25, h, z + Math.sin(b) * .25], [.5, .5, 1.1], [0, 0, .09]); if (i % 3 === 0) N.farbe('#6b4328').rohr([x, h * .7, z], [x, h * .7 + .22, z], .035, .035, 4); } return N; },
 };
+/** Ganz ferne Bäume: Stamm und zwei, drei große Ballen */
+const ballen = (stamm, L) => () => { const N = new Netz(); N.farbe(stamm[0]).rohr([0, -.4, 0], [stamm[3] || 0, stamm[1], 0], stamm[2], stamm[2] * .6, 3, false); for (const [f, x, y, z, r, sy, i] of L) N.farbe(f).klumpen(x, y, z, r, { sy, fein: 0, beule: .16, saat: i, unten: .45, w: .012 }); return N; };
+Object.assign(FORMEN, {
+  birkeWeit: ballen(['#e4e0d4', 7, .15, .3], [['#7d9a3e', .3, 5.6, .1, 1.75, 1.05, 3], ['#91a844', .5, 8.3, 0, 1.45, 1.1, 4]]), kieferWeit: ballen(['#a8694a', 9, .2], [['#456b46', .1, 7.4, -.1, 1.9, .42, 3], ['#55794a', .1, 9.8, .1, 1.7, .5, 4]]), kiefer2Weit: ballen(['#a8694a', 7, .2], [['#456b46', .1, 5.8, -.1, 1.9, .42, 5], ['#55794a', .1, 7.7, .1, 1.7, .5, 6]]),
+  eicheWeit: ballen(['#6b5140', 3, .42], [['#5f8436', 0, 4.7, 0, 3.1, .62, 7], ['#73953d', .1, 6.3, 0, 2.3, .8, 8]]), fichteSWeit: () => fichte({ saat: 3, lagen: 3, zacken: 3, r: 2.4, hoch: .42, schnee: true }), fichteS2Weit: () => fichte({ saat: 11, h: 15, r: 2.1, lagen: 3, zacken: 3, hoch: .42, schnee: true }),
+});
+export const hatWeit = id => !!FORMEN[id + 'Weit'];
 const fertigG = new Map(); export const pflanzenGeo = id => { if (!fertigG.has(id)) fertigG.set(id, (id === 'birkeFern' ? FORMEN.birke(true) : FORMEN[id]()).geo()); return fertigG.get(id); };
