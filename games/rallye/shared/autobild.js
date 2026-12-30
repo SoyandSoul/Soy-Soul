@@ -18,3 +18,11 @@ export function zeichneBild(r) {
   } catch (f) { console.warn('Autobild', f); szene.clear(); return true; }
   fertig.set(k, url); if (fertig.size > 80) fertig.delete(fertig.keys().next().value); document.querySelectorAll(`[data-bild="${k}"]`).forEach(i => { i.src = url; i.classList.remove('leer'); }); return true;
 }
+/** Ein Auto genau von oben, Nase nach oben, 2,6 × 5,2 m. Licht muss auf „Halle“ stehen. → Leinwand oder null */
+export function zeichneOben(r, spec) {
+  const B = 156, H = 312; try {
+    const w = new Wagen(spec, { motor: false }), s = new THREE.Scene(), z = new THREE.WebGLRenderTarget(B, H, { samples: 4 }), k = new THREE.OrthographicCamera(-1.3, 1.3, 2.6, -2.6, .1, 30); w.steh(0, 0); s.add(w.g); const m = (w.L.N0 + w.L.K0) / 2 + w.versatz; k.up.set(0, 0, 1); k.position.set(0, 12, m); k.lookAt(0, 0, m); k.updateMatrixWorld(true);
+    const alt = r.getRenderTarget(), al = r.getClearAlpha(), px = new Uint8Array(B * H * 4); r.setRenderTarget(z); r.setClearAlpha(0); r.clear(); r.render(s, k); r.readRenderTargetPixels(z, 0, 0, B, H, px); r.setRenderTarget(alt); r.setClearAlpha(al); z.dispose(); for (const t in w.teile) w.teile[t].geometry.dispose(); w.mat.dispose(); w.schein?.geometry.dispose(); w.schein?.material.dispose();
+    const c = document.createElement('canvas'); c.width = B; c.height = H; const x = c.getContext('2d'), I = x.createImageData(B, H); for (let y = 0; y < H; y++) I.data.set(px.subarray((H - 1 - y) * B * 4, (H - y) * B * 4), y * B * 4); x.putImageData(I, 0, 0); return c;
+  } catch (f) { console.warn('Autobild oben', f); return null; }
+}
