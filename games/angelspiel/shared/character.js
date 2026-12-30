@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { toonGradient } from './world.js';
 import { buildHead, HEADS, HEAD_LOOK } from './heads.js';
+import { clothSkin, collar, newBag, overlay, SPREAD, strap, tieBlade, upperShape } from './torso.js';
 import { fillRod, halo, LAMP_AT, makeHeadlamp, makeLantern, makeNet, makeThermos } from './tackle.js';
 
 export const CHAR_OPTIONS = {
@@ -11,7 +12,7 @@ export const CHAR_OPTIONS = {
   hair:   { name: 'Haare', opts: { short: 'Kurz', long: 'Lang', pony: 'Zopf', curly: 'Locken', bald: 'Glatze' } },
   beard:  { name: 'Bart', opts: { none: 'Ohne', stubble: 'Stoppeln', mustache: 'Schnauzer', full: 'Vollbart', long: 'Langer Bart' } },
   eyes:   { name: 'Augen', opts: { friendly: 'Freundlich', tired: 'Müde', stern: 'Streng', glasses: 'Brille' } },
-  top:    { name: 'Oberteil', opts: { plaid: 'Karohemd', plain: 'Pulli', stripes: 'Ringelshirt', rain: 'Regenjacke' } },
+  top:    { name: 'Oberteil', opts: { plaid: 'Karohemd', plain: 'Pulli', stripes: 'Ringelshirt', rain: 'Regenjacke', shirt: 'Hemd mit Krawatte' } },
   over:   { name: 'Darüber', opts: { vest: 'Angelweste', overall: 'Latzhose', none: 'Nichts' } },
   bag:    { name: 'Rücken', opts: { pack: 'Rucksack', net: 'Kescher', basket: 'Fischkorb', none: 'Nichts' } }
 };
@@ -79,9 +80,8 @@ function clothTex(c, front, mode) {
     if (c.top === 'stripes') for (let y = 1; y < 32; y += 7) { p(0, y, '#34507e', 32, 3); p(0, y + 3, '#2a4068', 32, 1); }
     if (c.top === 'plain') { for (let y = 0; y < 32; y += 2) for (let x = 0; x < 32; x += 4) { p(x + (y % 4 ? 2 : 0), y, shade(T, 0.9), 1, 2); p(x + (y % 4 ? 3 : 1), y, L, 1, 1); } for (let x = 0; x < 32; x += 2) p(x, 28, D, 1, 4); }
     if (c.top === 'rain') { p(0, 0, L, 32, 2); if (front) { p(14, 0, D, 1, 32); p(18, 0, D, 1, 32); for (const y of [5, 13, 21]) { p(15, y, '#8a6a2a', 3, 3); p(15, y, '#f0d27a', 2, 2); } } p(0, 26, D, 32, 1); for (const x of [6, 25]) p(x, 6, L, 1, 14); }
-    if (mode === 'arm') { for (const [x, y] of [[4, 9], [18, 12], [10, 20], [24, 22]]) { p(x, y, D, 6, 1); p(x + 1, y + 1, D, 4, 1); } return; } // Falten
-    if (front && c.over !== 'overall') { p(15, 0, D, 1, 32); for (const y of [4, 11, 18, 25]) p(16, y, '#e9dfc4', 1, 1); }
-    p(0, 0, D, 2, 32); p(30, 0, D, 2, 32);
+    if (mode === 'arm') { for (const [x, y] of [[4, 9], [18, 12], [10, 20], [24, 22]]) { if (c.top === 'shirt') break; const Q = D; p(x, y, Q, 6, 1); p(x + 1, y + 1, Q, 4, 1); } return; } // Falten
+    if (front && c.over !== 'overall') { p(15, 0, c.top === 'shirt' ? shade(T, 0.88) : D, 1, 32); for (const y of [4, 11, 18, 25]) p(16, y, '#e9dfc4', 1, 1); }
   });
 }
 
@@ -97,11 +97,11 @@ function rbox(w, h, d, r = 0.05, seg = 3, tx = 1, tz = 1) {
   }
   return g;
 }
-/* Körperformen. l1/l2/ankle: Beine, T: Rumpf (breit, hoch, tief), u/f: Ober- und Unterarm, sh: Schulterbreite, flat: kantige Flächen */
+/* Körperformen. l1/l2/ankle: Beine, T: Rumpf (breit, hoch, tief), u/f: Ober- und Unterarm, sh/shY: Schulter (seitlich, hoch), flat: kantige Flächen */
 export const MODELS = {
-  a: { name: 'Gemütlich', l1: 0.225, l2: 0.222, ankle: 0.092, T: [1.2, 1.0, 1.3], belly: 1, u: 0.2, f: 0.182, sh: 0.262, arm: 1.32, hand: 1.36, boot: 1.28, head: 1.06, leg: 1.3 },
-  b: { name: 'Kräftig', l1: 0.315, l2: 0.3, ankle: 0.097, T: [1.08, 1.16, 1.08], belly: 0, u: 0.235, f: 0.215, sh: 0.27, arm: 1.28, hand: 1.26, boot: 1.24, head: 0.88, leg: 1.12 },
-  c: { name: 'Kantig', l1: 0.275, l2: 0.27, ankle: 0.096, T: [1.1, 1.1, 1.02], belly: 0, u: 0.22, f: 0.21, sh: 0.3, arm: 1.3, hand: 1.66, boot: 1.52, head: 0.98, leg: 1.1, flat: true }
+  a: { name: 'Gemütlich', l1: 0.225, l2: 0.222, ankle: 0.092, T: [1.2, 1.0, 1.3], belly: 1, u: 0.2, f: 0.182, sh: 0.258, shY: 0.28, arm: 1.16, hand: 1.36, boot: 1.28, head: 1.06, leg: 1.3 },
+  b: { name: 'Kräftig', l1: 0.315, l2: 0.3, ankle: 0.097, T: [1.08, 1.16, 1.08], belly: 0, u: 0.235, f: 0.215, sh: 0.234, shY: 0.272, arm: 1.12, hand: 1.26, boot: 1.24, head: 0.88, leg: 1.12 },
+  c: { name: 'Kantig', l1: 0.275, l2: 0.27, ankle: 0.096, T: [1.1, 1.1, 1.02], belly: 0, u: 0.22, f: 0.21, sh: 0.256, shY: 0.275, arm: 1.16, hand: 1.66, boot: 1.52, head: 0.98, leg: 1.1, flat: true }
 };
 
 /* Fülllicht von vorn, nur auf der Figur: macht sie nachts beim Fang gut sichtbar, ohne die Nacht drumherum aufzuhellen */
@@ -118,7 +118,7 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = nu
   const c = normalizeChar(char); if (!HEADS[mask]) mask = null; else c.skin = HEAD_LOOK[mask].skin;
   const LA = mask ? HEAD_LOOK[mask].lamp : LAMP_AT[c.hat] || [0.28, 0.205], mats = {}, texs = [];
   const M = col => mats[col] || (mats[col] = new THREE.MeshToonMaterial({ color: col, gradientMap: grad }));
-  const TM = tex => { texs.push(tex); return new THREE.MeshToonMaterial({ map: tex, gradientMap: grad }); };
+  const TM = tex => { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; texs.push(tex); return new THREE.MeshToonMaterial({ map: tex, gradientMap: grad }); };
   const F = MODELS[c.body], LG = { hip: F.l1 + F.l2 + F.ankle + 0.003, l1: F.l1, l2: F.l2, ankle: F.ankle }, few = n => F.flat && n > 6 && n < 13 ? 6 : n;
   const mesh = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; return o; };
   const at = (o, rx = 0, ry = 0, rz = 0) => { o.rotation.set(rx, ry, rz); return o; };
@@ -150,41 +150,40 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = nu
   body.add(rb(0.35 * bw, 0.17, 0.235, kit.waders ? '#5d6b46' : P, 0, 0.0, 0, 0.07, 1.02, 1)); bake(body, F.T[0], 1.06, F.T[2]);
   // Rumpf
   const torso = pivot(0, 0.05, 0); body.add(torso);
-  const fr = TM(clothTex(c, true)), bk = TM(clothTex(c, false));
-  torso.add(mesh(rbox(0.35 * bw, 0.4, 0.23, 0.075, 4, 1.17, 1.04), [bk, bk, bk, bk, fr, bk], 0, 0.21, 0));
+  const fr = TM(clothTex(c, true)), bk = TM(clothTex(c, false)), long = c.top === 'rain' || c.top === 'shirt', SH = upperShape(F, bw, long), SK = [c.body, c.build, long].join(), shell = newBag(SH);
   torso.add(rb(0.365 * bw, 0.048, 0.25, '#3a2a1c', 0, 0.025, 0, 0.02), rb(0.07, 0.055, 0.02, '#d8b45a', 0, 0.025, 0.125, 0.008), box(0.035, 0.024, 0.012, '#7a5a24', 0, 0.025, 0.134));
   torso.add(cyl(0.06, 0.068, 0.09, 8, shade(c.skin, 0.88), 0, 0.42, 0.005)); // Hals
   const tc = shade(c.topC, 1.12), td = shade(c.topC, 0.72), V = c.overC, VD = shade(V, 0.68), VL = shade(V, 1.2);
-  if (c.top === 'plaid' || c.top === 'rain') torso.add(at(rb(0.1, 0.035, 0.09, tc, 0.052, 0.408, 0.07, 0.012), 0.5, 0.4, -0.35), at(rb(0.1, 0.035, 0.09, tc, -0.052, 0.408, 0.07, 0.012), 0.5, -0.4, 0.35), cyl(0.082, 0.092, 0.045, 9, tc, 0, 0.41, -0.012));
-  else torso.add(cyl(0.078, 0.092, 0.05, 9, td, 0, 0.41, 0));
   if (c.top === 'rain') torso.add(ball(0.13, td, 0, 0.38, -0.12, 1, 0.6, 0.62)); // Kapuze im Nacken
-  if (c.over === 'vest') {
-    for (const s of [1, -1]) {
-      torso.add(rb(0.125 * bw, 0.35, 0.245, V, s * 0.137 * bw, 0.215, 0.008, 0.045, 1.13, 1.05), rb(0.085 * bw, 0.085, 0.03, VL, s * 0.142 * bw, 0.115, 0.13, 0.014), rb(0.09 * bw, 0.028, 0.036, VD, s * 0.142 * bw, 0.157, 0.132, 0.01), rb(0.07 * bw, 0.06, 0.028, VL, s * 0.148 * bw, 0.262, 0.134, 0.012), rb(0.075 * bw, 0.022, 0.034, VD, s * 0.148 * bw, 0.295, 0.135, 0.008), box(0.008, 0.33, 0.012, VD, s * 0.076 * bw, 0.215, 0.128));
-      torso.add(box(0.014, 0.014, 0.02, '#d8b45a', s * 0.142 * bw, 0.15, 0.152));
-    }
-    torso.add(rb(0.37 * bw, 0.35, 0.05, V, 0, 0.215, -0.1, 0.022, 1.14), box(0.36 * bw, 0.012, 0.012, VD, 0, 0.29, -0.128));
-    torso.add(ball(0.016, '#d8443a', 0.12 * bw, 0.34, 0.128, 1, 1, 0.6, 6), at(box(0.006, 0.035, 0.006, '#f4f1ea', 0.13 * bw, 0.352, 0.13), 0, 0, 0.6), ball(0.014, '#f0d27a', 0.16 * bw, 0.33, 0.126, 1, 1, 0.6, 6)); // Fliegen am Stoff
-  }
-  if (c.over === 'overall') {
-    torso.add(rb(0.375 * bw, 0.16, 0.25, V, 0, 0.09, 0, 0.05), rb(0.25 * bw, 0.2, 0.03, V, 0, 0.235, 0.115, 0.014), rb(0.13 * bw, 0.09, 0.02, VL, 0, 0.225, 0.133, 0.01), box(0.13 * bw, 0.012, 0.024, VD, 0, 0.268, 0.134));
-    for (const s of [1, -1]) torso.add(at(rb(0.042, 0.17, 0.02, V, s * 0.105 * bw, 0.37, 0.095, 0.008), -0.45), rb(0.042, 0.03, 0.25, V, s * 0.105 * bw, 0.42, 0, 0.01), at(rb(0.042, 0.3, 0.02, V, s * 0.08 * bw, 0.28, -0.125, 0.008), 0, 0, s * 0.18), ball(0.018, '#f0d27a', s * 0.105 * bw, 0.318, 0.132, 1, 1, 0.5, 6));
-  }
   if (c.bag === 'pack') {
     torso.add(rb(0.3, 0.33, 0.15, '#8a5a34', 0, 0.225, -0.2, 0.055), rb(0.315, 0.12, 0.17, '#a8713f', 0, 0.355, -0.205, 0.05), rb(0.2, 0.13, 0.06, '#7a4e2c', 0, 0.16, -0.285, 0.022), rb(0.205, 0.045, 0.066, '#a8713f', 0, 0.22, -0.287, 0.016), rb(0.05, 0.12, 0.1, '#7a4e2c', 0.165, 0.17, -0.2, 0.02), rb(0.05, 0.12, 0.1, '#7a4e2c', -0.165, 0.17, -0.2, 0.02));
-    for (const s of [1, -1]) torso.add(box(0.026, 0.2, 0.012, '#5a3a20', s * 0.07, 0.28, -0.292), box(0.034, 0.026, 0.016, '#d8b45a', s * 0.07, 0.265, -0.3), at(rb(0.045, 0.2, 0.022, '#6e4528', s * 0.13 * bw, 0.33, 0.118, 0.008), -0.12), rb(0.045, 0.026, 0.25, '#6e4528', s * 0.13 * bw, 0.424, -0.01, 0.01));
+    for (const s of [1, -1]) torso.add(box(0.026, 0.2, 0.012, '#5a3a20', s * 0.07, 0.28, -0.292), box(0.034, 0.026, 0.016, '#d8b45a', s * 0.07, 0.265, -0.3));
     torso.add(at(cyl(0.065, 0.065, 0.36, 10, '#6f7a4a', 0, 0.465, -0.2), 0, 0, Math.PI / 2), at(cyl(0.068, 0.068, 0.025, 10, '#4a5232', 0.1, 0.465, -0.2), 0, 0, Math.PI / 2), at(cyl(0.068, 0.068, 0.025, 10, '#4a5232', -0.1, 0.465, -0.2), 0, 0, Math.PI / 2), at(cyl(0.035, 0.035, 0.365, 8, '#565f39', 0, 0.465, -0.2), 0, 0, Math.PI / 2));
     torso.add(cyl(0.032, 0.03, 0.06, 8, '#b9c2c4', 0.2, 0.1, -0.21)); // Blechbecher
   }
-  if (c.bag === 'net') { const st = at(cyl(0.015, 0.018, 0.75, 6, '#8a6a3a', 0.05, 0.25, -0.16), 0, 0, 0.5), rg = mesh(new THREE.TorusGeometry(0.16, 0.014, 5, 14), M('#4a4a4a'), -0.18, 0.62, -0.16), nt = at(mesh(new THREE.ConeGeometry(0.15, 0.2, 10, 1, true), M('#e4ddc8'), -0.18, 0.62, -0.25), -Math.PI / 2); torso.add(st, rg, nt, at(rb(0.04, 0.46, 0.018, '#6e4528', 0, 0.23, 0.125, 0.006), 0, 0, 0.62)); }
-  if (c.bag === 'basket') { torso.add(rb(0.32, 0.23, 0.17, '#b98a4e', 0, 0.15, -0.21, 0.04), rb(0.34, 0.045, 0.19, '#d3a564', 0, 0.275, -0.21, 0.018), rb(0.06, 0.09, 0.02, '#6e4528', 0, 0.22, -0.3, 0.006), at(rb(0.04, 0.46, 0.018, '#6e4528', 0, 0.24, 0.125, 0.006), 0, 0, 0.62)); for (const y of [0.09, 0.14, 0.19]) torso.add(box(0.325, 0.008, 0.176, '#93693a', 0, y, -0.211)); }
+  if (c.bag === 'net') { const st = at(cyl(0.015, 0.018, 0.75, 6, '#8a6a3a', 0.05, 0.25, -0.16), 0, 0, 0.5), rg = mesh(new THREE.TorusGeometry(0.16, 0.014, 5, 14), M('#4a4a4a'), -0.18, 0.62, -0.16), nt = at(mesh(new THREE.ConeGeometry(0.15, 0.2, 10, 1, true), M('#e4ddc8'), -0.18, 0.62, -0.25), -Math.PI / 2); torso.add(st, rg, nt, at(rb(0.04, 0.46, 0.018, '#6e4528', 0, 0.23, 0.134, 0.006), 0, 0, 0.62)); }
+  if (c.bag === 'basket') { torso.add(rb(0.32, 0.23, 0.17, '#b98a4e', 0, 0.15, -0.21, 0.04), rb(0.34, 0.045, 0.19, '#d3a564', 0, 0.275, -0.21, 0.018), rb(0.06, 0.09, 0.02, '#6e4528', 0, 0.22, -0.3, 0.006), at(rb(0.04, 0.46, 0.018, '#6e4528', 0, 0.24, 0.134, 0.006), 0, 0, 0.62)); for (const y of [0.09, 0.14, 0.19]) torso.add(box(0.325, 0.008, 0.176, '#93693a', 0, y, -0.211)); }
   {
     if (kit.net && c.bag === 'pack') { const n = makeNet(M); n.position.set(-0.03, 0.27, -0.315); n.updateMatrixWorld(true); for (const m of [...n.children]) { m.updateMatrix(); m.applyMatrix4(n.matrix); torso.add(m); } }
     if (kit.thermos && c.bag === 'pack') { const n = makeThermos(M); n.position.set(0.215, 0.2, -0.2); n.updateMatrix(); for (const m of [...n.children]) { m.applyMatrix4(n.matrix); torso.add(m); } }
-    bake(torso, ...F.T); const [tx, ty, tz] = F.T, K = c.over === 'overall' ? c.overC : c.over === 'vest' ? shade(c.topC, 0.96) : c.topC;
-    if (F.belly) torso.add(ball(0.185 * bw, K, 0, 0.205 * ty, 0.045 * tz, tx * 0.96, 0.76, 0.9, 14));
-    for (const s of [1, -1]) torso.add(at(ball(0.1, am2(), s * 0.15 * bw * tx, 0.362 * ty, 0, 1.25, 0.72, 0.98, 9), 0, 0, -s * 0.42)); // Schulteransatz
-    if (c.over === 'overall') { torso.add(at(rb(0.05, 0.1, 0.016, '#e9dfc4', -0.04, 0.262 * ty, 0.158 * tz, 0.006), 0, 0, 0.12), box(0.008, 0.07, 0.01, '#8a5a2e', 0.02, 0.29 * ty, 0.152 * tz)); torso.add(rb(0.09, 0.085, 0.055, '#6e4528', 0.2 * bw * tx, 0.0, 0.055, 0.02), rb(0.095, 0.032, 0.062, '#8a5a34', 0.2 * bw * tx, 0.034, 0.056, 0.012), box(0.018, 0.018, 0.012, '#d8b45a', 0.2 * bw * tx, 0.016, 0.092)); }
+    bake(torso, ...F.T); const [tx, ty] = F.T, X = bw * tx, on = (o, x, y, z = 0) => { o.position.set(x, y, SH.hit(x, y, 0, 0, 0, 1) + z); torso.add(o); return o; }; // on: Teil vorn auf den Stoff setzen
+    if (c.over === 'vest') {
+      overlay(shell, SH, SK, F.flat, (x, y, z) => Math.min(SH.armD(x, y, z) - 0.02, y - 0.045 * ty, Math.hypot(x, z) - 0.1 * (0.6 + 0.4 * bw), Math.max(-z * 2, Math.abs(x) - 0.042 * bw - Math.max(0, y - 0.24 * ty) * 0.45)), F.flat ? 0.02 : 0.013, V);
+      for (const s of [1, -1]) { const p = s * 0.128 * X, q = s * 0.132 * X; on(rb(0.085 * bw, 0.085, 0.03, VL, 0, 0, 0, 0.014), p, 0.115 * ty, 0.012); on(rb(0.09 * bw, 0.028, 0.036, VD, 0, 0, 0, 0.01), p, 0.16 * ty, 0.013); on(box(0.014, 0.014, 0.02, '#d8b45a', 0, 0, 0), p, 0.152 * ty, 0.028); on(rb(0.07 * bw, 0.06, 0.028, VL, 0, 0, 0, 0.012), q, 0.255 * ty, 0.01); on(rb(0.075 * bw, 0.022, 0.034, VD, 0, 0, 0, 0.008), q, 0.288 * ty, 0.011); }
+      on(ball(0.016, '#d8443a', 0, 0, 0, 1, 1, 0.6, 6), 0.11 * X, 0.32 * ty, 0.018); on(at(box(0.006, 0.035, 0.006, '#f4f1ea', 0, 0, 0), 0, 0, 0.6), 0.12 * X, 0.332 * ty, 0.02); on(ball(0.014, '#f0d27a', 0, 0, 0, 1, 1, 0.6, 6), 0.15 * X, 0.315 * ty, 0.018); // Fliegen am Stoff
+    }
+    if (c.over === 'overall') {
+      const bib = 0.322 * ty, hb = 0.128 * X; overlay(shell, SH, SK, F.flat, (x, y, z) => Math.min(SH.armD(x, y, z) - 0.02, Math.max(0.165 * ty - y, Math.min(hb - Math.abs(x), bib - y, z * 2))), F.flat ? 0.02 : 0.012, V);
+      for (const s of [1, -1]) { strap(shell, SH, { x0: s * 0.098 * X, x1: s * 0.045 * X, from: 0.62, to: 3.95, w: 0.042, th: 0.02, col: V }); on(ball(0.018, '#f0d27a', 0, 0, 0, 1, 1, 0.5, 6), s * 0.098 * X, bib - 0.012, 0.024); }
+      on(rb(0.13 * bw, 0.09, 0.02, VL, 0, 0, 0, 0.01), 0, 0.225 * ty, 0.012); on(box(0.13 * bw, 0.012, 0.024, VD, 0, 0, 0), 0, 0.264 * ty, 0.014); on(at(rb(0.05, 0.1, 0.016, '#e9dfc4', 0, 0, 0, 0.006), 0, 0, 0.12), -0.04, 0.262 * ty, 0.02); on(box(0.008, 0.07, 0.01, '#8a5a2e', 0, 0, 0), 0.02, 0.285 * ty, 0.018);
+      torso.add(rb(0.09, 0.085, 0.055, '#6e4528', 0.2 * X, 0.0, 0.055, 0.02), rb(0.095, 0.032, 0.062, '#8a5a34', 0.2 * X, 0.034, 0.056, 0.012), box(0.018, 0.018, 0.012, '#d8b45a', 0.2 * X, 0.016, 0.092));
+    }
+    if (c.bag === 'pack') for (const s of [1, -1]) strap(shell, SH, { x0: s * 0.148 * X, x1: s * 0.1 * X, from: -0.5, to: 2.75, w: 0.046, th: c.over === 'none' ? 0.013 : 0.026, col: '#6e4528' });
+    // Kragen: Hemd, Karo und Regenjacke mit Spitzen, Pullis mit Bund. Sonderköpfe tragen wie auf den Zeichnungen immer Hemdkragen und Krawatte
+    const hs0 = c.head * F.head, N = mask ? HEAD_LOOK[mask].neck.map(v => v * hs0) : [0.078, 0.078], cy = 0.432 * ty, tie = mask || c.top === 'shirt';
+    if (tie || c.top === 'plaid' || c.top === 'rain') torso.add(mesh(collar(N, cy, 0.004, 0.05, 0.75), M(tie ? (c.top === 'shirt' && !mask ? shade(c.topC, 0.9) : '#f4f1ea') : tc)));
+    if (!tie && c.top !== 'plaid' && c.top !== 'rain') { const o = mesh(new THREE.TorusGeometry(N[0] + 0.006, 0.02, 6, 16), M(td), 0, cy - 0.006, 0.004); o.rotation.x = Math.PI / 2; torso.add(o); }
+    if (tie) { const TC = '#b8362e', z0 = N[1] + 0.03, y0 = cy - 0.018, y1 = y0 - 0.02, L = 0.25 * ty, z1 = SH.hit(0, y1 - L * 0.85, 0, 0, 0, 1) + 0.024; torso.add(at(rb(0.048, 0.044, 0.034, shade(TC, 0.85), 0, y0, z0 + 0.004, 0.012, 1.25), 0.12)); const b = mesh(tieBlade(L, 0.085), M(TC), 0, y1, z0 - 0.004); b.rotation.x = Math.atan2(z0 - z1, L * 0.85); torso.add(b); }
     torso.add(at(cyl(0.011, 0.011, 0.09, 6, '#4a3020', -0.205 * bw * tx, -0.035, 0.05), 0.1, 0, 0), at(rb(0.02, 0.1, 0.036, '#6e4528', -0.2 * bw * tx, -0.02, 0.05, 0.008), 0.1)); // Messer am Gürtel
   }
   // Kopf: rund, mit Ohren, Nase und Haarsträhnen
@@ -230,13 +229,13 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = nu
   }
   if (kit.lamp) { const n = makeHeadlamp(M, glow, c.hat, mask && LA); if (mask) { n.position.z = LA[2]; n.children[0].scale.x = n.children[1].scale.x = LA[3]; } n.updateMatrix(); for (const m of [...n.children]) { m.updateMatrix(); m.applyMatrix4(n.matrix); head.add(m); } }
   // Arme: Schulter, Ärmel, Unterarm und Hand mit Daumen
-  const armL = pivot(F.sh * bw, 0.352 * F.T[1], 0), armR = pivot(-F.sh * bw, 0.352 * F.T[1], 0), am = am2(), cuff = c.top === 'plain' || c.top === 'stripes' ? td : tc, roll = c.top === 'plaid';
+  const armL = pivot(...SH.S), armR = pivot(-SH.S[0], SH.S[1], 0), am = am2(), cuff = c.top === 'plain' || c.top === 'stripes' ? td : tc, roll = c.top === 'plaid';
   for (const arm of [armL, armR]) {
     const s = arm === armL ? 1 : -1, r = F.arm * (0.6 + bw * 0.4), U = F.u, L = F.f, h = F.hand;
-    arm.add(ball(0.088 * r, am, 0, 0, 0, 1, 1, 1.02, 10), cyl(0.08 * r, 0.068 * r, U, 9, am, 0, -U / 2, 0));
-    const el = pivot(0, -U, 0); el.add(ball(0.0685 * r, am, 0, 0, 0, 1, 1, 1, 8));
-    if (c.top !== 'rain') el.add(cyl(0.0685 * r, 0.066 * r, L * 0.3, 9, am, 0, -L * 0.14, 0), cyl(0.077 * r, 0.075 * r, 0.036, 9, cuff, 0, -L * 0.3, 0), cyl(0.074 * r, 0.074 * r, 0.012, 9, shade(c.topC, 0.62), 0, -L * 0.3 - 0.02, 0), cyl(0.056 * r, 0.043 * r, L * 0.62, 9, c.skin, 0, -L * 0.62, 0)); // aufgekrempelt
-    else el.add(cyl(0.066 * r, 0.058 * r, L * 0.8, 9, am, 0, -L * 0.38, 0), cyl(0.064 * r, 0.062 * r, 0.034, 9, cuff, 0, -L * 0.78, 0));
+    arm.add(ball(0.076 * r, am, 0, 0, 0, 1, 1, 1, 9)); // Füllung, damit die Schulter beim Heben rund bleibt
+    const el = pivot(0, -U, 0); el.add(ball(0.061 * r, am, 0, 0, 0, 1, 1, 1, 8));
+    if (!long) el.add(cyl(0.073 * r, 0.071 * r, 0.036, 9, cuff, 0, -L * 0.3, 0), cyl(0.074 * r, 0.074 * r, 0.012, 9, shade(c.topC, 0.62), 0, -L * 0.3 - 0.02, 0), cyl(0.056 * r, 0.043 * r, L * 0.62, 9, c.skin, 0, -L * 0.62, 0)); // aufgekrempelt
+    else el.add(cyl(0.068 * r, 0.066 * r, 0.04, 9, cuff, 0, -L * 0.76, 0), cyl(0.045 * r, 0.043 * r, L * 0.2, 9, c.skin, 0, -L * 0.86, 0));
     const hand = pivot(0, -L, 0); hand.add(rb(0.07 * h, 0.075 * h, 0.05 * h, c.skin, 0, -0.012 * h, -0.012 * h, 0.022 * h)); for (let i = 0; i < 4; i++) hand.add(rb(0.0725 * h, 0.021 * h, 0.036 * h, i % 2 ? c.skin : skN, 0, (0.018 - i * 0.0195) * h, 0.027 * h, 0.009 * h, 1, 1, 2)); // Faust mit vier Fingern
     hand.add(at(rb(0.026 * h, 0.056 * h, 0.028 * h, skD, -s * 0.034 * h, 0.012 * h, 0.022 * h, 0.011 * h), -0.6, 0, s * 0.35)); el.add(hand); arm.add(el); arm.userData.elbow = el; arm.userData.hand = hand; torso.add(arm);
   }
@@ -255,10 +254,14 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = nu
     const bm = new THREE.Mesh(bg, mat); bm.castShadow = true; g.add(bm);
   };
   for (const g of joints) { fuse(g, g.children.filter(o => o.isMesh && o.material !== glow && !Array.isArray(o.material) && !o.material.map), vm); fuse(g, g.children.filter(o => o.isMesh && o.material === am), am, true); }
+  // Haut aus Brust, Schultern und Ärmeln an die Gelenke hängen; gebaut mit gespreizten Armen
+  const bones = [torso, armL, armL.userData.elbow, armR, armR.userData.elbow]; armL.rotation.z = SPREAD; armR.rotation.z = -SPREAD; root.updateMatrixWorld(true);
+  const skel = new THREE.Skeleton(bones), wrap = (geo, mat) => { const o = new THREE.SkinnedMesh(geo, mat); o.castShadow = true; o.frustumCulled = false; torso.add(o); o.updateMatrixWorld(true); o.bind(skel, o.matrixWorld); return o; }, cs = clothSkin(SH, F.flat, SK);
+  wrap(cs.front.geo(F.flat), fr); wrap(cs.back.geo(F.flat), bk); wrap(cs.arm.geo(F.flat), am); if (shell.p.length) wrap(shell.geo(F.flat), vm); armL.rotation.z = armR.rotation.z = 0;
   root.traverse(o => { for (const m of [].concat(o.material || [])) m.onBeforeCompile = fillLight; }); // vor den Lichthöfen
   const halos = [lantern && halo(0.62, 0, -0.123, 0), kit.lamp && halo(0.5, 0, LA[0], LA[1] + 0.09 + (mask ? LA[2] : 0))].map((h, i) => h && ((i ? head : lantern).add(h), h)).filter(Boolean); // Lichthof im Dunkeln
   const open = face.map; let shut = false;
-  root.userData = { body, torso, head, legL, legR, armL, armR, rod, pole, crank, lantern, glow, halos, rodL, rodB, F, LEG: LG, bodyY: LG.hip, blink(on) { if (!mask && on !== shut) { shut = on; face.map = on ? blink : open; } }, dispose() { for (const t of texs) t.dispose(); root.traverse(o => o.geometry && o.geometry.dispose()); } };
+  root.userData = { body, torso, head, legL, legR, armL, armR, rod, pole, crank, lantern, glow, halos, rodL, rodB, F, LEG: LG, bodyY: LG.hip, blink(on) { if (!mask && on !== shut) { shut = on; face.map = on ? blink : open; } }, dispose() { skel.dispose(); for (const t of texs) t.dispose(); root.traverse(o => o.geometry && o.geometry.dispose()); } };
   return root;
 }
 
