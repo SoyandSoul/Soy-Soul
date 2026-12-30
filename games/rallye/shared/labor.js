@@ -1,6 +1,6 @@
 // Fahrlabor, nur im Testmodus: Fahrgefühl und Kamera beim Fahren verstellen, Vorlagen vergleichen, dieselbe Kurve wiederholen, Einstellung als Code weitergeben.
 // Die Werte selbst stehen in fahrgefuehl.js, gerechnet wird damit in physik.js. Ohne Testmodus gilt immer GRUND.
-import { GRUPPEN, REGLER, VORLAGEN, GRUND, HELFER, normFG, gleich, alsText, ausText } from './fahrgefuehl.js';
+import { GRUPPEN, REGLER, VORLAGEN, GRUND, DRIFT, HELFER, normFG, gleich, alsText, ausText } from './fahrgefuehl.js';
 import { einst, merkeEinst, stand, lies, schreib, KAMERAS } from './speicher.js';
 import { pikto } from './pikto.js';
 import { sicher } from './anzeige.js';
@@ -11,6 +11,8 @@ const TABS = [['stoert', 'Was stört?'], ['vorlagen', 'Vorlagen'], ['regler', 'R
 /** Lichtregler als Text hinter dem Code des Fahrgefühls und zurück */
 const lichtText = L => { const T = Object.keys(LICHTGRUND).filter(k => Math.abs(L[k] - 1) > 1e-3).map(k => k + '=' + +L[k].toFixed(3)); return T.length ? ' NSL1;' + T.join(',') : ''; }, lichtAus = t => { const m = /NSL1;([\w=.,]+)/.exec(t), L = { ...LICHTGRUND }; if (!m) return null; for (const p of m[1].split(',')) { const [k, v] = p.split('='); if (LICHTREGLER[k] && Number.isFinite(+v)) L[k] = klemme(+v, LICHTREGLER[k][1], LICHTREGLER[k][2]); } return L; };
 const satzWerte = (a, b) => KEYS.filter(k => Math.abs(a[k] - b[k]) > 1e-3).map(k => `${REGLER[k].n} ${REGLER[k].w(a[k])} → ${REGLER[k].w(b[k])}`);
+/** Erhöhen, wenn sich die mitgelieferten Vorlagen ändern: Das Labor beginnt dann wieder mit dem Fahrgefühl des Spiels, Selbstgebautes bleibt unter „Eigene“ */
+const STAND = 8;
 /** Nur Zahlen und Wahrheitswerte eines Autos mitnehmen, dazu Listen daraus */
 const kopie = o => { const r = {}; for (const k in o) { const v = o[k]; if (typeof v === 'number' || typeof v === 'boolean' || v === null) r[k] = v; else if ((Array.isArray(v) || ArrayBuffer.isView(v)) && v.length < 12 && typeof v[0] === 'number') r[k] = [...v]; } return r; }, NICHT = new Set(['hilfe', 'drifthilfe', 'traktion', 'schwere', 'ruhe', 'n']);
 const leg = (o, f) => { for (const k in f) { if (NICHT.has(k)) continue; const v = f[k]; if (Array.isArray(v)) { if (ArrayBuffer.isView(o[k])) o[k].set(v); else o[k] = [...v]; } else o[k] = v; } };
@@ -19,19 +21,23 @@ export class Labor {
   /** G: Zugriff aufs Spiel (auto, S, cam, kam, nur, weiter …) */
   constructor(G) {
     this.G = G; const L = lies('labor', {}) || {}, nimm = (q, w0) => ({ n: String(q?.n || VORLAGEN[0].n).slice(0, 28), v: normFG(q?.v || q?.w || w0), w: normFG(q?.w || w0) });
-    this.a = nimm(L.a, GRUND); this.b = nimm(L.b || VORLAGEN[1], VORLAGEN[1].w); this.eigene = Array.isArray(L.eigene) ? L.eigene.slice(0, 40).map(q => ({ n: String(q?.n || 'Vorlage').slice(0, 28), w: normFG(q?.w) })) : []; this.licht0 = { ...LICHTGRUND }; for (const k in LICHTGRUND) if (Number.isFinite(L.licht?.[k])) this.licht0[k] = klemme(L.licht[k], LICHTREGLER[k][1], LICHTREGLER[k][2]); this.tab = 'stoert'; this.zurueckL = []; this.netz = []; this.film = []; this.faelle = []; this.drifts = []; this.langsam = 1; this.anlauf = 9; this.sage = '';
+    const D0 = VORLAGEN.find(q => q.id === 'drift'), alt = L.stand !== STAND; this.a = nimm(alt && L.a?.n !== 'Schwung' ? null : L.a, GRUND); /* „Schwung“ kam mit v0.19.1: wer damit fährt, behält es */ this.b = nimm(alt ? VORLAGEN[1] : L.b || VORLAGEN[1], VORLAGEN[1].w); /* Autos mit Driftlenkung haben ihren eigenen Satz, damit sich beides getrennt einstellen lässt */ this.modus = 'rallye'; this.saetze = { drift: { a: nimm(alt ? D0 : L.da || D0, D0.w), b: nimm(alt ? VORLAGEN[0] : L.db || VORLAGEN[0], GRUND) } };
+    if (alt && L.a?.w && L.a?.v && !gleich(normFG(L.a.w), normFG(L.a.v))) (L.eigene = Array.isArray(L.eigene) ? L.eigene : []).push({ n: String(L.a.n || 'Stand').slice(0, 20) + ' vor v0.20', w: L.a.w }); this.eigene = Array.isArray(L.eigene) ? L.eigene.slice(0, 40).map(q => ({ n: String(q?.n || 'Vorlage').slice(0, 28), w: normFG(q?.w) })) : []; this.licht0 = { ...LICHTGRUND }; for (const k in LICHTGRUND) if (Number.isFinite(L.licht?.[k])) this.licht0[k] = klemme(L.licht[k], LICHTREGLER[k][1], LICHTREGLER[k][2]); this.tab = 'stoert'; this.zurueckL = []; this.netz = []; this.film = []; this.faelle = []; this.drifts = []; this.langsam = 1; this.anlauf = 9; this.sage = '';
     const B = this.B = document.createElement('div'); B.id = 'labor'; B.className = 'weg'; B.setAttribute('data-frei', ''); B.innerHTML = `<p id="lbSatz"></p><div><span class="lwinkel" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="bahnl" d="M12 1v22"/><rect x="8.2" y="5" width="7.6" height="14" rx="2.4"/><path class="glas" d="M9.6 9.6h4.8"/></svg><b>0°</b></span><button data-l="auf">${pikto('testen')}<span id="lbName"></span></button><button data-l="tausch" aria-label="Mit der anderen Einstellung tauschen">${pikto('tausch')}<span id="lbB"></span></button><button data-l="kurve">${pikto('neu')}Kurve</button></div>`; $('hud').append(B);
     const P = this.P = document.createElement('section'); P.id = 'lpult'; P.className = 'weg'; document.body.append(P); this.nadel = B.querySelector('rect').parentNode; this.zahl = B.querySelector('.lwinkel b');
     for (const E of [B, P]) E.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; e.stopPropagation(); this[b.dataset.l + 'T']?.(b); });
     P.addEventListener('input', e => this.schiebe(e.target)); addEventListener('keydown', e => { if (!this.an || e.repeat || e.target.matches?.('input[type=text], textarea')) return; const f = { KeyL: 'auf', KeyT: 'kurve', KeyB: 'tausch' }[e.code]; if (f && G.phase === 'fahrt') this[f + 'T'](); else if (G.phase === 'labor' && (e.code === 'Escape' || e.code === 'KeyL')) this.zuT(); }); this.zeigeName();
   }
   get an() { return stand.frei; }
-  get w() { return this.an ? this.a.w : GRUND; }
+  get grund() { return this.modus === 'drift' ? DRIFT : GRUND; }
+  get w() { return this.an ? this.a.w : this.grund; }
+  /** Driftlenkung eingebaut oder ausgebaut: den passenden Satz nehmen */
+  setzeModus(m) { if (m === this.modus) return; this.saetze[this.modus] = { a: this.a, b: this.b }; const s = this.saetze[m]; this.a = s.a; this.b = s.b; this.modus = m; this.zurueckL.length = 0; }
   /** Weicht vom Fahrgefühl des Spiels ab: Die Zeit zählt nicht */
-  get fremd() { return this.an && !gleich(this.a.w, GRUND); }
-  merke() { schreib('labor', { a: this.a, b: this.b, eigene: this.eigene, licht: this.licht0 }); this.wirke(); }
+  get fremd() { return this.an && !gleich(this.a.w, this.grund); }
+  merke() { const r = this.modus === 'rallye' ? this : this.saetze.rallye, d = this.modus === 'drift' ? this : this.saetze.drift; schreib('labor', { stand: STAND, a: r.a, b: r.b, da: d.a, db: d.b, eigene: this.eigene, licht: this.licht0 }); this.wirke(); }
   /** Werte ins Auto, sofort */
-  wirke() { const a = this.G.auto(); if (a) a.fg = this.w; if (this.G.bild?.nach) this.G.bild.nach.werte = this.an ? this.licht0 : LICHTGRUND; if (this.fremd && ['fahrt', 'start', 'labor'].includes(this.G.phase)) this.G.gesprungen = true; this.zeigeName(); }
+  wirke() { const a = this.G.auto(); if (a) { this.setzeModus(a.P.lenkung === 'drift' ? 'drift' : 'rallye'); a.fg = this.w; } if (this.G.bild?.nach) this.G.bild.nach.werte = this.an ? this.licht0 : LICHTGRUND; if (this.fremd && ['fahrt', 'start', 'labor'].includes(this.G.phase)) this.G.gesprungen = true; this.zeigeName(); }
   zeigeName() { const s = !gleich(this.a.w, this.a.v); $('lbName').textContent = this.a.n + (s ? ' *' : ''); $('lbB').textContent = this.b.n + (gleich(this.b.w, this.b.v) ? '' : ' *'); this.B.classList.toggle('weg', !this.an); }
   /** Vor jeder Änderung: für „Rückgängig“ */
   sichere() { const l = this.zurueckL.at(-1); if (!l || !gleich(l.w, this.a.w) || l.n !== this.a.n) this.zurueckL.push({ n: this.a.n, v: { ...this.a.v }, w: { ...this.a.w } }); if (this.zurueckL.length > 40) this.zurueckL.shift(); }

@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 30.12.2026, v0.19.1.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 30.12.2026, v0.20.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -35,6 +35,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - v0.18 (29.12., 13:20): Seit den Lichtupdates lief es auf Noahs Pixel nicht flüssig. Aufwand je Bild auf rund ein Viertel gesenkt, weniger und größeres Gras auf seinen Wunsch. Neues immer mit `tools/tests/kosten.py` vor und nachher messen. Flüssig geht vor schön.
 
 - v0.19.1 (Noahs Wunsch vom 30.12., 00:56): Fahrphysik nach einem Fahrvideo von Art of Rally, das er geschickt hat. Vorlage „Schwung“ im Fahrlabor. Aus dem Video gemessen (Reifenspuren gegen Radstände, etwa ±8 Grad): Gas weg oder Bremse mit Einschlag dreht das Auto in 0,45 s auf 26, in 0,85 s auf 51 und nach 1,6 s auf 64 Grad, in Spitzkehren bis rund 80. Gas zieht es in etwa 1 s wieder gerade. Mit Vollgas steht es nur 20 bis 30 Grad quer. Das ist der Gegensatz zu „Rallye“, wo das Gas den großen Winkel hält. Lief parallel zu einem Update in einem anderen Chat, deshalb die kleine Nummer. Gefällt sie ihm, wird sie `VORLAGEN[0]`, dann `PHYSIK` erhöhen und Vorfahrer neu rechnen.
+- v0.20 (Noahs Wunsch vom 30.12., 00:54): Lenkung langsamer, Power-Drift mit Heckantrieb, Autos schwerer, Motoren drehen langsamer hoch und schalten vor dem Begrenzer. Serienmotoren immer ohne Turbo, Turbo für jeden Motor zum Nachrüsten. Umbauten zu Offroader, Rallyeauto, Rennwagen oder Driftauto mit sichtbaren Dämpfern. Autowahl und Antriebszeichen im Menü, umsehen in der Bildmitte, hintere Cockpitsicht weg. Driftkurs, vier Driftautos nach Art echter Vorbilder (eigene Formen und Namen) und eine Driftlenkung mit eigener Physik. Als Vorbild nannte er zusätzlich #DRIVE Rally: übernommen ist das Umbauen, bewusst nicht die nervöse Lenkung.
 
 ## Aufbau
 - `spiel.js` Ablauf, Kameras, Menüs, Kameraprobe. `shared/laden.js` Bedienung der Werkstatt, `shared/werkstatt.js` die Halle.
@@ -46,7 +47,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Sechs Autos und fünf Motoren aus Geminis Dateien, Preise und Gewichte auf dieses Spiel umgerechnet. Der Raid-Laster fehlt, die Fahrphysik kennt nur Pkw. Er steht in der Autowerkstatt unter „Modelle“.
 - Autos nach Geminis Bildern (v0.4): Noah hat alle alten Autos ersetzen lassen. Drei nach Bildern (Nachtfalke, Nordlicht, Wüstenluchs), sechs nach der Fahrzeugdatei (dazu kamen nie Bilder). Alte Spielstände, Rangliste und Codes übersetzt `NACHFOLGER` in `teile.js`, nicht entfernen. Eigene Namen, keine Marken, keine Nachbauten.
 - `shared/karosserie.js` baut Blech, Räder und alle Anbauteile aus `form.js`, `shared/lack.js` zeichnet die Lackierungen ab Muster 7, `BAU` in `teile.js` ist die Liste der Anbauteile (nur Aussehen, gratis, Reihenfolge nie ändern). `MESSWAGEN` und `MESSFORMEN` sind unsichtbar und halten die Medaillenzeiten fest.
-- `shared/cockpit.js`: fünf Innenräume nach Geminis Cockpitbildern, Instrumente und Tablet laufen mit. Kamera 3 „Cockpit, hinten“ ist der Blick aus den Bildern, `uSchnitt` blendet dafür das Heck aus.
+- `shared/cockpit.js`: fünf Innenräume nach Geminis Cockpitbildern, Instrumente und Tablet laufen mit. (Bis v0.19 gab es dazu Kamera 3 „Cockpit, hinten“, in v0.20 auf Noahs Wunsch entfernt) sie zeigte den Blick aus den Bildern, `uSchnitt` blendet dafür das Heck aus.
 - `shared/teile.js` Katalog (Autos, Motoren, Stufen, Reifen, Flügel, Licht, Bremsen, Getriebe, Antrieb), `normiere()` für alle fremden Autodaten, `werte()` macht Fahrwerte daraus, `klasse()` die Leistungsklasse.
 - `shared/physik.js` Fahrphysik, fester Takt 1/120 s. Motor mit Drosselklappe, Schwungmasse und Lader (`_motor`), Drift-Zustand `drift` 0..1, `STUETZE` Stabilitätshilfe. `hilfe` und `drifthilfe` 0..1: Stehen beide auf 1, ist das Verhalten auf die Zahl genau das von v0.4, deshalb blieb `PHYSIK` damals gleich. v0.7: mehr Haftung auf allen Belägen, `traktion` 0..1 begrenzt den Schlupf beim Gasgeben (im Drift erlaubt sie mehr), `PHYSIK` 3, alle Bestzeiten neu.
 - `shared/strecke.js` Strecke aus Punkten: Höhen, Beläge (`BELAG`), Landschaften (`LANDSCHAFT`), Ansagen, Bewuchs, `normStrecke()` für fremde Daten, `maengel()` für den Editor. `shared/strecken/index.js` die ersten sechs, `wege.js` sechs schmale Strecken und `berge.js` fünf Bergrennen (`modus: 'berg'`, eigener Reiter im Menü), beide erzeugt von `tools/strecken/bau.mjs` (dort ändern).
@@ -147,3 +148,14 @@ Noah: Das Spiel hing auch mit v0.18 noch, sogar der Ton setzte aus. Sein Wunsch:
 - Tacho, Uhr und Minikarte jedes zweite Bild. Fenstergröße gemerkt (`FB`, `FH`), die Abfrage erzwang in jedem Bild ein neues Layout. Der Schattierer der Reifenrillen wird beim Laden übersetzt statt mitten in der Fahrt.
 - Gemessen am Rechner mit sechsfach gebremstem Prozessor: Rechenzeit je Bild 21 → 16 ms gegenüber v0.14, längster Aussetzer 67 bis 83 → 50 ms. **Auf Noahs Pixel nicht geprüft.**
 - Neuer Test: `tools/tests/schlicht.py`. Neue Effekte künftig immer zuerst dort und mit gebremstem Prozessor messen.
+
+## v0.20: Umbau, Turbos, Drift (30.12.2026)
+- Physik (`physik.js`, `PHYSIK` 8, Vorfahrer neu gerechnet): Stellgeschwindigkeit der Lenkung `rate` mal `DL` (`P.lenktempo`), `HT` ist der Heckantrieb unter Last, `vt` das Tempo über Grund, `gierS` macht das Drehen träger, `DR` die Driftlenkung, `QB` heißt „kennt Winkel um 90 Grad“ (Schwung oder Driftlenkung). Hochgeschaltet wird bei 95,5 % der Höchstdrehzahl der Räder. Motorträgheit zählt je angetriebenem Rad.
+- „Schwung“ aus v0.19.1 ist eingebaut und lässt sich wie vorher im Fahrlabor wählen. Wer es gewählt hatte, behält es. Andere veränderte Stände aus der Zeit davor liegen unter den eigenen Vorlagen als „… vor v0.20“ (`STAND` 8 in `labor.js`).
+- Driftlenkung: `spec.lenkung = 'drift'` schaltet `auto.fg` auf `DRIFT` (Vorlage „Driftlenkung“). Das Fahrlabor führt dafür einen eigenen Satz Regler (`setzeModus`).
+- Teile (`teile.js`): `LADER`, `AUSPUFF`, `SCHWUNG`, `FEDERN`, `LENKUNGEN` in `TECHNIK`, dazu `PAKETE` und `mitPaket`. Beschreibung eines Autos hat jetzt `v: 3`. Ältere Autos mit Turbomotor bekommen über `ALTLADER` den passenden Turbo gratis dazu.
+- Sichtbar: `federbein(art)` in `karosserie.js`, `beine` in `wagen.js`, Lader im Motorraum über `lader()` in `motorbild.js`. Beim Fahren werden die Dämpfer nur bei höhergelegten Autos gezeichnet.
+- Testgelände: Karte 1120 × 900 m, `Driftkurs` (1340 m, kein Radius unter 27 m), Punkte in `frei.js` (`driftet`, `driftRunde`), Kurse im Menü direkt anwählbar (`G.abWeg`).
+- Umsehen: `um` und `mitte()` in `steuerung.js`. Der Finger muss zwischen 34 und 66 % der Breite beginnen und auf keiner Taste liegen.
+- Tests: `node tools/tests/umbau.mjs [kurz]` (Umkippen, Dreher, Begrenzer, Power-Drift) und `python3 tools/tests/umbau.py` (Menü, Werkstatt, Umsehen, Driftkurs). Rechenzeit je Bild gemessen gleich wie v0.19.
+- Offen: Noahs Eindruck auf dem Pixel, vor allem Lenktempo und ob v0.19/v0.20 flüssig laufen.

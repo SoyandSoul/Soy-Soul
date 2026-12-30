@@ -1,5 +1,5 @@
 // Spielstand im Gerät. Kaputte oder fremde Daten werden stillschweigend ersetzt, der Stand aus v0.1 wird übernommen.
-import { MODELLE, MOTOREN, neuesAuto, normiere } from './teile.js';
+import { MODELLE, MOTOREN, ALTLADER, neuesAuto, normiere } from './teile.js';
 import { normTon } from './motorton.js';
 /** Wechsel zwischen installierter App und neuester Version auf der Website: Der Testmodus reist in der Adresse mit. Fremde Links könnten hier alles schicken, deshalb kommen nur einfache Werte durch */
 const sauber = (o, tief = 0) => { if (typeof o === 'number') return Number.isFinite(o) ? o : 0; if (typeof o === 'boolean' || o === null) return o; if (typeof o === 'string') return /^[\p{L}\p{N} _.,:+#\-*!?()]{0,80}$/u.test(o) ? o : ''; if (tief > 9 || typeof o !== 'object') return null; if (Array.isArray(o)) return o.slice(0, 600).map(q => sauber(q, tief + 1)); const r = {}; for (const k of Object.keys(o).slice(0, 400)) if (/^[\w.:\-]{1,48}$/.test(k) && k !== '__proto__') r[k] = sauber(o[k], tief + 1); return r; };
@@ -13,7 +13,7 @@ if (mitgebracht?.labor) schreib('labor', mitgebracht.labor); if (mitgebracht?.ei
 const alt = lies('einstellungen', {}); export const einst = { ...WAHL, ...alt }; if (!(alt.v >= 2)) einst.steuerung = 'stick';
 // v3: automatisches Gas ist ein eigener Schalter. Wer die Lenkhilfe schon auf „Wenig“ hatte, wollte selbst lenken und bekommt jetzt wirklich keine mehr
 if (!(alt.v >= 3)) { if (einst.steuerung === 'auto') { einst.steuerung = 'stick'; einst.gasauto = 1; } if (!einst.hilfe && Object.keys(alt).length) einst.drifthilfe = 0; } if (!(alt.v >= 4)) { /* v0.19: alle zurück auf „Automatisch“, das ist auf dem Handy jetzt das leichte Bild */ if (einst.grafik !== 'niedrig') einst.grafik = 'auto'; einst.v = 4; } delete einst.stickfest; if (!['stick', 'pfeile', 'regler', 'neigen'].includes(einst.steuerung)) einst.steuerung = 'stick';
-einst.cam = { ...KAMERAS.normal, ...(alt.cam && typeof alt.cam === 'object' ? alt.cam : {}) }; if (!einst.fest || typeof einst.fest !== 'object') einst.fest = {}; if (!(einst.kamera >= 0 && einst.kamera <= 3)) einst.kamera = 0; export const merkeEinst = () => schreib('einstellungen', einst);
+einst.cam = { ...KAMERAS.normal, ...(alt.cam && typeof alt.cam === 'object' ? alt.cam : {}) }; if (!einst.fest || typeof einst.fest !== 'object') einst.fest = {}; if (einst.kamera === 3) einst.kamera = 1; /* der Blick von hinten ins Cockpit ist seit v0.20 weg */ if (!(einst.kamera >= 0 && einst.kamera <= 2)) einst.kamera = 0; export const merkeEinst = () => schreib('einstellungen', einst);
 
 const zahl = (v, d = 0) => Number.isFinite(v) ? v : d;
 /** Ein Auto in der Garage */
@@ -22,6 +22,7 @@ const inGarage = a => ({ id: typeof a?.id === 'string' ? a.id.slice(0, 24) : zuf
 const normToene = o => { const r = {}; if (o && typeof o === 'object') for (const { id } of MOTOREN) { const e = o[id]; if (e && Number.isFinite(e.t)) r[id] = { t: e.t, ton: e.ton ? normTon(e.ton) : null }; } return r; };
 export function normStand(s) {
   s = s && typeof s === 'object' ? s : {}; const r = { v: 2, geld: Math.max(0, Math.round(zahl(s.geld, 0))), besitz: Array.isArray(s.besitz) && s.v === 2 ? [...new Set(s.besitz.filter(b => typeof b === 'string'))].slice(0, 200) : [], garage: [], aktiv: 0, medaillen: s.medaillen && typeof s.medaillen === 'object' ? { ...s.medaillen } : {}, fahrten: zahl(s.fahrten) | 0, name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', zeit: zahl(s.zeit), frei: s.frei === true, toene: normToene(s.toene) };
+  /* v0.20: Der Turbo war früher Teil des Motors. Wer so einen besitzt, hat ihn jetzt als Lader im Regal */ for (const a of Array.isArray(s.garage) ? s.garage : []) { const l = a?.spec?.v === 2 && ALTLADER[a.spec.motor?.id]; if (l && !r.besitz.includes('lader:' + l)) r.besitz.push('lader:' + l); }
   if (s.v === 2 && Array.isArray(s.garage)) r.garage = s.garage.slice(0, 24).map(inGarage); if (!r.garage.length) r.garage = [inGarage({ spec: neuesAuto(MODELLE[0].id) })]; r.aktiv = Math.min(r.garage.length - 1, Math.max(0, zahl(s.aktiv) | 0)); if (s.v !== 2 && Number.isFinite(s.geld)) r.medaillen = {}; return r;
 }
 export const stand = normStand(lies('stand', {})); let leih = null; /** Leihwagen auf dem Testgelände, null: wieder das eigene Auto */ export const setzeLeih = a => { leih = a; }; export const wagenJetzt = () => leih || stand.garage[stand.aktiv];
@@ -30,11 +31,14 @@ export const merkeStand = () => { stand.zeit = Date.now(); const ok = schreib('s
 /** Von zwei Ständen gewinnt je Motor der neuere Klang */
 const mischToene = (a, b) => { const r = { ...b }; for (const id in a) if (a[id].t > (r[id]?.t || 0)) r[id] = a[id]; return r; };
 const ersetze = n => { for (const k in stand) delete stand[k]; Object.assign(stand, n); schreib('stand', stand); };
+/** Im Testmodus steht jedes Modell in der Garage, auch die, die später dazukommen */
+function alleDa(n) { for (const m of MODELLE) if (n.garage.length < 24 && !n.garage.some(a => a.spec.modell === m.id)) n.garage.push(inGarage({ spec: neuesAuto(m.id) })); }
 /** Testmodus: alles frei, mit eigenem Spielstand. Der echte liegt solange daneben und kommt beim Ausschalten zurück. Nur Motorklänge gelten in beiden */
 export function testmodus(an) {
-  if (an === stand.frei) return; if (an) { schreib('stand.echt', stand); const t = lies('stand.test', null), n = normStand(t || stand); n.frei = true; n.name = stand.name; n.toene = mischToene(stand.toene, n.toene); n.geld = 999999; for (const m of MODELLE) if (n.garage.length < 24 && !n.garage.some(a => a.spec.modell === m.id)) n.garage.push(inGarage({ spec: neuesAuto(m.id) })); ersetze(n); }
+  if (an === stand.frei) return; if (an) { schreib('stand.echt', stand); const t = lies('stand.test', null), n = normStand(t || stand); n.frei = true; n.name = stand.name; n.toene = mischToene(stand.toene, n.toene); n.geld = 999999; alleDa(n); ersetze(n); }
   else { schreib('stand.test', stand); const e = lies('stand.echt', null), n = normStand(e || stand); n.frei = false; n.toene = mischToene(stand.toene, n.toene); ersetze(n); vergiss('stand.echt'); }
 }
+if (stand.frei) alleDa(stand);
 // Der frühere Testmodus hatte keinen eigenen Stand: Den vorhandenen als echten behalten
 if (stand.frei && !lies('stand.echt', null)) schreib('stand.echt', { ...stand, frei: false });
 if (mitgebracht?.test) { if (!stand.frei) testmodus(true); const n = normStand(mitgebracht.test); n.frei = true; n.toene = mischToene(stand.toene, n.toene); ersetze(n); }
