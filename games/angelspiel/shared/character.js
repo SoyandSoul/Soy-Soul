@@ -1,6 +1,7 @@
 // Angelspiel – Figur: 3D-Angler mit Pixel-Gesicht, frei anpassbar (Editor und Spiel nutzen dieselben Optionen)
 import * as THREE from 'three';
 import { toonGradient } from './world.js';
+import { handGeo } from './hands.js';
 import { buildHead, HEADS, HEAD_LOOK } from './heads.js';
 import { clothSkin, collar, newBag, overlay, SPREAD, strap, tieBlade, upperShape } from './torso.js';
 import { fillRod, halo, LAMP_AT, makeHeadlamp, makeLantern, makeNet, makeThermos } from './tackle.js';
@@ -99,9 +100,9 @@ function rbox(w, h, d, r = 0.05, seg = 3, tx = 1, tz = 1) {
 }
 /* Körperformen. l1/l2/ankle: Beine, T: Rumpf (breit, hoch, tief), u/f: Ober- und Unterarm, sh/shY: Schulter (seitlich, hoch), flat: kantige Flächen */
 export const MODELS = {
-  a: { name: 'Gemütlich', l1: 0.225, l2: 0.222, ankle: 0.092, T: [1.2, 1.0, 1.3], belly: 1, u: 0.2, f: 0.182, sh: 0.258, shY: 0.28, arm: 1.16, hand: 1.36, boot: 1.28, head: 1.06, leg: 1.3 },
-  b: { name: 'Kräftig', l1: 0.315, l2: 0.3, ankle: 0.097, T: [1.08, 1.16, 1.08], belly: 0, u: 0.235, f: 0.215, sh: 0.234, shY: 0.272, arm: 1.12, hand: 1.26, boot: 1.24, head: 0.88, leg: 1.12 },
-  c: { name: 'Kantig', l1: 0.275, l2: 0.27, ankle: 0.096, T: [1.1, 1.1, 1.02], belly: 0, u: 0.22, f: 0.21, sh: 0.256, shY: 0.275, arm: 1.16, hand: 1.66, boot: 1.52, head: 0.98, leg: 1.1, flat: true }
+  a: { name: 'Gemütlich', l1: 0.225, l2: 0.222, ankle: 0.092, T: [1.2, 1.0, 1.3], belly: 1, u: 0.2, f: 0.182, sh: 0.258, shY: 0.28, arm: 1.16, hand: 1.08, boot: 1.28, head: 1.06, leg: 1.3 },
+  b: { name: 'Kräftig', l1: 0.315, l2: 0.3, ankle: 0.097, T: [1.08, 1.16, 1.08], belly: 0, u: 0.235, f: 0.215, sh: 0.234, shY: 0.272, arm: 1.12, hand: 1.06, boot: 1.24, head: 0.88, leg: 1.12 },
+  c: { name: 'Kantig', l1: 0.275, l2: 0.27, ankle: 0.096, T: [1.1, 1.1, 1.02], belly: 0, u: 0.22, f: 0.21, sh: 0.256, shY: 0.275, arm: 1.16, hand: 1.3, boot: 1.52, head: 0.98, leg: 1.1, flat: true }
 };
 
 /* Fülllicht von vorn, nur auf der Figur: macht sie nachts beim Fang gut sichtbar, ohne die Nacht drumherum aufzuhellen */
@@ -234,10 +235,10 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = nu
     const s = arm === armL ? 1 : -1, r = F.arm * (0.6 + bw * 0.4), U = F.u, L = F.f, h = F.hand;
     arm.add(ball(0.076 * r, am, 0, 0, 0, 1, 1, 1, 9)); // Füllung, damit die Schulter beim Heben rund bleibt
     const el = pivot(0, -U, 0); el.add(ball(0.061 * r, am, 0, 0, 0, 1, 1, 1, 8));
-    if (!long) el.add(cyl(0.073 * r, 0.071 * r, 0.036, 9, cuff, 0, -L * 0.3, 0), cyl(0.074 * r, 0.074 * r, 0.012, 9, shade(c.topC, 0.62), 0, -L * 0.3 - 0.02, 0), cyl(0.056 * r, 0.043 * r, L * 0.62, 9, c.skin, 0, -L * 0.62, 0)); // aufgekrempelt
-    else el.add(cyl(0.068 * r, 0.066 * r, 0.04, 9, cuff, 0, -L * 0.76, 0), cyl(0.045 * r, 0.043 * r, L * 0.2, 9, c.skin, 0, -L * 0.86, 0));
-    const hand = pivot(0, -L, 0); hand.add(rb(0.07 * h, 0.075 * h, 0.05 * h, c.skin, 0, -0.012 * h, -0.012 * h, 0.022 * h)); for (let i = 0; i < 4; i++) hand.add(rb(0.0725 * h, 0.021 * h, 0.036 * h, i % 2 ? c.skin : skN, 0, (0.018 - i * 0.0195) * h, 0.027 * h, 0.009 * h, 1, 1, 2)); // Faust mit vier Fingern
-    hand.add(at(rb(0.026 * h, 0.056 * h, 0.028 * h, skD, -s * 0.034 * h, 0.012 * h, 0.022 * h, 0.011 * h), -0.6, 0, s * 0.35)); el.add(hand); arm.add(el); arm.userData.elbow = el; arm.userData.hand = hand; torso.add(arm);
+    if (!long) el.add(cyl(0.073 * r, 0.071 * r, 0.036, 9, cuff, 0, -L * 0.3, 0), cyl(0.074 * r, 0.074 * r, 0.012, 9, shade(c.topC, 0.62), 0, -L * 0.3 - 0.02, 0)); // aufgekrempelt
+    else el.add(cyl(0.068 * r, 0.066 * r, 0.04, 9, cuff, 0, -L * 0.76, 0));
+    const f0 = long ? 0.74 : 0.28, fl = 0.86 - f0, fore = pivot(0, -L * f0, 0); fore.add(cyl((long ? 0.045 : 0.056) * r, 0.037 * r, L * fl, 12, shade(c.skin, 0.96), 0, -L * fl / 2, 0)); el.add(fore); arm.userData.fore = [fore, L * f0, L * fl]; // Unterarm, streckt sich bis zur Hand
+    const hand = pivot(0, -L, 0); el.add(hand); arm.add(el); arm.userData.elbow = el; arm.userData.hand = hand; torso.add(arm);
   }
   // Angel in der rechten Hand: Korkgriff, Rolle mit Kurbel, Rutenringe
   const rod = new THREE.Group(); armR.userData.elbow.add(rod); rod.position.set(0, -0.2, 0.02);
@@ -258,10 +259,12 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = nu
   const bones = [torso, armL, armL.userData.elbow, armR, armR.userData.elbow]; armL.rotation.z = SPREAD; armR.rotation.z = -SPREAD; root.updateMatrixWorld(true);
   const skel = new THREE.Skeleton(bones), wrap = (geo, mat) => { const o = new THREE.SkinnedMesh(geo, mat); o.castShadow = true; o.frustumCulled = false; torso.add(o); o.updateMatrixWorld(true); o.bind(skel, o.matrixWorld); return o; }, cs = clothSkin(SH, F.flat, SK);
   wrap(cs.front.geo(F.flat), fr); wrap(cs.back.geo(F.flat), bk); wrap(cs.arm.geo(F.flat), am); if (shell.p.length) wrap(shell.geo(F.flat), vm); armL.rotation.z = armR.rotation.z = 0;
+  // Hände: drei Haltungen je Seite, sichtbar ist immer eine
+  const hands = [[armL, 1], [armR, -1]].map(([arm, s]) => Object.fromEntries(['griff', 'locker', 'offen'].map(id => { const o = mesh(handGeo(id, s, F.hand, c.skin, F.flat), vm); o.visible = id === (s > 0 ? 'locker' : 'griff'); arm.userData.hand.add(o); return [id, o]; })));
   root.traverse(o => { for (const m of [].concat(o.material || [])) m.onBeforeCompile = fillLight; }); // vor den Lichthöfen
   const halos = [lantern && halo(0.62, 0, -0.123, 0), kit.lamp && halo(0.5, 0, LA[0], LA[1] + 0.09 + (mask ? LA[2] : 0))].map((h, i) => h && ((i ? head : lantern).add(h), h)).filter(Boolean); // Lichthof im Dunkeln
   const open = face.map; let shut = false;
-  root.userData = { body, torso, head, legL, legR, armL, armR, rod, pole, crank, lantern, glow, halos, rodL, rodB, F, LEG: LG, bodyY: LG.hip, blink(on) { if (!mask && on !== shut) { shut = on; face.map = on ? blink : open; } }, dispose() { skel.dispose(); for (const t of texs) t.dispose(); root.traverse(o => o.geometry && o.geometry.dispose()); } };
+  root.userData = { shY: SH.S[1], hold(l, r) { [l, r].forEach((id, i) => { for (const k in hands[i]) hands[i][k].visible = k === id; }); }, body, torso, head, legL, legR, armL, armR, rod, pole, crank, lantern, glow, halos, rodL, rodB, F, LEG: LG, bodyY: LG.hip, blink(on) { if (!mask && on !== shut) { shut = on; face.map = on ? blink : open; } }, dispose() { skel.dispose(); for (const t of texs) t.dispose(); root.traverse(o => o.geometry && o.geometry.dispose()); } };
   return root;
 }
 

@@ -257,7 +257,7 @@ export class Fishing {
   /* Maul: vorderste Stelle des Bildes (Köpfe zeigen nach rechts), als Anteil von der Mitte aus */
   _findMouth(g) {
     const d = g.getImageData(0, 0, 140, 70).data; let mx = 0; const on = (x, y) => d[(y * 140 + x) * 4 + 3] > 110; for (let x = 139; x > 70 && !mx; x--) for (let y = 0; y < 70; y++) if (on(x, y)) { mx = x; break; }
-    let s = 0, n = 0; for (let x = Math.max(0, mx - 3); x <= mx; x++) for (let y = 0; y < 70; y++) if (on(x, y)) { s += y; n++; } this.mouth = mx ? [(mx - 2) / 140 - 0.5, 0.25 - s / n / 140] : [0.48, 0];
+    let s = 0, n = 0; for (let x = Math.max(0, mx - 3); x <= mx; x++) for (let y = 0; y < 70; y++) if (on(x, y)) { s += y; n++; } this.belly = [1, -1].map(q => { let b = 0; for (let x = Math.round((q * 0.19 + 0.5) * 140) - 5; x <= Math.round((q * 0.19 + 0.5) * 140) + 5; x++) { let y = 35; while (y < 69 && on(x, y + 1)) y++; b += y; } return 0.25 - b / 11 / 140; }); this.mouth = mx ? [(mx - 2) / 140 - 0.5, 0.25 - s / n / 140] : [0.48, 0];
   }
   _hideShow() { this.player.standRod(false); if (!this.fishM) return; this.fishM.visible = this.rayM.visible = this.conf.visible = false; }
   _rays(dt, on, s, yaw) {
@@ -286,14 +286,14 @@ export class Fishing {
       this.pose2 = { look: 0.34 * sm(0.3, 0.6, t) };
     } else {
       // Bahn: aus dem Wasser im Bogen in die Arme, Aufprall, dann hochheben
-      const chest = H + 0.2 * p.mesh.userData.F.T[1], low = chest - 0.2, top = H + 0.9 + V * 0.1, lift = sm(fly + 0.1, done, t), y1 = low + (chest + 0.06 - low) * Math.min(1, lift * (over ? 2 : 1)) + (over ? (top - chest - 0.06) * sm(fly + 0.22, done, t) : 0);
+      const chest = H + 0.2 * p.mesh.userData.F.T[1], low = chest - 0.2, top = H + 0.965 - V * Math.max(-0.16, Math.min(...this.belly)), lift = sm(fly + 0.1, done, t), y1 = low + (chest + 0.06 - low) * Math.min(1, lift * (over ? 2 : 1)) + (over ? (top - chest - 0.06) * sm(fly + 0.22, done, t) : 0);
       const hit = st > 0 ? Math.exp(-st * 7) * Math.sin(Math.min(Math.PI, st * 16)) : 0, br = Math.sin(t * 1.9) * 0.008, fwd = over ? 0.34 - 0.26 * sm(fly + 0.2, done, t) : 0.36, ex = 1 - Math.pow(1 - k, 1.7);
       const flap = st > 0 ? Math.sin(t * 27) * (0.13 * Math.exp(-st * 2.2) + 0.07 * Math.pow(Math.max(0, Math.sin(st * 1.7 - 1.2)), 14)) : Math.sin(t * 30) * 0.22 * (1 - k), tilt = (1 - k) * 1.1 + flap + (over ? 0.02 : 0.07);
       const cx = p.x + fx * fwd, cz = p.z + fz * fwd, cy = p.y + y1 - hit * 0.1 + br; const by = Math.sin(k * Math.PI), sd = by * (0.55 + V * 0.35); m.position.set(this.from.x + (cx - this.from.x) * ex + rx * sd, (this.from.y) * (1 - ex) + cy * ex + by * 0.6, this.from.z + (cz - this.from.z) * ex + rz * sd); /* seitlich an der Figur vorbei */ m.rotation.set(0, p.rot, tilt);
       this.line.visible = false; if (t > 0.2) p.standRod(true);
       // Hände unter Bauch und Schwanzansatz
-      const gx = Math.min(0.4, V * (over ? 0.19 : 0.25)), gy = -V * (over ? 0.1 : 0.115), ct = Math.cos(tilt), sn = Math.sin(tilt), g = q => { const X = q * ct - gy * sn, Y = q * sn + gy * ct; return [m.position.x + rx * X + fx * 0.05, m.position.y + Y, m.position.z + rz * X + fz * 0.05]; };
-      this.pose2 = { grip: { k: sm(0.12, fly, t), L: g(gx), R: g(-gx) }, dip: 0.07 * sm(fly - 0.12, fly + 0.05, t) * (1 - sm(fly + 0.12, done, t)) + hit * 0.05, lean: -0.13 * sm(fly - 0.1, done, t) - (over ? 0.05 : 0), wide: 0.07, look: over ? -0.28 * sm(fly + 0.2, done, t) : 0.2 * sm(fly, fly + 0.2, t) * (1 - sm(done + 0.7, done + 1.2, t)) };
+      const gx = Math.min(0.4, V * (over ? 0.19 : 0.25)), ct = Math.cos(tilt), sn = Math.sin(tilt), g = (q, i) => { const gy = over ? V * this.belly[i] - 0.012 : -V * 0.115, X = q * ct - gy * sn, Y = q * sn + gy * ct; return [m.position.x + rx * X + fx * (over ? -0.05 : 0.05), m.position.y + Y, m.position.z + rz * X + fz * (over ? -0.05 : 0.05)]; };
+      this.pose2 = { grip: { k: sm(0.12, fly, t), L: g(gx, 0), R: g(-gx, 1), hoch: over ? 1 : 0 }, dip: 0.07 * sm(fly - 0.12, fly + 0.05, t) * (1 - sm(fly + 0.12, done, t)) + hit * 0.05, lean: -0.13 * sm(fly - 0.1, done, t) - (over ? 0.05 : 0), wide: 0.07, look: over ? -0.28 * sm(fly + 0.2, done, t) : 0.2 * sm(fly, fly + 0.2, t) * (1 - sm(done + 0.7, done + 1.2, t)) };
     }
     if (this.big && st > 0 && !this._hit) { this._hit = true; this._burst(m.position.x, m.position.y, m.position.z, 26, ['#dff3fb', '#ffffff', '#bfe2f0'], 1.5, 1.4); this.emit('splash', 0.5); }
     if (t < 0.1) this._hit = false;

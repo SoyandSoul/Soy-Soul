@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 
 const { hypot, abs, min, max, sin, cos, sqrt, atan2, PI } = Math, cl = (v, a, b) => max(a, min(b, v)), ss = (a, b, x) => { const k = cl((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
+export const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
 /* Kegel mit runden Enden von a nach b */
-const cone = (x, y, z, a, b, ra, rb) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], t = cl((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return hypot(px - dx * t, py - dy * t, pz - dz * t) - (ra + (rb - ra) * t); };
+export const cone = (x, y, z, a, b, ra, rb) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], t = cl((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return hypot(px - dx * t, py - dy * t, pz - dz * t) - (ra + (rb - ra) * t); };
 
 export const SPREAD = 0.72; // Spreizung der Arme beim Bauen (Bogenmaß)
 
@@ -32,7 +32,7 @@ export function upperShape(F, bw, long) {
 
 const cache = new Map();
 /* Netz aus der Form (Surface Nets): Punkte P, Normalen N, Dreiecke I */
-function net(sh, h, key) {
+export function net(sh, h, key) {
   if (cache.has(key)) return cache.get(key);
   const [bx, y0, y1, bz] = sh.box, nx = Math.ceil(2 * bx / h) + 1, ny = Math.ceil((y1 - y0) / h) + 1, nz = Math.ceil(2 * bz / h) + 1, V = new Float32Array(nx * ny * nz), id = (i, j, k) => (k * ny + j) * nx + i, X = i => -bx + i * h, Y = j => y0 + j * h, Z = k => -bz + k * h;
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) V[id(i, j, k)] = sh.d(X(i), Y(j), Z(k));
@@ -50,7 +50,7 @@ function net(sh, h, key) {
     if (s !== V[id(i, j, k + 1)] <= 0) quad(c(1, 1, 0), c(0, 1, 0), c(0, 0, 0), c(1, 0, 0), s);
   }
   for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2]; if ((uy * vz - uz * vy) * N[a] + (uz * vx - ux * vz) * N[a + 1] + (ux * vy - uy * vx) * N[a + 2] < 0) [I[t + 1], I[t + 2]] = [I[t + 2], I[t + 1]]; }
-  const out = { P, N, I }; if (cache.size > 11) cache.delete(cache.keys().next().value); cache.set(key, out); return out;
+  const out = { P, N, I }; if (cache.size > 17) cache.delete(cache.keys().next().value); cache.set(key, out); return out;
 }
 
 /* Sammler für Dreiecke mit Gelenk-Anteilen. Gelenke: 0 Rumpf, 1/2 linker Ober- und Unterarm, 3/4 rechter */

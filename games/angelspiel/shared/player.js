@@ -236,7 +236,7 @@ export class Player {
       if (!this.pose) { const o = v > 0.05 ? this.t * 3.4 : 0, row = v > 0.05 ? sin(o) : 0; T.aLx = T.aRx = -0.85 + row * 0.5; T.eLx = T.eRx = -0.55 - (v > 0.05 ? cos(o) * 0.35 : 0); T.trx = 0.05 + row * 0.2; T.aLz = 0.2; T.aRz = -0.2; T.hrx = -row * 0.12; }
     }
     if (this.pose) { // Angel-Haltung: Arm nach vorn, Rute schräg nach oben, linke Hand an der Rolle
-      const p = this.pose; T.aRx = p.arm; T.aRz = -0.04; T.eRx = p.elbow ?? -0.35; T.rx = p.rod; T.rz = p.rodZ || 0; T.aLx = p.armL ?? -0.86; T.eLx = -0.95; T.aLz = -0.4; T.trx = (p.lean || 0.05) + br * 0.008; T.try = 0.1; T.trz = 0; T.hry = -0.05; T.hrx = 0.04;
+      const p = this.pose; T.aRx = p.arm; T.aRz = this.boat ? -0.04 : 0.4; { const e = p.hold == null && !this.boat ? 0.4 : 0; T.eRx = (p.elbow ?? -0.35) - e; T.rx = p.rod + e; } T.rz = (p.rodZ || 0) + (this.boat ? 0 : 0.05); T.aLx = p.armL ?? -0.86; T.eLx = -0.95; T.aLz = -0.4; T.trx = (p.lean || 0.05) + br * 0.008; T.try = this.boat ? 0.1 : -0.24; T.trz = 0; T.hry = this.boat ? -0.05 : 0.2; T.hrx = 0.04;
       if (p.hold != null) { // Fang zeigen: Rute aufrecht in der rechten Hand, der Fisch hängt daran, linke Faust hoch
         const h = p.hold, c = p.cheer || 0; T.aRx = -0.75 * h; T.aRz = -0.42 * h; T.eRx = -0.95; T.rx = 1.7 + 0.32 * h; T.rz = (this.tall ? 0.6 : 0.72) * h * Math.min(1.25, 1.75 / u.rodL); T.trx = -0.05; T.try = 0; T.trz = 0.03 * h; T.hrx = -0.12; T.hry = -0.2 * h; T.hrz = sin(this.t * 3) * 0.05 * c;
         if (p.grip) { T.trx = p.lean || 0; T.try = 0; T.trz = 0; T.hrx = p.look || 0; T.hry = 0; T.rx = 0; T.rz = 0; } else if (p.look) { T.hrx = -0.1; T.hry = -p.look; }
@@ -249,7 +249,15 @@ export class Player {
     u.body.position.set(q.bx, q.by + hop, 0); u.body.rotation.set(0, q.bry, q.brz); u.torso.rotation.set(q.trx, q.try, q.trz); u.torso.scale.set(1, 1 + br * 0.006 * idle, 1 + br * 0.012 * idle); u.head.rotation.set(q.hrx, q.hry, q.hrz);
     for (const [m, n] of [[u.legL, 'lL'], [u.legR, 'lR']]) { m.rotation.set(q[n], -q.bry, q[n + 'z'] - q.brz); m.userData.knee.rotation.x = q[n + 'k']; m.userData.foot.rotation.x = q[n + 'f']; }
     u.armL.rotation.set(q.aLx, 0, q.aLz); u.armR.rotation.set(q.aRx, 0, q.aRz); u.armL.userData.elbow.rotation.x = q.eLx; u.armR.userData.elbow.rotation.x = q.eRx; u.armL.scale.y = q.sL; u.armR.scale.y = q.sR; if (!u.stood) u.rod.rotation.set(q.rx, 0, q.rz);
-    if (this.pose?.grip) this._gripArms(u, this.pose.grip);
+    const G = this.pose?.grip, frei = !!G && G.k > 0.4; u.hold(frei ? 'offen' : this.pose || this.boat ? 'griff' : 'locker', frei ? 'offen' : 'griff');
+    // Handgelenke: die rechte Hand dreht sich mit der Rute, die linke hängt locker leicht nach innen
+    const X90 = this._x90 || (this._x90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)), hl = u.armL.userData.hand, hr = u.armR.userData.hand;
+    if (!u.stood) hr.quaternion.copy(u.rod.quaternion).multiply(X90); hl.rotation.set(this.pose ? -0.35 : -0.08, this.pose ? 0 : 0.18, this.pose ? 0 : -0.06);
+    // Beim Angeln liegt die linke Hand an der Kurbel und dreht mit
+    const kurbel = this.pose && this.pose.hold == null && !this.boat; this.crankK = (this.crankK || 0) + ((kurbel ? 1 : 0) - (this.crankK || 0)) * (1 - Math.exp(-dt * 9));
+    if (kurbel && this.crankK > 0.02) { this.mesh.updateMatrixWorld(true); const c = u.crank.localToWorld((this._cv || (this._cv = new THREE.Vector3())).set(0.055, 0.05, 0)); this._gripArms(u, { k: this.crankK, L: [c.x, c.y, c.z] }); }
+    for (const [m, s] of [[u.armL, 1], [u.armR, -1]]) { const q = G ? (G.hoch || 0) * G.k : 0; m.position.y = u.shY + 0.085 * q; m.userData.elbow.position.y = -u.F.u * (1 + 0.25 * q); m.userData.hand.position.y = -u.F.f * (1 + 0.2 * q); const [f, a, b] = m.userData.fore; f.scale.y = q ? 1 + ((u.F.f * (1 + 0.2 * q) - a) / b - 1) * q : 1; } // beim Stemmen Schultern hoch, Arme etwas länger, sonst verdeckt der Fisch das Gesicht
+    if (G) this._gripArms(u, G);
     this.blinkT = (this.blinkT ?? 2) - dt; if (this.blinkT < -0.13) this.blinkT = 2.2 + Math.random() * 3.5; u.blink(this.blinkT < 0);
   }
   // Länge eines Doppelschritts: langsam = kurze Schritte, rennen = weite Sprünge
@@ -293,13 +301,17 @@ export class Player {
   }
   /* Beide Hände an Punkte in der Welt legen (Fisch halten): Schulter und Ellbogen aus der Armlänge gerechnet */
   _gripArms(u, G) {
-    const { u: U, f: Fa } = u.F, V = this._iv || (this._iv = Array.from({ length: 8 }, () => new THREE.Vector3())), M1 = this._m1 || (this._m1 = new THREE.Matrix4()), M2 = this._m2 || (this._m2 = new THREE.Matrix4()), Q = this._q || (this._q = new THREE.Quaternion()), [t, h, a, e, x, y, b, w] = V;
+    const U = -u.armL.userData.elbow.position.y, Fa = -u.armL.userData.hand.position.y, V = this._iv || (this._iv = Array.from({ length: 8 }, () => new THREE.Vector3())), M1 = this._m1 || (this._m1 = new THREE.Matrix4()), M2 = this._m2 || (this._m2 = new THREE.Matrix4()), Q = this._q || (this._q = new THREE.Quaternion()), [t, h, a, e, x, y, b, w] = V;
     this.mesh.updateMatrixWorld(true);
     for (const [arm, P, s] of [[u.armL, G.L, 1], [u.armR, G.R, -1]]) {
+      if (!P) continue;
       u.torso.worldToLocal(t.set(...P)).sub(arm.position); let d = Math.min(t.length(), U + Fa - 0.004); d = Math.max(d, 0.09); const el = Math.PI - Math.acos(clamp((U * U + Fa * Fa - d * d) / (2 * U * Fa), -1, 1));
       h.set(0, -U - Fa * Math.cos(el), Fa * Math.sin(el)); const base = (dir, pole, out) => { a.copy(dir).normalize(); y.copy(pole).addScaledVector(a, -pole.dot(a)).normalize(); x.crossVectors(a, y); return out.makeBasis(x, a, y); };
       e.set(0, -U, 0); base(h, e, M1); w.set(s * 0.75, -0.8, -0.35); base(t, w, M2); M2.multiply(M1.transpose()); Q.setFromRotationMatrix(M2); // Ellbogen zeigen nach außen und unten
       arm.quaternion.slerp(Q, G.k); arm.userData.elbow.rotation.x += (-el - arm.userData.elbow.rotation.x) * G.k;
+      if (!G.R) { arm.userData.hand.rotation.set(-0.5, 0.35, 0); continue; }
+      // Handfläche nach oben, Finger nach vorn: der Fisch liegt auf der Hand
+      arm.userData.elbow.updateWorldMatrix(true, false); x.set(0, -s, 0); y.set(0, 0.2, -1).normalize(); x.addScaledVector(y, -x.dot(y)).normalize(); a.crossVectors(x, y); const R = this._q2 || (this._q2 = new THREE.Quaternion()), E = this._q3 || (this._q3 = new THREE.Quaternion()); Q.setFromRotationMatrix(M2.makeBasis(x, y, a)); this.mesh.getWorldQuaternion(R); arm.userData.elbow.getWorldQuaternion(E); arm.userData.hand.quaternion.slerp(E.invert().multiply(R).multiply(Q), G.k);
     }
   }
   /* Rute neben sich in den Boden stecken, solange beide Hände den Fisch halten */
