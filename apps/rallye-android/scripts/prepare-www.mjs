@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..'), REPO = resolve(APP, '../..'), GAME = join(REPO, 'games/rallye'), WWW = join(APP, 'www');
 const OHNE = new Set(['tools', 'server', 'UEBERGABE.md', 'README.md']);
-const OHNEDATEI = /^(strecken-editor\.(html|js)|shared[\\/]bau3d\.js)$/; // Strecken baut man am PC auf der Website
+const OHNEDATEI = /^(strecken-editor\.(html|js)|shared[\\/](bau3d|kartenbau|kartenwahl)\.js)$/; // Strecken baut man am PC auf der Website
 const fail = m => { console.error('prepare-www: ' + m); process.exit(1); };
 if (!existsSync(join(GAME, 'index.html'))) fail(`Spiel nicht gefunden: ${GAME}`);
 rmSync(WWW, { recursive: true, force: true }); mkdirSync(join(WWW, 'assets/fonts'), { recursive: true });

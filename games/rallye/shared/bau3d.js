@@ -1,4 +1,6 @@
 // Creative Mode des Strecken-Editors: die echte Landschaft, durch die man fliegt, dazu Bildpunkt <-> Ort und Vorschau der Dinge. Bedient wird er aus strecken-editor.js.
+import { Effekte } from './effekte.js';
+import { flockenVon } from './wetter.js';
 import * as THREE from '../lib/three.module.min.js';
 import { Bild, U, pflanzenMat } from './bild.js';
 import { Welt } from './welt.js';
@@ -9,14 +11,16 @@ import { pflanzenGeo } from './formen.js';
 const V3 = THREE.Vector3, klemme = (v, a, b) => v < a ? a : v > b ? b : v, WEG = [-1e4, -1e4];
 
 export class Bau3D {
-  constructor(canvas) { this.c = canvas; this.B = new Bild(canvas); this.B.bodenStufe(2); this.B.wieder = () => { this.B.boden = null; this.B.bodenStufe(2); this.W?.backe(4096); }; this.cam = new THREE.PerspectiveCamera(58, 1, .25, 2800); this.pos = new V3(300, 60, 300); this.yaw = 0; this.nick = -.45; this.v = new V3(); this.schub = 0; this.tasten = new Set(); this.t = 0; this.geister = new Map(); this.groesse(); }
+  constructor(canvas) { this.c = canvas; this.B = new Bild(canvas); this.B.bodenStufe(2); this.B.wieder = () => { this.B.boden = null; this.B.bodenStufe(2); this.W?.backe(4096); }; this.cam = new THREE.PerspectiveCamera(58, 1, .3, 5400); this.pos = new V3(300, 60, 300); this.yaw = 0; this.nick = -.45; this.v = new V3(); this.schub = 0; this.tasten = new Set(); this.t = 0; this.geister = new Map(); this.groesse(); }
   groesse() { this.B.r.setPixelRatio(this.B.dichte(1.5)); this.B.r.setSize(innerWidth, innerHeight, false); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); this.richte(); }
   /** Landschaft bauen. Ändern sich nur Dinge, Tore oder Bäume, bleibt der Boden stehen: das geht dreimal so schnell */
-  baue(d, licht) {
-    const n = normStrecke(d), land = JSON.stringify([n.punkte, n.groesse, n.saat, n.landschaft, n.huegel, n.see, n.berge, n.kuppen, n.uneben, n.grund, n.belag, n.steil]); this.B.talHoehe = 0;
+  baue(d, licht, wetter = null) {
+    const n = normStrecke(d), land = JSON.stringify([n.punkte, n.groesse, n.saat, n.landschaft, n.huegel, n.see, n.wasser, n.mal?.boden, !!n.wetter?.regen, n.berge, n.kuppen, n.uneben, n.grund, n.belag, n.steil]); this.B.talHoehe = 0;
     if (this.W && land === this.land) { this.G.neuBelebt(n); this.W.neuBelebt(); } else { this.W?.weg(); this.G = new Strecke(n); this.W = new Welt(this.G, this.B); this.land = land; }
-    const G = this.G; this.B.talHoehe = G.bergig ? G.y.reduce((a, b) => Math.min(a, b), 1e9) + 3 : G.y.reduce((a, b) => a + b, 0) / G.n - 1; this.B.stimmung(licht); U.uDunst.value.x *= .4; /* von oben soll man weit sehen */ this.W.backe(4096); this.entgeistere();
+    const G = this.G; this.B.talHoehe = G.bergig ? G.y.reduce((a, b) => Math.min(a, b), 1e9) + 3 : G.y.reduce((a, b) => a + b, 0) / G.n - 1; this.licht(licht, wetter); this.W.backe(4096); this.entgeistere();
   }
+  /** Sonne, Nebel, Regen und Schnee sofort zeigen. echt: Nebel so dicht wie im Spiel, sonst dünner, damit man von oben weit sieht */
+  licht(id, w, echt = this.echt) { this.echt = echt; this.B.stimmung(id, w); if (!echt) U.uDunst.value.x *= .4; const s = this.B.st, re = s.regen || 0, fl = flockenVon(s); if ((re || fl) && this.wetter?.szene !== this.W.szene) this.wetter = new Effekte(this.W.szene, null); if (this.wetter?.szene === this.W.szene) { for (const M of [this.wetter.pollen, this.wetter.regen?.M]) if (M && !M.parent) this.W.szene.add(M); this.wetter.wetter(fl, re); this.wetter.pollen.visible = fl > 0; } }
   // ---------- Fliegen ----------
   richte() { const c = this.cam; c.position.copy(this.pos); const k = Math.cos(this.nick); c.lookAt(this.pos.x + Math.sin(this.yaw) * k, this.pos.y + Math.sin(this.nick), this.pos.z + Math.cos(this.yaw) * k); c.updateMatrixWorld(true); }
   schau(dx, dy) { this.yaw += dx * .0038; this.nick = klemme(this.nick + dy * .0034, -1.5, 1.2); }
@@ -30,16 +34,16 @@ export class Bau3D {
   fliege(dt) {
     const T = this.tasten, a = q => T.has(q) ? 1 : 0, vor = a('KeyW') + a('ArrowUp') - a('KeyS') - a('ArrowDown'), quer = a('KeyA') + a('ArrowLeft') - a('KeyD') - a('ArrowRight'), hoch = a('KeyE') + a('Space') - a('KeyQ'), m = (a('ShiftLeft') ? 95 : a('AltLeft') ? 6 : 30) * klemme(.5 + this.hoch() / 50, .6, 2.4), k = Math.cos(this.nick), z = this._z ??= new V3();
     z.set(Math.sin(this.yaw) * k * vor + Math.cos(this.yaw) * quer, Math.sin(this.nick) * vor + hoch, Math.cos(this.yaw) * k * vor - Math.sin(this.yaw) * quer); if (z.lengthSq() > 1) z.normalize(); z.multiplyScalar(m); this.v.lerp(z, 1 - Math.exp(-dt * 9)); this.pos.addScaledVector(this.v, dt); if (Math.abs(this.schub) > .01) { const s = this.schub * (1 - Math.exp(-dt * 11)); this.vor(s); this.schub -= s; }
-    const G = this.G; this.pos.x = klemme(this.pos.x, -90, G.W + 90); this.pos.z = klemme(this.pos.z, -90, G.H + 90); this.pos.y = klemme(this.pos.y, G.hoehe(this.pos.x, this.pos.z) + .7, 520); this.richte(); return this.v.lengthSq() > .01 || Math.abs(this.schub) > .01;
+    const G = this.G; this.pos.x = klemme(this.pos.x, -90, G.W + 90); this.pos.z = klemme(this.pos.z, -90, G.H + 90); this.pos.y = klemme(this.pos.y, G.hoehe(this.pos.x, this.pos.z) + .7, Math.max(520, Math.max(G.W, G.H) * .75)); this.richte(); return this.v.lengthSq() > .01 || Math.abs(this.schub) > .01;
   }
   zeichne(dt) {
-    if (this.B.aus) return; this.t += dt; const p = this.pos, an = this.B.st.lampen ?? this.B.st.nacht ?? 0; U.uZeit.value = this.t; U.uAuto.value.set(p.x, p.y + 400, p.z); U.uLampP.value.set(p.x, p.y, p.z); U.uLampR.value.set(Math.sin(this.yaw) * Math.cos(this.nick), Math.sin(this.nick), Math.cos(this.yaw) * Math.cos(this.nick)); U.uLampQ.value.set(70, .75, .93, an ? 1.5 * an : 0); U.uLsA && (U.uLsA.value = 0); this.W.lebe(dt, this.cam, p, null, Math.min(1, an * 1.15)); this.W.sichte(this.cam); this.B.r.render(this.W.szene, this.cam);
+    if (this.B.aus) return; this.t += dt; const p = this.pos, an = this.B.st.lampen ?? this.B.st.nacht ?? 0; U.uZeit.value = this.t; U.uAuto.value.set(p.x, p.y + 400, p.z); U.uLampP.value.set(p.x, p.y, p.z); U.uLampR.value.set(Math.sin(this.yaw) * Math.cos(this.nick), Math.sin(this.nick), Math.cos(this.yaw) * Math.cos(this.nick)); U.uLampQ.value.set(70, .75, .93, an ? 1.5 * an : 0); U.uLsA && (U.uLsA.value = 0); this.W.lebe(dt, this.cam, p, null, Math.min(1, an * 1.15)); this.W.sichte(this.cam); this.wetter?.szene === this.W.szene && this.wetter.regen?.takt(dt, this.cam); this.B.r.render(this.W.szene, this.cam);
   }
   // ---------- Bildpunkt und Ort ----------
   zuS(X, Z, h = .25) { const v = this._v ??= new V3(); v.set(X, this.G.hoehe(X, Z) + h, Z).applyMatrix4(this.cam.matrixWorldInverse); if (v.z > -.4) return WEG; v.applyMatrix4(this.cam.projectionMatrix); return [(v.x * .5 + .5) * innerWidth, (.5 - v.y * .5) * innerHeight]; }
   k(X, Z) { const d = Math.hypot(X - this.pos.x, this.G.hoehe(X, Z) - this.pos.y, Z - this.pos.z); return innerHeight / 2 / Math.tan(this.cam.fov * Math.PI / 360) / Math.max(1, d); }
   /** Wo trifft der Blick durch diesen Bildpunkt den Boden? null, wenn nur Himmel */
-  zuW(px, py) { const G = this.G, r = new V3(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2, .5).unproject(this.cam).sub(this.pos).normalize(), p = this.pos, unter = t => p.y + r.y * t < G.hoehe(p.x + r.x * t, p.z + r.z * t); let t = 0, s = .5; while (t < 1100) { if (unter(t + s)) { let a = t, b = t + s; for (let i = 0; i < 14; i++) { const m = (a + b) / 2; unter(m) ? b = m : a = m; } return [p.x + r.x * b, p.z + r.z * b]; } t += s; s = Math.min(6, .5 + t * .02); } return null; }
+  zuW(px, py) { const G = this.G, r = new V3(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2, .5).unproject(this.cam).sub(this.pos).normalize(), p = this.pos, unter = t => p.y + r.y * t < G.hoehe(p.x + r.x * t, p.z + r.z * t); let t = 0, s = .5; while (t < 2600) { if (unter(t + s)) { let a = t, b = t + s; for (let i = 0; i < 14; i++) { const m = (a + b) / 2; unter(m) ? b = m : a = m; } return [p.x + r.x * b, p.z + r.z * b]; } t += s; s = Math.min(6, .5 + t * .02); } return null; }
   // ---------- Vorschau ----------
   /** Ein einzelnes Ding im Nullpunkt, das man verschieben kann */
   ding(art, v = 0) {
