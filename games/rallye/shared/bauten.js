@@ -41,4 +41,4 @@ export function haeuserVon(S) {
 /** Feste Kreise eines Hauses für die Fahrphysik */
 export function mauern([x, z, w, nr = 0]) { const c = Math.cos(w), s = Math.sin(w), L = []; for (const [mx, mz, b, t] of BAUTEN[nr].kasten) { const r = Math.min(.9, b, t), nx = Math.max(1, Math.ceil((b - r) * 2 / 1.3)), nz = Math.max(1, Math.ceil((t - r) * 2 / 1.3)); for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) { if (i && i < nx && k && k < nz) continue; const a = mx + (b - r) * (2 * i / nx - 1), q = mz + (t - r) * (2 * k / nz - 1); L.push({ x: x + a * c + q * s, z: z - a * s + q * c, r, h: 3, art: 'haus' }); } } return L; }
 /** Höhe des Fußbodens: am Wasser über dem Wasser, sonst am Boden */
-export const fuss = (S, [x, z, , nr = 0]) => BAUTEN[nr].wasser && S.wasser > -500 && S.seeAbstand(x, z) < 6 ? S.wasser + .1 : S.hoehe(x, z) - .1;
+export const fuss = (S, [x, z, , nr = 0]) => BAUTEN[nr].wasser && S.wasser > -500 && S.seeAbstand(x, z) < 6 ? S.wasserBei(x, z) + .1 : S.hoehe(x, z) - .1;
