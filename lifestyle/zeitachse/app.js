@@ -20,6 +20,21 @@ const db = (rw, f) => new Promise((res, rej) => { const o = indexedDB.open("zeit
 async function save() { if (isDemo) return; const iv = crypto.getRandomValues(new Uint8Array(12)), c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(store))); await db("readwrite", s => s.put({ iv, c }, "d")); }
 async function load() { const r = await db("readonly", s => s.get("d")); if (r) store = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: r.iv }, key, r.c))); }
 
+/* Mitgelieferte Wege: wege.bin ist mit einem zufälligen 256-Bit-Schlüssel verschlüsselt, der nur im persönlichen Link hinter # steht. */
+const PACK = "2026-12-31", linkKey = (location.hash.match(/^#s=([\w-]{43})$/) || [])[1];
+async function loadPack() {
+  if (!linkKey || store.pack === PACK) return "";
+  let b; try { const r = await fetch("wege.bin?v=" + PACK); if (!r.ok) throw 0; b = await r.arrayBuffer(); } catch (e) { return "Deine Wege konnten nicht geladen werden. Prüf die Verbindung und lade die Seite neu."; }
+  try {
+    const k = await crypto.subtle.importKey("raw", Uint8Array.from(atob(linkKey.replace(/-/g, "+").replace(/_/g, "/") + "="), c => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]);
+    const d = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, k, b.slice(12));
+    ZA.merge(store.days, JSON.parse(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream("gzip"))).text()));
+  } catch (e) { return "Dein persönlicher Link passt nicht zu den gespeicherten Wegen. Öffne ihn noch einmal vollständig."; }
+  store.pack = PACK;
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); await save(); } catch (e) { /* wird beim nächsten Öffnen erneut geladen */ }
+  return "";
+}
+
 /* Sperre */
 let code = "", busy = false;
 ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "Löschen"].forEach(k => { const b = el(k ? "button" : "span", k, k.length > 1 ? "t" : ""); if (k) b.onclick = () => press(k); $("keys").append(b); });
@@ -35,6 +50,8 @@ async function press(k) {
     if (hex(await crypto.subtle.digest("SHA-256", bits.slice(0, 32))) !== HASH) { $("lockMsg").textContent = "Falscher Code"; $("dots").classList.remove("shake"); void $("dots").offsetWidth; $("dots").classList.add("shake"); }
     else { key = await crypto.subtle.importKey("raw", bits.slice(32), "AES-GCM", false, ["encrypt", "decrypt"]); removeEventListener("keydown", onKey);
       let bad = ""; try { await load(); } catch (e) { bad = "Die gespeicherten Wege ließen sich nicht lesen. Bitte lade die Datei noch einmal."; }
+      if (linkKey && store.pack !== PACK) $("lockMsg").textContent = "Deine Wege werden geladen …";
+      bad = await loadPack() || (Object.keys(store.days).length ? "" : bad);
       $("lock").remove(); start(bad); return; }
   } catch (e) { $("lockMsg").textContent = "Dieser Browser unterstützt die Verschlüsselung nicht."; }
   code = ""; dots(); busy = false;
@@ -55,7 +72,7 @@ function start(bad) {
     map.on("click", "stay", e => { stopPlay(); seek(e.features[0].properties.t); });
     styleOk = true; if (D) drawDay(); drawAll(); });
   $("top").hidden = false; keys = Object.keys(store.days).sort();
-  if (keys.length) open(keys.at(-1)); else dataSheet(bad);
+  if (keys.length) { open(keys.at(-1)); if (bad) dataSheet(bad); } else dataSheet(bad);
   requestAnimationFrame(frame);
 }
 const fc = f => ({ type: "FeatureCollection", features: f });
@@ -197,7 +214,7 @@ $("file").onchange = async e => {
   $("pick").disabled = false; $("pick").textContent = "Datei auswählen"; e.target.value = ""; if (msg) dataSheet(msg); else $("dataS").hidden = true;
 };
 $("demo").onclick = () => { isDemo = true; store = { days: ZA.demo(), names: {} }; cache = {}; keys = Object.keys(store.days).sort(); $("dataS").hidden = true; open(keys[0]); };
-$("wipe").onclick = async e => { if (e.target.dataset.sure !== "1") { e.target.dataset.sure = "1"; e.target.textContent = "Wirklich löschen? Noch einmal tippen"; return; } await db("readwrite", s => s.delete("d")); location.reload(); };
+$("wipe").onclick = async e => { if (e.target.dataset.sure !== "1") { e.target.dataset.sure = "1"; e.target.textContent = "Wirklich löschen? Noch einmal tippen"; return; } await db("readwrite", s => s.delete("d")); history.replaceState(null, "", location.pathname); location.reload(); };
 $("nameOk").onclick = async () => { const n = $("name").value.trim(), k = nameKey(naming); if (n) store.names[k] = n; else delete store.names[k]; $("nameS").hidden = true; list(); show(); try { await save(); } catch (e) { dataSheet("Der Name konnte nicht gespeichert werden."); } };
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => { b.closest(".sheet").hidden = true; delete $("wipe").dataset.sure; });
 press2();
