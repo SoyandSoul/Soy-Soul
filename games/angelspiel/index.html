@@ -155,7 +155,7 @@ body:not(.touch) .big{display:none}
   <h3 style="margin-top:14px">Wasser</h3>
   <div class="seg" id="wstyle"><button data-w="0">Ruhig</button><button data-w="1">Glitzer</button><button data-w="2">Klassisch</button></div>
   <h3 style="margin-top:14px">Zum Testen</h3>
-  <div class="srow"><span>Testmodus (Admin)<small>Alles freigeschaltet, eigener Spielstand. Das Spiel lädt dafür neu.</small></span><label class="sw"><input type="checkbox" id="sAdmin"><span></span></label></div>
+  <div class="srow hidden" id="rowAdmin"><span>Testmodus (Admin)<small>Alles freigeschaltet, eigener Spielstand. Das Spiel lädt dafür neu.</small></span><label class="sw"><input type="checkbox" id="sAdmin"><span></span></label></div>
   <a class="edlink" href="editor/">Map-Editor öffnen (für den PC)</a>
   <a class="edlink" href="pixelfisch/" style="margin-top:6px">Pixel-Fisch-Werkstatt (eigene Fischbilder)</a>
   <p class="n" id="ver" style="margin:14px 0 0;text-align:center"></p>
@@ -172,6 +172,7 @@ body:not(.touch) .big{display:none}
 <div class="meter glass hidden" id="meter"></div>
 <button class="big hidden" id="big"></button>
 <button class="sml s1 hidden" id="bBait" aria-label="Köder wählen"></button>
+<button class="sml s3 hidden" id="bRod" aria-label="Rute wechseln"></button>
 <button class="sml s2 hidden" id="bPack" aria-label="Angel einpacken"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor"><path d="M5 1h6v2h3v11H2V3h3zM7 3h2V2H7zM4 6v2h8V6zM7 9v2h2V9z" fill-rule="evenodd"/></svg><span>Einpacken</span></button>
 <button class="sml s2 hidden" id="bExit" aria-label="Aussteigen"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor"><path d="M2 1h8v3H8V3H4v10h4v-1h2v3H2zM10 5h2v2h2v2h-2v2h-2V9H6V7h4z"/></svg><span>Aussteigen</span></button>
 <div class="toast glass hidden" id="toast"></div>
@@ -181,7 +182,7 @@ body:not(.touch) .big{display:none}
 <div class="pchar glass hidden" id="pChar"><div class="pc-h"><b>Deine Figur</b><button class="pbtn" id="charOk">Fertig</button></div><div class="pc-b" id="charBody"></div></div>
 <div class="modal hidden" id="mTent"><div class="sheet glass"><div class="sh-head"><h2>Zelt</h2><button class="ib glass sleepb" id="sleepBtn">Schlafen</button><button class="ib glass" id="closeTent" aria-label="Schließen">✕</button></div><div class="xp" id="xpBox"></div><div class="tabs" id="tabs"><button data-tab="tasks" class="on">Aufträge</button><button data-tab="cool">Kühlbox</button><button data-tab="shop">Laden</button><button data-tab="book">Fischbuch</button><button data-tab="travel">Reisen</button><button data-tab="char">Figur</button></div><div class="sh-body" id="tentBody"></div></div></div>
 <div class="modal hidden" id="mAsk"><div class="card glass"></div></div>
-<div class="modal hidden" id="mBait"><div class="picker glass"><h3>Köder wählen</h3><div class="eq" id="baitList"></div></div></div>
+<div class="modal hidden" id="mBait"><div class="picker glass"><div class="seg seg2" id="pickTabs" style="margin:0 0 10px"><button data-pt="bait">Köder</button><button data-pt="rod">Rute</button></div><div class="eq" id="baitList"></div></div></div>
 <div class="sleep hidden" id="sleep"><div><b id="sleepT">Gute Nacht …</b><span id="sleepS"></span></div></div>
 <div class="stick" id="stick"><i></i></div>
 <div class="stick r" id="stickR"><i></i></div>

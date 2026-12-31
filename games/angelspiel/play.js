@@ -10,7 +10,6 @@ import { loadJson, FORMAT } from './shared/live.js';
 import { bindCharPanel } from './shared/character.js';
 import { styleOf, STYLES as FIGHT_STYLES } from './shared/fight.js';
 import { Fishing } from './shared/fishing.js';
-import { initAdmin } from './shared/admin.js';
 import { HEADS } from './shared/heads.js';
 import { FISH, FISH_BY_ID, BAITS, levelFromXp, speciesWeights, makeFish, drawFish, drawFishProcedural } from './shared/fishdata.js';
 import { GameAudio, DEFAULT_SOUND } from './shared/audio.js';
@@ -28,10 +27,14 @@ import { POND, POND_STARS, initPond, pondCap, pondRoom, buildPond, toPond, takeO
 import { PondScene, placePond, brookDist } from './shared/pondscene.js';
 import { TROPHIES, HATS, SKINS, DECO, initTrophies, checkTrophies, needOf, rewardText, hatsOf, skinsOf, decoOf } from './shared/trophies.js';
 import { Tutorial } from './shared/tutorial.js';
+import { ShadowCache } from './shared/shadowcache.js';
 
 const $ = id => document.getElementById(id);
 const MAP_STORE = 'angelspiel.editor.map', DRAFT = 'angelspiel.editor.draft.', SET_STORE = 'angelspiel.settings';
-const ADMIN = (() => { try { return !!JSON.parse(localStorage.getItem(SET_STORE) || '{}').admin; } catch (e) { return false; } })();
+/* Testmodus: nur in der eigenen Admin-App, auf dem eigenen Rechner oder auf der Website mit ?admin in der Adresse. In der normalen App gibt es ihn nicht. */
+const ADMIN_APP = document.body.classList.contains('admin-build'), IN_APP = document.body.classList.contains('in-app');
+const MAY_ADMIN = ADMIN_APP || (!IN_APP && (/[?&]admin\b/.test(location.search) || ['localhost', '127.0.0.1'].includes(location.hostname)));
+const ADMIN = MAY_ADMIN && (() => { try { return JSON.parse(localStorage.getItem(SET_STORE) || '{}').admin ?? ADMIN_APP; } catch (e) { return ADMIN_APP; } })();
 const SAVE_STORE = ADMIN ? 'angelspiel.save.admin' : 'angelspiel.save';
 const touch = matchMedia('(pointer:coarse)').matches; if (touch) document.body.classList.add('touch');
 const design = await loadDesign();
@@ -63,9 +66,9 @@ try { savedMapId = JSON.parse(localStorage.getItem(SAVE_STORE) || '{}').mapId ||
 let map = await loadMapData(savedMapId);
 /* Grafikstufen: Flüssig / Ausgewogen / Schön */
 const QUALITY = {
-  low:  { name: 'Flüssig',    shadowEvery: 3, shadow: 1024, shadowR: 13, deco: 0.5, tileCap: 2, far: 90,  hdr: false, fish: 9, model: 0.6, px: 1.5, lod: 1.4, tiny: 16, note: 'Weniger Gras, einfachere Flächen, kurze Sichtweite.' },
-  mid:  { name: 'Ausgewogen', shadow: 1024, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, fish: 14, model: 0.75, px: 1, lod: 1, shadowEvery: 3, tiny: 26, note: 'Guter Kompromiss fürs Handy.' },
-  high: { name: 'Schön',      shadowEvery: 2, shadow: 2048, shadowR: 30, deco: 1,   tileCap: 9, far: 300, hdr: true, fish: 18, model: 1, px: 1, lod: 0, tiny: 60,  note: 'Volle Details, für PC und schnelle Handys.' }
+  low:  { name: 'Flüssig',    shadow: 1024, shadowR: 13, deco: 0.5, tileCap: 2, far: 90,  hdr: false, fish: 9, model: 0.6, px: 1.5, lod: 1.4, tiny: 16, note: 'Weniger Gras, einfachere Flächen, kurze Sichtweite.' },
+  mid:  { name: 'Ausgewogen', shadow: 2048, shadowR: 18, deco: 0.8, tileCap: 3, far: 150, hdr: false, fish: 14, model: 0.75, px: 1, lod: 1, tiny: 26, note: 'Guter Kompromiss fürs Handy.' },
+  high: { name: 'Schön',      shadow: 2048, shadowR: 24, deco: 1,   tileCap: 9, far: 300, hdr: true, fish: 18, model: 1, px: 1, lod: 0, tiny: 60,  note: 'Volle Details, für PC und schnelle Handys.' }
 };
 let qualKey = touch ? 'mid' : 'high';
 try { const s = JSON.parse(localStorage.getItem('angelspiel.settings') || '{}'); if (QUALITY[s.quality]) qualKey = s.quality; } catch (e) { }
@@ -89,8 +92,8 @@ const cam = design.cam;
 if (world.setWaterStyle) world.setWaterStyle(settings.water || 0);
 const audio = new GameAudio(settings); audio.light = map.light;
 const unlockAudio = () => audio.unlock();
-addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
-document.addEventListener('visibilitychange', () => { if (!audio.ctx) return; if (document.hidden) audio.ctx.suspend(); else audio.ctx.resume(); });
+addEventListener('pagehide', () => store()); addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
+document.addEventListener('visibilitychange', () => { if (document.hidden) store(); if (!audio.ctx) return; if (document.hidden) audio.ctx.suspend(); else audio.ctx.resume(); });
 const vib = (p, s) => { if (settings.vibrate) vibrate(p, s); };
 function storeSettings() { try { localStorage.setItem(SET_STORE, JSON.stringify(settings)); } catch (e) { } audio.set(settings); }
 function syncSettings() {
@@ -144,6 +147,7 @@ updLevel(); const pond = new PondScene(world, scene, { splash: s => audio.splash
 
 /* ---------------- Figur & Angeln ---------------- */
 const player = new Player(world, scene, world.grad, design.char); if (save.skin) { player.skin = SKINS[save.skin]; player.setChar(player.char); } if (ADMIN && HEADS[save.head]) { player.mask = save.head; player.setChar(player.char); } player.spawn();
+const shadowCache = new ShadowCache(renderer, world, () => [player.mesh, player.boat && player.boat.g]);
 player.onStep = s => { audio.step(s); if (s === 'water' && fishing.school && !has(save, 'waders')) fishing.school.scare(player, 1.5); }; // wer ins Wasser stapft, verscheucht Fische in der Nähe
 player.atPond = p => pond.near(p.x, p.z, p.rot);
 player.texts = {
@@ -275,7 +279,7 @@ function showCatch(I) {
 }
 
 /* ---------------- Bedienelemente ---------------- */
-function updateBaitChip() { const n = baitCount(save, fishing.bait.id); $('bBait').innerHTML = `${baitIcon(fishing.bait)}<span>${fishing.bait.name}</span><em>${isFinite(n) ? n : '∞'}</em>`; }
+function updateBaitChip() { const n = baitCount(save, fishing.bait.id); $('bBait').innerHTML = `${baitIcon(fishing.bait)}<span>${fishing.bait.name}</span><em>${isFinite(n) ? n : '∞'}</em>`; $('bRod').innerHTML = `${icon('rod')}<span>${item('rod', save.rod).name}</span>`; }
 updateBaitChip();
 const IC = p => `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor">${p}</svg>`;
 const ICON = {
@@ -297,12 +301,13 @@ function updateControls() {
   document.body.classList.toggle('fishing', on); document.body.dataset.st = st;
   b.classList.toggle('hidden', !m); b.classList.toggle('alert', st === 'bite');
   const key = m ? m.join() : ''; if (key !== mainKey) { mainKey = key; if (m) { b.innerHTML = ICON[m[0]] + `<span>${m[1]}</span>`; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } }
-  $('bBait').classList.toggle('hidden', st !== 'ready'); $('bPack').classList.toggle('hidden', !(st === 'ready' || st === 'wait')); $('bExit').classList.toggle('hidden', on || ch || !player.canExit);
+  $('bBait').classList.toggle('hidden', st !== 'ready'); $('bRod').classList.toggle('hidden', st !== 'ready' || save.own.rod.length < 2); // mit nur einer Rute gibt es nichts zu wählen
+  $('bPack').classList.toggle('hidden', !(st === 'ready' || st === 'wait')); $('bExit').classList.toggle('hidden', on || ch || !player.canExit);
   $('keys').innerHTML = !on ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen · <kbd>Shift</kbd> rennen · <kbd>F</kbd> Angeln / Zelt · <kbd>Maus</kbd> ziehen: umsehen'
     : st === 'fight' ? '<kbd>Leertaste</kbd> oder Maustaste halten: Balken steigt · loslassen: Balken sinkt'
     : st === 'bite' ? '<kbd>Leertaste</kbd> jetzt anschlagen!'
     : st === 'wait' ? 'Warten, bis die Pose abtaucht · <kbd>Leertaste</kbd> einholen · <kbd>F</kbd> Angel einpacken'
-    : '<kbd>A</kbd>/<kbd>D</kbd> zielen · <kbd>Leertaste</kbd> halten und loslassen: auswerfen · <kbd>B</kbd> Köder · <kbd>F</kbd> Angel einpacken';
+    : '<kbd>A</kbd>/<kbd>D</kbd> zielen · <kbd>Leertaste</kbd> halten und loslassen: auswerfen · <kbd>B</kbd> Köder · <kbd>R</kbd> Rute · <kbd>F</kbd> Angel einpacken';
   $('stick').classList.toggle('hidden', (on && st !== 'ready') || ch); $('stick').classList.toggle('aim', st === 'ready');
   $('stickR').classList.toggle('hidden', on || ch); if (on || ch) lookEnd();
 }
@@ -317,7 +322,7 @@ function interact() {
 function leaveBoat() { if (fishing.state === 'off' && player.boat && player.exitBoat()) { audio.step('wood'); updateControls(); } }
 // Knöpfe reagieren auf Pointer-Ereignisse, damit sie auch mit dem Daumen auf dem Joystick sofort greifen
 const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); vib(22, 0.3); f(); });
-tap('bExit', leaveBoat); tap('bPack', packUp); tap('bBait', () => setTimeout(openBait, 30));
+tap('bExit', leaveBoat); tap('bPack', packUp); tap('bBait', () => setTimeout(() => openPick('bait'), 30)); tap('bRod', () => setTimeout(() => openPick('rod'), 30));
 // Der große Knopf handelt schon beim Berühren, nicht erst beim Loslassen. So geht kein Tippen verloren, wenn der Daumen rutscht.
 const big = $('big'); let bigId = null, bigWalk = false, bigT = 0;
 big.addEventListener('pointerdown', e => {
@@ -327,16 +332,23 @@ big.addEventListener('pointerdown', e => {
 big.addEventListener('pointerup', e => { if (e.pointerId !== bigId) return; bigId = null; if (!bigWalk) fishing.release(); });
 big.addEventListener('pointercancel', () => { bigId = null; if (!bigWalk) fishing.release(); });
 big.addEventListener('contextmenu', e => e.preventDefault());
-for (const id of ['big', 'bExit', 'bPack', 'bBait']) $(id).addEventListener('touchstart', e => e.preventDefault(), { passive: false }); // kein nachgeschobener Klick auf das, was unter dem Finger aufgeht
+for (const id of ['big', 'bExit', 'bPack', 'bBait', 'bRod']) $(id).addEventListener('touchstart', e => e.preventDefault(), { passive: false }); // kein nachgeschobener Klick auf das, was unter dem Finger aufgeht
 
-/* Köderwahl */
-function openBait() {
-  if (fishing.state !== 'ready') return;
-  $('baitList').innerHTML = BAITS.map(b => { const n = baitCount(save, b.id), has = n > 0;
+/* Köder und Rute wechseln, solange die Angel wurfbereit ist */
+let pick = 'bait';
+const barWord = v => ['kleiner', 'mittlerer', 'großer', 'riesiger'][Math.min(3, (v - 0.8) / 0.5 | 0)] + ' Balken';
+function openPick(t) {
+  if (fishing.state !== 'ready') return; pick = t || pick; document.querySelectorAll('#pickTabs button').forEach(b => b.classList.toggle('on', b.dataset.pt === pick));
+  $('baitList').innerHTML = pick === 'rod' ? GEAR.rod.map(r => { const own = save.own.rod.includes(r.id), bar = fishing.ice && r.ice ? 2.3 : r.bar;
+    return `<button data-rod="${r.id}" class="${r.id === save.rod ? 'on' : ''}" ${own ? '' : 'disabled'}>${icon('rod')}<span><b>${r.name}</b><small>${own ? `${fishing.ice ? '' : `wirft ${r.range} m, `}${barWord(bar)}${r.lure ? ', gut mit Gummifisch und Spinner' : r.ice ? ', fürs Eis' : ''}` : r.stars > stars() ? `Im Laden ab ★ ${r.stars}` : 'Im Zelt im Laden kaufen'}</small></span></button>`; }).join('')
+    : BAITS.map(b => { const n = baitCount(save, b.id), has = n > 0;
     return `<button data-bait="${b.id}" class="${b.id === fishing.bait.id ? 'on' : ''}" ${has ? '' : 'disabled'}>${baitIcon(b)}<span><b>${b.name}${isFinite(n) ? ` · ${n}×` : ''}</b><small>${has ? b.desc : 'Im Zelt im Laden kaufen'}</small></span></button>`; }).join('');
   $('mBait').classList.remove('hidden'); $('baitList').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }
-$('baitList').onclick = e => { const b = e.target.closest('[data-bait]'); if (!b || b.disabled) return; fishing.bait = BAITS.find(x => x.id === b.dataset.bait); save.bait = fishing.bait.id; store(); updateBaitChip(); $('mBait').classList.add('hidden'); };
+$('pickTabs').onclick = e => { const b = e.target.closest('[data-pt]'); if (b) openPick(b.dataset.pt); };
+$('baitList').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.bait) { fishing.bait = BAITS.find(x => x.id === b.dataset.bait); save.bait = fishing.bait.id; } else { save.rod = b.dataset.rod; fishing.rod = rig(save, fishing.ice); audio.click(); }
+  store(); updateBaitChip(); $('mBait').classList.add('hidden'); };
 
 /* ---------------- Zelt-Menü ---------------- */
 let tab = 'tasks', boardMap = null, bookTab = 'fish';
@@ -426,7 +438,7 @@ function renderTrophies(body) {
 const ALL_FISH = new Set(MAPS.flatMap(m => m.species || [])).size || FISH.length, trophyQ = []; let trophyT = 0;
 function queueTrophies() { if (save.tut < 90) return; const n = checkTrophies(save, ALL_FISH); if (n.length) { trophyQ.push(...n); trophyT = Math.max(trophyT, 0.7); store(); updLevel(); } }
 function showTrophies(dt) {
-  if (!trophyQ.length || modalOpen() || sleeping || !['off', 'ready'].includes(fishing.state) || (trophyT -= dt) > 0) return;
+  if (!trophyQ.length || modalOpen() || sleeping || fishing.charging || !['off', 'ready'].includes(fishing.state) || (trophyT -= dt) > 0) return;
   const many = trophyQ.length > 3 ? trophyQ.splice(0) : [trophyQ.shift()], t = many[0], r = t.reward; trophyT = 0.6; audio.trophy(); vib([50, 50, 90]);
   if (many.length > 1) return ask(`<h2>${many.length} Trophäen!</h2><p class="sub">Das hast du alles schon geschafft.</p>${many.map(x => `<div class="tsk"><span class="sh-ic">${icon('cup', CUP[x.tier])}</span><div><b>${x.name}</b><small>${rewardText(x.reward)}</small></div></div>`).join('')}`, [['Super', null, 1]]);
   ask(`<div class="bigcup">${icon('cup', CUP[t.tier])}</div><p class="sub" style="margin:0">Trophäe</p><h2>${t.name}</h2><p>${t.text}</p><div class="rwbox">${rewardIcon(r)}<b>${rewardText(r)}</b></div>`, r.coins ? [['Weiter', null, 1]] : r.deco ? (decoNow(), [['Schön!', null, 1]]) : [[r.hat ? 'Aufsetzen' : 'Benutzen', () => { if (!rewardOn(r)) useReward(r); }, 1], ['Später']]);
@@ -482,13 +494,17 @@ function renderTravel(body) {
 function taskEvent(ev, later = false) { const d = save.tut >= 90 ? feedTasks(save.tasks.list, ev) : []; if (!later) for (const t of d) taskDone(t); renderHudTasks(); return d; }
 function taskDone(t) {
   if (t.paid) return; t.paid = 1; bump('tasks'); queueTrophies(); save.money += t.coins; audio.coin(); toast(`<b>Auftrag geschafft!</b><small>${t.text} · +${t.coins} Münzen</small>`, 3200);
-  if (save.tasks.list.every(x => x.paid) && !save.tasks.all) { save.tasks.all = 1; const c = Math.round(40 + totalStars(save) * 4), h = giveHint(save, MAPS, totalStars(save), map.id); save.money += c; setTimeout(() => ask(`<h2>Alle Aufträge geschafft!</h2><p>+${c} Münzen extra.</p>${h ? `<div class="hint"><b>Hinweis: ${h.map.name}</b><p>${h.text}</p></div>` : ''}`, [['Weiter', null, 1]]), 900); }
+  if (save.tasks.list.every(x => x.paid) && !save.tasks.all) { save.tasks.all = 1; const c = Math.round(40 + totalStars(save) * 4), h = giveHint(save, MAPS, totalStars(save), map.id); save.money += c; askT = 0.9; askQ.push([`<h2>Alle Aufträge geschafft!</h2><p>+${c} Münzen extra.</p>${h ? `<div class="hint"><b>Hinweis: ${h.map.name}</b><p>${h.text}</p></div>` : ''}`, [['Weiter', null, 1]]]); }
   store(); updLevel(); renderHudTasks();
 }
 function newTasks() { const m = MAPS.find(x => x.id === map.id && x.species) || MAPS.find(isOpen); save.tasks = { day: dayId(), list: rollTasks(save, m, { stars: totalStars(save), season: currentSeason(), extra: has(save, 'board') }) }; renderHudTasks(); }
 function renderHudTasks() { const b = $('tk'); if (!save.tasks) return; b.classList.toggle('hidden', save.tut < 90); b.classList.toggle('min', !!save.tkMin); b.innerHTML = save.tkMin ? `${icon('task')}<em>${save.tasks.list.filter(t => t.have >= t.need).length}/${save.tasks.list.length}</em>` : save.tasks.list.map(t => `<span class="${t.have >= t.need ? 'ok' : ''}"><em>${t.have >= t.need ? '✓' : taskCount(t)}</em>${t.text}</span>`).join(''); }
 $('tk').onclick = () => { save.tkMin = save.tkMin ? 0 : 1; renderHudTasks(); };
-function ask(html, btns) { const M = $('mAsk'); M.querySelector('.card').innerHTML = html + `<div class="askb">${btns.map(([t, , p], i) => `<button class="${p ? 'pbtn' : 'sbtn'}" data-i="${i}">${t}</button>`).join('')}</div>`; M.classList.remove('hidden'); M.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { M.classList.add('hidden'); audio.click(); btns[+b.dataset.i][1]?.(); }); }
+/* Fenster nacheinander zeigen: Ist schon eins offen, wartet das nächste, bis die Figur wieder frei steht (vorher überschrieb eines das andere) */
+const askQ = [];
+function askLater(dt) { if (askQ.length && !modalOpen() && !sleeping && !fishing.charging && ['off', 'ready'].includes(fishing.state) && (askT -= dt) <= 0) { askT = 0.5; ask(...askQ.shift()); } }
+let askT = 0.9;
+function ask(html, btns) { const M = $('mAsk'); if (!M.classList.contains('hidden')) { askQ.push([html, btns]); return; } M.querySelector('.card').innerHTML = html + `<div class="askb">${btns.map(([t, , p], i) => `<button class="${p ? 'pbtn' : 'sbtn'}" data-i="${i}">${t}</button>`).join('')}</div>`; M.classList.remove('hidden'); M.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { M.classList.add('hidden'); audio.click(); btns[+b.dataset.i][1]?.(); }); }
 function morning(slept) {
   newTasks(); const w = WEATHER_DE[clock.weather] || '', inc = payPond(save, dayId()); if (inc) updLevel(); store();
   if (save.tut < 90) return;
@@ -557,14 +573,14 @@ document.querySelectorAll('.modal').forEach(m => { let own = false; m.addEventLi
 $('bSet').onclick = () => { const open = $('pSet').classList.toggle('hidden') === false; $('bSet').classList.toggle('on', open); };
 
 /* ---------------- Testmodus ---------------- */
-$('sAdmin').checked = ADMIN;
+$('sAdmin').checked = ADMIN; $('rowAdmin').classList.toggle('hidden', !MAY_ADMIN);
 /* Vibration ausprobieren: ein kräftiges Muster und ein Hinweis, falls trotzdem nichts zu spüren ist */
 async function testVib() { const ok = await vibrate([180, 90, 180, 90, 320]); $('vibNote').textContent = ok ? 'Nichts gespürt? Schau in Android unter „Ton und Vibration“ nach.' : 'Dieses Gerät meldet keine Vibration.'; }
 $('vibTest').onclick = testVib;
 $('sAdmin').onchange = e => { store(); settings.admin = e.target.checked; storeSettings(); location.reload(); };
 if (ADMIN) {
   document.body.classList.add('admin'); $('bAdmin').classList.remove('hidden');
-  initAdmin({ clock, weather: { sun: 'Sonne', cloud: 'Wolken', rain: 'Regen', fog: 'Nebel', wind: 'Wind', thunder: 'Gewitter', storm: 'Sturm', snow: 'Schnee' }, seasons: SEASON_DE, season: () => settings.seasonMode || 'auto', setSeason: s => { settings.seasonMode = s; storeSettings(); syncQual(); }, maps: () => MAPS, mapId: () => map.id, fish: [...FISH].sort((a, b) => a.name.localeCompare(b.name, 'de')), travel: travelTo, fishing, heads: HEADS, head: () => save.head || '', setHead, box: $('pAdmin'), button: $('bAdmin'),
+  (await import('./shared/admin.js')).initAdmin({ clock, weather: { sun: 'Sonne', cloud: 'Wolken', rain: 'Regen', fog: 'Nebel', wind: 'Wind', thunder: 'Gewitter', storm: 'Sturm', snow: 'Schnee' }, seasons: SEASON_DE, season: () => settings.seasonMode || 'auto', setSeason: s => { settings.seasonMode = s; storeSettings(); syncQual(); }, maps: () => MAPS, mapId: () => map.id, fish: [...FISH].sort((a, b) => a.name.localeCompare(b.name, 'de')), travel: travelTo, fishing, heads: HEADS, head: () => save.head || '', setHead, box: $('pAdmin'), button: $('bAdmin'),
     actions: [['stars', 'Alle Sterne'], ['hints', 'Alle Hinweise'], ['tasks', 'Neue Aufträge'], ['mut', 'Mut fast leer'], ['shoal', 'Schwarm'], ['shoot', 'Sternschnuppen'], ['bow', 'Regenbogen'], ['rare', 'Seltener Fisch'], ['troph', 'Alle Trophäen'], ['pond', 'Teich ausbauen'], ['pondf', 'Teich füllen'], ['tut', 'Einführung zeigen'], ['money', '+10.000 Münzen'], ['fill', 'Vorräte auffüllen'], ['empty', 'Kühlbox leeren'], ['reset', 'Testspielstand neu']],
     onAction: k => { if (k === 'rare') rareNow(); if (k === 'pond') { save.pond.hearts = Math.max(save.pond.hearts, 9); save.money = Math.max(save.money, 20000); if (save.pond.lv < 4) growPond(); else toast('Der Teich ist schon ganz ausgebaut.'); } if (k === 'pondf') fillPond(); if (k === 'troph') { for (const t of TROPHIES) save.troph[t.id] = 1; decoNow(); toast('Alle Trophäen sind frei. Belohnungen liegen im Zelt unter Aufträge.'); } if (k === 'stars') for (const f of FISH) { save.counts[f.id] = save.counts[f.id] || 1; save.medals[f.id] = 2; save.records[f.id] = save.records[f.id] || { len: f.len[1], weight: Math.round(f.a * f.len[1] ** f.b) }; } if (k === 'hints') for (const L of LEGENDS) save.hints[L.map] = 3; if (k === 'tasks') newTasks(); if (k === 'shoal') surprises.start(player.x, player.z); if (k === 'shoot') { clock.time = 22.5; clock.setWeather('sun', true); surprises.starsOn = true; surprises.told = false; } if (k === 'bow') { clock.time = 11; clock.setWeather('sun', true); storm.bowT = 40; } if (k === 'mut') nightMode.mut = 34; if (k === 'tut') { save.tut = 0; tutorial.shown = -1; tutorial.at = null; tutorial.tent = false; } if (k === 'money') save.money += 10000; if (k === 'fill') unlockAll(save, true); if (k === 'empty') save.cooler = []; if (k === 'reset') { try { localStorage.removeItem(SAVE_STORE); } catch (e) { } save.v = 0; location.reload(); return; } store(); updLevel(); updateBaitChip(); toast('Erledigt', 1200); } });
 }
@@ -584,8 +600,8 @@ addEventListener('keydown', e => {
   if (modalOpen()) { if ((k === ' ' || k === 'enter') && !$('mCard').classList.contains('hidden')) { e.preventDefault(); $('cOk').click(); } else if (k === 'enter' && !$('mAsk').classList.contains('hidden')) $('mAsk').querySelector('.pbtn')?.click(); return; }
   if (k === ' ') { e.preventDefault(); if (!keys[' ']) fishing.press(); }
   if (k === 'f' && !e.repeat) interact();
-  if (k === 'r' && !e.repeat) leaveBoat();
-  if (k === 'b' && !e.repeat) openBait();
+  if (k === 'r' && !e.repeat) { if (fishing.state === 'ready') openPick('rod'); else leaveBoat(); }
+  if (k === 'b' && !e.repeat) openPick('bait');
   keys[k] = true;
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ') fishing.release(); });
@@ -704,7 +720,7 @@ function renderMeter(h) {
 /* ---------------- Schleife ---------------- */
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); pix.setSize(w, h); }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); resize();
-let last = performance.now(), lastPrompt = '', lastCtx = null, fpsN = 0, fpsT = 0, frameNo = 0, lastClock = '', lastLight = '', saveTimer = 0, lastSky = clock.weather;
+let last = performance.now(), lastPrompt = '', lastCtx = null, fpsN = 0, fpsT = 0, lastClock = '', lastLight = '', saveTimer = 0, lastSky = clock.weather;
 const storm = new StormFx(world, near => audio.thunder(near));
 const surprises = new Surprises(world, { splash: (p, s) => fishing.splash(p, s), near: k => audio.jump(k), toast: t => toast(t, 4600) });
 const modalOpen2 = () => [...document.querySelectorAll('.modal')].some(m => !m.classList.contains('hidden'));
@@ -747,12 +763,11 @@ updateControls(); if (save.tut >= 90) queueTrophies();
 function loop(now) {
   requestAnimationFrame(loop);
   autoPixels((now - last) / 1000); const dt = Math.min(0.05, (now - last) / 1000); last = now; renderer.info.reset();
-  const se = QUALITY[qualKey].shadowEvery || 1; renderer.shadowMap.autoUpdate = se === 1; if (se > 1 && (frameNo++ % se === 0)) renderer.shadowMap.needsUpdate = true;
   let ix = joy.x, iz = joy.z; if (modalOpen()) ix = iz = 0;
   if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1; if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
   if (fishing.state === 'off' && (keys.q || keys.e)) player.look += (keys.q ? 1 : -1) * 90 * dt;
   if (fishing.state === 'ready') { const a = joy.id !== null ? joy.x : ix; fishing.turn(-a * Math.abs(a) * dt * 1.15); }
-  lookStep(dt); showTrophies(dt);
+  lookStep(dt); askLater(dt); showTrophies(dt);
   player.input.x = ix; player.input.z = iz; player.input.run = !!keys.shift || joy.m > 1.12;
   if (['off', 'ready'].includes(fishing.state)) player.setKit(gearNow());
   const msg = player.update(dt, camera, cam);
@@ -779,7 +794,8 @@ function loop(now) {
   }
   if (clock.lightKey + clock.weather !== lastLight) { lastLight = clock.lightKey + clock.weather; audio.setLight(clock.lightKey, clock.weather); }
   if ((saveTimer += dt) > 6) { saveTimer = 0; store(); }
-  const hud = fishing.update(dt); renderMeter(hud); fightVib(dt); finder(dt);
+  const hud = fishing.update(['mAsk', 'mTent', 'mBait'].some(i => !$(i).classList.contains('hidden')) ? 0 : dt); renderMeter(hud); // Angeln steht still, solange ein Fenster offen ist, sonst beißt dahinter ein Fisch und ist weg
+  fightVib(dt); finder(dt);
   const fighting = fishing.state === 'fight';
   audio.reel(dt, (fighting && fishing.input.hold) || fishing.state === 'retrieve', fighting && !fishing.fight.inside ? fishing.fight.tension : 0);
   audio.setDuck(fighting ? 1 : 0); waterNear(dt); audio.update();

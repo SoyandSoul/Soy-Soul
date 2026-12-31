@@ -100,6 +100,16 @@ jobs:
           cp "dist/${APK}" dist/Angelspiel.apk # gleicher Name für den festen Download-Link
           ls -la dist
 
+      # Zweite App nur zum Testen: mit Testmodus, eigener Name, eigenes Symbol, läuft neben der normalen App
+      - name: Admin-APK bauen
+        run: |
+          node scripts/prepare-www.mjs --admin
+          node scripts/make-admin.mjs
+          npx cap sync android
+          (cd android && ./gradlew assembleDebug --no-daemon --console=plain)
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Angelspiel-Admin-v${VERSION_NAME}.apk"
+          ls -la dist
+
       - name: APK als Artefakt hochladen
         uses: actions/upload-artifact@v7
         with:
@@ -137,3 +147,16 @@ jobs:
           fi
           echo "### ${APK} (Build ${VERSION_CODE}) ist fertig" >> "$GITHUB_STEP_SUMMARY"
           echo "Download: ${GITHUB_SERVER_URL}/${GH_REPO}/releases/download/${RELEASE_TAG}/Angelspiel.apk" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release "angelspiel-admin" aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG=angelspiel-admin; FILE="Angelspiel-Admin-v${VERSION_NAME}.apk"
+          NOTES="Nur zum Testen, mit Testmodus. Zum Spielen bitte die normale App nehmen (Release angelspiel-latest)."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "Angelspiel Admin" --notes "$NOTES" --prerelease
+          gh release upload "$TAG" "dist/$FILE" --clobber
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -vxF "$FILE" \
+            | while read -r OLD; do gh release delete-asset "$TAG" "$OLD" --yes; done || true
+          gh release edit "$TAG" --title "Angelspiel Admin v${VERSION_NAME} (Build ${VERSION_CODE})" --notes "$NOTES" --prerelease

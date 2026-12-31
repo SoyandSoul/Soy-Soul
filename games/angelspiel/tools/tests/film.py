@@ -8,7 +8,7 @@ window.__still=(dt,n)=>{const X=window.__play.pix,r=X.render;X.render=()=>{};try
 window.__shot=(ty='image/jpeg',k=.93,dt=1/1000)=>{window.__step(dt);return window.__play.renderer.domElement.toDataURL(ty,k)}})()"""
 def go(f,w,h,q='mid',save=SAVE):
     async def g(pg):
-        await pg.add_init_script(HAND); await pg.reload(); await pg.wait_for_function("()=>window.__play"); await pg.wait_for_timeout(1500); await f(pg)
+        await pg.add_init_script(HAND); await pg.reload(); await pg.wait_for_function("()=>window.__play"); await pg.wait_for_timeout(1500); await pg.evaluate("()=>{const q=__play.trophyQ;q.length=0;q.push=()=>0;document.getElementById('mAsk').classList.add('hidden')}"); await f(pg) # ohne Trophäen-Fenster: solange eins offen ist, steht das Angeln still
     run(g,w,h,True,ls={'angelspiel.settings':'{"quality":"%s"}'%q,'angelspiel.save':save})
 async def shot(pg,p):
     d=await pg.evaluate("()=>window.__shot('image/png')"); open(p,'wb').write(base64.b64decode(d.split(',')[1]))

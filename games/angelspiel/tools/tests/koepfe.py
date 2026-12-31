@@ -2,7 +2,7 @@
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from film import *
 from PIL import Image
 def ok(n,c,i=''): print('ok  ' if c else 'FEHLT',n,i)
-FANG="""([id,len])=>{const P=window.__play,F=P.fishing,p=P.player,W=P.world;if(F.state==='off'){p.x=24;for(let z=14;z<30;z+=.2)if(W.isWaterPoint(24,z)){p.z=z-.5;break}p.y=W.heightAt(p.x,p.z);p.rot=0;p.snapCam=true;p.context='fish';__still(1/60,5);p.rot=0;F.start()}__still(1/60,40);
+FANG="""([id,len])=>{const P=window.__play,F=P.fishing,p=P.player,W=P.world;document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'));if(F.state==='off'){p.x=24;for(let z=14;z<30;z+=.2)if(W.isWaterPoint(24,z)){p.z=z-.5;break}p.y=W.heightAt(p.x,p.z);p.rot=0;p.snapCam=true;p.context='fish';__still(1/60,5);p.rot=0;F.start()}__still(1/60,40);
   F.from.set(p.x+F.dir.x*4,-.1,p.z+F.dir.z*4);F.bobPos.copy(F.from);F.fish={id,len,weight:Math.round(len*len*len*.011),size:.7,power:.5};F.setState('landed');F.show=null;F.emit('caught',F.fish);F.show.full=true;F._startShow();for(let i=0;i<200&&!F.presented;i++)__still(1/60,1);__still(1/60,90)}"""
 async def admin(pg,an):
     await pg.evaluate("an=>{const s=JSON.parse(localStorage.getItem('angelspiel.settings')||'{}');s.admin=an;localStorage.setItem('angelspiel.settings',JSON.stringify(s))}",an); await pg.reload(); await pg.wait_for_function("()=>window.__play"); await pg.wait_for_timeout(1500)

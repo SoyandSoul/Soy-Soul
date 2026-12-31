@@ -86,3 +86,7 @@ cd android && ./gradlew assembleDebug   # → app/build/outputs/apk/debug/app-de
 
 Der Debug-Schlüssel ist bewusst öffentlich und nur für die private Installation gedacht.
 Für den Play Store bräuchte es einen eigenen, geheimen Release-Schlüssel (als GitHub-Secret).
+
+## Admin-App
+
+Der Testmodus steckt nur in einer zweiten App, „Angelspiel Admin“ (blaues Symbol, eigene Kennung, eigener Spielstand, läuft neben der normalen App). Der Workflow baut sie nach der normalen App und legt sie im Release `angelspiel-admin` ab. Von Hand: `node scripts/prepare-www.mjs --admin && node scripts/make-admin.mjs && npx cap sync android`, danach wie gewohnt bauen.

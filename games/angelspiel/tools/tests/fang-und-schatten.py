@@ -6,7 +6,7 @@ UFER="()=>{const P=window.__play,p=P.player,W=P.world;p.x=24;for(let z=14;z<30;z
 async def f(pg,L):
     async def gt(s): await pg.evaluate("s=>new Promise(r=>{const p=window.__play.player,t=p.t;const f=()=>p.t-t>=s?r():setTimeout(f,15);f()})",s)
     # App nachstellen: die Vibration muss über Android laufen
-    await pg.evaluate("()=>{window.__v=[];window.Capacitor={isNativePlatform:()=>true,nativePromise:async(a,b,c)=>{__v.push([a,b,c]);return{vibrator:true}}};document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'))}")
+    await pg.evaluate("()=>{window.__v=[];window.Capacitor={isNativePlatform:()=>true,nativePromise:async(a,b,c)=>{__v.push([a,b,c]);return{vibrator:true}}};document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'));const q=__play.trophyQ;q.length=0;q.push=()=>0}")
     await pg.evaluate(UFER); await gt(.5); await pg.evaluate("()=>window.__play.fishing.start()"); await gt(.6)
     if L=='p':
         await pg.evaluate("()=>window.__play.fishing.press()"); await gt(.3); a=await pg.evaluate("()=>window.__play.fishing.power"); await gt(.9); b=await pg.evaluate("()=>window.__play.fishing.power"); ok('Wurf lädt langsam',a<.22 and .35<b<.65,(round(a,2),round(b,2))); await pg.evaluate("()=>{window.__play.fishing.charging=false}")

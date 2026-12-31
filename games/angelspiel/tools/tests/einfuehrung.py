@@ -21,7 +21,7 @@ async def f(pg):
     print(st); await pg.wait_for_timeout(4200); await shot(pg,3); await pg.evaluate("()=>document.getElementById('cOk')?.click()"); await pg.wait_for_timeout(500); print('tut',await pg.evaluate("()=>[window.__play.save.tut,JSON.stringify(window.__play.save.cooler)]"))
     await pg.evaluate("()=>{const P=window.__play;P.fishing.stop();P.openTent('cool')}"); await pg.wait_for_timeout(900); await pg.evaluate("()=>document.getElementById('closeTent').click()"); await pg.wait_for_timeout(500); print(await pg.evaluate("()=>[window.__play.save.tut,JSON.stringify(window.__play.save.tasks)]")); await shot(pg,4)
     await pg.evaluate("()=>window.__play.openTent('tasks')"); await pg.wait_for_timeout(500); await shot(pg,5)
-    await pg.evaluate("()=>{const P=window.__play;document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'));P.save.own.tool.push('lamp');P.clock.time=20.98}"); await pg.wait_for_timeout(2500); await shot(pg,6)
+    await pg.evaluate("()=>{const P=window.__play;document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'));P.save.own.tool.push('lamp');P.clock.time=20.98}"); await pg.wait_for_function("()=>/Nacht/.test(document.querySelector('#mAsk h2')?.textContent||'')"); await pg.wait_for_timeout(300); await shot(pg,6)
     await pg.evaluate("()=>{[...document.querySelectorAll('#mAsk button')].at(-1).click();const P=window.__play;P.clock.time=23.2;P.player.x=30;P.player.z=14;P.nightMode.mut=62}"); await pg.wait_for_timeout(2500)
     for k in (7,8):
         await pg.evaluate("(k)=>{const N=window.__play.nightMode;N.mut=k==7?55:28;for(let i=0;i<14;i++)N.event(k==7?.5:.8,false,'off')}",k); await pg.wait_for_timeout(1100); await shot(pg,k)

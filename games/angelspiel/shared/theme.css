@@ -106,6 +106,7 @@ kbd{font-family:var(--display);background:var(--wood-l);box-shadow:0 2px 0 var(-
 .sml i{width:20px;height:20px;border-radius:50%;flex:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 0 0 2px var(--wood-d)}
 .sml em{font-style:normal;font-size:12px;background:var(--wood-d);border-radius:9px;padding:3px 7px;color:var(--gold)}
 .s1{right:calc(var(--sr) + 20px);bottom:calc(var(--sb) + 146px)}
+.s3{right:calc(var(--sr) + 20px);bottom:calc(var(--sb) + 208px)}
 .s2{right:calc(var(--sr) + 136px);bottom:calc(var(--sb) + 28px)}
 /* Joystick: ruht unten links, springt unter den Daumen */
 .stick{position:fixed;z-index:4;left:calc(var(--sl) + 88px);top:calc(100% - var(--sb) - 88px);width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;pointer-events:none;opacity:.5;background:radial-gradient(circle,rgba(28,18,10,.1) 0 52%,rgba(28,18,10,.42) 53% 100%);border:3px solid rgba(28,18,10,.6);box-shadow:inset 0 0 0 3px rgba(255,225,180,.18);transition:opacity .2s}
@@ -121,7 +122,7 @@ body:not(.camstick) .stick.r{display:none}
 body.camstick:not(.fishing) .big{bottom:calc(var(--sb) + 214px);right:calc(var(--sr) + 14px);width:90px;height:90px}
 body.camstick:not(.fishing) #bExit{bottom:calc(var(--sb) + 232px);right:calc(var(--sr) + 118px)}
 body:not(.touch) .stick,body:not(.touch) .big,body:not(.touch) .sml{display:none!important}
-body:not(.touch) .sml:not(.hidden){display:flex!important}body:not(.touch) .s1{bottom:20px}body:not(.touch) .s2{right:auto;left:20px;bottom:20px}
+body:not(.touch) .sml:not(.hidden){display:flex!important}body:not(.touch) .s1{bottom:20px}body:not(.touch) .s3{bottom:82px}body:not(.touch) .s2{right:auto;left:20px;bottom:20px}
 body.showing .stick,body.showing .top,body.showing .big,body.showing .sml,body.showing .keys,body[data-st=landed] .top,body[data-st=landed] .keys,body.charing .top,body.charing .keys,body.charing .prompt{opacity:0;pointer-events:none;transition:opacity .25s}
 .meter{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 214px);width:min(270px,calc(100vw - 40px));padding:10px 12px}
 body:not(.touch) .meter{bottom:80px}
@@ -192,7 +193,7 @@ body:not(.touch) .fight{right:40px;bottom:90px}
 @media (orientation:landscape) and (max-height:560px){
   .top{top:6px;left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px)}.ib,.lvl,.clock{height:38px}
   .big{bottom:calc(var(--sb) + 18px);right:calc(var(--sr) + 22px);width:96px;height:96px}.big svg{width:36px;height:36px}
-  .s1{bottom:calc(var(--sb) + 128px)}.s2{right:calc(var(--sr) + 132px);bottom:calc(var(--sb) + 18px)}
+  .s1{bottom:calc(var(--sb) + 128px)}.s3{bottom:calc(var(--sb) + 188px)}.s2{right:calc(var(--sr) + 132px);bottom:calc(var(--sb) + 18px)}
   .stick{left:calc(var(--sl) + 92px);top:calc(100% - 84px)}
   .stick.r{left:calc(100% - var(--sr) - 92px)}body.camstick:not(.fishing) .big{bottom:calc(var(--sb) + 172px);width:84px;height:84px}body.camstick:not(.fishing) #bExit{bottom:calc(var(--sb) + 182px)}
   .fight{right:calc(var(--sr) + 142px);bottom:12px;height:calc(100% - 72px)}

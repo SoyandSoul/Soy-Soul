@@ -11,12 +11,18 @@ import { RIM, emptyRim, fillRim, cellOf } from './rim.js';
 import { Streams, streamMaterial } from './stream.js';
 import { regionDeco, regionProp, REGION_OBJECTS, regionExtras, updateRegion, isDeck, deckW } from './region.js';
 
-// Weiche Schattenkanten mit 4 statt 17 Abfragen je Bildpunkt; zum Rand der Schattenkarte hin blenden Schatten aus, statt abzureißen
+// Weiche Schattenkanten mit 9 statt 17 Abfragen je Bildpunkt; zum Rand der Schattenkarte hin blenden Schatten aus, statt abzureißen
 { const C = THREE.ShaderChunk, s = C.shadowmap_pars_fragment, i = s.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), j = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', i);
   if (i > 0 && j > i) C.shadowmap_pars_fragment = s.slice(0, i) + `#if defined( SHADOWMAP_TYPE_PCF )
-      vec2 sp = shadowCoord.xy * shadowMapSize - 0.5, sf = fract( sp ), ts = 1.0 / shadowMapSize, sb = ( floor( sp ) + 0.5 ) * ts;
-      shadow = mix( mix( texture2DCompare( shadowMap, sb, shadowCoord.z ), texture2DCompare( shadowMap, sb + vec2( ts.x, 0.0 ), shadowCoord.z ), sf.x ), mix( texture2DCompare( shadowMap, sb + vec2( 0.0, ts.y ), shadowCoord.z ), texture2DCompare( shadowMap, sb + ts, shadowCoord.z ), sf.x ), sf.y );
-      shadow = mix( shadow, 1.0, smoothstep( 0.4, 0.5, length( shadowCoord.xy - 0.5 ) ) );
+      // 3 × 3 Abfragen mit weichem Übergang (B-Spline): Kanten wandern gleitend statt in Stufen, dünne Schatten bleiben zusammenhängend
+      vec2 sp = shadowCoord.xy * shadowMapSize, ts = 1.0 / shadowMapSize, sb = ( floor( sp ) + 0.5 ) * ts, sf = fract( sp ) - 0.5;
+      vec2 w0 = 0.5 * ( 0.5 - sf ) * ( 0.5 - sf ), w1 = 0.75 - sf * sf, w2 = 0.5 * ( 0.5 + sf ) * ( 0.5 + sf ); vec3 wx = vec3( w0.x, w1.x, w2.x ), sr; float sz = shadowCoord.z;
+      sr.x = dot( wx, vec3( texture2DCompare( shadowMap, sb - ts, sz ), texture2DCompare( shadowMap, sb + vec2( 0.0, - ts.y ), sz ), texture2DCompare( shadowMap, sb + vec2( ts.x, - ts.y ), sz ) ) );
+      sr.y = dot( wx, vec3( texture2DCompare( shadowMap, sb - vec2( ts.x, 0.0 ), sz ), texture2DCompare( shadowMap, sb, sz ), texture2DCompare( shadowMap, sb + vec2( ts.x, 0.0 ), sz ) ) );
+      sr.z = dot( wx, vec3( texture2DCompare( shadowMap, sb + vec2( - ts.x, ts.y ), sz ), texture2DCompare( shadowMap, sb + vec2( 0.0, ts.y ), sz ), texture2DCompare( shadowMap, sb + ts, sz ) ) );
+      shadow = dot( sr, vec3( w0.y, w1.y, w2.y ) );
+      vec2 so = shadowRadius < 1000.0 ? vec2( 0.0 ) : vec2( floor( shadowRadius / 1000.0 ) - 500.0, mod( shadowRadius, 1000.0 ) - 500.0 ) / 1000.0; // Lage der Figur (shadowcache.js)
+      shadow = mix( shadow, 1.0, smoothstep( 0.36, 0.455, length( shadowCoord.xy - 0.5 - so ) ) );
     ` + s.slice(j); }
 
 /* ------------------------------------------------------------------ */
@@ -1606,7 +1612,8 @@ export class World {
   /* ---------- Animation ---------- */
   update(dt, camTarget, camera) {
     this.time += dt; const t = this.time; this.uTime.value = t;
-    if (this.shadowFocus && this.sunDir) {
+    if (this.shadowCache && this.shadowFocus) this.shadowCache.follow(dt, camTarget);
+    else if (this.shadowFocus && this.sunDir) {
       // Schattenkarte folgt der Figur nur in ganzen Bildpunkten der Karte, sonst flimmern alle Schattenkanten beim Laufen
       const D = this.sunDir, ax = Math.round(camTarget.x / 24) * 24, az = Math.round(camTarget.z / 24) * 24, tx = 2 * this.shadowR / this.sun.shadow.mapSize.x;
       _shR.set(D.z, 0, -D.x).normalize(); _shU.crossVectors(D, _shR).normalize(); _shT.set(camTarget.x - ax, camTarget.y, camTarget.z - az);

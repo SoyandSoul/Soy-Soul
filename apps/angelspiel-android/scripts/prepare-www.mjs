@@ -1,7 +1,8 @@
 // Baut den Web-Teil der Android-App: kopiert das Angelspiel nach www/
 // und passt die Pfade an, die auf der Website aus dem Spielordner herauszeigen.
 //
-// Aufruf (im Ordner apps/angelspiel-android):  node scripts/prepare-www.mjs
+// Aufruf (im Ordner apps/angelspiel-android):  node scripts/prepare-www.mjs [--admin]
+// Ohne --admin fehlt der Testmodus ganz (admin.js ist dann nicht enthalten); mit --admin ist er da und eingeschaltet.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +15,8 @@ const WWW = join(APP, 'www');
 
 // Ordner im Spiel, die nicht in die App gehören (Map-Editor ist fürs PC, tools/ sind Hilfsskripte)
 const SKIP_DIRS = new Set(['editor', 'tools', 'pixelfisch']);
-const SKIP_FILES = new Set(['README.md', 'UEBERGABE.md', '.DS_Store']);
+const ADMIN = process.argv.includes('--admin');
+const SKIP_FILES = new Set(['README.md', 'UEBERGABE.md', '.DS_Store', ...(ADMIN ? [] : ['admin.js'])]);
 // Schrift, die index.html über ../../assets/fonts/ lädt, plus Lizenz
 const FONT_FILES = ['bricolage-latin.woff2', 'LICENSE-bricolage-grotesque.txt'];
 
@@ -79,6 +81,7 @@ if (cm) {
 } else {
   newBody = `<body class="in-app"${attrs}>`;
 }
+if (ADMIN) newBody = newBody.replace('in-app', 'in-app admin-build');
 html = html.replace(bodyRe, newBody);
 writeFileSync(indexPath, html);
 
@@ -96,4 +99,4 @@ const walk = dir => {
 walk(WWW);
 if (offenders.length) fail(`Pfade mit ../../ übrig in: ${offenders.join(', ')}`);
 
-console.log(`prepare-www: www/ fertig (Schrift-Pfade: ${nFont}, Startseiten-Link: ${nHome}, Editor-Link: ${nEdit}, body.in-app gesetzt)`);
+console.log(`prepare-www: www/ fertig (Schrift-Pfade: ${nFont}, Startseiten-Link: ${nHome}, Editor-Link: ${nEdit}, body.in-app gesetzt${ADMIN ? ', MIT Testmodus' : ', ohne Testmodus'})`);

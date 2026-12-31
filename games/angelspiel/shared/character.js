@@ -1,4 +1,5 @@
 // Angelspiel – Figur: 3D-Angler mit Pixel-Gesicht, frei anpassbar (Editor und Spiel nutzen dieselben Optionen)
+import { FAT } from './shadowcache.js';
 import * as THREE from 'three';
 import { toonGradient } from './world.js';
 import { handGeo } from './hands.js';
@@ -243,6 +244,7 @@ export function makeAngler(grad = toonGradient(), char = CHAR_DEFAULT, skin = nu
   // Angel in der rechten Hand: Korkgriff, Rolle mit Kurbel, Rutenringe
   const rod = new THREE.Group(); armR.userData.elbow.add(rod); rod.position.set(0, -0.2, 0.02);
   const q = fillRod(rod, M, kit.rod, kit.reel, skin), crank = q.crank, rodL = q.L, rodB = q.B, pole = new THREE.Object3D(); rod.position.set(0, -F.f - 0.012, 0.012); rod.rotation.x = 1.15; pole.position.y = rodL; rod.add(pole);
+  rod.traverse(o => { if (o.isMesh) o.customDepthMaterial = FAT; });
   let lantern = null; if (kit.lantern) { lantern = makeLantern(M, glow); if (c.bag === 'pack') lantern.position.set(-0.225 * F.T[0], 0.3 * F.T[1], -0.2 * F.T[2]); else lantern.position.set(-0.2 * bw, 0.02, -0.08); torso.add(lantern); }
   // einfarbige Teile je Gelenk zu einem Netz zusammenfassen (viel weniger Zeichenaufrufe)
   const vm = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad });
