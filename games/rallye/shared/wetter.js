@@ -21,7 +21,7 @@ export function mitWetter(ST, id, w) {
   if (n !== 1) { s.dicht = Math.min(.034, (n > 1 ? Math.max(s.dicht, .0034) : s.dicht) * n); s.tal *= klemme(n, .1, 1.6); s.fall = n > 1 ? s.fall / Math.sqrt(n) : s.fall; s.nebel = klemme((s.nebel || .1) * n, 0, 1.2); s.schwaden = klemme((s.schwaden || (n > 1.5 ? .4 : 0)) * n, 0, 1.6); s.strahl = (s.strahl || 0) * klemme(n, 0, 1) * (n > 3 ? .5 : 1); if (n > 2) s.licht = [s.licht[0], s.licht[1] * misch(1, .62, klemme((n - 2) / 4, 0, 1))]; }
   s.wolken = klemme((s.wolken || 0) * (w.wolken ?? 1) + Math.max(0, (w.wolken ?? 1) - 1) * .3, 0, 1);
   if (re) { const g = .35 + .5 * re; for (const k of ['fern', 'oben', 'mitte', 'warm']) s[k] = hexMisch(s[k], grau(s[k]), g); const f = 1 - .34 * re * (1 - (s.nacht || 0) * .5); for (const k of ['oben', 'mitte', 'fern']) s[k] = hexMisch(s[k], '#000000', 1 - f); s.licht = [hexMisch(s.licht[0], grau(s.licht[0]), g), s.licht[1] * (1 - .72 * re)]; s.himmel = [hexMisch(s.himmel[0], grau(s.himmel[0]), g * .8), s.himmel[1] * (1 + .10 * re)]; s.dicht += .0036 * re; s.satt *= 1 - .12 * re; s.strahl = 0; s.wolken *= 1 - re; s.feucht = Math.max(s.feucht || 0, .55 + .45 * re); s.lampen = Math.max(s.lampen ?? s.nacht ?? 0, .35 * re); }
-  s.regen = re; s.flocken = w.schnee ?? (re ? 0 : s.flocken ? .5 : 0); return s;
+  if (s.haufen) s.haufen *= 1 - re; s.regen = re; s.flocken = w.schnee ?? (re ? 0 : s.flocken ? .5 : 0); return s;
 }
 /** Wie viele Flocken fallen, 0 bis 1 */
 export const flockenVon = s => s?.flocken === 1 ? .5 : s?.flocken || 0;

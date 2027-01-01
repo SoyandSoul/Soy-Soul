@@ -30,7 +30,7 @@ export const PLAETZE = {
   frostkamm: { mehr: [[328, 541, -2.45, 'berghuette'], [325, 145, .88, 'berghuette']] },
   himmelsweg: { mehr: [[297, 55, -.08, 'rasthof'], [689, 215, .19, 'berghuette']] },
 };
-const NACH = { wald: ['waldhaus', 'saegewerk', 'waldhaus'], wiese: ['scheune', 'waldhaus', 'rasthof'], felder: ['scheune', 'waldhaus', 'rasthof'], kueste: ['waldhaus', 'rasthof', 'waldhaus', 'tankstelle'], winter: ['waldhaus', 'berghuette', 'rasthof'], gebirge: ['berghuette', 'waldhaus'], sand: ['waldhaus', 'tankstelle'] };
+const NACH = { wald: ['waldhaus', 'saegewerk', 'waldhaus'], wiese: ['scheune', 'waldhaus', 'rasthof'], felder: ['scheune', 'waldhaus', 'rasthof'], kueste: ['waldhaus', 'rasthof', 'waldhaus', 'tankstelle'], winter: ['waldhaus', 'berghuette', 'rasthof'], gebirge: ['berghuette', 'waldhaus'], herbst: ['waldhaus', 'rasthof', 'tankstelle'], sand: ['waldhaus', 'tankstelle'] };
 /** Für den Editor: mitgelieferte Häuser als eigene Dinge zum Verschieben */
 export const alsDinge = d => { const P = d.wuchs !== 2 && PLAETZE[d.id] || {}, N = P.arten || NACH[d.landschaft] || NACH.wald; return [...d.haus.map((h, i) => ['haus', h[0], h[1], h[2], 1, NR[N[i % N.length]]]), ...(P.mehr || []).map(([x, z, w, a]) => ['haus', x, z, w, 1, NR[a]])]; };
 /** Häuser einer Strecke: [x, z, Drehung, Nummer, 1 = nachträglich dazu]. Vorderseite zeigt zur Straße */

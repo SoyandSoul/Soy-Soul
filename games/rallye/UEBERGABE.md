@@ -1,6 +1,6 @@
 # Übergabe Nordschotter (Arbeitstitel, Ordner `rallye`)
 
-Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 31.12.2026, v0.22.
+Zuerst lesen, wenn ein neuer Chat weitermacht. Nach jedem Update kurz aktualisieren. Stand: 01.01.2027, v0.23.
 
 ## Idee und Stil
 Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vorbilder (Bilder vom 27.12.): art of rally (glatte Low-Poly-Flächen ohne Texturen, kräftige Farbstimmung, Dunst, breite Straßen) und ein Koop-Rallyespiel mit sichtbaren Armen, Armaturen und Beifahrer im Cockpit. Autos, Namen, Farben und Oberfläche sind eigene Entwürfe, nichts nachbauen. Noah schreibt keinen Code: kurz und ohne Fachsprache erklären.
@@ -40,6 +40,7 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - v0.21 (Noahs Wunsch vom 30.12., 15:42): „Läuft schon um einiges besser.“ Lenkung und Drift drehten in allen Vorlagen zu schnell und unruhig von links nach rechts, man musste dauernd korrigieren. Es soll „viel feinfühliger und mehr in einer Bewegung“ geschehen wie im Art-of-Rally-Video, er will das Thema damit abschließen. Dazu eine Live-Simulation im Fahrlabor, die jeden Regler sofort sichtbar macht, weniger grelle Sonnenstrahlen über der Straße, Bäume im dichten Wald dürfen nicht mehr in der Ferne auftauchen. Umgesetzt: „Rallye“ ist jetzt das Fahrgefühl aus dem Video und gilt im ganzen Spiel („Schwung“ ist darin aufgegangen), das alte heißt „Rallye mit Gas“.
 
 - v0.22 (Noahs Wunsch vom 31.12., 13:27): richtiger Map-Editor am PC mit Maus und Tastatur. Rallye, Bergrennen und Drift, Länge frei, Straße mit verschiedenen Belägen setzen und in Länge und Breite ziehen, Checkpoints automatisch oder selbst, alles einzeln oder mit dem Pinsel, direkt testen und zurück, mit einem Knopf ins Spiel exportieren, alle Karten sehen, anpassen, archivieren, löschen, Klasse oder frei, Sonnenstand, Nebel, Regen. Von mir entschieden: „Bis C“ sperrt nur stärkere Autos und bietet einen Leihwagen, Drift hat keine Online-Rangliste, Archivieren und Löschen werden gesammelt und mit einem Commit übernommen.
+- v0.23 (Noahs Wunsch vom 01.01., 15:07, mit Video eines anderen Rallyespiels): Boden sparsamer zeichnen und dafür eine neue Landschaft im eigenen Stil: **Herbstpass**, Asphaltpass im goldenen Abendlicht mit buschigen Laubbäumen in Farbgruppen, trockenem Gras, Strommasten mit Kabeln, Stützmauern, Leitplanken, gelber Mittellinie. Alles auch im Map-Editor. Die übrigen Strecken sehen aus wie vorher. Alle alten Landschaften im neuen Look auffrischen: **erst, wenn Noah Ja sagt.** Das Weglassen von Dingen außerhalb des Bildes (Thema des Videos) konnte das Spiel schon, 54 bis 80 Prozent fallen weg.
 
 ## Aufbau
 - `spiel.js` Ablauf, Kameras, Menüs, Kameraprobe. `shared/laden.js` Bedienung der Werkstatt, `shared/werkstatt.js` die Halle.
@@ -105,6 +106,8 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - Motorklang-Editor (v0.5): `motor-editor.html/.js/.css`. `shared/motorton.js` Regler, Grenzen, Bauarten mit Zündabständen, Ausbaustufen, Richtungen. `shared/motortoene.js` Werksklänge, erzeugt von `tools/ton/motortoene.mjs` (dort ändern). `shared/klanglager.js` entscheidet, was im Spiel klingt: eigener Klang (im Spielstand unter `toene`, wandert mit dem Konto, je Motor gewinnt der neuere) vor veröffentlichtem (`ton/motoren.json`, wird beim Start geholt, ohne neue App) vor Werksklang. „Für alle veröffentlichen“ schreibt `ton/motoren.json` mit Noahs GitHub-Schlüssel (`shared/insspiel.js`, Kopie aus dem Tischdrift).
 - KI-Hilfe im Klang-Editor: `shared/motorbau.js` (Gemini mit `gemini/motor.txt`, bekommt seinen Entwurf als WAV zu hören) und `shared/motorabgleich.js` (eigene Aufnahme ausmessen, Drehzahl erkennen, Regler im Gerät anpassen). `shared/motorfahrt.js` Probefahrt ohne Strecke.
 - `shared/speicher.js` Spielstand und Einstellungen, `shared/konto.js` Anmeldung und Abgleich, `shared/netz.js` Server, `shared/rangliste.js` Bestzeiten. `server/rallye.sql` Tabellen und Funktionen.
+- Boden in der Ferne (v0.23): `bodenMat({ fern })` in `shared/bild.js` ohne Texturlagen, Rillen und Pfützen, ab `FERN` (64 m), nur auf dem Handy. Straßenkacheln haben zwei Indexlisten (1 m und 2 m, grob ab 70 m), umgeschaltet in `Welt.sichte()`. Gemessen mit Softwaregrafik: ganzes Bild 14 Prozent, Boden 23 Prozent weniger Zeit.
+- Herbst (v0.23): `LANDSCHAFT.herbst` und `BUNT`, `buntHier()` in `shared/strecke.js` (Farbwert je Pflanze als achte Zahl, in Gruppen), Formen `ahorn*`, `buschH`, `goldgras` über `Netz.laubkrone()` in `shared/formen.js`, Farben `HF` in `pflanzenMat({ bunt })`, Stimmung `gold` mit Haufenwolken (`turm()`), bewaldete Fernhänge `hangMat()`, Mittellinie `bodenMat({ linie })`. Masten und Mauern: `mast`, `mauer` in `shared/dinge.js` und `deko.js`; `Deko.kabel()` verbindet Masten in der Reihenfolge, in der sie aufgestellt wurden, bis 75 m Abstand. `statteAus()` stellt sie in `herbst` selbst auf. Strecke in `shared/strecken/index.js` unter `HERBST`.
 
 ## Wichtig bei Änderungen
 - Nach Änderungen an Physik, Belag oder Reifenwerten: `PHYSIK` in `shared/rangliste.js` erhöhen und `node tools/vorfahrer.mjs`. Nach Änderungen an einer mitgelieferten Strecke deren `fassung` erhöhen und ebenfalls neu rechnen.
@@ -136,6 +139,8 @@ Rallye auf Zeit durch nordische Landschaften, Handy zuerst (Pixel 10). Noahs Vor
 - APK: Push auf `main` baut sie (`.github/workflows/rallye-apk.yml`, Release `rallye-latest`). `tools/`, `server/` und diese Datei kommen nicht in die App. Noah nach jedem Update die neue APK schicken.
 
 ## Offen
+
+- Nach v0.23: gefällt Noah der Herbst-Look, dann die übrigen Landschaften auffrischen (buschigere Laubbäume, dichtere Hänge, Wolken). Der Herbstpass kostet in der Messung rund 10 Prozent mehr als Nebelforst heute, etwa so viel wie Nebelforst vor v0.23. Auf dem echten Handy noch nicht geprüft.
 - Map-Editor: Drift online werten (Server `ra_zeit` lässt nur Zeiten von 8 s bis 20 min zu), Entwürfe über 60 KB passen nicht ins Konto und bleiben auf dem PC (Export ins Spiel geht trotzdem). Rundkurse gibt es nicht, jede Strecke geht von Start bis Ziel.
 - v0.21 ist gerechnet und am Bild geprüft, nicht auf Noahs Pixel gefahren. Zu fragen: Fühlt sich „Rallye“ jetzt richtig an, sonst im Fahrlabor nachstellen und den Code schicken (dann `VORLAGEN[0]`, `PHYSIK` erhöhen, Vorfahrer). Reicht das gedämpfte Licht, tauchen noch Bäume auf, läuft es flüssig?
 - „Schwung“ (v0.19.1) fuhr er am 30.12.: „schon um einiges besser“, aber zu hektisch beim Seitenwechsel. Daraus wurde v0.21.

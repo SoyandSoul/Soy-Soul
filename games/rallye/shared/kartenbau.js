@@ -2,7 +2,7 @@
 import { normStrecke, LANDSCHAFT, MAXSEITE, MAXFLAECHE, MAXPUNKTE, zufall } from './strecke.js';
 import { FELD, EBENEN, rasterMass, packe, entpacke } from './malen.js';
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v, PI = Math.PI, r1 = v => +v.toFixed(1), RAND = 45;
-export const STIMMUNG_ZU = { winter: 'winter', sand: 'duene', wiese: 'mittag', kueste: 'abend', wald: 'morgen', felder: 'abend', gebirge: 'mittag' };
+export const STIMMUNG_ZU = { winter: 'winter', sand: 'duene', wiese: 'mittag', kueste: 'abend', wald: 'morgen', felder: 'abend', gebirge: 'mittag', herbst: 'gold' };
 /** Abstand der Straßenpunkte beim Ziehen und Würfeln */
 export const SCHRITTW = 26;
 

@@ -4,7 +4,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { pflanzenGeo } from './formen.js';
 import { rausch } from './strecke.js';
 const N = 512, RAND = 72, klemme = (v, a, b) => v < a ? a : v > b ? b : v, weich = (a, b, v) => { v = klemme((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
-const HOCH = ['fichte', 'fichte2', 'fichteS', 'fichteS2', 'kiefer', 'kiefer2', 'birke', 'birkeK', 'eiche'], maß = {};
+const HOCH = ['fichte', 'fichte2', 'fichteS', 'fichteS2', 'kiefer', 'kiefer2', 'birke', 'birkeK', 'eiche', 'ahorn'], maß = {};
 /** Zweimal Kastenmittel in beiden Richtungen, r in Feldern */
 function mittle(A, rx, rz) { const T = new Float32Array(N * N); const lauf = (Q, Z, r, da, db) => { for (let b = 0; b < N; b++) { let s = 0; const o = b * db; for (let i = -r; i <= r; i++) s += Q[o + klemme(i, 0, N - 1) * da]; for (let a = 0; a < N; a++) { Z[o + a * da] = s / (2 * r + 1); s += Q[o + Math.min(N - 1, a + r + 1) * da] - Q[o + Math.max(0, a - r) * da]; } } }; for (let k = 0; k < 2; k++) { lauf(A, T, rx, 1, N); lauf(T, A, rz, N, 1); } return A; }
 /** feucht: Grundmenge Bodennebel der Landschaft. → { tex, M: [x0, z0, 1/Breite, 1/Tiefe], h0 } */

@@ -9,7 +9,7 @@ import { lies, schreib } from './speicher.js';
 import { karte, sicher } from './anzeige.js';
 import { pikto } from './pikto.js';
 import { VERSION } from './version.js';
-const $ = id => document.getElementById(id), LANDBILD = { wald: 'wald', winter: 'winter', gebirge: 'gebirge', kueste: 'kueste', felder: 'felder', wiese: 'felder', sand: 'duenen' };
+const $ = id => document.getElementById(id), LANDBILD = { wald: 'wald', winter: 'winter', gebirge: 'gebirge', kueste: 'kueste', felder: 'felder', wiese: 'felder', sand: 'duenen', herbst: 'herbst' };
 const kern = d => { const { id, name, fassung, fuer, ab, pub, eigen, vorn, ...r } = normStrecke(d); return JSON.stringify(r); };
 /** Länge in km, grob aus den Punkten */
 const laenge = d => { let l = 0; for (let i = 1; i < d.punkte.length; i++) l += Math.hypot(d.punkte[i][0] - d.punkte[i - 1][0], d.punkte[i][1] - d.punkte[i - 1][1]); return l * 1.02; }, km = d => (laenge(d) / 1000).toFixed(1).replace('.', ',') + ' km';

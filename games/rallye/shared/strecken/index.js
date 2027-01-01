@@ -2,6 +2,18 @@
 // kuppen: [Anteil der Strecke, Höhe, Weite] · belag: [von, bis, Art], sonst gilt grund · klasse: Autoklasse, an der sich die Medaillenzeiten messen · ab: so viele Punkte aus Medaillen schalten sie frei
 import { WEGE } from './wege.js';
 import { BERGE } from './berge.js';
+const HERBST = [
+  {
+    id: 'herbstpass', fassung: 1, name: 'Herbstpass', ort: 'Herbstpass', groesse: [960, 900], saat: 2701, landschaft: 'herbst', stimmung: 'gold', grund: 'asphalt', huegel: .8, dichte: 1.1, saum: 4.6, gruen: 1.7, steil: .16, klasse: 'B', ab: 0, schau: 420,
+    berge: [[330, 900, 185, 480], [520, -430, 190, 400], [1330, 260, 150, 340]],
+    punkte: [
+      [70, 190, 5], [130, 205, 5], [190, 190, 4.9], [250, 200, 4.8], [310, 235, 4.8], [370, 245, 4.8], [430, 225, 4.9], [490, 215, 4.8], [550, 235, 4.8], [610, 265, 4.8], [665, 270, 4.9], [715, 250, 5], [760, 255, 5.4], [790, 290, 5.8], [785, 330, 5.8],
+      [745, 350, 5.2], [695, 345, 4.8], [640, 335, 4.8], [585, 345, 4.8], [530, 370, 4.8], [475, 380, 4.9], [420, 360, 4.8], [365, 345, 4.8], [310, 355, 4.8], [260, 385, 4.8], [205, 395, 4.9], [155, 388, 5.3], [117, 406, 5.8], [107, 446, 5.9],
+      [135, 477, 5.4], [185, 478, 4.9], [235, 465, 4.8], [285, 480, 4.8], [330, 510, 4.8], [380, 525, 4.9], [435, 510, 4.8], [490, 495, 4.8], [545, 510, 4.8], [600, 540, 4.8], [655, 545, 4.9], [710, 520, 4.9], [765, 500, 4.8], [825, 512, 4.9], [868, 550, 5], [880, 610, 5.2],
+    ],
+    kuppen: [[.10, .8, 12], [.34, .9, 12], [.60, 1.1, 12], [.83, 1, 12]], belag: [], see: { x: 430, z: 62, r: 82 }, tore: [.17, .34, .5, .67, .84], haus: [[110, 234, 3.0], [655, 306, 3.2]],
+  },
+];
 const ALT = [
   {
     id: 'nebelforst', fassung: 2, name: 'Nebelforst', ort: 'Nordwald', groesse: [600, 600], saat: 4711, landschaft: 'wald', stimmung: 'morgen', grund: 'schotter', huegel: 1, dichte: 1, klasse: 'C', ab: 0, schau: 80,
@@ -59,7 +71,7 @@ const ALT = [
   },
 ];
 /** modus: 'berg' sind Bergrennen, alles andere Rallye. Im Menü nach Freischaltung sortiert */
-export const STRECKEN = [...[...ALT, ...WEGE].sort((a, b) => a.ab - b.ab), ...BERGE];
+export const STRECKEN = [...[...ALT, ...WEGE, ...HERBST].sort((a, b) => a.ab - b.ab), ...BERGE];
 /** Unebenheiten der mitgelieferten Strecken (seit v0.9): [von, bis, Stärke, Art], Arten in UNEBEN (strecke.js) */
 const RAU = {
   nebelforst: [[.30, .40, .45, 'wellen'], [.66, .74, .4, 'loecher']], huegelwiesen: [[.22, .36, .5, 'wellen'], [.60, .70, .35, 'wellen']], aehrenweg: [[.12, .20, .45, 'loecher'], [.44, .54, .5, 'wellen'], [.78, .84, .45, 'loecher']], birkenmoor: [[.18, .27, .5, 'loecher'], [.58, .66, .45, 'wellen']], schneetal: [[.35, .48, .45, 'wellen']],

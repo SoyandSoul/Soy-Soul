@@ -5,8 +5,8 @@ const klemme = (v, a, b) => v < a ? a : v > b ? b : v, zahl = (v, a, b, d) => Nu
 /** Bodenarten zum Malen, Stelle in der Liste ist der Wert im Raster. 0: wie die Landschaft */
 export const MALBODEN = ['', 'rasen', 'feldweg', 'schotter', 'sand', 'schnee', 'asphalt', 'matsch'];
 /** Bäume und Bodenwuchs: Wert 1 heißt leer, danach je Art drei Dichten. je: Zahl je Feld bei wenig, mittel, viel */
-export const MALBAUM = [['fichte', 'Fichten'], ['kiefer', 'Kiefern'], ['birke', 'Birken'], ['eiche', 'Eichen'], ['fichteS', 'Verschneite Fichten'], ['birkeK', 'Kahle Birken'], ['misch', 'Mischwald']];
-export const MALGRUEN = [['gras', 'Gras', [5, 11, 18]], ['blume', 'Blumen', [2, 5, 9]], ['busch', 'Büsche', [.25, .6, 1.1]], ['farn', 'Farn', [1, 3, 5]], ['heide', 'Heide', [.4, .9, 1.6]], ['schilf', 'Schilf', [2, 5, 8]], ['weizen', 'Korn', [6, 12, 20]], ['strandgras', 'Strandgras', [3, 7, 12]], ['stein', 'Steine', [.12, .35, .8]]];
+export const MALBAUM = [['fichte', 'Fichten'], ['kiefer', 'Kiefern'], ['birke', 'Birken'], ['eiche', 'Eichen'], ['fichteS', 'Verschneite Fichten'], ['birkeK', 'Kahle Birken'], ['misch', 'Mischwald'], ['ahorn', 'Herbstbäume']];
+export const MALGRUEN = [['gras', 'Gras', [5, 11, 18]], ['blume', 'Blumen', [2, 5, 9]], ['busch', 'Büsche', [.25, .6, 1.1]], ['farn', 'Farn', [1, 3, 5]], ['heide', 'Heide', [.4, .9, 1.6]], ['schilf', 'Schilf', [2, 5, 8]], ['weizen', 'Korn', [6, 12, 20]], ['strandgras', 'Strandgras', [3, 7, 12]], ['stein', 'Steine', [.12, .35, .8]], ['goldgras', 'Trockenes Gras', [4, 9, 15]], ['buschH', 'Herbstbüsche', [.25, .6, 1.1]]];
 export const BAUMDICHTE = [.22, .55, .95], DICHTEN = ['wenig', 'mittel', 'dicht'];
 export const malwert = (art, dichte) => 2 + art * 3 + dichte, ausWert = v => v < 2 ? null : [(v - 2) / 3 | 0, (v - 2) % 3];
 const HOCH = { boden: MALBODEN.length - 1, baum: 1 + MALBAUM.length * 3, gruen: 1 + MALGRUEN.length * 3 };

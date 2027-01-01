@@ -12,6 +12,8 @@ export const DINGE = {
   kegel: { n: 'Leitkegel', g: 'Rand', hart: [[0, 0, .16, .6]], weich: 1, frei: 1 },
   leitplanke: { n: 'Leitplanke', g: 'Rand', hart: reihe(1.6, .42, .8, 5), frei: 2.4 },
   pfosten: { n: 'Leitpfosten', g: 'Rand', hart: [[0, 0, .08, 1]], weich: 1, frei: 1 },
+  mast: { n: 'Strommast mit Kabeln', g: 'Rand', hart: [[0, 0, .17, 8]], frei: 2.6 },
+  mauer: { n: 'Stützmauer', g: 'Rand', hart: reihe(1.65, .36, 1.7, 5), frei: 2.4 },
   bogen: { n: 'Werbebogen über der Straße', g: 'Rand', hart: [], bogen: 1, frei: 3, arten: 21 },
   zelt: { n: 'Servicezelt', g: 'Fahrerlager', hart: [[-2, -2, .15, 3], [2, -2, .15, 3], [-2, 2, .15, 3], [2, 2, .15, 3]], frei: 6, licht: [0, 2.3, 0, 11, '#ffd9a0', 1.0], arten: 4 },
   bus: { n: 'Servicewagen', g: 'Fahrerlager', hart: [[0, -1.7, 1.05, 2.4], [0, 0, 1.05, 2.4], [0, 1.7, 1.05, 2.4]], frei: 6, arten: 4 },
@@ -28,7 +30,7 @@ export const DINGE = {
   holz: { n: 'Holzstapel', g: 'Landschaft', hart: [[-1.4, 0, 1.2, 1.7], [0, 0, 1.2, 1.7], [1.4, 0, 1.2, 1.7]], frei: 4 },
   fels: { n: 'Großer Fels', g: 'Landschaft', hart: [[0, 0, 1.25, 1.6]], skal: 1, frei: 2 },
   fichte: { n: 'Fichte', g: 'Landschaft', pflanze: 1, r: .24, h: 6 }, kiefer: { n: 'Kiefer', g: 'Landschaft', pflanze: 1, r: .24, h: 6 }, birke: { n: 'Birke', g: 'Landschaft', pflanze: 1, r: .17, h: 6 }, eiche: { n: 'Eiche', g: 'Landschaft', pflanze: 1, r: .34, h: 6 }, fichteS: { n: 'Verschneite Fichte', g: 'Landschaft', pflanze: 1, r: .24, h: 6 },
-  busch: { n: 'Busch', g: 'Landschaft', pflanze: 1 }, stein: { n: 'Stein', g: 'Landschaft', pflanze: 1, r: .62, h: .8 }, ballen: { n: 'Heuballen', g: 'Landschaft', pflanze: 1, r: .8, h: 1.3 }, stamm: { n: 'Baumstamm', g: 'Landschaft', pflanze: 1 },
+  busch: { n: 'Busch', g: 'Landschaft', pflanze: 1 }, ahorn: { n: 'Herbstbaum', g: 'Landschaft', pflanze: 1, r: .3, h: 6, arten: 7 }, buschH: { n: 'Herbstbusch', g: 'Landschaft', pflanze: 1, arten: 7 }, stein: { n: 'Stein', g: 'Landschaft', pflanze: 1, r: .62, h: .8 }, ballen: { n: 'Heuballen', g: 'Landschaft', pflanze: 1, r: .8, h: 1.3 }, stamm: { n: 'Baumstamm', g: 'Landschaft', pflanze: 1 },
 };
 export const MARKEN = ['NORDSCHOTTER', 'SOY & SOUL', 'FJELLÖL', 'KEHRE SIEBEN', 'STAUBWOLKE', 'ELCHLIMO', 'MOOSWERK', 'POLARFUNK', 'HOLZWURM', 'RASTHOF NORD', 'BIRKENSAFT', 'SCHRAUBKASTEN', 'ELCHWERK', 'POLARÖL', 'FUCHSBAU', 'NEBELKAFFEE', 'HAMMERSJÖ', 'LUCHS', 'BLAUBEER', 'KIESGRUBE NORD', 'TANNENFUNK']; // alles erfunden
 const zufall = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -45,7 +47,7 @@ export function statteAus(S) {
   const setz = (art, s, d, { ab = 1.1, dreh = 0, v = 0, gr = 1 } = {}) => { const q = ort(s, d), n = S.lage(q.x, q.z, o); if (!drin(q.x, q.z) || !trocken(q.x, q.z) || n.i >= 0 && Math.abs(n.d) < n.b + ab) return null; for (const h of S.haeuser) if (Math.hypot(h[0] - q.x, h[1] - q.z) < 7) return null; const e = { art, x: q.x, z: q.z, w: Math.atan2(q.p.x - q.x, q.p.z - q.z) + dreh, gr, v }; D.push(e); return e; };
   const menge = (s, d0, tief, n, breit = 12) => { for (let i = 0; i < n; i++) { const t = s + (R() - .5) * breit, d = d0 + Math.sign(d0) * R() * tief, q = ort(t, d), k = S.lage(q.x, q.z, o); if (!trocken(q.x, q.z) || k.i >= 0 && Math.abs(k.d) < k.b + 2.6) continue; leute(q.x, q.z, Math.atan2(q.p.x - q.x, q.p.z - q.z)); } };
   if (M > 0) {
-    const b = s => S.punkt(s).b, berg = S.d.modus === 'berg', teer = i => S.bel[i] === 1;
+    const b = s => S.punkt(s).b, berg = S.d.modus === 'berg', herbst = S.d.landschaft === 'herbst', teer = i => S.bel[i] === 1;
     for (const v of [-1, 1]) { // Start und Ziel
       for (let s = S.start - 9; s <= S.start + 22; s += 3.5) setz('banner', s, v * (b(s) + 2.7), { v: bn++ % MARKEN.length }); for (let s = S.ziel - 23; s <= S.ziel + 14; s += 3.5) setz('banner', s, v * (b(s) + 2.7), { v: bn++ % MARKEN.length });
       for (const [s, k] of [[S.start - 3, 0], [S.start + 4, 1], [S.ziel - 6, 2], [S.ziel + 5, 3]]) setz('fahne', s, v * (b(s) + 1.9), { dreh: 1.57, v: (k * 2 + (v > 0 ? 1 : 0)) % 8, ab: .9 }); setz('flut', S.start + 9, v * (b(S.start + 9) + 5.4)); setz('flut', S.ziel - 9, v * (b(S.ziel - 9) + 5.4)); menge(S.start + 5, v * (b(S.start) + 4.4), 4, 9, 22); menge(S.ziel - 4, v * (b(S.ziel) + 4.4), 4.5, 13, 28);
@@ -58,7 +60,11 @@ export function statteAus(S) {
     }
     // Werbebögen auf geraden Stücken, Leitpfosten mit Rückstrahlern, am Berg Leitplanken zur Talseite
     for (const t of [.22, .47, .73, .88]) { let s = t * S.laenge; for (let q = 0; q < 14 && Math.abs(S.punkt(s).k) > 1 / 160; q++) s += 8; if (Math.abs(S.punkt(s).k) < 1 / 150 && [S.start, S.ziel, ...S.tore].every(q => Math.abs(q - s) > 45)) { const p = S.punkt(s); D.push({ art: 'bogen', x: p.x, z: p.z, w: Math.atan2(p.tx, p.tz), gr: 1, v: bn++ % MARKEN.length, b: p.b + 1.8 }); } }
-    for (let s = S.start + 30; s < S.ziel - 28; s += 4) { const i = s / 2 | 0, p = S.punkt(s); for (const v of [-1, 1]) { const f = d => { const q = ort(s, d); return S.natur(q.x, q.z); }; let planke = false; if (berg && teer(i) && p.y - f(v * (p.b + 16)) > 2.6) planke = !!setz('leitplanke', s, v * (p.b + 1.75), { ab: 1.2 }); if (!planke && Math.round((s - S.start - 30) / 4) % 8 === (v > 0 ? 0 : 4)) setz('pfosten', s, v * (p.b + 1.25), { ab: .9 }); } }
+    for (let s = S.start + 30; s < S.ziel - 28; s += 4) { const i = s / 2 | 0, p = S.punkt(s); for (const v of [-1, 1]) { const f = d => { const q = ort(s, d); return S.natur(q.x, q.z); }; let planke = false; if ((berg || herbst) && teer(i) && p.y - f(v * (p.b + 16)) > (herbst ? 1.3 : 2.6) && !(herbst && p.k * v > 1 / 26)) planke = !!setz('leitplanke', s, v * (p.b + 1.75), { ab: 1.2 }); if (!planke && Math.round((s - S.start - 30) / 4) % 8 === (v > 0 ? 0 : 4)) setz('pfosten', s, v * (p.b + 1.25), { ab: .9 }); } }
+    if (herbst) { // Passstraße: Mauern zur Bergseite, Strommasten immer auf derselben Seite
+      const hoch = (s, v) => { const p = S.punkt(s), q = ort(s, v * (p.b + 12)); return S.natur(q.x, q.z) - p.y; }; for (const v of [-1, 1]) { let n = 0; for (let s = S.start + 40; s < S.ziel - 34; s += 3.9) { const p = S.punkt(s), h = hoch(s, v), da = n ? h > 1.5 : h > 2.5 && Math.sin(s / 61 + v) > -.25; if (da && Math.abs(p.k) < 1 / 24 && S.tore.every(t => Math.abs(t - s) > 12)) { setz('mauer', s, v * (p.b + 2.15), { ab: 1.5, v: n % 4 }); n = n > 26 ? 0 : n + 1; if (!n) s += 50; } else n = 0; } }
+      const seite = S.d.saat & 1 ? 1 : -1; for (let s = S.start + 18; s < S.ziel - 6; s += 41) setz('mast', s, seite * (b(s) + 4.6), { ab: 3.2 });
+    }
   }
   for (const [art, x, z, w, gr, v] of S.d.dinge || []) { const A = DINGE[art]; if (A.pflanze) continue; const e = { art, x, z, w, gr, v, eigen: 1 }; if (A.bogen) { const n = S.lage(x, z, o); if (n.i < 0) continue; const p = S.punkt(n.s); Object.assign(e, { x: p.x, z: p.z, w: Math.atan2(p.tx, p.tz), b: p.b + 1.8 }); } D.push(e); if (art === 'haus') S.haeuser.push([x, z, w, v % BAUTEN.length]); if (A.menschen) for (let i = 0; i < A.menschen; i++) leute(x + (R() - .5) * (A.menschen > 1 ? 7 : 0), z + (R() - .5) * (A.menschen > 1 ? 3 : 0), w); }
   for (const e of D) { e.y = S.hoehe(e.x, e.z); e.A = DINGE[e.art]; if (e.art === 'posten' && !e.eigen) leute(e.x, e.z, e.w); }
