@@ -532,8 +532,9 @@ function makeWaterMaterial() {
       void main(){ vec4 w = modelMatrix*vec4(position,1.0); vWv = vec4(0.0, 0.0, 1.0, 0.0);
       if (uSea > 0.5) { // gleiche Rechnung wie World.waveAt
         vec4 A = texture2D(uWAmp, (w.xz + ${MARGIN}.5) / uWSize); float ds = A.b * 24.0;
+        vec2 hs = (uWSize - ${2 * MARGIN + 1}.0) * 0.5, oq = max(abs(w.xz - hs) - hs, 0.0), nq = abs(position.xz); float od = length(oq), nk = (1.0 - smoothstep(27.0, 39.0, max(nq.x, nq.y))) * (1.0 + 0.9 * smoothstep(20.0, 130.0, od));
         float p1 = w.x * 0.62 + w.z * 0.34 - uTime * 1.1, p2 = -w.x * 0.5 + w.z * 1.15 - uTime * 1.7 + 1.3, sw = 0.62 * sin(p1) + 0.38 * sin(p2), b = max(0.0, sin(ds * 0.85 + uTime * 1.25 + 0.8 * sin(w.x * 0.11 + w.z * 0.13)));
-        b *= b; b *= b; vWv = vec4(sw * uWave.x * A.r * 2.5 + b * uWave.y * A.g, b * A.g, A.b, (0.41 * cos(p1) + 0.17 * cos(p2)) * uWave.x * A.r * 2.5); w.y += vWv.x; } // w: Neigung zum Licht, färbt Wellenberge hell und Täler dunkel
+        b *= b; b *= b; vWv = vec4(sw * uWave.x * A.r * 2.5 + b * uWave.y * A.g, b * A.g, A.b, (0.41 * cos(p1) + 0.17 * cos(p2)) * uWave.x * A.r * 2.5); vWv *= vec4(nk, min(nk, 1.0), 1.0, nk); w.y += vWv.x; } // w: Neigung zum Licht, färbt Wellenberge hell und Täler dunkel
       vW = w.xyz; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;
       #include <fog_vertex>
       }`,
@@ -583,6 +584,7 @@ function makeWaterMaterial() {
         col = mix(col, uSky, 0.1 * sK) * uLight;
 
         col *= mix(1.0, 0.68, smoothstep(0.35, 1.5, dc)); // nach unten hin verschluckt das Wasser das Licht
+        if (uSea > 0.5) { vec2 hs = (uWSize - ${2 * MARGIN + 1}.0) * 0.5; float od = length(max(abs(vW.xz - hs) - hs, 0.0)); col *= mix(vec3(1.0), vec3(0.52, 0.7, 0.9), smoothstep(8.0, 130.0, od)); } // offenes Meer: dunkles Blau
         // sanfte, großflächige Farbbewegung + weiche helle Wellenbänder
         float hgt = wv.x;
         // gemalte Tiefenstufen mit unruhigem Rand + geschwungene helle Wellenstriche (im Pixelraster der Welt)
@@ -776,6 +778,7 @@ export class PixelPass {
 /* Welt                                                                */
 /* ------------------------------------------------------------------ */
 const DEPTHS = [0.46, 0.92, 1.6, 2.2, 2.7, 3.0]; // Wassertiefe je Kachel Abstand zum Ufer: erst flach, dann steil
+const smooth01 = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
 const clampN = (v, a, b) => v < a ? a : v > b ? b : v;
 export const WADE = 0.6; // so tief darf die Figur hinein (Hüfthöhe)
 const MAX_FIRE = 4, BATCH = new Set(['strandhafer', 'treibholz', 'findling', 'steinmann', 'latsche', 'enzian', 'toterbaum', 'birke', 'wollgras', 'wurzel', 'lavender', 'mushrooms', 'fern', 'bush', 'rock', 'waterrock', 'pine', 'oak', 'stump', 'log', 'sunflower', 'raspberry', 'blueberry']);
@@ -917,6 +920,10 @@ export class World {
   _ext(x, z) { const m = this.map, M = MARGIN; return Math.max(0, Math.min(m.h + 2 * M - 1, z + M)) * (m.w + 2 * M) + Math.max(0, Math.min(m.w + 2 * M - 1, x + M)); }
   // Meter außerhalb der Karte, 0 = im Spielbereich
   outside(x, z) { const m = this.map; return Math.max(0, -x, x - m.w + 1, -z, z - m.h + 1); }
+  // Entfernung vom Kartenrand in Metern (rund um die Ecken), 0 = auf der Karte
+  offshore(x, z) { const m = this.map; return Math.hypot(Math.max(0, -x, x - m.w), Math.max(0, -z, z - m.h)); }
+  /* Darf ein seetüchtiges Boot hierhin? Auf der Karte überall im Wasser, am Meer auch darüber hinaus */
+  seaWater(x, z) { const cx = Math.floor(x), cz = Math.floor(z); return this._in(cx, cz) ? this.isWaterPoint(x, z) : !this.frozen && this.map.waterType === 'sea' && this.waterAt(cx, cz) && !this.onDock(x, z); }
   // Das Meer geht auch hinter dem Randstreifen weiter, andere Gewässer enden dort
   waterAt(x, z) { const m = this.map; if (this.brook && this.brook.level.has(this._ext(x, z))) return true; return this._in(x, z) ? m.water[z * m.w + x] === 1 : !!m.rim && (m.waterType === 'sea' || this.outside(x, z) <= MARGIN) && m.rim.water[this._ext(x, z)] === 1; }
   decoAt(x, z) { const c = cellOf(this.map, x, z); return c ? c.A.deco[c.i] : 0; }
@@ -996,17 +1003,18 @@ export class World {
 
   // Meer: 1-m-Netz für echte Wellen, außen herum glatte Flächen bis zum Horizont. Andere Gewässer: eine glatte Fläche
   _buildWater(W, H) {
-    const m = this.map, w = this.water, sea = m.waterType === 'sea' && !this.classic, key = sea ? W + 'x' + H : '';
+    const m = this.map, w = this.water, sea = m.waterType === 'sea' && !this.classic;
     if (!sea) { const far = m.waterType === 'sea' ? 440 : 0; if (this._seaKey) { w.geometry.dispose(); w.geometry = new THREE.PlaneGeometry(1, 1); w.rotation.x = -Math.PI / 2; w.frustumCulled = true; } w.scale.set(W + far, H + far, 1); w.position.set(m.w / 2, WATER_Y, m.h / 2); this._seaKey = ''; }
-    else if (this._seaKey !== key) {
-      const M = MARGIN, pos = new Float32Array(((W + 1) * (H + 1) + 16) * 3), idx = []; let p = 0; for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) { pos[p++] = x - M; pos[p++] = 0; pos[p++] = z - M; }
-      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const a = z * (W + 1) + x, c = a + W + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
-      const F = 220, q = (x0, z0, x1, z1) => { const b = p / 3; for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z1]]) { pos[p++] = x; pos[p++] = 0; pos[p++] = z; } idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }, x0 = -M, z0 = -M, x1 = W - M, z1 = H - M;
-      q(x0 - F, z0 - F, x1 + F, z0); q(x0 - F, z1, x1 + F, z1 + F); q(x0 - F, z0, x0, z1); q(x1, z0, x1 + F, z1);
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); w.geometry.dispose(); w.geometry = g; w.rotation.x = 0; w.scale.set(1, 1, 1); w.position.set(0, WATER_Y, 0); w.frustumCulled = false; this._seaKey = key;
+    else if (this._seaKey !== 'sea') {
+      // 1-m-Netz rund um den Betrachter, nach außen immer gröber bis zum Horizont. Es rückt in ganzen Metern nach (seaFollow), die Wellen stehen fest in der Welt.
+      const ax = []; for (let i = 0; i <= 40; i++) ax.push(i); for (let d = 41.5, st = 2; d < 520; st *= 1.45, d += st) ax.push(d); const A = [...ax.slice(1).reverse().map(v => -v), ...ax], n = A.length, pos = new Float32Array(n * n * 3), idx = []; let p = 0;
+      for (const z of A) for (const x of A) { pos[p++] = x; pos[p++] = 0; pos[p++] = z; } for (let z = 0; z < n - 1; z++) for (let x = 0; x < n - 1; x++) { const a = z * n + x, c = a + n; idx.push(a, c, a + 1, a + 1, c, c + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); w.geometry.dispose(); w.geometry = g; w.rotation.x = 0; w.scale.set(1, 1, 1); w.frustumCulled = false; this._seaKey = 'sea';
     }
+    if (sea) w.position.set(Math.round(m.w / 2), WATER_Y, Math.round(m.h / 2));
     this._water(u => { const T = WATER_TONES[waterToneOf(m)]; u.uSea.value = sea ? 1 : 0; u.uTS.value.set(T.s); u.uTD.value.set(T.d); u.uTK.value = T.k; });
   }
+  seaFollow(x, z) { if (this._seaKey === 'sea') { this.water.position.x = Math.round(x); this.water.position.z = Math.round(z); } }
   _water(f) { f((this.waterFine || this.water.material).uniforms); }
   setWaves(swell, surf) { this._water(u => u.uWave.value.set(swell, surf)); }
   // Wellenhöhe des Meeres, gleiche Rechnung wie im Vertex-Shader
@@ -1014,7 +1022,8 @@ export class World {
     const u = (this.waterFine || this.water.material).uniforms; if (!u.uSea.value || !this._ampTex) return 0; const { data, width: w, height: h } = this._ampTex.image, gx = clampN(x + MARGIN, 0, w - 1.001), gz = clampN(z + MARGIN, 0, h - 1.001), ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, t = this.time;
     const s = k => { const a = (iz * w + ix) * 4 + k, b = a + w * 4; return ((data[a] * (1 - fx) + data[a + 4] * fx) * (1 - fz) + (data[b] * (1 - fx) + data[b + 4] * fx) * fz) / 255; }, W = u.uWave.value;
     const sw = 0.62 * Math.sin(x * 0.62 + z * 0.34 - t * 1.1) + 0.38 * Math.sin(-x * 0.5 + z * 1.15 - t * 1.7 + 1.3), b = Math.max(0, Math.sin(s(2) * 24 * 0.85 + t * 1.25 + 0.8 * Math.sin(x * 0.11 + z * 0.13)));
-    return sw * W.x * s(0) * 2.5 + b ** 4 * W.y * s(1);
+    const P = this.water.position, near = 1 - smooth01((Math.max(Math.abs(x - P.x), Math.abs(z - P.z)) - 27) / 12), nk = near * (1 + 0.9 * smooth01((this.offshore(x, z) - 20) / 110));
+    return (sw * W.x * s(0) * 2.5 + b ** 4 * W.y * s(1)) * nk;
   }
   /* Höhe der Wasseroberfläche: Becken im Bach liegen höher, auf dem Meer kommen die Wellen dazu */
   surfaceAt(x, z) { const p = this.brook && this.brook.poolAt(x, z); return p ? p.y : WATER_Y + this.waveAt(x, z); }
@@ -1111,8 +1120,8 @@ export class World {
       for (let z = 0; z < th; z++) for (let x = 0; x < tw; x++) {
         let d = 0; for (let k = 0; k < 4; k++) d += dist[Math.max(0, Math.min(H - 1, z - 1 + (k >> 1))) * W + Math.max(0, Math.min(W - 1, x - 1 + (k & 1)))]; d /= 4; const wx = x - M, wz = z - M, o = (z * tw + x) * 4; let near = 99;
         for (const q of decks) { const l = q.len || 5, sx = Math.sin(q.r || 0), cz = Math.cos(q.r || 0), t = clampN((wx - q.x) * sx + (wz - q.z) * cz, 0, l); near = Math.min(near, Math.hypot(wx - q.x - sx * t, wz - q.z - cz * t)); }
-        const edge = sm(0, 6, Math.min(x, z, W - x, H - z)), calm = 0.32 + 0.68 * sm(1.5, 8, near);
-        A[o] = 255 * edge * sm(0.2, 5, d) * (0.32 + 0.68 * sm(5, 16, d)) * calm; A[o + 1] = 255 * edge * sm(0.1, 2, d) * (1 - sm(5, 11, d)) * calm; A[o + 2] = Math.min(255, d / 24 * 255); A[o + 3] = 255;
+        const calm = 0.32 + 0.68 * sm(1.5, 8, near);
+        A[o] = 255 * sm(0.2, 5, d) * (0.32 + 0.68 * sm(5, 16, d)) * calm; A[o + 1] = 255 * sm(0.1, 2, d) * (1 - sm(5, 11, d)) * calm; A[o + 2] = Math.min(255, d / 24 * 255); A[o + 3] = 255;
       } } at.needsUpdate = true;
   }
   // Strömung in m/s (Welt-x/z), z. B. für Flüsse; 0,0 = stehendes Wasser
@@ -1524,7 +1533,7 @@ export class World {
     }
     for (const r of this.rings) { if (r.t > 1.8) { r.m.visible = false; continue; } r.t += dt; const k = r.t / 1.8; r.m.scale.setScalar(0.15 + k * 0.9); r.m.material.opacity = (1 - k) * 0.7; r.m.visible = !this.frozen; }
     // Rauch über dem Lagerfeuer
-    const src = this.smokeSrc || []; this.smoke.visible = src.length > 0;
+    const src = (this.smokeSrc || []).filter(g => this.smoking !== false || g.userData.prop?.t !== 'raeucherofen'); this.smoke.visible = src.length > 0;
     if (src.length) { const p = this.smoke.geometry.attributes.position.array, wind = this.uWind ? this.uWind.value : 1;
       for (let i = 0; i < this.smData.length; i++) { const d = this.smData[i]; d.t += dt * 0.55;
         if (d.t > 4) { d.t = 0; d.src = i % src.length; d.ox = (Math.random() - 0.5) * 0.15; d.oz = (Math.random() - 0.5) * 0.15; }
@@ -1611,7 +1620,7 @@ export class World {
 
   /* ---------- Animation ---------- */
   update(dt, camTarget, camera) {
-    this.time += dt; const t = this.time; this.uTime.value = t;
+    this.seaFollow(camTarget.x, camTarget.z); this.time += dt; const t = this.time; this.uTime.value = t;
     if (this.shadowCache && this.shadowFocus) this.shadowCache.follow(dt, camTarget);
     else if (this.shadowFocus && this.sunDir) {
       // Schattenkarte folgt der Figur nur in ganzen Bildpunkten der Karte, sonst flimmern alle Schattenkanten beim Laufen

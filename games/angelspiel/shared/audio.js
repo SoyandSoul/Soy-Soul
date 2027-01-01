@@ -134,6 +134,12 @@ export class GameAudio {
   /* Wasser: near 0 (weit weg) bis 1 (am Ufer), frozen = Eis. Je Gewässer eigene Mischung */
   setBrook(k) { if (this.ctx && Math.abs(k - (this.brookK || 0)) > 0.01) { this.brookK = k; this.brook.g.gain.setTargetAtTime(k * k * 0.075, this.ctx.currentTime, 0.5); } }
   jump(k) { if (this.ctx && this.s.amb && k > 0.05) this._jump(this.ctx.currentTime + 0.02, k * 0.7); }
+  /* Bootsmotor: k 0 = aus, 0,25 = Leerlauf, 1 = Vollgas; deep = Diesel */
+  motor(k, deep = false) {
+    if (!this.ctx || (!k && !this.eng)) return; const c = this.ctx, t = c.currentTime;
+    if (!this.eng) { const g = c.createGain(), lp = c.createBiquadFilter(), a = c.createOscillator(), b = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), tr = c.createGain(); g.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 0.6; a.type = 'sawtooth'; b.type = 'square'; l.type = 'sine'; lg.gain.value = 0.35; tr.gain.value = 0.65; l.connect(lg).connect(tr.gain); const bg = c.createGain(); bg.gain.value = 0.35; a.connect(tr); b.connect(bg).connect(tr); tr.connect(lp).connect(g).connect(this.sfxBus); for (const o of [a, b, l]) o.start(); this.eng = { g, lp, a, b, l }; }
+    const E = this.eng, f = deep ? 34 + 30 * k : 52 + 62 * k; E.a.frequency.setTargetAtTime(f, t, 0.18); E.b.frequency.setTargetAtTime(f * 0.503, t, 0.18); E.l.frequency.setTargetAtTime(f / (deep ? 4 : 5), t, 0.2); E.lp.frequency.setTargetAtTime((deep ? 200 : 300) + 420 * k, t, 0.2); E.g.gain.setTargetAtTime(k ? (deep ? 0.06 : 0.042) * (0.45 + 0.55 * k) : 0, t, k ? 0.12 : 0.2);
+  }
   /* Donner: near 0 (fern, nur Grollen) bis 1 (nah, mit Krachen) */
   thunder(near = 0.5) {
     if (!this.ctx || !this.s.amb) return; const c = this.ctx, t = c.currentTime + 0.02, pan = rnd(-0.5, 0.5);

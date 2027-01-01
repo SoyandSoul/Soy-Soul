@@ -494,7 +494,8 @@ export function pickFish(ctx, rnd = Math.random) {
   if (!total) return null;
   let x = rnd() * total, f = ws[0][0];
   for (const [ff, w] of ws) { x -= w; if (x <= 0) { f = ff; break; } }
-  const t = Math.pow(rnd(), ctx.weather === 'thunder' || ctx.weather === 'storm' ? 1.5 : 1.9), len = f.len[0] + (f.len[1] - f.len[0]) * t;
+  const wild = ctx.weather === 'thunder' || ctx.weather === 'storm', far = Math.min(1, (ctx.off || 0) / 200); // weit draußen vor der Küste stehen die größeren Fische
+  const t = Math.pow(rnd(), (wild ? 1.5 : 1.9) - 0.95 * far), len = f.len[0] + (f.len[1] - f.len[0]) * t;
   const weight = f.a * Math.pow(len, f.b) * (0.9 + rnd() * 0.2);
   const size = (len - f.len[0]) / (f.len[1] - f.len[0]);
   return { id: f.id, len: Math.round(len * 10) / 10, weight: Math.round(weight), size, power: f.fight * (0.55 + 0.6 * size) };

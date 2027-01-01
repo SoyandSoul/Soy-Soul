@@ -6,7 +6,7 @@ async def f(pg,L):
     n=0
     async def shot():
         nonlocal n; await pg.screenshot(path=f'/tmp/{L}_{n}.png'); n+=1
-    await pg.wait_for_timeout(1500); await pg.evaluate("()=>{const P=window.__play;P.ask&&document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'));P.save.own.tool=['finder'];P.clock.time=10;const p=P.player,W=P.world;p.x=24;for(let z=14;z<30;z+=.2)if(W.isWaterPoint(24,z)){p.z=z-.5;break}p.rot=0;p.y=W.heightAt(p.x,p.z)}"); await pg.wait_for_timeout(700)
+    await pg.wait_for_timeout(1500); await pg.evaluate("()=>{const P=window.__play;P.ask&&document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'));P.save.own.tool=['finder'];P.trophyQ.length=0;P.trophyQ.push=()=>0;P.clock.time=10;const p=P.player,W=P.world;p.x=24;for(let z=14;z<30;z+=.2)if(W.isWaterPoint(24,z)){p.z=z-.5;break}p.rot=0;p.y=W.heightAt(p.x,p.z)}"); await pg.wait_for_timeout(700)
     await pg.evaluate("()=>{window.__play.player.rot=0;document.getElementById('big').dispatchEvent(new PointerEvent('pointerdown',{pointerId:5,bubbles:true}));}"); await pg.wait_for_timeout(1200); await shot()
     # schwerer Fisch
     await pg.evaluate("()=>{const F=window.__play.fishing;F.force={id:'pike',quick:true};F.easy=false;F.press()}"); await pg.wait_for_timeout(900); await pg.evaluate("()=>window.__play.fishing.release()")

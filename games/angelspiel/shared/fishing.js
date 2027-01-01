@@ -123,7 +123,7 @@ export class Fishing {
     let nearReeds = false;
     for (let dz = -2; dz <= 2 && !nearReeds; dz++) for (let dx = -2; dx <= 2; dx++) if (w.decoAt(cx + dx, cz + dz) & DECO.REEDS) { nearReeds = true; break; }
     const env = this.getEnv() || {};
-    return { species: m.species, bait: this.bait.id, waterType: m.waterType || 'pond', depth: pool ? 3 : Math.min(6, Math.round(depth)), nearReeds, light: env.light || m.light, phase: env.phase, season: env.season, weather: env.weather, current: !!pool || m.waterType === 'river', iced: !!env.iced || this.ice };
+    return { species: m.species, bait: this.bait.id, waterType: m.waterType || 'pond', depth: pool ? 3 : Math.min(6, Math.round(depth)), off: w.offshore(this.to.x, this.to.z), nearReeds, light: env.light || m.light, phase: env.phase, season: env.season, weather: env.weather, current: !!pool || m.waterType === 'river', iced: !!env.iced || this.ice };
   }
   splash(pos, size = 1) {
     const r = this.rings.find(x => x.t >= 1) || this.rings[0];
@@ -263,13 +263,13 @@ export class Fishing {
   _rays(dt, on, s, yaw) {
     const p = this.player;
     const u = this.rayM.material.uniforms; u.uT.value += dt; u.uA.value += ((on ? (s.full ? 0.85 : 0.25) : 0) - u.uA.value) * Math.min(1, dt * 5); this.rayM.visible = u.uA.value > 0.01;
-    this.rayM.position.set(p.x - Math.sin(yaw) * 0.9, p.y + 1.35, p.z - Math.cos(yaw) * 0.9); this.rayM.rotation.y = yaw;
+    const o = p.boat?.def ? p.mesh.position : p; this.rayM.position.set(o.x - Math.sin(yaw) * 0.9, p.y + 1.35, o.z - Math.cos(yaw) * 0.9); this.rayM.rotation.y = yaw;
     if (this.conf.visible) { const a = this.conf.geometry.attributes.position; for (let i = 0; i < this.cd.length; i++) { const q = this.cd[i]; if (q.l > 0) { q.l -= dt; q.vy -= 5.2 * dt; q.vx *= 1 - dt * 0.9; q.vz *= 1 - dt * 0.9; if (q.vy < -1.1) q.vy = -1.1; q.x += q.vx * dt + Math.sin(this.time * 6 + i) * dt * 0.3; q.y += q.vy * dt; q.z += q.vz * dt; } else q.y = -9; a.setXYZ(i, q.x, q.y, q.z); } a.needsUpdate = true; }
   }
   /* Fang, neuer Ablauf: schnell herausgezogen. Kleine Fische hängen an der Rute, große hält die Figur mit beiden Händen.
      bigHold: 'hoch' über den Kopf gestemmt (von Noah gewählt), 'brust' quer vor der Brust */
   _updateShow(dt) {
-    const p = this.player, s = this.show, yaw = p.view.yaw * Math.PI / 180, V = this.vis, m = this.fishM, big = this.big = this.fish.len >= 60 || this.fish.weight >= 3000, over = big && (this.bigHold || 'hoch') === 'hoch', H = (p.boat ? 0.36 : p.mesh.userData.LEG.hip) + 0.05;
+    const p = this.player, s = this.show, yaw = p.view.yaw * Math.PI / 180, V = this.vis, m = this.fishM, big = this.big = this.fish.len >= 60 || this.fish.weight >= 3000, over = big && (this.bigHold || 'hoch') === 'hoch', H = (p.sit ? 0.36 : p.mesh.userData.LEG.hip) + 0.05;
     const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
     this.landedT += dt; const t = this.landedT, fly = big ? 0.52 : 0.42; this.showT = Math.max(0, t - fly);
     let d = yaw - p.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); p.rot += d * Math.min(1, dt * 11);
@@ -277,7 +277,7 @@ export class Fishing {
     // Rute: kräftiger Ruck nach oben, schießt etwas über das Ziel hinaus
     this.hold2 = sm(0.02, 0.3, t) + 0.22 * Math.sin(Math.PI * sm(0.16, 0.62, t)); this.pose2 = null; p.rodTip(this.tip); const T = this.tip, la = this.line.geometry.attributes.position;
     if (!big) {
-      const hookY = Math.min(T.y - 0.2, p.y + (p.boat ? 1.2 : 1.42) + V * 0.42), len = T.y - hookY, e = 1 - Math.pow(1 - k, 2.4);
+      const hookY = Math.min(T.y - 0.2, p.y + (p.sit ? 1.2 : 1.42) + V * 0.42), len = T.y - hookY, e = 1 - Math.pow(1 - k, 2.4);
       const sw = st > 0 ? Math.sin(st * 6.4 + 0.5) * 0.52 * Math.exp(-st * 1.5) + Math.sin(st * 1.6) * 0.03 + Math.sin(st * 25) * 0.11 * Math.exp(-st * 1.4) : 0.25 * k, ox = Math.sin(sw) * len;
       const hx = T.x + Math.cos(yaw) * ox, hz = T.z - Math.sin(yaw) * ox, hy = T.y - Math.cos(sw) * len, bx = this.from.x + (hx - this.from.x) * e, by = (this.from.y + 0.05) * (1 - e) + hy * e + Math.sin(k * Math.PI) * 0.45, bz = this.from.z + (hz - this.from.z) * e;
       const a = Math.PI / 2 * Math.min(1, k * 2.2) + sw * 1.2 + (k < 1 ? Math.sin(t * 34) * 0.3 * (1 - k) : Math.sin(st * 31) * 0.16 * Math.exp(-st * 1.6)), ca = Math.cos(a), sa = Math.sin(a), qx = (this.mouth[0] * ca - this.mouth[1] * sa) * V, qy = (this.mouth[0] * sa + this.mouth[1] * ca) * V;
@@ -289,7 +289,7 @@ export class Fishing {
       const chest = H + 0.2 * p.mesh.userData.F.T[1], low = chest - 0.2, top = H + 0.965 - V * Math.max(-0.16, Math.min(...this.belly)), lift = sm(fly + 0.1, done, t), y1 = low + (chest + 0.06 - low) * Math.min(1, lift * (over ? 2 : 1)) + (over ? (top - chest - 0.06) * sm(fly + 0.22, done, t) : 0);
       const hit = st > 0 ? Math.exp(-st * 7) * Math.sin(Math.min(Math.PI, st * 16)) : 0, br = Math.sin(t * 1.9) * 0.008, fwd = over ? 0.34 - 0.26 * sm(fly + 0.2, done, t) : 0.36, ex = 1 - Math.pow(1 - k, 1.7);
       const flap = st > 0 ? Math.sin(t * 27) * (0.13 * Math.exp(-st * 2.2) + 0.07 * Math.pow(Math.max(0, Math.sin(st * 1.7 - 1.2)), 14)) : Math.sin(t * 30) * 0.22 * (1 - k), tilt = (1 - k) * 1.1 + flap + (over ? 0.02 : 0.07);
-      const cx = p.x + fx * fwd, cz = p.z + fz * fwd, cy = p.y + y1 - hit * 0.1 + br; const by = Math.sin(k * Math.PI), sd = by * (0.55 + V * 0.35); m.position.set(this.from.x + (cx - this.from.x) * ex + rx * sd, (this.from.y) * (1 - ex) + cy * ex + by * 0.6, this.from.z + (cz - this.from.z) * ex + rz * sd); /* seitlich an der Figur vorbei */ m.rotation.set(0, p.rot, tilt);
+      const o = p.boat?.def ? p.mesh.position : p, cx = o.x + fx * fwd, cz = o.z + fz * fwd, cy = p.y + y1 - hit * 0.1 + br; const by = Math.sin(k * Math.PI), sd = by * (0.55 + V * 0.35); m.position.set(this.from.x + (cx - this.from.x) * ex + rx * sd, (this.from.y) * (1 - ex) + cy * ex + by * 0.6, this.from.z + (cz - this.from.z) * ex + rz * sd); /* seitlich an der Figur vorbei */ m.rotation.set(0, p.rot, tilt);
       this.line.visible = false; if (t > 0.2) p.standRod(true);
       // Hände unter Bauch und Schwanzansatz
       const gx = Math.min(0.4, V * (over ? 0.19 : 0.25)), ct = Math.cos(tilt), sn = Math.sin(tilt), g = (q, i) => { const gy = over ? V * this.belly[i] - 0.012 : -V * 0.115, X = q * ct - gy * sn, Y = q * sn + gy * ct; return [m.position.x + rx * X + fx * (over ? -0.05 : 0.05), m.position.y + Y, m.position.z + rz * X + fz * (over ? -0.05 : 0.05)]; };

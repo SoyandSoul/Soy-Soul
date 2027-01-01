@@ -1,4 +1,5 @@
 // Angelspiel – Spielfigur und Spielkamera (gemeinsam für Editor-Testlauf und Spielseite)
+import { fits, landing } from './boats.js';
 import * as THREE from 'three';
 import { DOCK_Y, WATER_Y, OBJECTS } from './world.js';
 
@@ -37,6 +38,12 @@ export const GAIT = { v: 1.5, run: 3.6, cad: 126, st: 0.5, drop: 0.042, sway: 0.
 export const KIT0 = { rod: 'bamboo', reel: 'r1', lantern: true };
 const ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
+/* Ein Boot auf die Wellen legen (gefahren oder am Liegeplatz): Höhe, Neigung, Krängung in der Kurve */
+export function poseBoat(b, W, t, v = 0, steer = 0, dt = 0.016) {
+  const d = b.def, { x, z, r } = b.o, s = Math.sin(r), c = Math.cos(r), a = d.L * 0.38, w = d.W * 0.4, H = (X, Z) => W.waveAt(X, Z), f = H(x + s * a, z + c * a), h = H(x - s * a, z - c * a), l = H(x + c * w, z - s * w), q = H(x - c * w, z + s * w), m = (f + h + l + q + H(x, z)) / 5, k = 1 - Math.exp(-dt * 7), g = 1 + (W.gale || 0) * 1.4, P = b.tilt || (b.tilt = [0, 0, m]);
+  P[0] += (-Math.atan2(f - h, a * 2) * 0.85 - Math.min(0.085, Math.max(0, v - 1.5) * (d.stand ? 0.011 : 0.022)) + Math.sin(t * 1.3) * 0.012 * g - P[0]) * k; P[1] += (Math.atan2(l - q, w * 2) * 0.7 - steer * Math.min(0.16, v * (d.stand ? 0.016 : 0.03)) + Math.sin(t * 1.1) * 0.02 * g - P[1]) * k; P[2] += (m - P[2]) * k;
+  b.g.position.set(x, WATER_Y + P[2] + Math.sin(t * 1.6) * 0.014 + (d.stand ? 0 : 0.02), z); b.g.rotation.set(P[0], r, P[1]);
+}
 /* Spielfigur mit Bewegung, Kollision und Kamera */
 export class Player {
   constructor(world, scene, grad, char) {
@@ -47,6 +54,32 @@ export class Player {
     // Wellenringe um die Beine beim Waten
     this.ripG = new THREE.RingGeometry(0.86, 1, 22); this.ripG.rotateX(-Math.PI / 2); this.ripples = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(this.ripG, new THREE.MeshBasicMaterial({ color: '#dff4f2', transparent: true, depthWrite: false, opacity: 0 })); m.renderOrder = 4; m.visible = false; scene.add(m); return { m, t: 1, s: 1 }; }); this.ripT = 0;
     this.camT = new THREE.Vector3(); this.camP = new THREE.Vector3(); this.focus = new THREE.Vector3();
+  }
+  /* Im Boot sitzen (kleine Boote) oder am Steuer stehen (Fischerboot) */
+  get sit() { return !!this.boat && !this.boat.def?.stand; }
+  /* Eigenes Boot fahren: Der Rumpf dreht sich träge zum Joystick hin und fährt immer in Bugrichtung */
+  drive(dt, moving, l, D) {
+    const b = this.boat, d = b.def, W = this.world, off = W.offshore(this.x, this.z), E = this.boatEnv || {}, sm = (a, c, v) => { v = clamp((v - a) / (c - a), 0, 1); return v * v * (3 - 2 * v); };
+    const empty = !!d.tank && !((E.fuel ? E.fuel(d) : 1) > 0), gale = W.gale || 0; let vm = d.v * (1 - 0.35 * gale);
+    if (d.oars) vm *= 1 - 0.66 * sm(4, 48, off); else if (W.map.waterType !== 'sea') vm *= 0.72; if (empty) vm = 0.85;
+    let diff = moving ? Math.atan2(D[0], D[1]) - this.hull : 0; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    const want = moving ? vm * Math.min(1, l) * Math.max(0.16, Math.cos(diff)) : 0, acc = d.oars ? 2.2 : d.stand ? 1.5 : 2.6; this.speed += clamp(want - this.speed, -acc * 1.3 * dt, acc * dt);
+    const tr = d.turn * (0.4 + 0.6 * Math.min(1, this.speed / (d.v * 0.45))) * (empty ? 0.5 : 1), st = clamp(diff * 2.2, -1, 1); let h = this.hull + st * Math.min(Math.abs(diff), tr * dt) * (moving ? 1 : 0);
+    const cnt = (x, z, r) => E.blocked && E.blocked(x, z, d.W * 0.5) ? -1 : fits(W, d, x, z, r), now = cnt(this.x, this.z, this.hull); if (h !== this.hull && cnt(this.x, this.z, h) < Math.min(6, now)) h = this.hull; this.hull = h;
+    this.go = moving ? Math.min(1, l) : 0; this.steer = moving ? st : 0;
+    if (this.speed > 0.01) {
+      const mx = Math.sin(h) * this.speed * dt, mz = Math.cos(h) * this.speed * dt, ok = (x, z) => { const o2 = W.offshore(x, z); if (o2 > d.range && o2 > off) { E.limit?.(d); return false; } return cnt(x, z, h) >= Math.min(6, now); }; const v0 = this.speed;
+      if (ok(this.x + mx, this.z + mz)) { this.x += mx; this.z += mz; } else if (ok(this.x + mx, this.z)) { this.x += mx * 0.6; this.speed *= 1 - 2.5 * dt; } else if (ok(this.x, this.z + mz)) { this.z += mz * 0.6; this.speed *= 1 - 2.5 * dt; } else { this.speed = 0; if (v0 > 1.6) E.bump?.(v0); }
+      if (d.tank && !empty && this.go > 0.05) E.burn?.(d, this.speed * dt);
+    }
+    this.vx = this.vz = 0; this.wade = 0; if (this.mode === 'walk') this.rot = h;
+  }
+  /* Rumpf auf die Wellen legen; seat = wo die Figur gerade steht oder sitzt */
+  floatBoat(dt) {
+    const b = this.boat, d = b.def, W = this.world, fishing = this.mode !== 'walk'; if (!d.stand && fishing) this.hull = this.rot;
+    b.o.x = this.x; b.o.z = this.z; b.o.r = this.hull; poseBoat(b, W, this.t, this.speed, this.steer || 0, dt); b.model.animate(dt, fishing ? 0 : this.go || 0, this.steer || 0, fishing);
+    const S = fishing && d.deck ? d.deck : d.seat, q = this.seat || (this.seat = [S[0], S[1]]), k = 1 - Math.exp(-dt * 5); q[0] += (S[0] - q[0]) * k; q[1] += (S[1] - q[1]) * k;
+    b.g.updateMatrixWorld(true); return b.g.localToWorld((this._sv || (this._sv = new THREE.Vector3())).set(q[0], d.sy, q[1]));
   }
   spawn() {
     this.boat = null;
@@ -132,7 +165,8 @@ export class Player {
     const yaw = this.view.yaw * Math.PI / 180;
     if (moving) { ix /= l; iz /= l; this.dir = [ix * Math.cos(yaw) + iz * Math.sin(yaw), -ix * Math.sin(yaw) + iz * Math.cos(yaw)]; }
     const D = this.dir || [0, 1];
-    if (this.boat) {
+    if (this.boat?.def) this.drive(dt, moving && this.mode === 'walk', l, D);
+    else if (this.boat) {
       const target = moving ? 1.9 * Math.min(1, l) : 0; this.speed += (target - this.speed) * Math.min(1, dt * (moving ? 4 : 3)); this.vx = this.vz = 0; this.wade = 0;
       if (this.speed > 0.02 && this.dir) { const nx = this.x + D[0] * this.speed * dt, nz = this.z + D[1] * this.speed * dt; if (this.boatMove(nx, this.z)) this.x = nx; if (this.boatMove(this.x, nz)) this.z = nz; if (moving) this.rot += Math.atan2(Math.sin(Math.atan2(D[0], D[1]) - this.rot), Math.cos(Math.atan2(D[0], D[1]) - this.rot)) * Math.min(1, dt * 3); }
     } else {
@@ -143,7 +177,8 @@ export class Player {
     }
     const w = this.world;
     let gy = w.onDock(this.x, this.z) ? DOCK_Y + 0.04 : w.frozen && w.waterAt(Math.floor(this.x), Math.floor(this.z)) ? Math.max(0.04, w.heightAt(this.x, this.z)) : w.heightAt(this.x, this.z);
-    if (this.boat) { // Boot schaukelt mit, Figur sitzt darin
+    if (this.boat?.def) { const s = this.floatBoat(dt); this.seatP = s; gy = s.y; this.y = gy; }
+    else if (this.boat) { // Boot schaukelt mit, Figur sitzt darin
       const b = this.boat, bob = Math.sin(this.t * 1.6) * 0.025 + this.world.waveAt(this.x, this.z), g0 = this.world.gale || 0, sw = 1 + g0 * 1.6;
       b.o.x = this.x; b.o.z = this.z; b.o.r = this.rot;
       b.g.position.set(this.x, WATER_Y - 0.08 + bob, this.z); b.g.rotation.set(Math.sin(this.t * 1.3) * 0.03 * sw, this.rot, Math.sin(this.t * 1.1) * 0.04 * sw);
@@ -184,7 +219,7 @@ export class Player {
     let low = false; const f = this.focus.set(this.x, this.y + c.height, this.z); // low: die Fangkarte liegt unten im Bild, die Figur gehört darüber
     if (this.mode === 'show' || this.mode === 'free') {
       const sh = this.mode === 'show'; pitch = sh ? 7 : 9; fov = 42; side = 0; tau = 0.22; dist = portrait ? (sh ? 6.5 : 4.6) : sh ? 5.2 : 4.4; f.y = this.y + (portrait ? (sh ? 0.7 : 0.1) : sh ? 1.32 : 1.05);
-      if (this.boat) { dist += 0.6; f.y -= 0.1; } if (!portrait) side = sh ? 1.05 : this.freeSide ?? -0.9; else if (sh) side = -0.52; low = sh && (portrait || (innerHeight > 560 && innerWidth < 900)); if (sh) { const G = !!this.pose?.grip; dist = low ? (G ? 5.1 : 5.5) : G ? 4.7 : 5; f.y = this.y + (low ? 0.75 : 1.3); side = low ? (G ? 0 : -0.45) : 1.05; tau = 0.14; } // hochkant: Figur rechts, links Platz für den Fisch
+      if (this.boat) { if (this.sit) { dist += 0.6; f.y -= 0.1; } if (this.seatP) { f.x = this.seatP.x; f.z = this.seatP.z; } } if (!portrait) side = sh ? 1.05 : this.freeSide ?? -0.9; else if (sh) side = -0.52; low = sh && (portrait || (innerHeight > 560 && innerWidth < 900)); if (sh) { const G = !!this.pose?.grip; dist = low ? (G ? 5.1 : 5.5) : G ? 4.7 : 5; f.y = this.y + (low ? 0.75 : 1.3); side = low ? (G ? 0 : -0.45) : 1.05; tau = 0.14; } // hochkant: Figur rechts, links Platz für den Fisch
       if (this.mode === 'free') { const want = this.rot / D + (this.freeYaw || 0); v.yaw += wrap(want - v.yaw) * ease(0.18); } v.vYaw = 0;
     } else if (this.mode === 'fish') {
       const want = this.rot / D + 180 + c.fishAngle + A.fish.yaw; v.yaw += wrap(want - v.yaw) * ease(0.55); v.vYaw = 0;
@@ -207,6 +242,7 @@ export class Player {
       if (portrait) { dist *= 1.22; fov += 5; side *= 0.5; } // hochkant ist das Bild seitlich sehr schmal: weiter weg, etwas höher
       v.vYaw += (rate - v.vYaw) * ease(0.08 + c.lag * 0.35); v.yaw += v.vYaw * dt;
       const ld = c.lead * k; f.x += Math.sin(this.rot) * ld; f.z += Math.cos(this.rot) * ld;
+      if (this.boat?.def) { pitch = Math.max(3, pitch - (this.world.map.waterType === 'sea' ? 9 : 4)); dist += this.boat.def.stand ? 3.4 : 1.3; f.y += this.boat.def.stand ? 0.35 : 0; }
       if (this.speed > 3.4) { dist += 0.5; fov += 3; }
     }
     v.yaw = ((v.yaw % 360) + 360) % 360;
@@ -231,12 +267,14 @@ export class Player {
     if (this.onStep && v > 0.3 && !this.boat && Math.floor(ph * 2) !== Math.floor(p0 * 2)) this.onStep(this.surface());
     const T = { rz: 0, sL: 1, sR: 1 }, idle = 1 - g, br = sin(this.t * 1.7), sway = sin(this.t * 0.55); let hop = 0;
     this._gait(T, { v, run, W, g, ph, cyc, idle, br, sway, LG, G: GAIT, dt });
-    if (this.boat) { // sitzen und rudern
+    const own = this.boat?.def ? this.boat : null;
+    if (this.sit) { // sitzen und rudern
       T.by = 0.36; T.lL = T.lR = -1.42; T.lLk = T.lRk = 1.2; T.lLf = T.lRf = 0.15; T.lLz = 0.12; T.lRz = -0.12;
-      if (!this.pose) { const o = v > 0.05 ? this.t * 3.4 : 0, row = v > 0.05 ? sin(o) : 0; T.aLx = T.aRx = -0.85 + row * 0.5; T.eLx = T.eRx = -0.55 - (v > 0.05 ? cos(o) * 0.35 : 0); T.trx = 0.05 + row * 0.2; T.aLz = 0.2; T.aRz = -0.2; T.hrx = -row * 0.12; }
+      if (own && !this.pose) { const o = own.model, a = own.def.oars ? Math.sin(o.row) * (o.in || 0) : 0; T.trx = 0.06 - a * 0.16; T.hrx = a * 0.1; T.try = own.def.tiller ? -0.28 : 0; T.hry = own.def.tiller ? 0.28 : 0; }
+      else if (!this.pose) { const o = v > 0.05 ? this.t * 3.4 : 0, row = v > 0.05 ? sin(o) : 0; T.aLx = T.aRx = -0.85 + row * 0.5; T.eLx = T.eRx = -0.55 - (v > 0.05 ? cos(o) * 0.35 : 0); T.trx = 0.05 + row * 0.2; T.aLz = 0.2; T.aRz = -0.2; T.hrx = -row * 0.12; }
     }
     if (this.pose) { // Angel-Haltung: Arm nach vorn, Rute schräg nach oben, linke Hand an der Rolle
-      const p = this.pose; T.aRx = p.arm; T.aRz = this.boat ? -0.04 : 0.4; { const e = p.hold == null && !this.boat ? 0.4 : 0; T.eRx = (p.elbow ?? -0.35) - e; T.rx = p.rod + e; } T.rz = (p.rodZ || 0) + (this.boat ? 0 : 0.05); T.aLx = p.armL ?? -0.86; T.eLx = -0.95; T.aLz = -0.4; T.trx = (p.lean || 0.05) + br * 0.008; T.try = this.boat ? 0.1 : -0.24; T.trz = 0; T.hry = this.boat ? -0.05 : 0.2; T.hrx = 0.04;
+      const p = this.pose, B = this.sit; T.aRx = p.arm; T.aRz = B ? -0.04 : 0.4; { const e = p.hold == null && !B ? 0.4 : 0; T.eRx = (p.elbow ?? -0.35) - e; T.rx = p.rod + e; } T.rz = (p.rodZ || 0) + (B ? 0 : 0.05); T.aLx = p.armL ?? -0.86; T.eLx = -0.95; T.aLz = -0.4; T.trx = (p.lean || 0.05) + br * 0.008; T.try = B ? 0.1 : -0.24; T.trz = 0; T.hry = B ? -0.05 : 0.2; T.hrx = 0.04;
       if (p.hold != null) { // Fang zeigen: Rute aufrecht in der rechten Hand, der Fisch hängt daran, linke Faust hoch
         const h = p.hold, c = p.cheer || 0; T.aRx = -0.75 * h; T.aRz = -0.42 * h; T.eRx = -0.95; T.rx = 1.7 + 0.32 * h; T.rz = (this.tall ? 0.6 : 0.72) * h * Math.min(1.25, 1.75 / u.rodL); T.trx = -0.05; T.try = 0; T.trz = 0.03 * h; T.hrx = -0.12; T.hry = -0.2 * h; T.hrz = sin(this.t * 3) * 0.05 * c;
         if (p.grip) { T.trx = p.lean || 0; T.try = 0; T.trz = 0; T.hrx = p.look || 0; T.hry = 0; T.rx = 0; T.rz = 0; } else if (p.look) { T.hrx = -0.1; T.hry = -p.look; }
@@ -245,7 +283,7 @@ export class Player {
     }
     // gedämpft übernehmen; Beine folgen beim Laufen fast direkt, damit die Füße genau aufsetzen
     const J = this.J && this.Jm === this.mesh ? this.J : null, kl = 1 - Math.exp(-dt * 26), ka = 1 - Math.exp(-dt * (this.pose ? 18 : 13)); this.Jm = this.mesh; this.J = J || {}; for (const k in T) this.J[k] = J ? J[k] + (T[k] - J[k]) * (k[0] === 'l' || k[0] === 'b' ? kl : ka) : T[k]; const q = this.J;
-    this.mesh.position.set(this.x, this.y, this.z); this.mesh.rotation.y = this.rot;
+    this.mesh.position.set(this.x, this.y, this.z); if (own && this.seatP) this.mesh.position.copy(this.seatP); this.mesh.rotation.y = this.rot;
     u.body.position.set(q.bx, q.by + hop, 0); u.body.rotation.set(0, q.bry, q.brz); u.torso.rotation.set(q.trx, q.try, q.trz); u.torso.scale.set(1, 1 + br * 0.006 * idle, 1 + br * 0.012 * idle); u.head.rotation.set(q.hrx, q.hry, q.hrz);
     for (const [m, n] of [[u.legL, 'lL'], [u.legR, 'lR']]) { m.rotation.set(q[n], -q.bry, q[n + 'z'] - q.brz); m.userData.knee.rotation.x = q[n + 'k']; m.userData.foot.rotation.x = q[n + 'f']; }
     u.armL.rotation.set(q.aLx, 0, q.aLz); u.armR.rotation.set(q.aRx, 0, q.aRz); u.armL.userData.elbow.rotation.x = q.eLx; u.armR.userData.elbow.rotation.x = q.eRx; u.armL.scale.y = q.sL; u.armR.scale.y = q.sR; if (!u.stood) u.rod.rotation.set(q.rx, 0, q.rz);
@@ -254,10 +292,11 @@ export class Player {
     const X90 = this._x90 || (this._x90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)), hl = u.armL.userData.hand, hr = u.armR.userData.hand;
     if (!u.stood) hr.quaternion.copy(u.rod.quaternion).multiply(X90); hl.rotation.set(this.pose ? -0.35 : -0.08, this.pose ? 0 : 0.18, this.pose ? 0 : -0.06);
     // Beim Angeln liegt die linke Hand an der Kurbel und dreht mit
-    const kurbel = this.pose && this.pose.hold == null && !this.boat; this.crankK = (this.crankK || 0) + ((kurbel ? 1 : 0) - (this.crankK || 0)) * (1 - Math.exp(-dt * 9));
+    const kurbel = this.pose && this.pose.hold == null && !this.sit; this.crankK = (this.crankK || 0) + ((kurbel ? 1 : 0) - (this.crankK || 0)) * (1 - Math.exp(-dt * 9));
     if (kurbel && this.crankK > 0.02) { this.mesh.updateMatrixWorld(true); const c = u.crank.localToWorld((this._cv || (this._cv = new THREE.Vector3())).set(0.055, 0.05, 0)); this._gripArms(u, { k: this.crankK, L: [c.x, c.y, c.z] }); }
     for (const [m, s] of [[u.armL, 1], [u.armR, -1]]) { const q = G ? (G.hoch || 0) * G.k : 0; m.position.y = u.shY + 0.085 * q; m.userData.elbow.position.y = -u.F.u * (1 + 0.25 * q); m.userData.hand.position.y = -u.F.f * (1 + 0.2 * q); const [f, a, b] = m.userData.fore; f.scale.y = q ? 1 + ((u.F.f * (1 + 0.2 * q) - a) / b - 1) * q : 1; } // beim Stemmen Schultern hoch, Arme etwas länger, sonst verdeckt der Fisch das Gesicht
-    if (G) this._gripArms(u, G);
+    const stow = !!own && !this.pose && this.mode === 'walk'; if (stow !== !!this.stow) { this.stow = stow; this.standRod(stow); } // beim Fahren liegt die Rute im Boot
+    if (G) this._gripArms(u, G); else if (own && !this.pose && this.mode === 'walk') { const [L, R] = own.model.grips(); this._gripArms(u, { k: 1, L, R, fist: true }); }
     this.blinkT = (this.blinkT ?? 2) - dt; if (this.blinkT < -0.13) this.blinkT = 2.2 + Math.random() * 3.5; u.blink(this.blinkT < 0);
   }
   // Länge eines Doppelschritts: langsam = kurze Schritte, rennen = weite Sprünge
@@ -309,7 +348,7 @@ export class Player {
       h.set(0, -U - Fa * Math.cos(el), Fa * Math.sin(el)); const base = (dir, pole, out) => { a.copy(dir).normalize(); y.copy(pole).addScaledVector(a, -pole.dot(a)).normalize(); x.crossVectors(a, y); return out.makeBasis(x, a, y); };
       e.set(0, -U, 0); base(h, e, M1); w.set(s * 0.75, -0.8, -0.35); base(t, w, M2); M2.multiply(M1.transpose()); Q.setFromRotationMatrix(M2); // Ellbogen zeigen nach außen und unten
       arm.quaternion.slerp(Q, G.k); arm.userData.elbow.rotation.x += (-el - arm.userData.elbow.rotation.x) * G.k;
-      if (!G.R) { arm.userData.hand.rotation.set(-0.5, 0.35, 0); continue; }
+      if (!G.R || G.fist) { arm.userData.hand.rotation.set(-0.5, 0.35, 0); continue; }
       // Handfläche nach oben, Finger nach vorn: der Fisch liegt auf der Hand
       arm.userData.elbow.updateWorldMatrix(true, false); x.set(0, -s, 0); y.set(0, 0.2, -1).normalize(); x.addScaledVector(y, -x.dot(y)).normalize(); a.crossVectors(x, y); const R = this._q2 || (this._q2 = new THREE.Quaternion()), E = this._q3 || (this._q3 = new THREE.Quaternion()); Q.setFromRotationMatrix(M2.makeBasis(x, y, a)); this.mesh.getWorldQuaternion(R); arm.userData.elbow.getWorldQuaternion(E); arm.userData.hand.quaternion.slerp(E.invert().multiply(R).multiply(Q), G.k);
     }
@@ -317,7 +356,7 @@ export class Player {
   /* Rute neben sich in den Boden stecken, solange beide Hände den Fisch halten */
   standRod(on) {
     const m = this.mesh, u = m.userData; if (!!u.stood === on) return; m.userData.stood = on;
-    if (on) { m.add(u.rod); u.rod.position.set(this.boat ? -0.4 : -0.72, (this.boat ? 0.24 : 0.16) + u.rodB, this.boat ? -0.3 : -0.12); u.rod.rotation.set(-0.05, Math.PI, 0.09); } else { u.armR.userData.elbow.add(u.rod); u.rod.position.set(0, -u.F.f - 0.012, 0.012); this.J = null; }
+    if (on) { m.add(u.rod); u.rod.position.set(this.sit ? -0.4 : -0.72, (this.sit ? 0.24 : 0.16) + u.rodB, this.sit ? -0.3 : -0.12); u.rod.rotation.set(-0.05, Math.PI, 0.09); } else { u.armR.userData.elbow.add(u.rod); u.rod.position.set(0, -u.F.f - 0.012, 0.012); this.J = null; }
   }
   surface() {
     const w = this.world; if (w.onDock(this.x, this.z)) return 'wood'; if (w.wadeDepth(this.x, this.z) > 0.04) return 'water';
@@ -329,16 +368,17 @@ export class Player {
   // Boot darf sich bewegen, wenn es dort mindestens so frei schwimmt wie jetzt (so kommt es auch vom Steg/Ufer los)
   boatMove(x, z) { const s = this.floatScore(x, z); return s >= 3 || (s >= 0 && s >= this.floatScore(this.x, this.z)); }
   findBoat() {
-    const w = this.world; if (w.frozen) return null;
+    const w = this.world, M = this.my; if (M && Math.hypot(M.o.x - this.x, M.o.z - this.z) < M.def.L * 0.5 + 1.5) return M; if (w.frozen) return null;
     for (const g of w.propGroup.children) { const o = g.userData.prop; if (o && o.t === 'boat' && Math.hypot(o.x - this.x, o.z - this.z) < 2.4) return { o, g }; }
     return null;
   }
   shoreSpot() { // freie Stelle an Land neben dem Boot
+    if (this.boat?.def) return landing(this.world, this.boat.def, this.x, this.z, this.hull, (x, z) => this.canStand(x, z));
     for (const d of [1.2, 1.6, 2.0]) for (let i = 0; i < 16; i++) { const a = this.rot + i / 16 * Math.PI * 2, x = this.x + Math.sin(a) * d, z = this.z + Math.cos(a) * d; if (this.canStand(x, z)) return [x, z]; }
     return null;
   }
   enterBoat() {
-    const b = this.findBoat(); if (!b) return false; this.boat = b; this.x = b.o.x; this.z = b.o.z; this.rot = b.o.r || 0; this.speed = 0;
+    const b = this.findBoat(); if (!b) return false; this.boat = b; this.x = b.o.x; this.z = b.o.z; this.rot = this.hull = b.o.r || 0; this.speed = 0; if (b.def) { this.seat = null; this.go = this.steer = 0; return true; }
     if (!this.canFloat(this.x, this.z)) { // liegt zu dicht am Ufer: zur nächsten freien Wasserstelle schieben
       let best = null;
       for (let r = 0.4; r <= 3 && !best; r += 0.3) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = this.x + Math.sin(a) * r, z = this.z + Math.cos(a) * r; if (this.canFloat(x, z)) { best = [x, z, a]; break; } }
@@ -346,17 +386,18 @@ export class Player {
     }
     return true;
   }
-  exitBoat() { const s = this.boat && this.shoreSpot(); if (!s) return false; this.boat = null; [this.x, this.z] = s; this.speed = 0; return true; }
+  exitBoat() { const s = this.boat && this.shoreSpot(); if (!s) return false; this.boat = null; this.seatP = null; [this.x, this.z] = s; this.speed = 0; return true; }
   rodTip(out) { this.mesh.updateMatrixWorld(true); return this.mesh.userData.pole.localToWorld(out.set(0, 0, 0)); }
   prompt(texts = {}) {
     const m = this.world.map, tent = m.objects.find(o => o.t === 'tent');
     this.context = ''; this.canExit = false;
     if (this.lock) return '';
     if (this.boat) {
-      this.canExit = !!this.shoreSpot(); this.context = 'fish';
+      if (this.boat.def) { this.exT = (this.exT || 0) - 1; if (this.exT <= 0) { this.exT = 8; this._ex = this.speed < 2.2 && !!this.shoreSpot(); } this.canExit = this._ex; } else this.canExit = !!this.shoreSpot(); this.context = 'fish';
       return this.canExit ? (texts.land ?? 'Im Boot<small>Angeln oder hier aussteigen</small>') : (texts.boatFish ?? 'Im Boot<small>Von hier aus kannst du überall angeln</small>');
     }
-    if (this.findBoat()) { this.context = 'boat'; return texts.boat ?? 'Ruderboot<small>Einsteigen und auf den See rudern</small>'; }
+    if (this.atSmoker && this.atSmoker(this)) { this._atTent = false; this.context = 'smoker'; return texts.smoker ?? 'Räucherofen'; }
+    if (this.findBoat()) { this.context = 'boat'; if (this.findBoat().def) return texts.myboat ? texts.myboat(this.findBoat().def) : this.findBoat().def.name; return texts.boat ?? 'Ruderboot<small>Einsteigen und auf den See rudern</small>'; }
     if (this.atPond && this.atPond(this)) { this._atTent = false; this.context = 'pond'; return texts.pond ?? 'Dein Teich'; }
     this._atTent = !!tent && Math.hypot(tent.x - this.x, tent.z - this.z) < (this._atTent ? 3.7 : 3.3); // etwas Spielraum, damit der Knopf an der Grenze nicht flackert
     if (this._atTent) { this.context = 'tent'; return texts.tent ?? 'Zelt (Home Point)<small>Kühlbox, Fischbuch und Ausrüstung gibt es im Spiel</small>'; }

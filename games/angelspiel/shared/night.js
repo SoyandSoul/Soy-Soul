@@ -24,7 +24,8 @@ export class Night {
   }
   reset() { this.mut = 100; this.next = 6; this.clear(); }
   clear() { for (const e of this.eyes) { e.g.visible = false; e.life = 0; } for (const s of this.shades) { s.m.visible = false; s.life = 0; } for (const w of this.wisps) w.m.visible = false; }
-  bright(x, z) { let k = 0; for (const o of this.world.map.objects) { const r = LIGHT[o.t]; if (r) k = Math.max(k, clamp((r - Math.hypot(o.x - x, o.z - z)) / 1.5, 0, 1)); } return k; }
+  bright(x, z) { let k = 0; const B = this.player.my; if (B?.def.stand) k = clamp((6 - Math.hypot(B.o.x - x, B.o.z - z)) / 1.5, 0, 1); // Licht auf dem Fischerboot
+    for (const o of this.world.map.objects) { const r = LIGHT[o.t]; if (r) k = Math.max(k, clamp((r - Math.hypot(o.x - x, o.z - z)) / 1.5, 0, 1)); } return k; }
   spot2(a, r) { const p = this.player, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, w = this.world, cx = Math.floor(x), cz = Math.floor(z), m = w.map; if (cx < 1 || cz < 1 || cx >= m.w - 1 || cz >= m.h - 1) return null; if (this.bright(x, z) > 0) return null; const wet = !!m.water[cz * m.w + cx], y = w.heightAt(x, z); return { x, z, y: wet ? 0 : y, wet, wood: BLOCKING.has(m.ground[cz * m.w + cx]) }; }
   find(rmin, rmax, need) { const back = (this.player.view?.yaw ?? 0) * Math.PI / 180 + Math.PI; for (let i = 0; i < 26; i++) { const s = this.spot2(back + rnd(-0.75, 0.75), rnd(rmin, rmax)); if (s && (!need || need(s, i))) return s; } return null; }
 

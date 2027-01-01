@@ -29,7 +29,7 @@ export class School {
   makeRare(f, kind = pickKind(this.getEnv() || {})) { const V = VARIANTS[kind]; f.data = { ...f.data, v: kind, power: Math.min(1.7, f.data.power * 1.2) }; f.back.set(V.back); f.side.set(V.side); f.vCol = [new THREE.Color(V.side), new THREE.Color('#ffffff')]; f.life = rnd(100, 150); if (this.onRare) this.onRare(f, kind); return f; }
   roll(data) { return data && !data.v && !data.legend && !this.list.some(f => f.data.v) && Math.random() < this.rare(); }
   spawn(x, z, data, quiet) {
-    if (!data) { const b = BAITS[(Math.random() * BAITS.length) | 0]; data = pickFish({ ...this.env(), bait: b.id, depth: Math.min(6, this.depth(x, z)) }); if (!data) return null; }
+    if (!data) { const b = BAITS[(Math.random() * BAITS.length) | 0]; data = pickFish({ ...this.env(), bait: b.id, depth: Math.min(6, this.depth(x, z)), off: this.world.offshore(x, z) }); if (!data) return null; }
     const f = { x, z, h: Math.random() * 6.28, sp: 0.4, data, len: shadowLen(data), w: widthOf(data.id) * rnd(0.93, 1.07), shape: shapeOf(data.id), ph: rnd(0, 6.28), back: new THREE.Color(), side: new THREE.Color(), state: 'wander', t: 0, a: 0, tx: x, tz: z, beat: 6 };
     shadowTint(data.id, rnd(-1, 1), f.back, f.side); this.list.push(f); if (!quiet && this.roll(f.data)) this.makeRare(f); return f;
   }
@@ -59,10 +59,11 @@ export class School {
     const w = this.world; this.t += dt; this.mat.uniforms.uT.value = this.t; this.mat.uniforms.uL.value = 0.3 + 0.7 * Math.min(1, w.daylight ?? 1); // nachts dunkler
     if (w.frozen || !w.map) { this.mesh.visible = this.glint.visible = false; return; } this.mesh.visible = true;
     if (!this.cells) this.cells = this._cells();
+    const open = w.map.waterType === 'sea' && w.offshore(px, pz) > 2; // draußen auf dem Meer: Plätze rund ums Boot
     const want = Math.min(this.count, Math.ceil(this.cells.length / 9));
     if (this.list.length < want && this.cells.length) {
       const first = this.list.length < want * 0.6; // die Erstfüllung bringt keine Varianten, sonst lohnte sich ständiges Reisen
-      for (let k = 0; k < 6; k++) { const src = this.calm.length && Math.random() < 0.35 ? this.calm : this.cells, c = src[(Math.random() * src.length) | 0], d = Math.hypot(c[0] - px, c[1] - pz); if (d < 26 && (first || d > 7)) { this.spawn(c[0], c[1], null, first); break; } }
+      for (let k = 0; k < 6; k++) { if (open) { const a = Math.random() * 6.283, r = rnd(5, 22), x = px + Math.sin(a) * r, z = pz + Math.cos(a) * r; if (w.offshore(x, z) > 0 && this.free(x, z)) { this.spawn(x, z, null, first); break; } } const src = this.calm.length && Math.random() < 0.35 ? this.calm : this.cells, c = src[(Math.random() * src.length) | 0], d = Math.hypot(c[0] - px, c[1] - pz); if (d < 26 && (first || d > 7)) { this.spawn(c[0], c[1], null, first); break; } }
     }
     let n = 0, gl = 0; const GP = this.glint.geometry.attributes.position, GC = this.glint.geometry.attributes.color;
     for (let i = this.list.length - 1; i >= 0; i--) {

@@ -1,0 +1,38 @@
+# Boote, Räuchern, Verderb, offenes Meer: Kauf, Liegeplatz, Einsteigen, Fahren, Reichweite, Tank, Abschleppen, Aussteigen. Bilder /tmp/bo_*.png
+import sys,os,json; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from film import *
+SV='{"v":2,"xp":0,"tut":99,"tip2":1,"counts":{"roach":9,"cod":1,"perch":1,"pike":1,"carp":1,"tench":1,"eel":1,"zander":1},"medals":{"roach":2,"cod":2,"perch":2,"pike":2,"carp":2,"tench":2,"eel":2,"zander":2},"money":30000,"baits":{"worm":20},"cooler":[{"id":"cod","len":70,"weight":3500,"t":1},{"id":"roach","len":20,"weight":90,"t":2},{"id":"perch","len":25,"weight":200,"t":3}],"mapId":"nordsee","open":["nordsee","ostsee","see"]}'
+bad=[]
+def ok(n,c,*x): print('ok  ' if c else 'FEHLT',n,*x); c or bad.append(n)
+async def f(pg):
+    ev=pg.evaluate
+    await ev("""async()=>{const P=__play,p=P.player;document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'));P.clock.time=8;P.clock.setWeather('sun',true);await __hand();__still(1/60,30);
+      const I={x:0,z:0,run:false},inp={};for(const k in I)Object.defineProperty(inp,k,{get:()=>I[k],set(){}});Object.defineProperty(p,'input',{get:()=>inp,set(){}});window.I=I;window.zu=()=>document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'));
+      window.hin=()=>{const o=p.my.o;for(let r=.6;r<6;r+=.2)for(let a=0;a<6.3;a+=.25){const x=o.x+Math.sin(a)*r,z=o.z+Math.cos(a)*r;if(p.canStand(x,z)){p.x=x;p.z=z;p.y=P.world.heightAt(x,z);p.rot=Math.atan2(o.x-x,o.z-z);__still(1/60,20);return p.context}}}}""")
+    ok('alte offene Karten bleiben offen',await ev("()=>__play.save.sternV===1&&__play.save.open.includes('see')"))
+    # Verderb
+    r=await ev("()=>{const P=__play,c=P.save.cooler;c[0].h=P.clock.day*24+P.clock.time-19;c[1].h=c[0].h-10;const m=P.save.baits.maggot|0;__still(1/60,60);return [P.save.cooler.map(f=>f.id),(P.save.baits.maggot|0)-m,P.save.cooler.find(f=>f.id==='cod').w]}"); ok('Rotauge verdorben, Dorsch warnt, zwei Maden',r==[['cod','perch'],2,1],r)
+    # Räuchern
+    await ev("()=>{const P=__play;P.openTent('cool');document.querySelector('[data-ct=smoke]').click()}"); ok('ohne Ofen: Hinweis',await ev("()=>/Laden/.test(document.getElementById('ctBody').innerText)"))
+    await ev("()=>{const P=__play;P.save.own.camp.push('smoker');P.placeCamp(P.map);P.world.rebuildProps();P.renderTent();document.querySelector('[data-sp]').click();document.querySelectorAll('[data-sp]')[1].click()}"); await pg.wait_for_timeout(200); await pg.screenshot(path='/tmp/bo_rauch1.png')
+    await ev("()=>document.querySelector('[data-sm=start]').click()"); r=await ev("()=>[__play.save.smoke.fish.length,__play.save.cooler.length]"); ok('zwei Fische im Ofen',r==[2,0],r); await pg.screenshot(path='/tmp/bo_rauch2.png')
+    await ev("()=>{zu();__still(1/60,60)}"); ok('Ofen raucht',await ev("()=>__play.world.smoking===true&&__play.world.smoke.visible")); await ev("()=>{const P=__play,o=P.map.objects.find(o=>o.t==='raeucherofen'),p=P.player;for(let a=0;a<6.3;a+=.2){const x=o.x+Math.sin(a)*1.2,z=o.z+Math.cos(a)*1.2;if(p.canStand(x,z)){p.x=x;p.z=z;p.rot=a+Math.PI;p.snapCam=true;break}}__still(1/60,200)}"); ok('am Ofen: eigener Knopf',await ev("()=>__play.player.context==='smoker'"),await ev("()=>__play.player.context")); await shot(pg,'/tmp/bo_ofen.png')
+    await ev("()=>{const P=__play;P.clock.time+=3.1;__still(1/60,60);P.interact()}"); await pg.wait_for_timeout(200); await pg.screenshot(path='/tmp/bo_rauch3.png'); m=await ev("()=>{const m=__play.save.money;document.querySelector('[data-sm=take]').click();return m}"); ok('geräuchert in der Kühlbox',await ev("()=>__play.save.cooler.length===2&&__play.save.cooler.every(f=>f.smoked)&&!__play.save.smoke"))
+    await ev("()=>{zu();const P=__play;P.clock.day+=3;__still(1/60,60);zu()}"); ok('geräucherter Fisch hält',await ev("()=>__play.save.cooler.length===2")); await ev("()=>{const P=__play;P.clock.time=9;__still(1/60,30);zu()}")
+    # Boote
+    await ev("()=>{const P=__play;P.openTent('shop');document.querySelector('[data-sec=boat]').click()}"); await pg.wait_for_timeout(200); await pg.screenshot(path='/tmp/bo_laden.png'); await ev("()=>document.querySelector('[data-buy=\"boat:row\"]').click()"); r=await ev("()=>[__play.save.boat,!!__play.player.my,__play.save.own.boat.join()]"); ok('Ruderboot gekauft und liegt am Ufer',r==['row',True,'row'],r)
+    await ev("()=>{zu();__still(1/60,5)}"); await pg.screenshot(path='/tmp/bo_weg.png')
+    for id in ('row','gummi','fisch'):
+        r=await ev("id=>{const P=__play;zu();if(!P.save.own.boat.includes(id))P.save.own.boat.push(id);P.save.boat=id;P.save.fuel={gummi:20,fisch:60};P.player.spawn();P.moorBoat();const c=hin();P.interact();__still(1/60,10);return [c,P.player.boat?.def?.id,P.player.canExit]}",id); ok(id+': einsteigen',r[:2]==['boat',id],r)
+        r=await ev("""()=>{const P=__play,p=P.player,S=P.sea;let t=0,far=0;const y=()=>p.view.yaw*Math.PI/180;const ziel=(X,Z)=>{const a=Math.atan2(X-p.x,Z-p.z)-y();I.x=Math.sin(a);I.z=Math.cos(a)};
+          const u0=P.save.fuel[p.boat.def.id];let stuck=0;for(;t<400;t+=.5){const o=P.world.offshore(p.x,p.z);ziel(o>10?46+4*Math.sin(o/38*1.3):p.x+(45-p.x)*.35,p.z-20);const a=p.x,b=p.z;__still(1/30,15);stuck=Math.hypot(a-p.x,b-p.z)<.05?stuck+1:0;far=Math.max(far,P.world.offshore(p.x,p.z));if(stuck>8)break}I.x=I.z=0;return [Math.round(far),p.boat.def.range,Math.round(t),u0==null?null:+(u0-P.save.fuel[p.boat.def.id]).toFixed(1)]}"""); ok(id+': fährt bis zur Grenze hinaus',r[0]>=r[1]-3 and r[0]<=r[1]+1,dict(weit=r[0],grenze=r[1],sekunden=r[2],liter=r[3])); await shot(pg,f'/tmp/bo_{id}_weit.png')
+        r=await ev("()=>{const P=__play;__still(1/60,90);zu();P.interact();__still(1/60,20);const a=P.fishing.state;P.fishing.press();__still(1/60,50);P.fishing.release();__still(1/60,150);const b=P.fishing.state,c=P.fishing.ctx&&{...P.fishing.ctx,species:0},n=P.fishing.school.list.length;P.interact();__still(1/60,20);return [a,b,c&&Math.round(c.off),c&&c.depth,n,P.fishing.state]}"); ok(id+': Angeln draußen',r[0]=='ready' and r[1] in ('wait','bite') and r[3]==6 and r[4]>2 and r[5]=='off',r)
+    r=await ev("()=>{const P=__play;P.clock.time=22.5;__still(1/60,90);zu();__still(1/60,30);return P.nightMode.inLight}"); ok('Licht an Bord',r is True,r); await shot(pg,'/tmp/bo_nacht.png'); await ev("()=>{__play.clock.time=12;__still(1/60,30);zu()}")
+    await ev("()=>{const P=__play;P.save.fuel.fisch=.05;const p=P.player;I.x=0;I.z=1;__still(1/30,120);I.z=0;__still(1/60,2)}"); await pg.wait_for_timeout(100); r=await ev("()=>[__play.save.fuel.fisch,document.getElementById('bhud').innerText]"); ok('Tank leer, Abschleppen angeboten',r[0]==0 and 'Abschleppen' in r[1],r); await pg.screenshot(path='/tmp/bo_leer.png')
+    print(await ev("()=>{const P=__play;const m=P.save.money;window.M0=m;window.performance.now();P.towHome();return m}"))
+    for _ in range(12): await pg.wait_for_timeout(300); await ev("()=>__still(1/60,3)")
+    r=await ev("()=>[__play.player.boat===null,M0-__play.save.money,!!__play.player.my]"); ok('abgeschleppt',r==[True,150,True],r)
+    r=await ev("()=>{const P=__play;zu();P.openTent('shop');document.querySelector('[data-sec=boat]').click();document.querySelector('[data-fuel]').click();return [P.save.fuel.fisch,M0-150-P.save.money]}"); ok('vollgetankt',r==[60,240],r)
+    r=await ev("()=>{const P=__play;zu();hin();P.interact();__still(1/60,30);const a=!!P.player.boat,c=P.player.canExit;P.leaveBoat();__still(1/60,10);return [a,c,!P.player.boat,P.player.canStand(P.player.x,P.player.z)]}"); ok('wieder aussteigen',r==[True]*4,r)
+    await shot(pg,'/tmp/bo_land.png')
+for w,h in ((412,860),(860,400)): go(f,w,h,'low',save=SV)
+print('ALLES GUT' if not bad else 'OFFEN: '+', '.join(bad))

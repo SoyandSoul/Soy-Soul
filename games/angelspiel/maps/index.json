@@ -31,7 +31,7 @@
   "waterType": "lake",
   "desc": "Ein See mit tiefer Mitte, breitem Schilfgürtel, Seerosenbucht und einer kleinen Insel. Zwei Stege, Strand und Ruderboot.",
   "at": "am Kleinen See",
-  "stars": 7,
+  "stars": 8,
   "species": [
    "roach",
    "bream",
@@ -59,7 +59,7 @@
   "waterType": "river",
   "desc": "Ein Fluss schlängelt sich durch Wiesen und Wald. Strömung, Kiesbänke in den Kurven und eine Holzbrücke zum anderen Ufer. Tipp: Hinter Wasserpflanzen ist es ruhig, dort stehen die Fische.",
   "at": "am Fluss",
-  "stars": 16,
+  "stars": 22,
   "species": [
    "roach",
    "bream",
@@ -91,7 +91,7 @@
   "waterType": "pond",
   "desc": "Dunkles Wasser zwischen Wollgras und toten Bäumen. Bohlenwege führen übers Moor. Nachts ist es hier am unheimlichsten, aber dann beißen die großen Aale.",
   "at": "im Nebelmoor",
-  "stars": 24,
+  "stars": 38,
   "species": [
    "crucian",
    "gibel",
@@ -116,7 +116,7 @@
   "waterType": "sea",
   "desc": "Dünen, Strandkörbe und ein Leuchtturm über dem Priel. Hier schwimmen lauter Fische, die es im Süßwasser nicht gibt. Tipp: Von den Buhnen aus kommst du ins Tiefe.",
   "at": "an der Nordseeküste",
-  "stars": 34,
+  "stars": 56,
   "species": [
    "cod",
    "herring",
@@ -143,7 +143,7 @@
   "waterType": "alpine",
   "desc": "Eiskaltes, klares Wasser unter Felswänden. Ein Wasserfall, eine Almhütte und ein Gipfelkreuz mit Aussicht. Heimat der Saiblinge.",
   "at": "am Bergsee",
-  "stars": 44,
+  "stars": 74,
   "species": [
    "brooktrout",
    "char",
@@ -164,7 +164,7 @@
   "waterType": "sea",
   "desc": "Weiße Kreidefelsen, ein Buchenwald und eine lange Seebrücke. Das Wasser ist nur wenig salzig, deshalb schwimmen Hering und Hornhecht hier neben Hecht und Barsch. Tipp: Vom Kopf der Seebrücke wirfst du ins Tiefe.",
   "at": "an der Ostseebucht",
-  "stars": 54,
+  "stars": 92,
   "species": [
    "cod",
    "herring",

@@ -1,4 +1,5 @@
 // Angelspiel – Ausrüstung: Rute, Rolle, Schnur, Werkzeuge, Camp. Reine Daten und Logik, ohne DOM.
+import { BOATS } from './boatlist.js';
 import { BAITS, RODS } from './fishdata.js';
 const num = (v, d) => Number.isFinite(+v) ? +v : d;
 
@@ -36,7 +37,7 @@ export const GEAR = {
   camp: [
     { id: 'bed', name: 'Feldbett', price: 220, stars: 3, obj: 'feldbett', desc: 'Ausgeschlafen angeln: Bis 9 Uhr beißen die Fische ein Viertel schneller.' },
     { id: 'lights', name: 'Lichterkette', price: 320, stars: 8, obj: 'lichterkette', desc: 'Rund ums Zelt ist es nachts hell. Dort kommt dein Mut doppelt so schnell zurück.' },
-    { id: 'smoker', name: 'Räucherofen', price: 680, stars: 14, obj: 'raeucherofen', desc: 'Fische, die über Nacht in der Kühlbox liegen, werden geräuchert und bringen 30 Prozent mehr.' },
+    { id: 'smoker', name: 'Räucherofen', price: 320, stars: 5, obj: 'raeucherofen', desc: 'Häng bis zu sechs Fische in den Rauch. Sie verderben nicht mehr und bringen 60 Prozent mehr.' },
     { id: 'board', name: 'Auftragstafel', price: 900, stars: 22, obj: 'auftragstafel', desc: 'Jeden Morgen gibt es einen vierten Auftrag mit doppelter Belohnung.' }
   ],
   cooler: [
@@ -47,7 +48,8 @@ export const GEAR = {
     lure: { pack: 15, price: 60, stars: 8 }, spinner: { pack: 15, price: 80, stars: 12 }, deadbait: { pack: 10, price: 80, stars: 15 }, boilie: { pack: 10, price: 70, stars: 18 }, lugworm: { pack: 20, price: 55, stars: 20 }, feather: { pack: 15, price: 65, stars: 20 }
   }
 };
-export const KINDS = { rod: 'Rute', reel: 'Rolle', line: 'Schnur', tool: 'Werkzeug', camp: 'Camp' };
+GEAR.boat = BOATS;
+export const KINDS = { rod: 'Rute', reel: 'Rolle', line: 'Schnur', tool: 'Werkzeug', camp: 'Camp', boat: 'Boot' };
 const START = { rod: 'bamboo', reel: 'r1', line: 'l1' };
 export const item = (kind, id) => (GEAR[kind] || []).find(x => x.id === id) || null;
 
@@ -80,7 +82,7 @@ export function buyGear(save, kind, id, stars = 999) {
   save.money = (save.money | 0) - it.price;
   if (kind === 'cooler') { save.coolerLevel = (save.coolerLevel | 0) + 1; return { ok: true, msg: `${it.name} mit ${it.cap} Plätzen!` }; }
   if (kind === 'bait') { save.baits[id] = Math.max(0, num(save.baits[id], 0)) + it.pack; return { ok: true, msg: `+${it.pack} ${BAITS.find(b => b.id === id).name}` }; }
-  save.own[kind].push(id); if (START[kind]) save[kind] = id; if (kind === 'rod' && !save.rodsOwned.includes(id)) save.rodsOwned.push(id);
+  save.own[kind].push(id); if (START[kind] || kind === 'boat') save[kind] = id; if (kind === 'rod' && !save.rodsOwned.includes(id)) save.rodsOwned.push(id);
   return { ok: true, msg: `${it.name} gekauft!`, item: it };
 }
 /* Testmodus: alles im Besitz, volle Vorräte */
