@@ -28,6 +28,7 @@ const A = {
   hat: ['............', '............', '...kkkkkk...', '..kXXwXXXk..', '..kXXXXXXk..', '..kXXXXXXk..', '..kkkkkkkk..', '.kXXXXXXXXk.', 'kXXXXXXXXXXk', 'kkkkkkkkkkkk', '............', '............'],
   rodx: ['..........kk', '.........kXk', '........kXk.', '.......kwk.w', '......kXk..w', '.....kXk...w', '....kwk....w', '...kXk.....w', '..kXGk....kr', '.kXkGgk...kw', 'kXk.kk.....k', 'kk..........'],
   flag: ['..kk........', '..kbkkkkkk..', '..kbXXXXXXk.', '..kbXwXXXXk.', '..kbXXXXXk..', '..kbXXXXXXk.', '..kbkkkkkk..', '..kbk.......', '..kbk.......', '..kbk.......', '..kbk.......', '..kkk.......'],
+  medal: ['.rrwk..kwrr.', '.krrwkkwrrk.', '..krrwwrrk..', '...krrrrk...', '...kkkkkk...', '..kXXXXXXk..', '.kXwwXXXXxk.', '.kXwXxxXXxk.', '.kXXXxxXXxk.', '.kXXXXXXxxk.', '..kXXXXxxk..', '...kkkkkk...'],
   bait: ['............', '.....kkk....', '.....kGk....', '.....kGk....', '....kXXk....', '...kXwXXk...', '...kXXXXk...', '...kXXXXk...', '....kXXk.k..', '.....kk.kGk.', '......kkGk..', '.......kk...']
 };
 /* Köder: 14 x 14 ohne Rand gezeichnet, den dunklen Umriss setzt outline() */
@@ -47,10 +48,24 @@ const BAIT = {
 function outline(rows) { const n = rows.length, at = (x, y) => rows[y]?.[x] && rows[y][x] !== '.' ? rows[y][x] : ''; return Array.from({ length: n + 2 }, (_, y) => Array.from({ length: n + 2 }, (_, x) => at(x - 1, y - 1) || (at(x - 2, y - 1) || at(x, y - 1) || at(x - 1, y - 2) || at(x - 1, y) ? 'k' : '.')).join('')); }
 for (const k in BAIT) A['bait_' + k] = outline(BAIT[k]);
 export const baitIcon = b => icon(BAIT[b.id] ? 'bait_' + b.id : 'bait', b.color);
+/* Ruten, Rollen und Schnüre: gleiche Grundform, eigene Farben und Einzelheiten je Stück. X Farbe, x dunkler Ton, y Zierfarbe */
+const R0 = ['..........kk', '.........kXk', '........kXk.', '.......kXk.w', '......kXk..w', '.....kXk...w', '....kXk....w', '...kXk.....w', '..kyxk....kr', '.kykGgk...kw', 'kyk.kk.....k', 'kk..........'], swap = (g, m) => g.map((r, y) => [...r].map((c, x) => m[y + ',' + x] || c).join(''));
+const GEARS = {
+  rod_bamboo: [swap(R0, { '2,9': 'Y', '4,7': 'Y', '6,5': 'Y' }), '#d2a94e', '#b5523c'], rod_tele: [swap(R0, { '2,9': 'q', '5,6': 'q', '7,4': 'q' }), '#3f6fa8', '#22262c'],
+  rod_ice: [['............', '............', '.......kk...', '......kXk...', '.....kXkw...', '....kXk.w...', '...kyk..w...', '..kykGk.w...', '.kykGGgkw...', '.kkk.kk.r...', 'hhhhhhhkkhhh', 'wwwwwwwwwwww'], '#5aa6d6', '#e8743b'],
+  rod_feeder: [swap(R0, { '0,10': 'r', '0,11': 'r', '1,10': 'r', '8,11': 'G', '9,11': 'G', '9,10': 'G', '10,11': 'G' }), '#6b9b3f', '#5c3a1e'], rod_spin: [swap(R0, { '8,10': 'g', '8,11': 'y', '9,11': 'g', '10,11': 'r' }), '#d2443a', '#22262c'],
+  rod_carp: [swap(R0, { '2,9': 'x', '4,7': 'x', '9,4': 'y', '9,5': 'G', '8,11': 'Y', '9,11': 'Y' }), '#4a5a3a', '#c48a1c'], rod_surf: [['.........kkk', '........kXXk', '.......kXXkw', '......kXXk.w', '.....kwwk..w', '....kXXk...w', '...kXXk....w', '..kwwk.....w', '.kyyGkk...kG', 'kyykGggk..GG', 'kyk.kkk...kG', 'kk..........'], '#5a7fb0', '#2f4f86'],
+  reel_r1: [A.reel, '#a77b4a', '#5c3a1e'], reel_r2: [A.reel, '#a9b4c0', '#66707c'], reel_r3: [A.reel, '#5aa6d6', '#2f6fa8'], reel_r4: [A.reel, '#ffcf5a', '#c48a1c'],
+  line_l1: [A.line, '#dfe4ea', '#f7ecd6'], line_l2: [A.line, '#a9dd78', '#6b9b3f'], line_l3: [A.line, '#e8743b', '#ffcf5a'], line_l4: [A.line, '#5aa6d6', '#2f6fa8'], line_l5: [A.line, '#a9b4c0', '#66707c']
+};
+for (const k in GEARS) { const g = GEARS[k][0], m = k.startsWith('reel') ? { g: 'X', G: 'x' } : k.startsWith('line') ? { w: 'X', c: 'x' } : null; A[k] = m ? g.map((r, y) => [...r].map((c, x) => k.startsWith('line') && x > 7 ? c === 'w' ? 'X' : c : m[c] || c).join('')) : g; }
+export const gearIcon = (kind, id) => { const G = GEARS[kind + '_' + id]; return G ? icon(kind + '_' + id, G[1], G[2]) : icon(kind); };
+export const MEDAL = [['#d98c55', '#a35f31'], ['#dbe3ea', '#93a0ab'], ['#ffcf5a', '#c48a1c']], MEDAL_NAME = ['Bronze', 'Silber', 'Gold'];
+export const medalIcon = t => icon('medal', ...MEDAL[t]);
 const cache = {};
-export function icon(name, color) {
-  const key = name + (color || ''); if (cache[key]) return cache[key]; const g = A[name] || A.star, by = {};
+export function icon(name, color, dark) {
+  const key = name + (color || '') + (dark || ''); if (cache[key]) return cache[key]; const g = A[name] || A.star, by = {};
   g.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const c = row[x]; if (c === '.') continue; let n = 1; while (row[x + n] === c) n++; (by[c] = by[c] || []).push(`M${x} ${y}h${n}v1h-${n}z`); x += n - 1; } });
-  return cache[key] = `<svg class="pxi" viewBox="0 0 ${g[0].length} ${g.length}" shape-rendering="crispEdges" aria-hidden="true">${Object.entries(by).map(([c, d]) => `<path fill="${c === 'X' ? color : P[c]}" d="${d.join('')}"/>`).join('')}</svg>`;
+  return cache[key] = `<svg class="pxi" viewBox="0 0 ${g[0].length} ${g.length}" shape-rendering="crispEdges" aria-hidden="true">${Object.entries(by).map(([c, d]) => `<path fill="${c === 'X' ? color : c === 'x' ? dark || color : (c === 'y' || c === 'Y') && dark && name.startsWith('rod_') ? c === 'y' ? dark : P.Y : P[c]}" d="${d.join('')}"/>`).join('')}</svg>`;
 }
 export const starRow = (n, max = 3) => `<span class="stars" aria-label="${n} von ${max} Sternen">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</span>`;

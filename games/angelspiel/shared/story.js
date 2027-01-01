@@ -63,7 +63,7 @@ export class Story {
   /* ---------- Ziel und Übersicht ---------- */
   goal() {
     const S = this.save, id = this.map().id, P = PEOPLE[id]; if (S.tut < 90 || !S.story) return null; if (!S.folk.waldteich?.met) return ['Sprich mit Frieda am Waldteich']; if (P && questReady(S, id)) return [`${P.name} wartet auf dich`]; if (!S.aqSeen) return ['Schau dir das Aquarium an (Zelt, Reisen)']; if (legendsCaught(S) >= LEGENDS.length && !S.finale) return ['Alle Legenden da! Ab zur Eröffnungsfeier im Aquarium'];
-    if (P) { const q = questOf(S, id); if (!S.folk[id]?.met) return [`Lern ${P.name} kennen`]; if (q) return questReady(S, id) ? [`${P.name} wartet auf dich`] : [`${P.name}: ${q.text}`, questCount(S, id)]; if (!S.legends[id]) return [`Fang ${legendOf(id).name}`]; }
+    if (P) { const q = questOf(S, id); if (!S.folk[id]?.met) return [`Lern ${P.name} kennen`]; if (q) return questReady(S, id) ? [`${P.name} wartet auf dich`] : [`${P.name}: ${q.text}`, questCount(S, id), questHave(S, id) / q.need]; if (!S.legends[id]) return [`Fang ${legendOf(id).name}`]; }
     const o = ORDER.find(k => this.open(k) && !folkDone(S, k)); if (o) return [`Hilf ${PEOPLE[o].name} (${this.maps.find(m => m.id === o).name})`]; const l = LEGENDS.find(x => !S.legends[x.map] && this.open(x.map)); if (l) return [`Fang ${l.name} (${this.maps.find(m => m.id === l.map).name})`]; return S.finale ? null : ['Sammle Sterne für die nächste Karte'];
   }
   render(body) {
@@ -75,4 +75,3 @@ export class Story {
     body.querySelector('[data-aq]').onclick = () => this.toAquarium();
   }
 }
-void questHave;

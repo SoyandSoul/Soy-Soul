@@ -1,7 +1,7 @@
 // Angelspiel – Fischlexikon im Zelt (Reiter "Fischbuch")
 import { KINDS, VARIANTS, drawFishV } from './variants.js';
 import { starsOf, bigLen, hugeLen } from './progress.js';
-import { baitIcon, starRow } from './icons.js';
+import { baitIcon, starRow, medalIcon, MEDAL_NAME } from './icons.js';
 import { FISH, FISH_BY_ID, BAITS, PHASES, SEASONS, WATER_NAMES, levelFromXp, drawFish } from './fishdata.js';
 
 const CSS = `
@@ -13,6 +13,7 @@ const CSS = `
 .enc-sum{color:var(--mute);font-size:12.5px;margin:0 0 10px}
 .enc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
 .enc-card{background:var(--bg2);border-radius:14px;padding:8px 8px 10px;text-align:left;display:flex;flex-direction:column;gap:4px;border:1px solid transparent}
+.enc-card{position:relative}.enc-med{position:absolute;right:6px;top:6px}.enc-med .pxi{width:26px;height:26px;display:block}.enc-meds{display:flex;gap:14px;margin:0 0 10px;font-size:13.5px;font-weight:600}.enc-meds span{display:inline-flex;align-items:center;gap:5px}.enc-meds .pxi{width:24px;height:24px}
 .enc-card:active{border-color:var(--acc)}
 .enc-card canvas{width:100%;height:auto;image-rendering:pixelated}
 .enc-card.new canvas{filter:brightness(0) opacity(.35)}
@@ -75,7 +76,7 @@ export function renderEncyclopedia(root, { save = {}, maps = [], here = '', open
     const got = FISH.filter(f => counts[f.id]).length;
     root.innerHTML = `<div class="enc-ctl"><div class="enc-top"><input type="search" placeholder="Fisch suchen …" value="${esc(st.q)}"></div>
       <div class="enc-filter">${FILTERS.map(([k, n]) => `<button data-f="${k}" class="${st.filter === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-      <p class="enc-sum">${got} von ${FISH.length} Arten gefangen. Tippe auf einen Fisch für alle Infos.</p>
+      <p class="enc-sum">${got} von ${FISH.length} Arten gefangen. Tippe auf einen Fisch für alle Infos.</p>${got ? `<div class="enc-meds">${[2, 1, 0].map(t => `<span>${medalIcon(t)}${FISH.filter(f => counts[f.id] && (save.medals?.[f.id] ?? 0) === t).length} ${MEDAL_NAME[t]}</span>`).join('')}</div>` : ''}
       <div class="enc-grid"></div>`;
     const grid = root.querySelector('.enc-grid');
     const q = st.q.trim().toLowerCase();
@@ -88,6 +89,7 @@ export function renderEncyclopedia(root, { save = {}, maps = [], here = '', open
       b.className = 'enc-card' + (counts[f.id] ? '' : ' new');
       b.appendChild(sprite(f.id, 3));
       b.insertAdjacentHTML('beforeend', `<b>${esc(f.name)}</b><small>${counts[f.id] ? starRow(starsOf(save, f.id)) : 'noch nicht gefangen'}</small>${Object.keys((save.variants || {})[f.id] || {}).length ? `<i class="vdots">${KINDS.filter(k => save.variants[f.id][k]).map(k => `<u class="var-${k}"></u>`).join('')}</i>` : ''}`);
+      if (counts[f.id]) b.insertAdjacentHTML('beforeend', `<span class="enc-med" title="${MEDAL_NAME[save.medals?.[f.id] ?? 0]}">${medalIcon(save.medals?.[f.id] ?? 0)}</span>`);
       b.onclick = () => detail(f.id);
       grid.appendChild(b);
     }

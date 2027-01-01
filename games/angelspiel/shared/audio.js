@@ -196,6 +196,7 @@ export class GameAudio {
   growl(pan = 0) { if (!this.ok || !this.s.amb) return; const t = this.ctx.currentTime + 0.02; this._cry(t, rnd(62, 78), 44, 1.5, 0.09, pan, 'sawtooth', 260); this._burst(t, { f0: 300, f1: 140, dur: 1.3, amp: 0.06, attack: 0.3, pan }); }
   heart(k = 0.5) { if (!this.ok) return; const t = this.ctx.currentTime; for (const [d, a] of [[0, 1], [0.17, 0.7]]) this._tone(t + d, { f0: 74, f1: 38, dur: 0.17, amp: (0.12 + k * 0.16) * a }); }
   coin() { if (!this.ok) return; const t = this.ctx.currentTime; this._tone(t, { type: 'square', f0: 988, dur: 0.07, amp: 0.03 }); this._tone(t + 0.07, { type: 'square', f0: 1319, dur: 0.22, amp: 0.03 }); }
+  coinUp(i = 0) { if (this.ok) this._tone(this.ctx.currentTime, { type: 'square', f0: mtof(84 + [0, 2, 4, 5, 7, 9, 11, 12, 14, 16][i % 10]), dur: 0.06, amp: 0.016 }); }
   star(n = 1) { if (!this.ok) return; const t = this.ctx.currentTime; for (let i = 0; i < n; i++) [79, 84, 91].forEach((m, j) => this._tone(t + i * 0.22 + j * 0.06, { type: 'triangle', f0: mtof(m + i * 2), dur: 0.4, amp: 0.05 })); }
   _cricket(t) {
     const c = this.ctx, o = c.createOscillator(), e = c.createGain(), pan = c.createStereoPanner();

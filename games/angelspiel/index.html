@@ -130,7 +130,7 @@ body:not(.touch) .big{display:none}
 
   <button class="ib glass" id="bSet" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Einstellungen</span></button>
 </div>
-<div class="panel glass hidden" id="pSet"><h3>Einstellungen</h3>
+<div class="panel glass hidden" id="pSet"><div class="set-g"><button class="sbtn" id="gFb">Rückmeldung geben</button><button class="sbtn" id="gSt">Spielstand und Start</button></div><h3>Einstellungen</h3>
   <div class="srow"><span>Musik</span><label class="sw"><input type="checkbox" id="sMusic"><span></span></label></div>
   <div class="cr"><label for="vMusic">Lautstärke</label><input type="range" id="vMusic" min="0" max="100"><output id="vMusicO"></output></div>
   <div class="srow"><span>Umgebung<small>Wind, Vögel, Wasser, Grillen</small></span><label class="sw"><input type="checkbox" id="sAmb"><span></span></label></div>
@@ -188,6 +188,8 @@ body:not(.touch) .big{display:none}
 <div class="modal mtalk hidden" id="mTalk"><div class="tk-box glass"><img alt=""><div class="tk-c"><div class="tk-n"></div><div class="tk-t"></div><div class="tk-b"></div></div></div></div>
 <div class="aqtag hidden" id="aqTag"></div><div class="aqsay hidden" id="aqSay"></div>
 <div class="credits hidden" id="credits"></div>
+<div class="modal hidden" id="mFb"><div class="card glass fbc"><button class="ib glass" id="fbClose" aria-label="Schließen">✕</button><div class="fb"></div></div></div>
+<div class="modal mstart hidden" id="mStart"><div class="st-logo"><canvas class="st-fish"></canvas><h1>Angelspiel</h1></div><div class="st-pane glass"></div></div>
 <div class="sleep hidden" id="sleep"><div><b id="sleepT">Gute Nacht …</b><span id="sleepS"></span></div></div>
 <div class="stick" id="stick"><i></i></div>
 <div class="stick r" id="stickR"><i></i></div>

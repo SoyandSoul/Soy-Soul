@@ -2,6 +2,7 @@ package de.soyandsoul.angelspiel;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -17,9 +18,23 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(VibrationPlugin.class); // muss vor super.onCreate stehen
+        registerPlugin(TeilenPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         hideSystemBars();
+        // Zurück-Taste: erst Fenster im Spiel schließen (window.__back in play.js), sonst App in den Hintergrund
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (getBridge() == null || getBridge().getWebView() == null) {
+                    moveTaskToBack(true);
+                    return;
+                }
+                getBridge().getWebView().evaluateJavascript("(window.__back && window.__back()) ? 1 : 0", v -> {
+                    if (!"1".equals(v)) moveTaskToBack(true);
+                });
+            }
+        });
     }
 
     @Override
