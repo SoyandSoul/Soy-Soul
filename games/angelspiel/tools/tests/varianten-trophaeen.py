@@ -1,6 +1,6 @@
 # Seltene Varianten und Trophäen: Häufigkeit, Fang, Preis, Album, Belohnungen, Bedienung. Bilder /tmp/vt_*.png
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from helfer import run
-SAVE='{"xp":0,"tut":99,"tip2":1,"dryTip":0,"counts":{"roach":9,"carp":20,"perch":12,"rudd":4,"pike":2,"tench":3},"medals":{"roach":2,"carp":1},"records":{"carp":{"len":60,"weight":4800}},"money":900,"baits":{"worm":20},"cooler":[]}'
+SAVE='{"xp":0,"tut":99,"story":1,"tip2":1,"dryTip":0,"counts":{"roach":9,"carp":20,"perch":12,"rudd":4,"pike":2,"tench":3},"medals":{"roach":2,"carp":1},"records":{"carp":{"len":60,"weight":4800}},"money":900,"baits":{"worm":20},"cooler":[]}'
 def ok(n,c,i=''): print('ok  ' if c else 'FEHLT',n,i)
 async def f(pg,L):
     async def gt(s): await pg.evaluate("s=>new Promise(r=>{const p=window.__play.player,t=p.t;const f=()=>p.t-t>=s?r():setTimeout(f,15);f()})",s)
@@ -16,7 +16,7 @@ async def f(pg,L):
         n=await pg.evaluate("""async()=>{const V=await import('./shared/variants.js');const s={variants:{x:{gold:1}},dry:0};let c=0,N=200000,K={};for(let i=0;i<N;i++){if(Math.random()<V.rareChance(s,99)){c++;s.dry=0;const k=V.pickKind({phase:'day',weather:'sun'});K[k]=(K[k]||0)+1}else s.dry++}
           const n=V.pickKind({phase:'night',weather:'sun'},()=>.999),st=V.pickKind({phase:'day',weather:'storm'},()=>.999);return [N/c,K,n,st]}"""); ok('Häufigkeit im Mittel um 1 zu 30 bis 40, Bedingungen stimmen',25<n[0]<41 and n[2]=='mond' and n[3]=='sturm' and 'mond' not in n[1],n)
     await pg.evaluate("()=>{const P=__play,p=P.player,W=P.world;p.x=24;for(let z=14;z<30;z+=.2)if(W.isWaterPoint(24,z)){p.z=z-.5;break}p.rot=0;p.y=W.heightAt(p.x,p.z);p.snapCam=true}"); await gt(.5)
-    await pg.evaluate("()=>{const P=__play;P.rareNow();const S=P.fishing.school,f=S.list.find(f=>f.data.v);f.x=24.6;f.z=P.player.z+4.2;f.h=1.3;f.tx=26;f.tz=f.z;f.data.id='carp';window.__f=f}"); await gt(1.1); await shot('wasser')
+    await pg.evaluate("()=>{const P=__play;P.fishing.school.rare=()=>0;P.fishing.school.list.forEach(f=>{delete f.data.v});P.rareNow();const S=P.fishing.school,f=S.list.find(f=>f.data.v);f.x=24.6;f.z=P.player.z+4.2;f.h=1.3;f.tx=26;f.tz=f.z;f.data.id='carp';window.__f=f}"); await gt(1.1); await shot('wasser')
     ok('Funkeln sichtbar',await pg.evaluate("()=>__play.fishing.school.glint.visible"))
     await pg.evaluate("()=>__play.fishing.start()"); await gt(.4)
     # echter Fang: Köder neben den Fisch, dann anbeißen lassen

@@ -1,7 +1,7 @@
 # Drill, Fangkarte, Laden und Buch hoch und quer, Bilder in /tmp/a.png und /tmp/b.png
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from helfer import run
 from PIL import Image
-SAVE='{"xp":0,"tut":99,"counts":{"roach":9,"rudd":2,"perch":3,"carp":2},"records":{"pike":{"len":70,"weight":2500}},"medals":{"roach":2,"carp":1},"money":900,"baits":{"lure":9,"worm":20},"cooler":[]}'
+SAVE='{"xp":0,"tut":99,"story":1,"counts":{"roach":9,"rudd":2,"perch":3,"carp":2},"records":{"pike":{"len":70,"weight":2500}},"medals":{"roach":2,"carp":1},"money":900,"baits":{"lure":9,"worm":20},"cooler":[]}'
 async def f(pg,L):
     n=0
     async def shot():

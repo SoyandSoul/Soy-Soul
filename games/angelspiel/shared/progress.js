@@ -36,7 +36,13 @@ export function legendReady(l, ctx, time) {
   const w = l.when, sky = { thunder: 'rain', storm: 'wind', snow: 'cloud' }[ctx.weather] || ctx.weather; if (w.phase && !w.phase.includes(ctx.phase)) return false; if (w.bait && !w.bait.includes(ctx.bait)) return false; if (w.weather && !w.weather.includes(sky)) return false;
   if (w.deep && ctx.depth < w.deep) return false; if (w.shallow && ctx.depth > w.shallow) return false; if (w.reeds && !ctx.nearReeds) return false; if (w.hours && !(time >= w.hours[0] || time < w.hours[1])) return false; return true;
 }
-export const legendFish = l => ({ id: l.id, len: l.len, weight: l.weight, size: 1, power: Math.min(1.7, FISH_BY_ID[l.id].fight * 1.25), legend: l.map });
+export const legendFish = l => ({ id: l.id, len: l.len, weight: l.weight, size: 1, power: Math.min(1.7, FISH_BY_ID[l.id].fight * 1.25), legend: l.map, ...(l.gen ? { gen: l.gen } : {}) });
+/* Nach der Eröffnungsfeier kehren die Legenden als Nachfahren zurück, jede Generation etwas länger und wertvoller, höchstens eine je Spieltag und Karte */
+const ROM = ['', '', 'II.', 'III.', 'IV.', 'V.', 'VI.', 'VII.', 'VIII.', 'IX.', 'X.'];
+export const heirGen = (save, l) => ((save.heirs || {})[l.map] | 0) + 2;
+export function heirOf(save, l) { const g = heirGen(save, l), k = 1 + 0.015 * Math.min(6, g - 1); return { ...l, name: `${l.name} ${ROM[g] || g + '.'}`, gen: g, len: Math.round(l.len * k), weight: Math.round(l.weight * k ** 3), reward: Math.round(l.reward * (1 + 0.15 * Math.min(10, g - 1)) / 10) * 10, story: `Aus der ${g}. Generation. Größer als alle davor, und genauso stur.` }; }
+/* Welche Legende könnte heute anbeißen? null, wenn keine */
+export function legendNow(save, map, day) { const l = legendOf(map); if (!l) return null; if (!(save.legends || {})[map]) return l; return save.finale && (save.heirDay || {})[map] !== day ? heirOf(save, l) : null; }
 /* Hinweise: durch Sterne auf der Karte (4, 9, 15) oder als Tagesbonus */
 export function hintCount(save, m) { const s = mapStars(save, m); return Math.min(3, Math.max((save.hints || {})[m.id] | 0, s >= 15 ? 3 : s >= 9 ? 2 : s >= 4 ? 1 : 0)); }
 export function giveHint(save, maps, stars, here) {

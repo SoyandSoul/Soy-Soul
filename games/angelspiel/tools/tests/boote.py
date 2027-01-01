@@ -1,6 +1,6 @@
 # Boote, Räuchern, Verderb, offenes Meer: Kauf, Liegeplatz, Einsteigen, Fahren, Reichweite, Tank, Abschleppen, Aussteigen. Bilder /tmp/bo_*.png
 import sys,os,json; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from film import *
-SV='{"v":2,"xp":0,"tut":99,"tip2":1,"counts":{"roach":9,"cod":1,"perch":1,"pike":1,"carp":1,"tench":1,"eel":1,"zander":1},"medals":{"roach":2,"cod":2,"perch":2,"pike":2,"carp":2,"tench":2,"eel":2,"zander":2},"money":30000,"baits":{"worm":20},"cooler":[{"id":"cod","len":70,"weight":3500,"t":1},{"id":"roach","len":20,"weight":90,"t":2},{"id":"perch","len":25,"weight":200,"t":3}],"mapId":"nordsee","open":["nordsee","ostsee","see"]}'
+SV='{"v":2,"xp":0,"tut":99,"story":1,"tip2":1,"counts":{"roach":9,"cod":1,"perch":1,"pike":1,"carp":1,"tench":1,"eel":1,"zander":1},"medals":{"roach":2,"cod":2,"perch":2,"pike":2,"carp":2,"tench":2,"eel":2,"zander":2},"money":30000,"baits":{"worm":20},"cooler":[{"id":"cod","len":70,"weight":3500,"t":1},{"id":"roach","len":20,"weight":90,"t":2},{"id":"perch","len":25,"weight":200,"t":3}],"mapId":"nordsee","open":["nordsee","ostsee","see"]}'
 bad=[]
 def ok(n,c,*x): print('ok  ' if c else 'FEHLT',n,*x); c or bad.append(n)
 async def f(pg):

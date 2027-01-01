@@ -1,6 +1,6 @@
 # Spiel laden und die Uhr von Hand stellen: __still(dt,n) rechnet n Schritte ohne Bild, shot() rechnet einen Schritt und speichert die Zeichenfläche
 import sys,os,base64; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from helfer import run
-SAVE='{"v":2,"xp":0,"tut":99,"tip2":1,"counts":{"roach":9},"money":900,"baits":{"worm":20},"cooler":[]}'
+SAVE='{"v":2,"xp":0,"tut":99,"story":1,"tip2":1,"counts":{"roach":9},"money":900,"baits":{"worm":20},"cooler":[]}'
 HAND="""(()=>{const q=[];let T=1000,on=false;const R=window.requestAnimationFrame.bind(window),N=performance.now.bind(performance);window.__hand=()=>{T=N();on=true;return new Promise(r=>R(()=>R(r)))};
 window.requestAnimationFrame=f=>on?(q.push(f),q.length):R(f);performance.now=()=>on?T:N();
 window.__step=(dt,n=1)=>{for(let i=0;i<n;i++){T+=dt*1000;const a=q.splice(0);for(const f of a)f(T)}};

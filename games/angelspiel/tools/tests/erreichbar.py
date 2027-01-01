@@ -10,4 +10,4 @@ JS="""async()=>{const P=__play,W=P.world,{speciesWeights,BAITS,FISH_BY_ID}=await
   out.push(M.name+': Tiefen '+JSON.stringify(Object.entries(all).reduce((a,[k,v])=>{const d=k.split(',')[0];a[d]=(a[d]||0)+v;return a},{}))+' | Legende an '+(n/t*100).toFixed(1)+' % der Wurfstellen | selten: '+M.species.map(i=>[FISH_BY_ID[i].name,B[i]||0]).sort((a,b)=>a[1]-b[1]).slice(0,4).map(([n,v])=>n+' '+(v*100).toFixed(1)+'%').join(', '))}
  return out.join('\\n')}"""
 async def f(pg): await pg.wait_for_timeout(1500); print(await pg.evaluate(JS))
-run(f,400,700,True,ls={'angelspiel.settings':'{"quality":"low"}','angelspiel.save':'{"v":2,"tut":99,"counts":{"roach":9}}'})
+run(f,400,700,True,ls={'angelspiel.settings':'{"quality":"low"}','angelspiel.save':'{"v":2,"tut":99,"story":1,"counts":{"roach":9}}'})

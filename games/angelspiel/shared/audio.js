@@ -12,11 +12,17 @@ const MUSIC = {
   waldteich: { bpm: 64, per: 16, even: 0.3, odd: 0.12, scale: [60, 62, 64, 67, 69, 72, 74, 76, 79], chords: [[41, [53, 57, 60, 64, 67]], [40, [52, 55, 59, 62, 67]], [38, [53, 57, 60, 62, 64]], [36, [52, 55, 59, 62, 64]]], night: [33, 69, 72, 75, 76, 81] },
   see: { bpm: 72, per: 12, even: 0.3, odd: 0.1, arp: [0, null, 2, null, 3, null, 1, null, 3, null, 2, null], scale: [62, 64, 67, 69, 71, 74, 76, 79, 81], chords: [[43, [55, 59, 62, 66]], [40, [52, 55, 59, 62]], [36, [55, 60, 64, 67]], [38, [54, 57, 62, 66]]], night: [31, 67, 70, 74, 75, 79] },
   fluss: { bpm: 88, per: 16, even: 0.26, odd: 0.16, arp: [0, 2, 1, 3, 0, 2, 1, 3, 0, 2, 1, 3, 0, 2, 4, 3], scale: [57, 60, 62, 64, 67, 69, 72, 74, 76], chords: [[45, [57, 60, 64, 67, 69]], [38, [57, 62, 66, 69, 74]], [43, [55, 59, 62, 67, 71]], [41, [53, 57, 60, 64, 69]]], night: [33, 64, 69, 70, 76, 77] },
+  nebelmoor: { bpm: 54, per: 16, even: 0.24, odd: 0.05, lead: 'reed', cut: 700, scale: [57, 60, 62, 64, 65, 69, 72, 74, 76], chords: [[38, [53, 57, 62, 64]], [34, [53, 58, 62, 65]], [41, [53, 57, 60, 67]], [33, [52, 57, 60, 64]]], night: [33, 62, 65, 69, 70, 74] },
+  nordsee: { bpm: 80, per: 12, even: 0.34, odd: 0.1, lead: 'reed', cut: 1000, arp: [0, null, 1, null, 2, null, 3, null, 2, null, 1, null], scale: [60, 62, 64, 65, 67, 69, 72, 74, 76], chords: [[41, [53, 57, 60, 65]], [38, [53, 57, 62, 65]], [46, [53, 58, 62, 65]], [36, [52, 55, 60, 64]]], night: [33, 65, 69, 72, 76, 77] },
+  ostsee: { bpm: 70, per: 16, even: 0.3, odd: 0.12, cut: 1350, arp: [0, null, 2, 1, null, 3, null, 2, 0, null, 2, 1, null, 4, null, 3], scale: [62, 64, 66, 69, 71, 74, 76, 78, 81], chords: [[38, [57, 62, 64, 66, 69]], [47, [59, 62, 66, 69, 71]], [43, [55, 59, 62, 66, 69]], [45, [57, 61, 64, 69, 71]]], night: [33, 62, 66, 69, 73, 76] },
+  aquarium: { bpm: 60, per: 16, even: 0.24, odd: 0.05, lead: 'bell', cut: 900, arp: [0, null, null, 2, null, null, 1, null, 3, null, null, 2, null, null, 1, null], scale: [65, 67, 69, 72, 74, 77, 79, 81, 84], chords: [[41, [53, 57, 60, 64, 67]], [38, [53, 57, 60, 62, 65]], [46, [53, 58, 62, 65, 69]], [36, [52, 55, 58, 62, 65]]], night: [33, 65, 69, 72, 76, 81] },
+  feier: { bpm: 104, per: 16, even: 0.6, odd: 0.3, arp: [0, 2, 1, 3, 2, 3, 1, 2, 0, 2, 1, 3, 2, 3, 4, 3], scale: [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84], chords: [[36, [55, 60, 64, 67, 72]], [43, [55, 59, 62, 67, 71]], [45, [57, 60, 64, 69, 72]], [41, [53, 57, 60, 65, 69]]], night: [33, 65, 69, 72, 76, 81] },
   bergsee: { bpm: 58, per: 16, even: 0.27, odd: 0.07, lead: 'bell', cut: 1500, scale: [64, 69, 71, 73, 75, 76, 80, 81, 83], chords: [[45, [57, 64, 69, 71]], [47, [59, 63, 66, 71]], [42, [57, 61, 64, 68]], [40, [56, 59, 64, 71]]], night: [33, 64, 69, 75, 76, 81] }
 };
 
 /* Wasser je Karte: lap = Wellen am Ufer, drop = Glucksen, stream = Rauschen fließenden Wassers, low = tiefer, duck = Enten */
 const WATERS = {
+  aquarium: { lap: 0.12, lapRate: 0.5, drop: 1, dropRate: 1.4, low: 0.8, dry: true }, feier: { lap: 0, lapRate: 0.2, drop: 0.5, dropRate: 0.6, dry: true },
   waldteich: { lap: 0.7, lapRate: 0.8, drop: 1, dropRate: 1, duck: true }, see: { lap: 1, lapRate: 1.2, drop: 0.8, dropRate: 0.8, duck: true },
   fluss: { lap: 0.8, lapRate: 1.3, drop: 0.9, dropRate: 4.5, stream: 0.028, duck: true },
   nebelmoor: { lap: 0.4, lapRate: 0.5, drop: 1.3, dropRate: 1.5, low: 0.55 }, nordsee: { lap: 0.9, lapRate: 0.8, drop: 0.5, dropRate: 0.5 }, ostsee: { lap: 1, lapRate: 1.1, drop: 0.6, dropRate: 0.6 }, bergsee: { lap: 0.9, lapRate: 1, drop: 0.8, dropRate: 0.9 }
@@ -113,6 +119,7 @@ export class GameAudio {
     if (this.place === 'nordsee') this.birdRate *= 0.12; if (this.place === 'ostsee') this.birdRate *= 0.6; if (this.place === 'nebelmoor') this.birdRate *= 0.3; if (this.place === 'bergsee') this.birdRate *= 0.45;
     this.sea.g.gain.setTargetAtTime(this.place === 'bergsee' ? 0.035 : 0, t, 1);
     this.cricketOn = (key === 'night' || key === 'sunset') && !['nordsee', 'ostsee', 'bergsee'].includes(this.place);
+    if (WATERS[this.place]?.dry) { this.windBase = 0.0012; this.birdRate = 0; this.cricketOn = false; this.rain.g.gain.setTargetAtTime(0, t, 0.5); } // im Aquarium
   }
   _ambUpdate() {
     const c = this.ctx, t = c.currentTime;
@@ -152,7 +159,7 @@ export class GameAudio {
     const W = WATERS[this.place] || WATERS.waldteich, n = this.near ?? 0.6, night = this.light === 'night'; this.water.g.gain.setTargetAtTime((W.stream || 0) * (0.25 + 0.75 * n), t, 0.8); if (n < 0.04) return;
     if (t > this.nextLap) { this._lap(t + 0.03, n * W.lap); this.nextLap = t + rnd(1.6, 4.2) / W.lapRate; }
     if (t > this.nextDrop) { this._bubbles(t + 0.03, n * W.drop, W.low); this.nextDrop = t + rnd(1.2, 5) / W.dropRate; }
-    if (t > this.nextJump) { this._jump(t + 0.03, 0.35 + 0.65 * n); this.nextJump = t + rnd(9, 26); }
+    if (!W.dry && t > this.nextJump) { this._jump(t + 0.03, 0.35 + 0.65 * n); this.nextJump = t + rnd(9, 26); }
     if (W.duck && !night && t > this.nextDuck) { this._duck(t + 0.03); this.nextDuck = t + rnd(16, 45); }
   }
   /* Kleine Welle schwappt ans Ufer */
@@ -328,6 +335,8 @@ export class GameAudio {
     for (const [d, ch, l] of [[0.45, [48, 55, 60], 0.45], [0.9, [43, 55, 59], 0.45], [1.35, [45, 57, 60], 0.45], [1.8, [43, 55, 62], 0.3], [2.1, [48, 60, 64, 67], 1.25]]) { this._pauke(t + d, ch[0] - 5, 0.13); for (const m of ch) this._horn(t + d, m, l, 0.013, 800); } for (let i = 0; i < 6; i++) this._pauke(t + 2.1 + i * 0.07, 43, 0.05 + i * 0.012); this._burst(t + 2.1, { type: 'highpass', f0: 5200, dur: 1.3, amp: 0.05 }); [84, 88, 91, 96].forEach((m, i) => this._glock(t + 2.1 + i * 0.07, m, 0.03, 1));
   }
   trophy() { if (!this.ok) return; const t = this.ctx.currentTime; [[0, 72], [0.11, 76], [0.22, 79], [0.36, 84]].forEach(([d, m]) => { this._tone(t + d, { type: 'square', f0: mtof(m), dur: 0.2, amp: 0.016 }); this._pluck(t + d, mtof(m), 0.09, this.sfxBus, false); }); for (const m of [72, 76, 79]) this._tone(t + 0.38, { type: 'triangle', f0: mtof(m), dur: 0.8, amp: 0.04 }); }
+  clap() { if (!this.ok) return; const t = this.ctx.currentTime; for (let i = 0; i < 150; i++) { const a = Math.random() * 3.2; this._burst(t + a, { type: 'bandpass', f0: 1100 + Math.random() * 1400, q: 1.4, dur: 0.045, amp: 0.05 * (1 - a / 3.6), attack: 0.001, pan: Math.random() * 1.6 - 0.8 }); } }
+  talk(p = 1) { if (this.ok) this._tone(this.ctx.currentTime, { type: 'triangle', f0: 190 * p * (0.88 + Math.random() * 0.3), f1: 170 * p, dur: 0.045, amp: 0.022 }); }
   click() { if (this.ok) this._tone(this.ctx.currentTime, { type: 'triangle', f0: 1200, f1: 900, dur: 0.04, amp: 0.04 }); }
   // laufend: Rolle kurbeln (Ratsche) und Bremse, wenn der Fisch Schnur nimmt
   reel(dt, reeling, drag) {

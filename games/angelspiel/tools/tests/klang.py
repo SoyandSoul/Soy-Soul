@@ -8,4 +8,4 @@ async def f(pg):
      await run('Wind normal','waldteich',0,.016,false);await run('Wind stürmisch','waldteich',0,.045,false);await run('Vögel','waldteich',0,0,true);
      for(const p of ['waldteich','see','fluss','nebelmoor','ostsee'])await run('Wasser '+p,p,1,0,false);return out}""")
     for k,v in r.items(): print(f'{k:20} Mittel {v[0]:4} dB, Spitze {v[1]:4} dB')
-run(f,800,500,False,ls={'angelspiel.settings':'{"quality":"low"}','angelspiel.save':'{"xp":0,"tut":99}'})
+run(f,800,500,False,ls={'angelspiel.settings':'{"quality":"low"}','angelspiel.save':'{"xp":0,"tut":99,"story":1}'})

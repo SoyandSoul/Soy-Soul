@@ -1,6 +1,6 @@
 # Zwei Daumen: Laufen + Kamera-Stick mit echten Berührungen, Doppeltipp, Zoom, Neigung, Wischen. Bilder /tmp/cam_*.png
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from helfer import run
-SAVE='{"xp":0,"tut":99,"counts":{"roach":9},"money":900,"baits":{"worm":20},"cooler":[]}'
+SAVE='{"xp":0,"tut":99,"story":1,"counts":{"roach":9},"money":900,"baits":{"worm":20},"cooler":[]}'
 def ok(n,c,i=''): print('ok  ' if c else 'FEHLT',n,i)
 async def f(pg,L,w,h):
     c=await pg.context.new_cdp_session(pg); P={}

@@ -1,7 +1,7 @@
 # Rute beim Angeln wechseln (Handy quer und hoch), und: Testmodus fehlt in der normalen App, ist in der Admin-App da
 import sys,os,shutil,subprocess; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from helfer import run
 ROOT=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../..')); APP=ROOT+'/apps/angelspiel-android'
-SAVE='{"v":2,"xp":0,"tut":99,"tip2":1,"counts":{"roach":9},"money":900,"baits":{"worm":20},"cooler":[],"own":{"rod":["bamboo","tele","spin"],"reel":["r1"],"line":["l1"],"tool":[],"camp":[]},"rod":"bamboo"}'
+SAVE='{"v":2,"xp":0,"tut":99,"story":1,"tip2":1,"counts":{"roach":9},"money":900,"baits":{"worm":20},"cooler":[],"own":{"rod":["bamboo","tele","spin"],"reel":["r1"],"line":["l1"],"tool":[],"camp":[]},"rod":"bamboo"}'
 bad=[]
 def ok(n,c,*x): print('ok  ' if c else 'FEHLT',n,*x); c or bad.append(n)
 def rute(tag):

@@ -114,7 +114,8 @@ export class Player {
       const r0 = OBJECTS[o.t].radius * (o.s || 1); if (!r0) continue; const dx = o.x - this.x, dz = o.z - this.z; if (dx * dx + dz * dz > 9) continue;
       const hard = o.t === 'tent' || o.t === 'oak' || o.t === 'pine' || o.t === 'rock' || !!OBJECTS[o.t].hard; if (this.ghost > 0 && !hard) continue;
       out.push({ o, hard, R: r0 * (hard ? 0.88 : 0.72) + 0.17 });
-    } return out;
+    }
+    for (const o of this.world.solids || []) if ((o.x - this.x) ** 2 + (o.z - this.z) ** 2 < 9) out.push({ o, hard: true, R: o.R }); return out; // Leute, Möbel im Aquarium
   }
   /* Laufen mit automatischem Ausweichen: kurz vor einem Gegenstand dreht die Laufrichtung sanft zur Seite, die Figur gleitet daran vorbei */
   walkMove(dt, wx, wz, speed) {
@@ -255,6 +256,7 @@ export class Player {
     let lift = 0; for (let i = 3; i <= 10; i++) { const k = i / 10, x = tx + (camera.position.x - tx) * k, z = tz + (camera.position.z - tz) * k, need = Math.max(W.heightAt(x, z) || 0, WATER_Y) + 0.3 + k * 0.25 - (this.camT.y + (camera.position.y - this.camT.y) * k); if (need > 0) lift = Math.max(lift, need / k); }
     lift = Math.min(lift, 9); this.lift = (this.lift || 0) + (lift - (this.lift || 0)) * (snap ? 1 : 1 - Math.exp(-dt / (lift > (this.lift || 0) ? 0.12 : 0.6))); camera.position.y += this.lift;
     const gh = Math.max(W.heightAt(camera.position.x, camera.position.z) || 0, WATER_Y) + 0.4; if (camera.position.y < gh) camera.position.y = gh;
+    if (W.camReach) { const k = W.camReach(this.lookAt, camera.position); if (k < 1) camera.position.lerpVectors(this.lookAt, camera.position, k); }
     camera.lookAt(this.lookAt);
     if (Math.abs(camera.fov - v.fov) > 0.02) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
   }
@@ -359,7 +361,7 @@ export class Player {
     if (on) { m.add(u.rod); u.rod.position.set(this.sit ? -0.4 : -0.72, (this.sit ? 0.24 : 0.16) + u.rodB, this.sit ? -0.3 : -0.12); u.rod.rotation.set(-0.05, Math.PI, 0.09); } else { u.armR.userData.elbow.add(u.rod); u.rod.position.set(0, -u.F.f - 0.012, 0.012); this.J = null; }
   }
   surface() {
-    const w = this.world; if (w.onDock(this.x, this.z)) return 'wood'; if (w.wadeDepth(this.x, this.z) > 0.04) return 'water';
+    const w = this.world; if (w.onDock(this.x, this.z) || w.map.waterType === 'hall') return 'wood'; if (w.wadeDepth(this.x, this.z) > 0.04) return 'water';
     const g = w.groundAt(Math.floor(this.x), Math.floor(this.z));
     return g === 7 ? 'gravel' : g === 3 ? 'sand' : g === 2 ? 'dirt' : 'grass';
   }
@@ -396,6 +398,8 @@ export class Player {
       if (this.boat.def) { this.exT = (this.exT || 0) - 1; if (this.exT <= 0) { this.exT = 8; this._ex = this.speed < 2.2 && !!this.shoreSpot(); } this.canExit = this._ex; } else this.canExit = !!this.shoreSpot(); this.context = 'fish';
       return this.canExit ? (texts.land ?? 'Im Boot<small>Angeln oder hier aussteigen</small>') : (texts.boatFish ?? 'Im Boot<small>Von hier aus kannst du überall angeln</small>');
     }
+    if (m.waterType === 'hall') return this.world.prompt ? this.world.prompt(this, texts) : ''; // im Aquarium
+    if (this.atFolk && this.atFolk(this)) { this._atTent = false; this.context = 'folk'; return texts.folk ?? 'Reden'; }
     if (this.atSmoker && this.atSmoker(this)) { this._atTent = false; this.context = 'smoker'; return texts.smoker ?? 'Räucherofen'; }
     if (this.findBoat()) { this.context = 'boat'; if (this.findBoat().def) return texts.myboat ? texts.myboat(this.findBoat().def) : this.findBoat().def.name; return texts.boat ?? 'Ruderboot<small>Einsteigen und auf den See rudern</small>'; }
     if (this.atPond && this.atPond(this)) { this._atTent = false; this.context = 'pond'; return texts.pond ?? 'Dein Teich'; }

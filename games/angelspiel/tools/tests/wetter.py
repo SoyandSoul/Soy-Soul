@@ -20,4 +20,4 @@ async def f(pg):
     await pg.screenshot(path='/tmp/w_4.png'); ok('Sternschnuppen beschleunigen',await E("()=>window.__play.surprises.rate(0,0)")<1)
     # Fang im Sturm bringt mehr
     ok('Sturmfang',await E("()=>{const P=window.__play;P.clock.time=12;P.clock.setWeather('storm',true);P.showCatch({id:'perch',len:30,weight:400,size:.5});return document.getElementById('card').innerText.includes('Sturmfang')}")); await pg.screenshot(path='/tmp/w_5.png')
-run(f,1000,560,True,ls={'angelspiel.settings':'{"quality":"mid"}','angelspiel.save':'{"xp":0,"tut":99,"counts":{"roach":9},"money":900,"baits":{"worm":20},"cooler":[]}'})
+run(f,1000,560,True,ls={'angelspiel.settings':'{"quality":"mid"}','angelspiel.save':'{"xp":0,"tut":99,"story":1,"counts":{"roach":9},"money":900,"baits":{"worm":20},"cooler":[]}'})

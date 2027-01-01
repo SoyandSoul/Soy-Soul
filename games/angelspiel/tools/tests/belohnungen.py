@@ -11,4 +11,4 @@ async def f(pg):
         await pg.evaluate("async k=>{const T=await import('./shared/trophies.js'),p=__play.player;p.skin=T.SKINS[k];p.setChar({...p.char,hat:'bucket'});p.rot=-.5;__at(p.x-1.5,p.y+1.6,p.z+4.6,p.x-.3,p.y+1.1,p.z+.3)}",k); await gt(.5); await pg.screenshot(path=f'/tmp/bel_rute_{k}.png',clip={'x':150,'y':0,'width':400,'height':400})
     for t in ('karpfenfahne','pokalregal','goldfisch'):
         await pg.evaluate("t=>{const P=__play;P.placeCamp(P.map);P.world.rebuildProps();const o=P.map.objects.find(o=>o.t==t),H=P.world.heightAt(o.x,o.z),d=t=='karpfenfahne'?7.5:4.6,h=t=='karpfenfahne'?2:1;__at(o.x+Math.sin(o.r+.45)*d,H+h+1.3,o.z+Math.cos(o.r+.45)*d,o.x,H+h,o.z)}",t); await gt(.5); await pg.screenshot(path=f'/tmp/bel_camp_{t}.png',clip={'x':150,'y':0,'width':400,'height':400})
-run(f,700,400,False,ls={'angelspiel.settings':'{"quality":"high"}','angelspiel.save':'{"xp":0,"tut":99,"money":900,"cooler":[]}'})
+run(f,700,400,False,ls={'angelspiel.settings':'{"quality":"high"}','angelspiel.save':'{"xp":0,"tut":99,"story":1,"money":900,"cooler":[]}'})

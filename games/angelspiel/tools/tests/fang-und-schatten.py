@@ -1,6 +1,6 @@
 # Fangpose (Fisch hängt an der Rute) und Fischformen im Wasser. Bilder /tmp/fs_*.png; prüft Wurftempo und Vibrationsweg
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from helfer import run
-SAVE='{"xp":0,"tut":99,"tip2":1,"counts":{"roach":9,"pike":1},"records":{"pike":{"len":130,"weight":2500}},"medals":{"roach":2},"money":900,"baits":{"worm":20},"cooler":[]}'
+SAVE='{"xp":0,"tut":99,"story":1,"tip2":1,"counts":{"roach":9,"pike":1},"records":{"pike":{"len":130,"weight":2500}},"medals":{"roach":2},"money":900,"baits":{"worm":20},"cooler":[]}'
 def ok(n,c,i=''): print('ok  ' if c else 'FEHLT',n,i)
 UFER="()=>{const P=window.__play,p=P.player,W=P.world;p.x=24;for(let z=14;z<30;z+=.2)if(W.isWaterPoint(24,z)){p.z=z-.5;break}p.rot=0;p.y=W.heightAt(p.x,p.z);p.snapCam=true;P.clock.time=11}"
 async def f(pg,L):

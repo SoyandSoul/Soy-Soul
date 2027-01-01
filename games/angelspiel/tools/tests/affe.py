@@ -25,5 +25,5 @@ async def f(pg):
         await pg.wait_for_timeout(random.choice((30,60,120,300)))
     print('gesehen:',seen); print(await pg.evaluate("()=>{const s=__play.save;return {karte:__play.map.id,geld:s.money,arten:Object.keys(s.counts).length,tag:__play.clock.day,teich:s.pond.lv,troph:Object.keys(s.troph).length}}"))
 random.seed(SEED); ow={'angelspiel.settings':'{"quality":"low"%s}'%(',"admin":true' if ADM else '')}
-if not ADM: ow['angelspiel.save']='{"v":2,"tut":99,"counts":{"roach":9,"perch":3},"medals":{"roach":2,"perch":2},"money":3000,"baits":{"worm":40,"maggot":40},"open":["waldteich","see","fluss","ostsee"],"cooler":[{"id":"roach","len":20,"weight":90,"t":1},{"id":"perch","len":20,"weight":90,"t":2}]}'
+if not ADM: ow['angelspiel.save']='{"v":2,"tut":99,"story":1,"counts":{"roach":9,"perch":3},"medals":{"roach":2,"perch":2},"money":3000,"baits":{"worm":40,"maggot":40},"open":["waldteich","see","fluss","ostsee"],"cooler":[{"id":"roach","len":20,"weight":90,"t":1},{"id":"perch","len":20,"weight":90,"t":2}]}'
 run(f,412,840,True,ls=ow)

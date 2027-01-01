@@ -10,4 +10,4 @@ async def f(pg):
     await go('Nachtbrummen',A=>A._drone(.1,55,10,.022),11);await go('Nachtakkord',A=>A._pad(.1,110,10,520),11);await go('Bass am Tag',A=>A._bass(.1,87,3));await go('Zupfton',A=>A._pluck(.1,440,.07));return out}""")
     for k,v in sorted(r.items(),key=lambda x:-x[1][0]):print(f'{k:16}{v}')
     print('ok  ' if max(v[0] for k,v in r.items() if k not in ('Herz','Knurren'))<=-33 else 'FEHLT','kein Umgebungsklang sticht heraus')
-run(f,500,300,ls={'angelspiel.save':'{"xp":0,"tut":99}'})
+run(f,500,300,ls={'angelspiel.save':'{"xp":0,"tut":99,"story":1}'})
