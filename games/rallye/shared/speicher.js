@@ -1,5 +1,5 @@
 // Spielstand im Gerät. Kaputte oder fremde Daten werden stillschweigend ersetzt, der Stand aus v0.1 wird übernommen.
-import { MODELLE, MOTOREN, ALTLADER, neuesAuto, normiere } from './teile.js';
+import { MODELLE, LASTER, MOTOREN, ALTLADER, neuesAuto, normiere } from './teile.js';
 import { normTon } from './motorton.js';
 /** Wechsel zwischen installierter App und neuester Version auf der Website: Der Testmodus reist in der Adresse mit. Fremde Links könnten hier alles schicken, deshalb kommen nur einfache Werte durch */
 const sauber = (o, tief = 0) => { if (typeof o === 'number') return Number.isFinite(o) ? o : 0; if (typeof o === 'boolean' || o === null) return o; if (typeof o === 'string') return /^[\p{L}\p{N} _.,:+#\-*!?()]{0,80}$/u.test(o) ? o : ''; if (tief > 9 || typeof o !== 'object') return null; if (Array.isArray(o)) return o.slice(0, 600).map(q => sauber(q, tief + 1)); const r = {}; for (const k of Object.keys(o).slice(0, 400)) if (/^[\w.:\-]{1,48}$/.test(k) && k !== '__proto__') r[k] = sauber(o[k], tief + 1); return r; };
@@ -34,7 +34,7 @@ export const merkeStand = () => { stand.zeit = Date.now(); const ok = schreib('s
 const mischToene = (a, b) => { const r = { ...b }; for (const id in a) if (a[id].t > (r[id]?.t || 0)) r[id] = a[id]; return r; };
 const ersetze = n => { for (const k in stand) delete stand[k]; Object.assign(stand, n); schreib('stand', stand); };
 /** Im Testmodus steht jedes Modell in der Garage, auch die, die später dazukommen */
-function alleDa(n) { for (const m of MODELLE) if (n.garage.length < 24 && !n.garage.some(a => a.spec.modell === m.id)) n.garage.push(inGarage({ spec: neuesAuto(m.id) })); }
+function alleDa(n) { for (const m of [...MODELLE, ...LASTER]) if (n.garage.length < 24 && !n.garage.some(a => a.spec.modell === m.id)) n.garage.push(inGarage({ spec: neuesAuto(m.id) })); }
 /** Testmodus: alles frei, mit eigenem Spielstand. Der echte liegt solange daneben und kommt beim Ausschalten zurück. Nur Motorklänge gelten in beiden */
 export function testmodus(an) {
   if (an === stand.frei) return; if (an) { schreib('stand.echt', stand); const t = lies('stand.test', null), n = normStand(t || stand); n.frei = true; n.name = stand.name; n.toene = mischToene(stand.toene, n.toene); n.geld = 999999; alleDa(n); ersetze(n); }
