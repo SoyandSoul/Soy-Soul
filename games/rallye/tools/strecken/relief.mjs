@@ -1,0 +1,65 @@
+// Gibt jeder mitgelieferten Strecke Höhen, Schluchten, Brücken und Furten: node tools/strecken/relief.mjs [id …], danach node tools/vorfahrer.mjs.
+// Schreibt shared/strecken/relief.js. Je Strecke würfelt das Skript viele Fassungen und nimmt die beste, die Vorgaben stehen in PLAN (dort ändern).
+import fs from 'node:fs'; import { STRECKEN } from '../../shared/strecken/index.js'; import { Strecke, normStrecke, zufall, rausch } from '../../shared/strecke.js'; import { bestfahrt, Fahrer } from '../../shared/fahrer.js'; import { MASSAUTO } from '../../shared/medaillen.js'; import { werte, neuesAuto } from '../../shared/teile.js'; import { Auto, DT } from '../../shared/physik.js'; import { Tal, kreuzungen } from '../../shared/taeler.js';
+// welle [Höhe, Abstand]: Kuppen und Senken im Gelände. kup [Anzahl, von, bis]: Sprünge auf Geraden. tal: was die Straße kreuzt. fest: von Hand gesetzte Kuppen [Anteil, Höhe, Weite]
+const b = (bau, tief, breit, hang, bach = 2.2) => ({ art: 'bruecke', bau, tief, breit, hang, bach }), f = (tief, breit, hang, bach = 3) => ({ art: 'furt', tief, breit, hang, bach });
+export const PLAN = {
+  nebelforst: { steil: .20, welle: [10, 105], kup: [6, 1.3, 2.3], tal: [b('holz', 11, 4, 11), f(6, 5, 26)] }, // Finnland: eine Kuppe nach der anderen
+  huegelwiesen: { steil: .22, welle: [15, 125], kup: [5, 1.4, 2.4], tal: [f(6, 6, 30, 3.4), b('stein', 9, 5, 12)] }, // wie Hill Climb: große runde Hügel
+  aehrenweg: { steil: .18, welle: [9, 115], kup: [5, 1.1, 1.9], tal: [b('stein', 7, 4, 10), f(5, 5, 24, 2.6)] },
+  herbstpass: { steil: .18, welle: [11, 130], kup: [4, 1.0, 1.6], tal: [b('stein', 19, 6, 17, 3), b('stein', 11, 4, 11)] },
+  schaerenkueste: { steil: .19, welle: [11, 120], kup: [4, 1.2, 1.9], tal: [b('stahl', 16, 7, 14, 4.5), f(5, 5, 22)] },
+  birkenmoor: { steil: .17, welle: [7, 95], kup: [5, 1.0, 1.7], tal: [f(4, 6, 20, 3.4), f(4, 5, 18, 2.8), b('holz', 6, 4, 8)] },
+  schneetal: { steil: .17, welle: [11, 120], kup: [5, 1.2, 2.0], tal: [b('holz', 14, 5, 13), f(5, 5, 24, 3.4)] },
+  fischerpfad: { steil: .19, welle: [9, 100], kup: [5, 1.1, 1.9], tal: [b('stein', 10, 4, 10, 3), b('holz', 8, 4, 9), f(5, 5, 20)] },
+  duenenpiste: { steil: .21, welle: [13, 125], kup: [5, 1.6, 2.5], tal: [f(7, 8, 24, 0), b('stahl', 15, 9, 9, 0)] }, // trockene Flusstäler
+  kammweg: { steil: .20, welle: [12, 125], kup: [6, 1.1, 1.8], tal: [b('stahl', 27, 7, 19, 3.4), b('holz', 14, 4, 12), f(6, 5, 22)] },
+  heidepiste: { steil: .18, welle: [12, 145], kup: [6, 1.2, 1.9], tal: [f(6, 7, 30, 3.8), f(5, 5, 24), b('stein', 11, 5, 13)] },
+  nachtpass: { steil: .21, welle: [12, 110], kup: [5, 1.3, 2.1], tal: [b('stahl', 20, 6, 15, 3), f(6, 5, 24)] },
+  eiswald: { steil: .17, welle: [10, 100], kup: [5, 1.0, 1.7], tal: [b('holz', 12, 4, 11), f(5, 4, 20, 3), f(5, 4, 20, 2.6)] },
+  steinbruch: { steil: .24, welle: [8, 110], kup: [4, 1.0, 1.7], tal: [b('stahl', 20, 6, 13, 2.4), b('holz', 12, 4, 10)] },
+  kiesgrat: { steil: .24, welle: [9, 115], kup: [4, 1.1, 1.8], tal: [b('holz', 16, 4, 13), b('stahl', 22, 6, 15, 2.8)] },
+  silberpass: { steil: .22, welle: [9, 135], kup: [4, 1.0, 1.6], tal: [b('stein', 26, 7, 19, 3), b('stahl', 30, 8, 20, 3.4)] },
+  frostkamm: { steil: .21, welle: [8, 115], kup: [4, 1.0, 1.6], tal: [b('holz', 18, 5, 14), b('stahl', 24, 6, 17, 3)] },
+  himmelsweg: { steil: .23, welle: [10, 140], kup: [5, .9, 1.4], tal: [b('stahl', 34, 9, 22, 3.6), b('stein', 22, 6, 17, 3)] },
+};
+const ziel = new URL('../../shared/strecken/relief.js', import.meta.url), alt = fs.existsSync(ziel) ? (await import(ziel)).RELIEF : {}, nur = process.argv.slice(2), VERS = 260, r0 = v => Math.round(v);
+const ROH = d => { const r = { ...(d.roh || d) }; delete r.roh; return r; };
+/** Straße ohne Gelände, aber mit Höhenlinie: schnell genug für viele Versuche */
+const linie = d => { const S = new Strecke(normStrecke(d), true); S.profil(); return S; };
+/** Bach durch die Karte: an der Stelle s quer zur Straße, zu beiden Seiten bis über den Rand */
+function bach(S, i, R, T) {
+  const q0 = Math.atan2(S.tz[i], -S.tx[i]) + Math.PI / 2, arm = v => { let w = Math.atan2(S.tz[i] * v, -S.tx[i] * v), x = S.x[i], z = S.z[i], dr = (R() - .5) * .04, P = [], n = 0; const k0 = (R() - .5) * .5; for (let s = 0; s < 1400; s += 14) { if (s >= 42) { if (s % 84 === 0) dr = (R() - .5) * .30; w += dr * .6 + (s === 42 ? k0 : 0); } x += Math.cos(w) * 14; z += Math.sin(w) * 14; if (n++ % 2 || s < 30) P.push([r0(x), r0(z)]); if (x < -125 || z < -125 || x > S.W + 125 || z > S.H + 125) return P; } return null; };
+  const a = arm(1), c = arm(-1); if (!a || !c) return null; let l = [...a.reverse(), [r0(S.x[i]), r0(S.z[i])], ...c]; while (l.length > 38) l = l.filter((_, k) => k === 0 || k === l.length - 1 || k % 7 !== 3 || Math.abs(k - a.length) < 3); return { ...T, l };
+}
+/** Zwei Fahrten ohne Bremsen vor Kuppen, mit dem kleinsten Auto und einem passend starken: Wie oft hebt es ab, wie hart kommt es auf, bleibt es auf der Straße? */
+function mutig(S, d) {
+  let n = 0, zeit = 0, lang = 0, hart = 0, raus = false; for (const [m, mut] of [['jungfuchs', .85], [{ C: 'jungfuchs', B: 'wuestenluchs', A: 'schotterstern', S: 'blitz' }[d.klasse], .8]]) { for (const h of S.hindernisse) h.um = false; const P = werte(neuesAuto(m)), a = new Auto(S, P), f = new Fahrer(S, { mut, grip: P.grip, kuppe: .12 }); a.setze(S.start - 3); let t = 0; n = 0; while (a.lage.s < S.ziel) { a.treffer.length = 0; const v = a.luftZeit; a.takt(f.denke(a)); t += DT; if (!a.luftZeit && v > .2) { n++; zeit += v; lang = Math.max(lang, v); } for (const q of a.treffer) hart = Math.max(hart, q.wucht); if (t > 420 || a.kopfZeit > 1 || a.lage.i < 0 || Math.abs(a.lage.d) > a.lage.b + 6) { raus = true; break; } } if (raus) break; } for (const h of S.hindernisse) h.um = false; return { n, zeit, lang, hart, raus };
+}
+const aus = {}, ENG = t => t.art === 'furt' ? 1 / 26 : 1 / 85;
+for (const d0 of STRECKEN) {
+  const P = PLAN[d0.id]; if (!P || nur.length && !nur.includes(d0.id)) { if (alt[d0.id]) aus[d0.id] = alt[d0.id]; continue; }
+  const d = ROH(d0), berg = d.modus === 'berg', L0 = new Strecke(normStrecke({ ...d, relief: 0, taeler: [] }), true), LEN = L0.laenge, N = L0.n, alle = []; let best = null;
+  const krumm = (i, r) => { let k = 0; for (let j = Math.max(0, i - r); j <= Math.min(N - 1, i + r); j++) k = Math.max(k, Math.abs(L0.kr[j])); return k; };
+  for (let v = 0; v < VERS; v++) {
+    const R = zufall(d.saat * 31 + v * 977 + 5), B = []; let vz = R() < .5 ? 1 : -1; for (let s = 70 + R() * 50; s < LEN - 60; s += P.welle[1] * (.6 + R() * .7)) { const i = s / 2 | 0, a = P.welle[0] * (.45 + R() * .75), q = (R() - .5) * 26; B.push([r0(L0.x[i] + L0.tz[i] * q), r0(L0.z[i] - L0.tx[i] * q), +(a * vz * (berg && vz < 0 ? .8 : 1)).toFixed(1), r0(P.welle[1] * (.34 + R() * .20))]); vz = R() < .86 ? -vz : vz; }
+    const basis = { ...d, relief: 1, steil: P.steil, berge: [...(d.berge || []), ...B].slice(0, 78), kuppen: [], taeler: [] }, tore = L0.tore;
+    // Täler nacheinander setzen, jedes an der besten von vielen Stellen
+    let note = 0, gut = true; const T = [], belegt = []; for (const t of P.tal) { let b2 = null; const halb = t.art === 'furt' ? 14 : (t.breit + t.hang) / 2 + 5; for (let k = 0; k < 130; k++) { const i = (90 + R() * (LEN - 190)) / 2 | 0; if (krumm(i, halb) > ENG(t) || tore.some(q => Math.abs(q - i * 2) < halb * 2 + 14) || belegt.some(q => Math.abs(q - i) < 75)) continue; const g = bach(L0, i, R, t); if (!g) continue;
+        const S = L0; S.tal = [new Tal(normStrecke({ ...basis, taeler: [g] }).taeler[0], Object.assign(S, { natur: () => 0 }))]; delete S.natur; const X = kreuzungen(S); let pen = Math.abs(i / N - (T.length + .5) / P.tal.length) * 3; for (const c of X) { if (Math.abs(c.i - i) < 4) continue; /* weitere Querung: nur, wenn auch sie gerade und schön quer liegt */ const tt = S.tal[0], j = Math.min(tt.n - 2, c.t | 0), ex = tt.X[j + 1] - tt.X[j], ez = tt.Z[j + 1] - tt.Z[j], quer = Math.abs(ex * S.tz[c.i] - ez * S.tx[c.i]) / Math.hypot(ex, ez); pen += quer > (t.art === 'furt' ? .55 : .8) && krumm(c.i, halb) < ENG(t) && c.i * 2 > 80 && c.i * 2 < LEN - 90 && !tore.some(q => Math.abs(q - c.i * 2) < halb * 2 + 14) && !belegt.some(q => Math.abs(q - c.i) < 60) ? (t.art === 'furt' ? .8 : 1.5) : 30; }
+        /* Straße nicht längs im Bach, Häuser und Seen frei */ for (let j = 0; j < N; j += 3) { const o = S.tal[0].nah(S.x[j], S.z[j]); if (o && o.r < t.breit + t.hang * .7 && !X.some(c => Math.abs(c.i - j) * 2 < halb * 2 + 22)) pen += .8; } for (const h of d.haus || []) { const o = S.tal[0].nah(h[0], h[1]); if (o && o.r < t.breit + t.hang + 6) pen += 6; } for (const u of T) for (const p of g.l) for (const q of u.l) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 30) pen += .7; if (d.see) for (const p of g.l) if (Math.hypot(p[0] - d.see.x, p[1] - d.see.z) < d.see.r + 25) pen += .5;
+        if (!b2 || pen < b2.pen) b2 = { pen, g, X: X.map(c => c.i) }; } if (!b2 || b2.pen > 12) { note -= 16; continue; } note -= b2.pen; T.push(b2.g); belegt.push(...b2.X); }
+    if (!gut) continue; basis.taeler = T;
+    // Sprünge auf Geraden, weg von Brücken, Furten und Checkpoints, am liebsten oben auf einer Kuppe: Dann fällt die Straße unter der Landung weg
+    const K = [], y0 = linie(basis).y, rund = i => i < 12 || i > N - 20 ? 0 : -(y0[i + 9] + y0[i - 9] - 2 * y0[i]) / 324; for (let k = 0; k < 900 && K.length < P.kup[0]; k++) { const i = (70 + R() * (LEN - 150)) / 2 | 0; if (krumm(i, 8) > 1 / 70 || krumm(Math.min(N - 1, i + 15), 7) > 1 / 48 || krumm(Math.max(0, i - 24), 10) > 1 / 32 || belegt.some(q => Math.abs(q - i) < 34) || K.some(q => Math.abs(q[0] * N - i) < 45) || tore.some(q => Math.abs(q / 2 - i) < 10) || rund(i) < (k < 500 ? .0035 : .0005)) continue; const h = P.kup[1] + R() * (P.kup[2] - P.kup[1]); K.push([+(i / N).toFixed(4), +h.toFixed(1), +Math.max(7, 5.6 + h * 1.45).toFixed(1)]); } basis.kuppen = K.sort((a, c) => a[0] - c[0]);
+    const S = linie(basis), y = S.y; let rauf = 0, runter = 0, steil = 0, knick = 0, mulde = 0, scharf = 0; for (let i = 1; i < N; i++) { const e = y[i] - y[i - 1]; e > 0 ? rauf += e : runter -= e; steil = Math.max(steil, Math.abs(e) / 2); } const S4 = i => (y[i + 4] + y[i - 4] - 2 * y[i]) / 64; for (let i = 6; i < N - 6; i++) { if (S4(i) < -.0085 && S4(i) <= S4(i - 1) && S4(i) < S4(i + 1)) { knick++; if (S4(i) < -.021) scharf++; } mulde = Math.max(mulde, S4(i)); /* Sprung in die Kurve */ if (S4(i) < -.013 && krumm(Math.min(N - 1, i + 10), 8) > 1 / 32) note -= 2.5; }
+    // Nachbarn: dicht nebeneinander und weit übereinander sieht nach Rutschhang aus
+    let hang = 0; for (let i = 0; i < N; i += 5) for (let j = i + 30; j < N; j += 5) { const a = Math.hypot(S.x[i] - S.x[j], S.z[i] - S.z[j]); if (a < 60) hang += Math.max(0, Math.abs(y[i] - y[j]) / Math.max(4, a - S.b[i] - S.b[j]) - .5); }
+    note += Math.min(rauf, runter + (berg ? 60 : 0)) / LEN * 260 + Math.min(knick, LEN / 130) * 1.3 - Math.max(0, steil - P.steil - .09) * 260 - hang * 3 - Math.max(0, mulde - .034) * 500 + K.length * 3 + scharf * 3; if (S.bruecken.length < T.filter(t => t.art !== 'furt').length) note -= 30; for (const q of S.bruecken) { const l = (q.e - q.a) * 2; if (l > 90) note -= (l - 90) * 1; }
+    alle.push({ note, steil, D: { relief: 1, steil: P.steil, berge: basis.berge, kuppen: basis.kuppen, taeler: T }, t: `${rauf | 0} m rauf, ${runter | 0} m runter, steil ${steil.toFixed(2)}, ${knick} Kuppen, ${scharf} scharf, Brücken ${S.bruecken.map(q => q.bau + ' ' + (q.e - q.a) * 2 + ' m').join(', ')}, ${S.furten.length} Furten, Hang ${hang.toFixed(1)}, Mulde ${mulde.toFixed(3)}` });
+  }
+  // Die besten wirklich fahren: nur was der gerechnete Fahrer auch schnell ohne harten Schlag schafft, kommt ins Spiel
+  alle.sort((a, c) => c.note - a.note); for (const k of alle.slice(0, 50)) { if (best && best.wert > k.note + 40) break; const S = new Strecke(normStrecke({ ...d, ...k.D })); if (S.maengel().length || k.steil > .355) continue; const q = bestfahrt(S, werte(MASSAUTO(d)), [.75, .85, .92]); if (!q) continue; const flug = mutig(S, d); if (!flug.raus && flug.hart > 3.2) continue; const wert = k.note - (q.mut < .85 ? 12 : q.mut < .9 ? 4 : 0) + Math.min(6, flug.n) * 5 + Math.min(2.5, flug.zeit) * 4 - Math.max(0, flug.hart - 1.6) * 3 - (flug.raus ? 18 : 0); /* raus: zu schnell über die Kuppe endet neben der Straße, nur wenn sich nichts Besseres findet */ if (!best || wert > best.wert) best = { ...k, wert, t: k.t + `, Mut ${q.mut}, ${(q.ms / 1000).toFixed(0)} s, ${flug.n} Sprünge, längster ${flug.lang.toFixed(2)} s, Schlag ${flug.hart.toFixed(1)}${flug.raus ? ', fliegt ab' : ''}` }; }
+  if (!best) { console.log(d.id, 'NICHTS GEFUNDEN'); if (alt[d.id]) aus[d.id] = alt[d.id]; continue; } aus[d.id] = best.D; console.log(d.id.padEnd(14), best.note.toFixed(1), best.t);
+}
+fs.writeFileSync(ziel, `// Erzeugt von tools/strecken/relief.mjs, nicht von Hand ändern. Höhen, Sprünge, Schluchten und Bäche der mitgelieferten Strecken (seit v0.26)\nexport const RELIEF = {\n${Object.entries(aus).map(([k, v]) => `  ${k}: ${JSON.stringify(v)},`).join('\n')}\n};\n`);

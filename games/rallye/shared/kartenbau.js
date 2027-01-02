@@ -9,7 +9,7 @@ export const SCHRITTW = 26;
 // ---------- Karte vergrößern ----------
 /** Alles auf der Karte verschieben. dx, dz: Vielfache von 4 m, damit Gemaltes auf seinem Raster bleibt */
 export function schiebeAlles(d, dx, dz, W, H) {
-  const s = (l, a = 0) => (l || []).forEach(q => { q[a] = r1(q[a] + dx); q[a + 1] = r1(q[a + 1] + dz); }); s(d.punkte); s(d.dinge, 1); s(d.kahl); s(d.berge); s(d.haus); if (d.see) { d.see.x += dx; d.see.z += dz; } for (const w of d.wasser || []) for (let i = 0; i < w.length; i += 3) { w[i] += dx; w[i + 1] += dz; }
+  const s = (l, a = 0) => (l || []).forEach(q => { q[a] = r1(q[a] + dx); q[a + 1] = r1(q[a + 1] + dz); }); s(d.punkte); s(d.dinge, 1); s(d.kahl); s(d.berge); s(d.haus); for (const t of d.taeler || []) s(t.l); if (d.see) { d.see.x += dx; d.see.z += dz; } for (const w of d.wasser || []) for (let i = 0; i < w.length; i += 3) { w[i] += dx; w[i + 1] += dz; }
   if (d.mal) { const [a, b] = rasterMass(...d.groesse), [a2, b2] = rasterMass(W, H), u = Math.round(dx / FELD), v = Math.round(dz / FELD), m = {}; for (const e in d.mal) { const A = entpacke(d.mal[e], a * b), N = new Uint8Array(a2 * b2); for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) { const w = A[j * a + i], x = i + u, z = j + v; if (w && x >= 0 && z >= 0 && x < a2 && z < b2) N[z * a2 + x] = w; } const t = packe(N); if (t) m[e] = t; } d.mal = Object.keys(m).length ? m : null; }
   d.groesse = [W, H];
 }

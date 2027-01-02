@@ -4,9 +4,9 @@ import { BELAG } from './strecke.js';
 import { Aufnahme } from './geist.js';
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v, LISTE = Object.values(BELAG);
 export class Fahrer {
-  constructor(S, { mut = .8, grip = null, bremsen = 6 } = {}) {
+  constructor(S, { mut = .8, grip = null, bremsen = 6, kuppe = 1.15 /* wie sehr er vor Kuppen vom Gas geht, 0: gar nicht */ } = {}) {
     this.S = S; this.ein = { gas: 0, bremse: 0, hand: 0, lenk: 0 }; const N = S.n, V = this.V = new Float32Array(N), MU = i => { const b = (S.liste || LISTE)[S.bel[i]]; return b.mu * (grip?.[b.g] ?? 1); };
-    for (let i = 0; i < N; i++) { let kk = Math.max(1e-3, Math.abs(S.kr[i])), c = 0; for (let q = -2; q <= 3; q++) kk = Math.max(kk, Math.abs(S.kr[klemme(i + q, 0, N - 1)]) * .92); for (let q = -3; q <= 3; q++) { const j = klemme(i + q, 3, N - 4); c = Math.max(c, -(S.y[j + 3] + S.y[j - 3] - 2 * S.y[j]) / 36); } const mu = Math.min(MU(i), MU(Math.min(N - 1, i + 4))); V[i] = Math.min(60, Math.sqrt(mu * 9.81 * mut / (kk + mu * c * 1.15))); }
+    for (let i = 0; i < N; i++) { let kk = Math.max(1e-3, Math.abs(S.kr[i])), c = 0; for (let q = -2; q <= 3; q++) kk = Math.max(kk, Math.abs(S.kr[klemme(i + q, 0, N - 1)]) * .92); for (let q = -3; q <= 3; q++) { const j = klemme(i + q, 3, N - 4); c = Math.max(c, -(S.y[j + 3] + S.y[j - 3] - 2 * S.y[j]) / 36); } const mu = Math.min(MU(i), MU(Math.min(N - 1, i + 4))); V[i] = Math.min(60, Math.sqrt(mu * 9.81 * mut / (kk + mu * c * kuppe))); }
     for (let i = N - 2; i >= 0; i--) V[i] = Math.min(V[i], Math.sqrt(V[i + 1] ** 2 + 2 * bremsen * mut * 2 * MU(i))); this.p = {};
   }
   denke(a) {
