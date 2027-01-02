@@ -4,7 +4,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { U } from './bild.js';
 import { Wagen } from './wagen.js';
 import { Auto } from './physik.js';
-import { MODELLE, normiere, werte, klasse } from './teile.js';
+import { MODELLE, LASTER, istLaster, normiere, werte, klasse } from './teile.js';
 import { stand, merkeStand, setzeLeih, wagenJetzt, lies, schreib } from './speicher.js';
 import { eigene } from './inhalte.js';
 import { STELLEN, HALLE } from './testplatz.js';
@@ -30,6 +30,8 @@ class Mensch extends Gang {
   _gait(T, q) { super._gait(T, q); const p = (q.ph + .5) * PI * 2, sw = GAIT.arm + q.run * .35, A = q.g * (.45 + .55 * klemme(q.v / GAIT.v, 0, 1)), c3 = Math.cos(p - .314), c4 = Math.cos(p - .817); T.aRx = c3 * sw * A + .04 * A + .05 * q.idle * q.br; T.aRz = -.13 - q.run * .05; T.eRx = -.2 - .1 * A - q.run * .9 - Math.max(0, -c4) * .42 * A; }
 }
 
+/** Kreise, gegen die man an einem abgestellten Auto läuft oder fährt */
+const klotz = (spec, x, z, s, c) => { const gr = istLaster(spec); return (gr ? [-2.3, -1.15, 0, 1.15, 2.3] : [-1.35, -.45, .45, 1.35]).map(l => ({ x: x + s * l, z: z + c * l, r: gr ? 1.2 : .84, h: gr ? 3 : 1.3, art: 'auto' })); };
 export class Frei {
   constructor(G) { this.G = G; this.P = []; this.bau = []; this.F = new Set(); this.kam = { yaw: 0, nick: .28, w: 5.4, dreht: 0 }; this.T = new Set(); this.zeiten = lies('platz', {}); this.schild = this.schatten(); this.hoer(); }
   weg() { this.ab?.(); this.raeumeAuf(); if (this.mensch) { this.mensch.mesh.userData.dispose(); this.mensch.mesh.removeFromParent(); } this.schild.geometry.dispose(); }
@@ -38,10 +40,10 @@ export class Frei {
   raeumeAuf() { for (const e of this.P) this.nimm(e); this.P = []; this.bau = []; }
   /** Alle Autos im Spiel auf ihre Plätze: hinten die Modelle (deins, wenn du es besitzt), gegenüber eigene Bauten aus Garage und Entwürfen */
   stelleAuf() {
-    this.raeumeAuf(); const g = stand.garage, da = new Set([stand.aktiv]); MODELLE.forEach((m, k) => { let i = g.findIndex((a, j) => a.spec.modell === m.id && !da.has(j)); if (g[stand.aktiv].spec.modell === m.id) return; if (i >= 0) da.add(i); this.parke({ i, spec: i >= 0 ? g[i].spec : normiere({ modell: m.id }) }, STELLEN[k]); });
+    this.raeumeAuf(); const g = stand.garage, da = new Set([stand.aktiv]); [...MODELLE, ...LASTER].forEach((m, k) => { let i = g.findIndex((a, j) => a.spec.modell === m.id && !da.has(j)); if (g[stand.aktiv].spec.modell === m.id) return; if (i >= 0) da.add(i); this.parke({ i, spec: i >= 0 ? g[i].spec : normiere({ modell: m.id }) }, STELLEN[k]); });
     const rest = g.map((a, i) => ({ i, spec: a.spec })).filter(q => !da.has(q.i)), entw = eigene('auto').filter(e => !g.some(a => a.spec.name === e.n)).map(e => ({ i: -1, spec: normiere(e.daten) })); [...rest, ...entw].slice(0, 9).forEach((q, k) => this.parke(q, STELLEN[14 + k]));
   }
-  parke(q, o) { const e = { ...q, x: o.x, z: o.z, w: o.w, auto: null, W: null, H: null }; const c = Math.cos(o.w), s = Math.sin(o.w); e.H = this.G.S.dazu([-1.35, -.45, .45, 1.35].map(l => ({ x: o.x + s * l, z: o.z + c * l, r: .84, h: 1.3, art: 'auto' }))); this.P.push(e); return e; }
+  parke(q, o) { const e = { ...q, x: o.x, z: o.z, w: o.w, auto: null, W: null, H: null }; const c = Math.cos(o.w), s = Math.sin(o.w); e.H = this.G.S.dazu(klotz(q.spec, o.x, o.z, s, c)); this.P.push(e); return e; }
   nimm(e) { if (e.W) { e.W.g.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); e.W.g.removeFromParent(); e.sch?.removeFromParent(); e.W = null; } if (e.H) this.G.S.weg2(e.H); e.H = null; }
   /** Auto auf dem Boden abstellen: kurz einfedern lassen, dann steht es richtig */
   stelleAuto(A, x, z, w) { const S = this.G.S; A.setze(S.start); A.p = [x, S.hoehe(x, z) + A.ruhe + .02, z]; A.richte(w, S.normale(x, z, [])); A.v = [0, 0, 0]; A.w = [0, 0, 0]; A.dreh(); S.lage(x, z, A.lage); for (let i = 0; i < 90; i++) A.takt(STEHT); A.treffer.length = 0; return A; }
@@ -78,7 +80,7 @@ export class Frei {
   ausHalle() { this.halle = false; const G = this.G; const i = stand.aktiv, e = this.P.find(q => q.i === i); G.nachWerkstatt(); if (e) { this.nimm(e); this.P.splice(this.P.indexOf(e), 1); } this.stelleAuto(G.auto(), HALLE.x, HALLE.z - .4, PI); G.neuLage(); this.kAlt = null; }
   steigeAus() {
     const G = this.G, a = G.auto(), M = this.mensch ??= new Mensch(G.W.szene); if (M.szene !== G.W.szene) { M.szene = G.W.szene; G.W.szene.add(M.mesh); } const R = a.R, b = a.P.spur + .95; let o = null; for (const v of [1, -1]) { const x = a.p[0] + R[0] * b * v, z = a.p[2] + R[2] * b * v; if (this.frei(x, z, .28)) { o = [x, z, v]; break; } } if (!o) o = [a.p[0] - R[6] * 3, a.p[2] - R[8] * 3, 1];
-    this.meins = this.G.S.dazu([-1.35, -.45, .45, 1.35].map(l => ({ x: a.p[0] + R[6] * l, z: a.p[2] + R[8] * l, r: .84, h: 1.3, art: 'auto' }))); M.x = o[0]; M.z = o[1]; M.y = G.S.hoehe(M.x, M.z); M.rot = a.yaw; M.speed = 0; M.J = null; M.mesh.visible = true; Object.assign(this.kam, { yaw: a.yaw + o[2] * .5, nick: .26, neu: true }); this.rund = null; G.wagen.sicht(false); G.phase = 'lauf'; G.klang.ruhe(true); G.nur('lauf'); this.T.clear(); this.F.clear(); this.kAlt = null; if (!this.gruss++) G.hinweis(document.body.classList.contains('pc') ? 'W A S D laufen, Umschalt rennen, Maus ziehen schaut sich um' : 'Links laufen, rechts umsehen. Geh zu einem Auto und steig ein.', 4200);
+    this.meins = this.G.S.dazu(klotz(wagenJetzt().spec, a.p[0], a.p[2], R[6], R[8])); M.x = o[0]; M.z = o[1]; M.y = G.S.hoehe(M.x, M.z); M.rot = a.yaw; M.speed = 0; M.J = null; M.mesh.visible = true; Object.assign(this.kam, { yaw: a.yaw + o[2] * .5, nick: .26, neu: true }); this.rund = null; G.wagen.sicht(false); G.phase = 'lauf'; G.klang.ruhe(true); G.nur('lauf'); this.T.clear(); this.F.clear(); this.kAlt = null; if (!this.gruss++) G.hinweis(document.body.classList.contains('pc') ? 'W A S D laufen, Umschalt rennen, Maus ziehen schaut sich um' : 'Links laufen, rechts umsehen. Geh zu einem Auto und steig ein.', 4200);
   }
   /** e: geparktes Auto oder null für das, aus dem man gerade ausgestiegen ist */
   steigeEin(e) {

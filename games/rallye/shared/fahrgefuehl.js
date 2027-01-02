@@ -54,6 +54,8 @@ export const VORLAGEN = [
   { id: 'drift', n: 'Driftlenkung', e: 'Gilt von selbst, sobald eine Driftlenkung eingebaut ist: riesiger Einschlag, sehr viel Winkel auch auf Asphalt, das Gas bestimmt den Bogen, die Räder lenken selbst gegen.', w: { drehen: 80, traege: .65, biss: 4.6, gewicht: .45, einschlag: 1.25, winkel: 54, ab: .10, gaswinkel: .40, heck: .8, gegen: 1.1, halt: 1.05, grenze: 1.35, schub: 1, zug: .55, grip: .96, auf: 2, pendel: .8, lupfer: .8, hand: .75, wank: 1.5, sinken: 1, bremst: 1, rast: .85, gaszug: .3, bremse: 1.3, flitz: .85, fest: 1 } },
 ].map(q => ({ ...q, w: { ...AUS, ...q.w } }));
 export const GRUND = VORLAGEN[0].w, DRIFT = VORLAGEN.find(q => q.id === 'drift').w;
+/** Fester Satz für den Laster: alles schwer und langsam, das Heck kommt nur ein Stück. Nicht im Labor verstellbar, dort gilt er einfach weiter */
+export const LASTER = { ...GRUND, drehen: 38, traege: .9, biss: 2.3, gewicht: 1, einschlag: 1.1, winkel: 17, ab: .36, heck: .2, halt: 1.1, grenze: 1, schub: .5, zug: .42, grip: 1.02, auf: 1.9, pendel: .25, hand: .6, wank: 1.1, sinken: .55, bremst: .45, bremse: 1.1, flitz: 0, pivot: 24, wucht: .35, nase: .4 };
 /** Was stört? Ein Tipp ändert die passenden Regler um einen kleinen Schritt. [Gruppe, Satz, { Regler: Schritt }] */
 export const HELFER = [
   ['In die Kurve', 'Lenkt zu träge ein', { biss: .7, gewicht: -.15 }], ['In die Kurve', 'Zuckt, zu nervös', { biss: -.6, gewicht: .15 }], ['In die Kurve', 'Zu schwer bei Tempo', { gewicht: -.25 }], ['In die Kurve', 'Schiebt geradeaus', { zug: .1, einschlag: .08, biss: .3 }],
