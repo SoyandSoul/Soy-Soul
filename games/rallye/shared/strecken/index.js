@@ -79,5 +79,5 @@ const RAU = {
   duenenpiste: [[.20, .38, .5, 'waschbrett'], [.62, .74, .55, 'waschbrett']], kammweg: [[.15, .24, .35, 'felsig'], [.55, .63, .45, 'loecher'], [.80, .88, .4, 'wellen']], heidepiste: [[.18, .32, .55, 'waschbrett'], [.60, .70, .5, 'wellen']], nachtpass: [[.40, .50, .4, 'wellen'], [.72, .80, .4, 'loecher']], fischerpfad: [[.45, .52, .3, 'loecher']],
   steinbruch: [[.12, .22, .4, 'felsig'], [.48, .58, .5, 'loecher'], [.76, .84, .4, 'felsig']], kiesgrat: [[.25, .36, .45, 'waschbrett'], [.70, .78, .4, 'loecher']], himmelsweg: [[.38, .48, .4, 'waschbrett']],
 };
-for (const d of STRECKEN) { d.uneben ??= RAU[d.id] || []; /* Höhen, Schluchten, Bäche (v0.26). roh: wie die Strecke ohne sie war, nur für das Werkzeug */ const r = RELIEF[d.id]; if (r) { Object.defineProperty(d, 'roh', { value: { ...d }, enumerable: false }); Object.assign(d, r); d.fassung += 1; } }
+for (const d of STRECKEN) { d.uneben ??= RAU[d.id] || []; /* Höhen, Schluchten, Bäche (v0.27). roh: wie die Strecke ohne sie war, nur für das Werkzeug */ const r = RELIEF[d.id]; if (r) { Object.defineProperty(d, 'roh', { value: { ...d }, enumerable: false }); Object.assign(d, r); d.fassung += 1; } }
 export const streckeZu = id => STRECKEN.find(s => s.id === id) || null;

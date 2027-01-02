@@ -1,7 +1,7 @@
 // Zeichnet, was zu den Tälern aus taeler.js gehört: Brücken aus Holz, Stein oder Stahl und das Wasser der Bäche.
 import * as THREE from '../lib/three.module.min.js';
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v;
-const BODEN = { 0: '#ab8c6f', 1: '#464950', 6: '#b98e5c', 7: '#7d7049', 8: '#e4ebf2', 12: '#8f7a58', 2: '#5a4534' };
+const BODEN = { 0: '#97795f', 1: '#464950', 6: '#a9814f', 7: '#7d7049', 8: '#e4ebf2', 12: '#7f6c4e', 2: '#5a4534' };
 /** Alle Brücken in ein gemeinsames Netz N, die Fahrbahn in ein eigenes Netz D. D wirft keinen Schatten, sonst bekommt die Fahrbahn Streifen von sich selbst */
 export function baueBruecken(N, S, D) {
   const winter = S.d.landschaft === 'winter'; N.lage(null).werte(0, 0);

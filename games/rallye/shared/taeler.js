@@ -1,4 +1,4 @@
-// Täler quer durch die Karte: Schluchten mit Brücke und Bäche mit Furt (seit v0.26). Reines Rechnen ohne Bild, läuft auch in node. Brücken und Wasser zeichnet talbild.js.
+// Täler quer durch die Karte: Schluchten mit Brücke und Bäche mit Furt (seit v0.27). Reines Rechnen ohne Bild, läuft auch in node. Brücken und Wasser zeichnet talbild.js.
 // Ein Tal ist eine Linie `l` aus Punkten. `art` bruecke: Die Straße bleibt oben, furt: sie fährt hinunter und durchs Wasser.
 // tief Höhe über dem Talboden, breit halbe Breite des Bodens, hang Breite einer Wand, bach halbe Breite des Wassers (0 = trocken). Alles in m
 const klemme = (v, a, b) => v < a ? a : v > b ? b : v, misch = (a, b, t) => a + (b - a) * t, weich = (a, b, v) => { const t = klemme((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
