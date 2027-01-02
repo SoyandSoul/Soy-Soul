@@ -47,11 +47,11 @@ export function reliefProfil(S, rausch) {
   const N = S.n, furt = S.tal.filter(t => t.furt), STEIL = S.d.steil ?? .2, nat = (x, z) => furt.reduce((y, t) => t.grabe(y, x, z, rausch), S.natur(x, z)); let y = Float32Array.from({ length: N }, (_, i) => nat(S.x[i], S.z[i]));
   const glatt = r => { const o = new Float32Array(N); for (let i = 0; i < N; i++) { let m = 0, w = 0; for (let k = -r; k <= r; k++) { const g = r + 1 - Math.abs(k); m += y[klemme(i + k, 0, N - 1)] * g; w += g; } o[i] = m / w; } y = o; };
   // Steigung begrenzen: Mittel aus der höchsten Straße darunter und der tiefsten darüber
-  const flach = s => { const a = y.slice(), b = y.slice(), e = s * 2; for (let i = 1; i < N; i++) { a[i] = Math.min(a[i], a[i - 1] + e); b[i] = Math.max(b[i], b[i - 1] - e); } for (let i = N - 2; i >= 0; i--) { a[i] = Math.min(a[i], a[i + 1] + e); b[i] = Math.max(b[i], b[i + 1] - e); } for (let i = 0; i < N; i++) y[i] = (a[i] + b[i]) / 2; };
+  const eng = Float32Array.from({ length: N }, (_, i) => { let k = 0; for (let j = -4; j <= 4; j++) k = Math.max(k, Math.abs(S.kr[klemme(i + j, 0, N - 1)])); return 1 - .5 * weich(1 / 45, 1 / 14, k); }) /* in engen Kurven flacher, sonst setzt das Auto innen auf */, flach = s => { const a = y.slice(), b = y.slice(), e = i => s * 2 * eng[i]; for (let i = 1; i < N; i++) { a[i] = Math.min(a[i], a[i - 1] + e(i)); b[i] = Math.max(b[i], b[i - 1] - e(i)); } for (let i = N - 2; i >= 0; i--) { a[i] = Math.min(a[i], a[i + 1] + e(i + 1)); b[i] = Math.max(b[i], b[i + 1] - e(i + 1)); } for (let i = 0; i < N; i++) y[i] = (a[i] + b[i]) / 2; };
   glatt(6); glatt(5); flach(STEIL); glatt(5); const K = kreuzungen(S), F = S.furten = K.filter(k => k.tal.furt), B = K.filter(k => !k.tal.furt);
-  for (const k of F) { const y0 = y[k.i], br = k.tal.bach + 3; for (let i = 0; i < N; i++) { const e = Math.abs(i - k.i) * 2; if (e < br + 12) y[i] = misch(y0, y[i], weich(br, br + 12, e)); } } glatt(2);
+  for (const k of F) { const y0 = y[k.i], br = k.tal.bach + 3; for (let i = 0; i < N; i++) { const e = Math.abs(i - k.i) * 2; if (e < br + 20) y[i] = misch(y0, y[i], weich(br, br + 20, e)); } } if (F.length) { flach(STEIL); glatt(4); }
   // Kuppen und Sprünge, in der Ebene wie bisher
-  for (const [a, h, w] of S.d.kuppen || []) for (let i = 0; i < N; i++) { const e = (i - a * N) * 2 / w; y[i] += h * Math.exp(-e * e / 2); }
+  for (const [a, h, w] of S.d.kuppen || []) for (let i = 0; i < N; i++) { const e = (i - a * N) * 2 / (i > a * N ? w * 1.35 : w); /* hinten flacher, damit man weich landet */ y[i] += h * Math.exp(-e * e / 2); }
   for (const k of F) k.tal.ziehe(k.t, y[k.i] + STAND + (S.d.landschaft === 'winter' ? .02 : NASS));
   // Brücken: so lang, wie das Tal unter der Fahrbahn wirklich wegbricht
   S.spanne = new Uint8Array(N); S.spNah = new Float32Array(N); S.bruecken = []; for (const k of B) {
