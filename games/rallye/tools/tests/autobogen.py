@@ -1,7 +1,7 @@
 # python3 tools/tests/autobogen.py [Modell …]: vier Ansichten je Auto nach /tmp/v/a-<Modell>.png, zum Ansehen nach Änderungen an schalen.js
 import sys,json,base64,io; import helfer
 from PIL import Image
-M=sys.argv[1:] or ['blitz','eisblitz','keilblitz','jungfuchs','schotterstern','boxerfeile']
+M=sys.argv[1:] or ['blitz','eisblitz','keilblitz','jungfuchs','schotterstern','boxerfeile','nachtfalke','wuestenluchs','nordlicht','hakenschlag','seitenwind','querkopf','kreisel']
 import os; os.makedirs('/tmp/v',exist_ok=True)
 async def fn(pg):
     for mod in M:

@@ -2,7 +2,8 @@
 // seite: Flanke von vorn nach hinten als [z, x je Höhenlinie, y je Höhenlinie], sieben Linien vom Schweller bis zur Fensterkante.
 // bug und heck: Haltepunkte um die Ecke, je Linie [x, y, z]. bug von der Ecke zur Mitte, heck von der Mitte zur Ecke. dach: Dachkante von vorn nach hinten.
 // bugFarbe und heckFarbe: Farbe je Feld, von der Mitte nach außen, je Linie: 2 bis 4 Farbe 1 bis 3, 5 hell, 6 dunkel, 7 Akzent, 0 Muster.
-import { LACK, streifen, radlauf, lerp3, misch } from './schale.js';
+import { LACK, streifen, radlauf } from './schale.js';
+const misch = (a, b, t) => a + (b - a) * t; // nicht aus schale.js: die beiden Dateien laden sich gegenseitig
 const alle = v => [v, v, v, v].map(q => Array(6).fill(q));
 /** Rückseite der Dachkante: Ausgangspunkt für Flügel am Dach */
 const dachEnde = P => { const D = P.A.dach[P.A.dach.length - 1]; return [D[1], D[2]]; };
@@ -214,4 +215,145 @@ const BOXERFEILE = {
     for (let i = 0; i < 6; i++) { const k = z - .09 - i * .045, yy = y + .055 + (-(k - z) - .03) / .37 * .020; for (const s of [1, -1]) B.quader(s * .215, yy + .003, k, .37, .010, .022, 2, -.05); }
   }],
 };
-export const AUTOS = { blitz: BLITZ, eisblitz: EISBLITZ, keilblitz: KEILBLITZ, jungfuchs: JUNGFUCHS, schotterstern: SCHOTTERSTERN, boxerfeile: BOXERFEILE };
+
+/** Gitter aus wenigen Maßen: g Fensterlinie [Ecke vorn, Radmitte, Scheibe, Türmitte, Radmitte hinten, Ecke hinten], av/ah Breite am Rad, t Breite der Tür, gx Breite der Fensterlinie [vorn, Mitte, hinten],
+ *  N/K Mitte von Nase und Heck, ny/hy Höhen und nz/hz Vorsprung je Linie, vs/hs wie weit die Haltepunkte nach außen zurückweichen */
+function gitter({ zv, R, bo = .09, sch = .21, g, av, ah, t, gx, sx = t + .03, N, K, ny, nz, hy, hz, vs = [.27, .10, .025], hs = [.17, .03], stufe = 1, nb = 1, hb = 1 }) {
+  const zh = -zv, T = R + bo, X = { rad: a => [a - .06, a - .03, a - .006, a, a - .008, a - .055], rand: a => [a - .10, a - .055, a - .028, a - .022, a - .032, a - .09], tuer: () => [sx, t + .004, t - .030, t - .004, t + .010, t + .002] }, S = (z, art, a, gy, gxx) => { const y0 = sch + (art === 'tuer' ? 0 : .01), y5 = gy - (art === 'tuer' ? .070 : .052), y4 = art === 'tuer' ? gy - .185 : Math.min(y5 - .014, Math.max(T + .022, gy - .14)); return [z, [...X[art](a), gxx], [y0, y0 + .085, misch(y0, y4, .40), misch(y0, y4, .70), y4, y5, gy]]; }, br = T - R + R + .012;
+  const seite = [S(zv + br, 'rand', av, g[0], gx[0]), S(zv, 'rad', av, g[1], misch(gx[0], gx[1], .6)), S(zv - br + .01, 'rad', av - .004, misch(g[1], g[2], .85), gx[1]), S(zv - br - (stufe ? .09 : .24), 'tuer', 0, misch(g[2], g[3], .15), gx[1]), S(.12, 'tuer', 0, g[3], gx[1]), S(-.34, 'tuer', 0, misch(g[3], g[4], .5), gx[1]), S(zh + br + (stufe ? .09 : .24), 'tuer', 0, misch(g[3], g[4], .8), misch(gx[1], gx[2], .2)), S(zh + br - .01, 'rad', ah - .004, misch(g[3], g[4], .9), misch(gx[1], gx[2], .3)), S(zh, 'rad', ah, g[4], misch(gx[1], gx[2], .6)), S(zh - br, 'rand', ah, g[5], gx[2])];
+  const ecke = (Q, y, k) => y.map((v, r) => misch(Q[2][r], v, k)), vx = seite[0][1].map((v, r) => (v - (r === 6 ? .035 : .018)) * (r < 6 ? nb : 1)), hx = seite[9][1].map((v, r) => (v - (r === 6 ? .030 : .018)) * (r < 6 ? hb : 1)), fv = [1, .79, .43, 0], fh = [0, .74, 1];
+  const bug = [0, 1, 2, 3].map(k => { const y = ecke(seite[0], ny, [.45, .85, .97, 1][k]); return vx.map((x, r) => [x * fv[k], y[r], N + nz[r] - (k < 3 ? vs[k] : 0)]); }), heck = [0, 1, 2].map(k => { const y = ecke(seite[9], hy, [1, .9, .5][k]); return hx.map((x, r) => [x * fh[k], y[r], K - hz[r] + (k ? hs[2 - k] : 0)]); }); return { seite, bug, heck };
+}
+/** Lippe auf dem Heckdeckel, steigt nach hinten an */
+const lippe = (B, P, fa, { h = .085, w = .70, l = .30 } = {}) => { const e = P.A.heck[0][6], z = e[2], y = e[1], a = P.kantePunkt(z + l)[1]; B.quer([[a - .01, z + l], [y + h - .012, z - .020], [y + h + .004, z - .040], [y + h - .030, z - .050], [y - .03, z - .010]], w, fa).platte([[w, a - .025, z + l + .01], [w, y + h + .012, z - .02], [w, y + h + .008, z - .045], [w, y - .04, z + .01]], [.018, 0, 0], fa); };
+/** Lippe an der Dachkante */
+const dachlippe = (B, P, fa, w) => { const [y, z] = dachEnde(P); B.quer([[y + .012, z + .10], [y + .046, z + .04], [y + .048, z - .17], [y + .022, z - .185], [y - .012, z - .03]], w, fa).platte([[w, y + .004, z + .10], [w, y + .044, z + .04], [w, y + .048, z - .17], [w, y + .022, z - .185], [w, y - .014, z - .03]], [.060, -.045, .02], fa); };
+/** Stützen vom Heckdeckel zum Flügel */
+const stuetze = (B, P, x, y, z0, z1, fa) => { const a = P.kantePunkt(z0 + .04)[1] - .01, b = P.kantePunkt(z0 - .14)[1] - .01; B.platte([[x, a, z0 + .04], [x, y, z1 + .02], [x, y, z1 - .14], [x, b, z0 - .14]], [.020, 0, 0], fa); };
+const lampenpaar = (B, P, T, r, rad, { art = 2, raus = .014, nei = .06 } = {}) => { for (const t of T) { const p = P.vorn(t, r, 0); B.lampe(p[0] * .99, p[1], p[2] + raus, rad, .055, art, nei); } };
+
+const NACHTFALKE = {
+  bogen: .090, rinne: 0,
+  ...gitter({ zv: 1.23, R: .335, sch: .235, g: [.795, .862, .905, .925, .948, .925], av: .865, ah: .875, t: .795, gx: [.70, .745, .715], N: 2.10, K: -2.08, ny: [.235, .31, .43, .545, .635, .705, .745], nz: [-.05, 0, .01, .005, -.015, -.06, -.13], hy: [.36, .43, .54, .66, .78, .86, .905], hz: [-.05, 0, .01, .005, -.02, -.035, -.05], vs: [.22, .085, .02], hs: [.14, .025] }),
+  bugFarbe: [[2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2]], heckFarbe: alle(2).slice(1),
+  dach: [[.540, 1.318, .06], [.562, 1.360, -.20], [.556, 1.362, -.52], [.515, 1.322, -.90]], saeule: [.745, .905, .71], glashinten: [.72, .935, -1.58], deck: .014, scheibe: .83, woelb: .034, haubeWoelb: [.030, .034, .030, .012, 0],
+  fenster: { vorn: .045, ende: .700, glas: [[.075, .400], [.440, .660]], oben: s => s < .45 ? .88 : misch(.88, .44, (s - .45) / .25), rand: .045, unten: .07 }, mass: { tuer: [.66, -99, -.30, 9], nr: [.16, .62, .38] }, ab: { backen: 1 }, rohr: [-.46, .36],
+  gesicht(B, P, sp, q) {
+    const f = P.vorn; streifen(B, f, [.35, 1, 2, 3, 4], [3.55, 3.50, 3.48, 3.48, 3.48], [5.25, 5.25, 5.25, 5.25, 5.25], .008, 2); streifen(B, f, [1.10, 1.52], [3.72, 3.70], [5.02, 5.02], .015, 3); streifen(B, f, [1.58, 2.0], [3.70, 3.70], [5.02, 5.02], .015, 3); streifen(B, f, [.45, .92], [3.75, 3.72], [4.95, 5.0], .014, 7);
+    for (const y of [3.70, 4.10, 4.50, 4.90]) streifen(B, f, [2.2, 3, 4], [y, y, y], [y + .16, y + .16, y + .16], .018, 6); streifen(B, f, [0, 1, 2, 3, 4], [1.95, 1.95, 1.95, 1.95, 1.95], [2.55, 2.55, 2.55, 2.55, 2.55], .020, 2); streifen(B, f, [1, 2, 3, 4], [5.25, 5.25, 5.25, 5.25], [5.42, 5.42, 5.42, 5.42], .010, LACK, { v: 3 });
+    griff(B, q, -.14, .795); if (sp.bau.backen === 1) radlauf(B, P, LACK, { breit: .050, raus: .018, v: 0, bis: .26 }); B.platte([q(-.80, .955, -.01), q(-1.02, .955, -.01), q(-.98, 1.04, -.055), q(-.84, 1.05, -.055)], [.008, .004, 0], 6);
+  },
+  rueck(B, P) { const h = P.hinten; streifen(B, h, [.45, 1, 2, 3], [3.45, 3.42, 3.42, 3.42], [5.05, 5.10, 5.10, 5.10], .008, 2); for (const [a, b, k] of [[1.08, 1.42, 4], [1.46, 1.78, 4], [1.82, 2.02, 7]]) streifen(B, h, [a, b], [3.62, 3.62], [4.90, 4.90], .016, k); streifen(B, h, [.50, .92], [3.66, 3.62], [4.85, 4.88], .014, 4); streifen(B, h, [0, 1, 2, 3], [2.0, 2.0, 2.0, 2.0], [2.55, 2.55, 2.55, 2.55], .018, 2); },
+  haube(B, P, sp, o) { schlitz(B, o, [[.16, 1.16], [.40, 1.12], [.40, .98], [.16, 1.02]], { n: 4, h: .012, rand: .9 }); },
+  lampen(B, P, sp, o) { const z0 = P.A.bug[3][6][2] - .05; B.farbe('#15181a', 2).stab([0, o(0, z0)[1] + .045, z0 - .005], [.60, o(.58, z0 - .08)[1] + .045, z0 - .04], .013); for (const x of [.165, .495]) { const z = z0 - x * .05, y = o(x, z - .05)[1] + .105; B.lampe(x, y, z + .035, .088, .09, 2, .02, 11); B.stab([x, y - .10, z - .04], [x, y - .02, z - .03], .012, 2, 4); } },
+  schuerze(B, P) { const f = P.vorn; streifen(B, f, [2.2, 3, 4], [.9, .9, .9], [1.75, 1.75, 1.75], .010, 6); streifen(B, f, [1.2, 1.9], [.95, .95], [1.7, 1.7], .010, 6); },
+  schuerzeH(B, P) { const h = P.hinten; streifen(B, h, [1.9, 2, 3], [.1, .1, .1], [1.0, 1.0, 1.0], .012, 6); },
+  fluegel: [1, (B, P, sp, fa) => lippe(B, P, fa, { h: .105, w: .735, l: .30 })],
+};
+
+const WUESTENLUCHS = {
+  bogen: .100, rinne: 0, flach: 1,
+  ...gitter({ zv: 1.25, R: .372, bo: .100, sch: .325, g: [.885, .960, .985, 1.005, 1.030, 1.035], av: .850, ah: .860, t: .810, gx: [.735, .775, .745], N: 2.04, K: -1.96, ny: [.40, .46, .57, .68, .775, .855, .895], nz: [-.06, 0, .015, .010, -.005, -.03, -.08], hy: [.44, .50, .61, .74, .87, .97, 1.035], hz: [-.05, 0, .01, .005, -.01, -.02, -.03], vs: [.17, .055, .012], hs: [.12, .02], nb: 1.0 }),
+  bugFarbe: [[2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2]], heckFarbe: [[2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [2, 2, 2, 3, 2, 2]],
+  dach: [[.605, 1.442, .10], [.628, 1.476, -.18], [.625, 1.482, -.75], [.606, 1.468, -1.25], [.585, 1.440, -1.58]], saeule: [.775, .985, .68], glashinten: [.715, 1.035, -1.84], scheibe: .76, woelb: .026, blende: 0, haubeWoelb: [.030, .034, .034, .014, 0],
+  fenster: { vorn: .050, ende: .880, glas: [[.085, .430], [.480, .830]], oben: () => .88, rand: .04, unten: .08 }, mass: { tuer: [.62, -99, -.42, 9], nr: [.10, .70, .38] }, ab: {}, spiegelSchwarz: 1,
+  gesicht(B, P, sp, q) {
+    const f = P.vorn; streifen(B, f, [.72, 1, 2, 3, 4], [3.25, 3.20, 3.20, 3.20, 3.20], [5.35, 5.38, 5.38, 5.38, 5.38], .008, 2); lampenpaar(B, P, [1.32], 4.25, .088, { nei: .04 }); for (const y of [3.45, 3.95, 4.45, 4.90]) streifen(B, f, [2.15, 3, 4], [y, y, y], [y + .24, y + .24, y + .24], .018, 6); streifen(B, f, [.10, .58], [3.5, 3.5], [4.6, 4.6], .012, 7);
+    streifen(B, f, [0, 1, 2, 3, 4], [.9, .9, .9, .9, .9], [2.35, 2.35, 2.35, 2.35, 2.35], .024, 2); griff(B, q, -.24, .855); B.platte([q(.58, .36, .004), q(.58, .44, .010), q(-.60, .44, .010), q(-.60, .36, .004)], [.008, 0, 0], 2);
+    { const z = -1.05, x = P.kantePunkt(z)[0]; B.platte([[x - .012, 1.11, -1.04], [x - .012, 1.115, -1.12], [x - .020, 1.16, -1.12], [x - .020, 1.155, -1.04]], [.002, 0, 0], 2); }
+  },
+  rueck(B, P) { const h = P.hinten; streifen(B, h, [1.04, 1.34], [2.95, 2.95], [5.0, 5.0], .012, 2); streifen(B, h, [1.09, 1.30], [3.9, 3.9], [4.85, 4.85], .020, 4); streifen(B, h, [1.09, 1.30], [3.45, 3.45], [3.82, 3.82], .020, 7); streifen(B, h, [1.09, 1.30], [3.08, 3.08], [3.38, 3.38], .020, 3); streifen(B, h, [0, 1, 2, 3], [.9, .9, .9, .9], [2.3, 2.3, 2.3, 2.3], .022, 2); streifen(B, h, [2.5, 3], [3.2, 3.2], [3.9, 3.9], .012, 18); },
+  haube(B, P, sp, o) { for (const z of [1.02, 1.14]) schlitz(B, o, [[.30, z + .04], [.52, z + .03], [.52, z - .03], [.30, z - .02]], { h: .010, rand: .84 }); },
+  schuerze() { }, schuerzeH() { }, rohr: [-.52, .44], fluegel: [1, (B, P, sp, fa) => dachlippe(B, P, fa, .52)],
+};
+
+const NORDLICHT = {
+  bogen: .088,
+  ...gitter({ zv: 1.18, R: .348, bo: .088, sch: .205, g: [.800, .885, .925, .945, .965, .955], av: .958, ah: .965, t: .815, gx: [.755, .785, .765], sx: .87, N: 2.05, K: -1.86, ny: [.215, .30, .42, .55, .645, .73, .77], nz: [-.03, .01, .015, .01, -.005, -.045, -.10], hy: [.35, .42, .54, .67, .80, .895, .945], hz: [-.05, 0, .01, .005, -.01, -.02, -.035], vs: [.19, .065, .015], hs: [.12, .02] }),
+  bugFarbe: [[2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [4, 3, 2, 2, 2, 2], [4, 3, 2, 2, 2, 2]], heckFarbe: [[4, 3, 2, 2, 2, 2], [4, 3, 2, 2, 2, 2], [4, 3, 2, 2, 2, 2]],
+  dach: [[.548, 1.300, .06], [.570, 1.340, -.20], [.566, 1.342, -.60], [.540, 1.315, -.96]], saeule: [.785, .925, .69], glashinten: [.765, .962, -1.40], deck: .010, scheibe: .80, woelb: .030, haubeWoelb: [.040, .046, .040, .012, 0],
+  fenster: { vorn: .048, ende: .780, glas: [[.080, .455], [.515, .735]], oben: s => s < .6 ? .88 : misch(.88, .66, (s - .6) / .18), rand: .045, unten: .07 }, mass: { tuer: [.62, -99, -.40, 9], nr: [.12, .62, .38] }, ab: {}, leiste: 23,
+  gesicht(B, P, sp, q) {
+    const f = P.vorn; streifen(B, f, [.95, 2, 3, 4], [3.15, 3.15, 3.15, 3.15], [5.10, 5.12, 5.12, 5.12], .008, 2); for (const [a, b] of [[1.06, 1.50], [1.58, 2.02]]) { streifen(B, f, [a, b], [3.35, 3.35], [4.92, 4.92], .016, 3); streifen(B, f, [a + .15, b - .15], [3.80, 3.80], [4.45, 4.45], .020, 5); } for (const y of [3.35, 3.75, 4.15, 4.55]) streifen(B, f, [2.18, 3, 4], [y, y, y], [y + .22, y + .22, y + .22], .016, 6); streifen(B, f, [.28, .85], [3.35, 3.35], [4.6, 4.7], .012, 7);
+    griff(B, q, -.22, .815); hutze(B, P.A, LACK, { z1: -.02, z0: -.50, w1: .17, w0: .15, h: .060, v: 2 }); B.platte([[.84, .30, .735], [.84, .76, .735], [.925, .76, .745], [.925, .30, .745]], [0, 0, -.006], 6);
+  },
+  einlass(B, P, sp, q) { B.platte([[.845, .42, -.744], [.845, .80, -.744], [.945, .80, -.752], [.945, .42, -.752]], [0, 0, .010], 6).platte([[.845, .40, -.736], [.845, .43, -.736], [.95, .43, -.742], [.95, .40, -.742]], [0, 0, .014], 2).platte([[.845, .60, -.736], [.845, .625, -.736], [.95, .625, -.742], [.95, .60, -.742]], [0, 0, .014], 2); },
+  rueck(B, P) { const h = P.hinten; streifen(B, h, [.95, 2, 3], [3.25, 3.25, 3.25], [5.05, 5.05, 5.05], .008, 2); for (const [a, b, k] of [[1.06, 1.34, 7], [1.38, 1.72, 4], [1.76, 2.06, 4]]) streifen(B, h, [a, b], [3.45, 3.45], [4.85, 4.85], .016, k); streifen(B, h, [2.45, 3], [3.6, 3.6], [4.6, 4.6], .014, 18); },
+  haube(B, P, sp, o) { schlitz(B, o, [[.12, 1.02], [.36, 1.00], [.36, .86], [.12, .88]], { n: 4, h: .012, rand: .9 }); schlitz(B, o, [[.28, 1.52], [.52, 1.46], [.48, 1.26], [.28, 1.32]], { n: 5, h: .014, rand: .9 }); },
+  schuerze(B, P) { const f = P.vorn; streifen(B, f, [2.25, 3, 4], [1.3, 1.3, 1.3], [2.55, 2.55, 2.55], .012, 6); streifen(B, f, [1.15, 1.95], [1.35, 1.35], [2.4, 2.4], .012, 6); streifen(B, f, [1.22, 1.50], [1.6, 1.6], [2.15, 2.15], .020, 7); streifen(B, f, [2.95, 3.05], [1.3, 1.3], [2.55, 2.55], .020, LACK, { v: 2 }); },
+  schuerzeH(B, P) { const h = P.hinten; streifen(B, h, [1.2, 1.7], [1.2, 1.2], [2.1, 2.1], .012, 6); streifen(B, h, [1.95, 2, 3], [.1, .1, .1], [1.0, 1.0, 1.0], .012, 6); }, rohr: [-.48, .36],
+  fluegel: [3, (B, P, sp, fa) => { const y = 1.245, z = -1.46, w = .80; for (const x of [.50]) stuetze(B, P, x, y + .02, -1.56, z - .08, fa); blatt(B, w, y, z, .30, .050, .034, fa); blatt(B, w, y + .125, z - .17, .22, .075, .026, fa); for (const x of [0, .40]) B.platte([[x, y + .012, z - .08], [x, y + .14, z - .20], [x, y + .18, z - .34], [x, y + .04, z - .26]], [.012, 0, 0], fa); B.platte([[w, y - .10, z + .02], [w, y + .06, z + .05], [w, y + .235, z - .28], [w, y + .235, z - .42], [w, y - .06, z - .36]], [.018, 0, 0], fa, 3).platte([[w + .0185, y - .06, z - .06], [w + .0185, y - .01, z - .04], [w + .0185, y + .17, z - .36], [w + .0185, y + .10, z - .36]], [.002, 0, 0], 17); }],
+};
+
+const HAKENSCHLAG = {
+  bogen: .086, rinne: 0, flach: 1,
+  ...gitter({ zv: 1.21, R: .305, sch: .205, g: [.745, .808, .868, .893, .912, .895], av: .832, ah: .838, t: .790, gx: [.69, .735, .705], N: 2.08, K: -2.03, ny: [.215, .285, .40, .50, .58, .65, .692], nz: [-.04, 0, .01, .005, -.01, -.045, -.12], hy: [.32, .39, .50, .62, .735, .82, .875], hz: [-.05, 0, .01, .005, -.015, -.03, -.045], vs: [.20, .075, .018], hs: [.13, .022], stufe: 0 }),
+  bugFarbe: [[3, 3, 3, 2, 2, 2], [3, 3, 3, 2, 2, 2], [3, 3, 3, 2, 2, 2], [3, 3, 3, 2, 2, 2]], heckFarbe: [[3, 3, 3, 2, 2, 2], [3, 3, 3, 2, 2, 2], [3, 3, 3, 2, 2, 2]],
+  dach: [[.535, 1.258, .08], [.556, 1.297, -.18], [.552, 1.298, -.50], [.525, 1.270, -.80]], saeule: [.735, .868, .73], glashinten: [.71, .902, -1.56], deck: .010, scheibe: .84, woelb: .030, blende: 0, haubeWoelb: [.024, .028, .030, .012, 0],
+  fenster: { vorn: .042, ende: .690, glas: [[.070, .430], [.468, .655]], oben: s => s < .45 ? .89 : misch(.89, .52, (s - .45) / .24), rand: .04, unten: .06 }, mass: { tuer: [.68, -99, -.34, 9], nr: [.0, .655, .30] }, spiegelSchwarz: 1, ab: {}, rohr: [-.48, .33],
+  gesicht(B, P, sp, q) {
+    const f = P.vorn; streifen(B, f, [.30, 1, 2, 3, 4], [3.15, 3.10, 3.10, 3.10, 3.10], [3.95, 3.98, 3.98, 3.98, 3.98], .008, 2); streifen(B, f, [1.05, 1.50], [3.18, 3.18], [3.90, 3.90], .015, 3); streifen(B, f, [1.54, 1.80], [3.18, 3.18], [3.90, 3.90], .015, 7); streifen(B, f, [2.35, 3, 4], [3.28, 3.28, 3.28], [3.80, 3.80, 3.80], .014, 6);
+    for (const t of [0]) { const a = f(1.08, 4.35, .004), b = f(1.95, 4.35, .004), c = f(1.95, 5.75, .006), d = f(1.08, 5.70, .006); B.vier(a, b, c, d, LACK, { v: 2, ton: .93 }); B.rohr(a, b, .004, .004, 4, 2, null).rohr([-a[0], a[1], a[2]], [-b[0], b[1], b[2]], .004, .004, 4, 2, null); }
+    streifen(B, f, [0, 1, 2, 3, 4], [1.7, 1.7, 1.7, 1.7, 1.7], [2.25, 2.25, 2.25, 2.25, 2.25], .018, 2); griff(B, q, -.18, .770); for (let i = 0; i < 3; i++) B.platte([q(-.72 - i * .07, .835, .002), q(-.72 - i * .07, .865, .002), q(-.765 - i * .07, .868, .002), q(-.765 - i * .07, .838, .002)], [.004, 0, 0], 6);
+  },
+  rueck(B, P) { const h = P.hinten; streifen(B, h, [.50, 1, 2, 3], [3.30, 3.28, 3.28, 3.28], [4.85, 4.90, 4.90, 4.90], .008, 2); streifen(B, h, [1.08, 1.56], [3.48, 3.48], [4.70, 4.70], .016, 4); streifen(B, h, [1.60, 1.80], [3.48, 3.48], [4.70, 4.70], .016, 3); streifen(B, h, [.56, .92], [3.5, 3.48], [4.66, 4.70], .014, 7); streifen(B, h, [2.4, 3], [3.6, 3.6], [4.55, 4.55], .014, 18); streifen(B, h, [0, 1, 2, 3], [1.9, 1.9, 1.9, 1.9], [2.4, 2.4, 2.4, 2.4], .016, 2); },
+  haube(B, P, sp, o) { schlitz(B, o, [[.10, .97], [.42, .95], [.42, .90], [.10, .92]], { h: .008 }); },
+  schuerze(B, P) { const f = P.vorn; streifen(B, f, [2.2, 3, 4], [.75, .75, .75], [1.55, 1.55, 1.55], .010, 6); lampenpaar(B, P, [1.55], 1.15, .046, { raus: .010, nei: 0 }); },
+  schuerzeH(B, P) { const h = P.hinten; streifen(B, h, [1.9, 2, 3], [.1, .1, .1], [.95, .95, .95], .012, 6); },
+  fluegel: [1, (B, P, sp, fa) => lippe(B, P, fa, { h: .080, w: .700, l: .22 })],
+};
+
+const SEITENWIND = {
+  bogen: .088, rinne: 0, flach: 1,
+  ...gitter({ zv: 1.27, R: .325, sch: .195, g: [.755, .848, .862, .890, .930, .905], av: .895, ah: .905, t: .812, gx: [.69, .750, .715], N: 2.19, K: -2.14, ny: [.19, .27, .39, .50, .585, .655, .695], nz: [-.04, 0, .010, .0, -.035, -.09, -.17], hy: [.31, .39, .51, .64, .76, .85, .905], hz: [-.05, 0, .01, .0, -.02, -.035, -.055], vs: [.31, .125, .035], hs: [.20, .045], stufe: 0, nb: .985 }),
+  bugFarbe: alle(2), heckFarbe: alle(2).slice(1),
+  dach: [[.520, 1.225, .14], [.545, 1.265, -.12], [.540, 1.268, -.44], [.505, 1.232, -.78]], saeule: [.750, .860, .81], glashinten: [.72, .915, -1.52], deck: .022, scheibe: .93, woelb: .042, haubeWoelb: [.044, .046, .034, .006, 0],
+  fenster: { vorn: .040, ende: .690, glas: [[.068, .425], [.462, .648]], oben: s => s < .42 ? .88 : misch(.88, .46, ((s - .42) / .27) ** 1.3), rand: .045, unten: .06 }, mass: { tuer: [.74, -99, -.32, 9], nr: [.32, .705, .30] }, spiegelSchwarz: 1, ab: { backen: 1 }, leiste: 23, rohr: [-.50, .34],
+  gesicht(B, P, sp, q) {
+    const f = P.vorn; streifen(B, f, [.42, 1, 1.6, 2.1], [4.60, 4.15, 3.90, 3.95], [5.35, 5.30, 4.95, 4.50], .009, 2); streifen(B, f, [.66, 1, 1.45], [4.82, 4.50, 4.22], [5.22, 5.16, 4.90], .015, 3); streifen(B, f, [1.52, 1.95], [4.16, 4.08], [4.82, 4.50], .015, 3); streifen(B, f, [.48, .62], [4.72, 4.66], [5.20, 5.18], .013, 7);
+    streifen(B, f, [2.6, 3, 4], [4.1, 4.0, 4.0], [4.55, 4.62, 4.62], .008, 6); griff(B, q, -.16, .775, LACK, 2); if (sp.bau.backen === 1) radlauf(B, P, LACK, { breit: .046, raus: .014, v: 0, bis: .24 }); B.platte([q(.80, .56, .004), q(.80, .68, .004), q(.66, .66, .004), q(.70, .60, .004)], [.004, 0, 0], 6);
+  },
+  rueck(B, P) { const h = P.hinten; streifen(B, h, [.35, 1, 2, 3], [3.55, 3.45, 3.45, 3.45], [4.75, 4.80, 4.80, 4.80], .008, 2); streifen(B, h, [.48, 1, 2, 2.3], [3.75, 3.65, 3.65, 3.65], [4.10, 4.05, 4.05, 4.05], .016, 4); streifen(B, h, [.48, 1, 1.5], [4.22, 4.18, 4.18], [4.62, 4.64, 4.64], .016, 4); streifen(B, h, [1.56, 1.95], [4.18, 4.18], [4.64, 4.64], .016, 7); },
+  haube(B, P, sp, o) { schlitz(B, o, [[.30, 1.42], [.46, 1.38], [.44, 1.14], [.32, 1.16]], { n: 3, h: .010, rand: .88 }); },
+  schuerze(B, P) { const f = P.vorn; streifen(B, f, [2.0, 3, 4], [.95, .80, .80], [2.35, 2.65, 2.65], .012, 6); streifen(B, f, [1.12, 1.55, 1.85], [1.2, 1.1, 1.15], [2.30, 2.25, 2.0], .012, 6); lampenpaar(B, P, [1.42], 1.75, .048, { raus: .012, nei: 0 }); for (const x of [3.0]) streifen(B, f, [2.1, 3, 4], [1.62, 1.66, 1.66], [1.78, 1.82, 1.82], .020, 2); },
+  schuerzeH(B, P) { const h = P.hinten; streifen(B, h, [1.1, 1.5], [1.4, 1.4], [2.1, 2.1], .010, 6); streifen(B, h, [1.9, 2, 3], [.1, .1, .1], [1.05, 1.05, 1.05], .012, 6); },
+  fluegel: [2, (B, P, sp, fa) => { const y = 1.170, z = -1.74, w = .76; for (const x of [.42]) stuetze(B, P, x, y, -1.72, z - .04, fa); blatt(B, w, y, z, .30, .070, .032, fa); B.platte([[w, y - .075, z + .01], [w, y + .035, z + .04], [w, y + .110, z - .25], [w, y + .105, z - .34], [w, y - .030, z - .32]], [.016, 0, 0], fa).platte([[w + .0165, y - .02, z - .06], [w + .0165, y + .015, z - .05], [w + .0165, y + .07, z - .30], [w + .0165, y + .03, z - .30]], [.002, 0, 0], 17); }],
+};
+
+const QUERKOPF = {
+  bogen: .090, rinne: 0,
+  ...gitter({ zv: 1.37, R: .33, sch: .205, g: [.800, .872, .918, .945, .962, .945], av: .885, ah: .895, t: .828, gx: [.735, .775, .745], N: 2.31, K: -2.34, ny: [.205, .29, .41, .535, .635, .715, .760], nz: [-.03, .005, .012, .005, .0, -.03, -.09], hy: [.33, .41, .53, .67, .80, .89, .940], hz: [-.05, 0, .01, .005, -.005, -.02, -.035], vs: [.20, .065, .015], hs: [.14, .022] }),
+  bugFarbe: [[2, 2, 2, 3, 3, 3], [2, 2, 2, 3, 3, 3], [2, 2, 2, 3, 3, 3], [2, 2, 2, 3, 3, 3]], heckFarbe: alle(2).slice(1),
+  dach: [[.560, 1.305, .26], [.582, 1.345, -.02], [.580, 1.348, -.56], [.545, 1.315, -1.02]], saeule: [.775, .918, .93], glashinten: [.755, .958, -1.56], deck: .012, scheibe: 1.04, woelb: .034, haubeWoelb: [.028, .034, .034, .012, 0],
+  fenster: { vorn: .040, ende: .800, glas: [[.070, .395], [.430, .655], [.672, .755]], oben: s => s < .64 ? .89 : misch(.89, .54, (s - .64) / .16), rand: .04, unten: .06 }, mass: { tuer: [.84, -.12, -.86, 9], nr: [.38, .62, .36] }, spiegelSchwarz: 1, ab: { backen: 3 }, leiste: 23, rohr: [-.50, .35],
+  gesicht(B, P, sp, q) {
+    const f = P.vorn; streifen(B, f, [.95, 2, 3, 4], [3.35, 3.30, 3.30, 3.30], [4.90, 4.92, 4.92, 4.92], .008, 2); lampenpaar(B, P, [1.30, 1.84], 4.10, .060, { raus: .016, nei: .02 }); for (const y of [3.45, 3.92, 4.40]) streifen(B, f, [2.25, 3, 4], [y, y, y], [y + .30, y + .30, y + .30], .016, 6); streifen(B, f, [2.96, 3.04], [3.3, 3.3], [4.9, 4.9], .022, LACK, { v: 4 }); streifen(B, f, [.35, .85], [3.5, 3.45], [4.55, 4.60], .012, 7);
+    griff(B, q, .02, .800); griff(B, q, -.72, .815); if (sp.bau.backen === 3) radlauf(B, P, LACK, { breit: .075, raus: .062, v: 0, bis: .24 });
+  },
+  rueck(B, P) { const h = P.hinten; streifen(B, h, [.72, 1, 1.72], [3.30, 3.28, 3.28], [5.0, 5.05, 5.05], .010, 2); streifen(B, h, [.80, 1, 1.66], [4.20, 4.18, 4.18], [4.88, 4.90, 4.90], .018, 4); streifen(B, h, [1.0, 1.32], [3.45, 3.45], [4.05, 4.05], .018, 7); streifen(B, h, [1.36, 1.66], [3.45, 3.45], [4.05, 4.05], .018, 3); streifen(B, h, [2.45, 3], [3.5, 3.5], [4.5, 4.5], .012, 18); },
+  haube(B, P, sp, o) { schlitz(B, o, [[.18, 1.36], [.46, 1.30], [.46, 1.20], [.18, 1.26]], { n: 3, h: .012, rand: .9 }); },
+  schuerze(B, P) { const f = P.vorn; streifen(B, f, [2.15, 3, 4], [1.05, .95, .95], [2.45, 2.55, 2.55], .012, 6); streifen(B, f, [1.15, 1.9], [1.15, 1.10], [2.25, 2.25], .012, 6); streifen(B, f, [2.2, 3, 4], [1.68, 1.68, 1.68], [1.82, 1.82, 1.82], .020, 2); },
+  schuerzeH(B, P) { const h = P.hinten; streifen(B, h, [1.9, 2, 3], [.1, .1, .1], [1.05, 1.05, 1.05], .012, 6); streifen(B, h, [1.15, 1.6], [1.4, 1.4], [1.9, 1.9], .012, 4); },
+  fluegel: [1, (B, P, sp, fa) => lippe(B, P, fa, { h: .070, w: .735, l: .20 })],
+};
+
+const KREISEL = {
+  bogen: .090, rinne: 0,
+  ...gitter({ zv: 1.33, R: .345, sch: .215, g: [.830, .905, .930, .952, .985, .960], av: .910, ah: .925, t: .838, gx: [.750, .785, .760], N: 2.32, K: -2.07, ny: [.225, .31, .43, .56, .665, .755, .800], nz: [-.05, -.01, .0, .010, .035, .030, -.03], hy: [.34, .42, .54, .68, .82, .915, .965], hz: [-.05, 0, .01, .005, -.02, -.035, -.045], vs: [.21, .075, .018], hs: [.13, .022] }),
+  bugFarbe: [[2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [3, 2, 2, 2, 2, 2], [3, 3, 3, 2, 2, 2]], heckFarbe: [[3, 2, 2, 2, 2, 2], [3, 2, 2, 2, 2, 2], [3, 3, 2, 2, 2, 2]],
+  dach: [[.530, 1.255, -.14], [.552, 1.292, -.38], [.546, 1.292, -.62], [.510, 1.262, -.90]], saeule: [.785, .935, .54], glashinten: [.765, .975, -1.46], deck: .014, scheibe: .66, woelb: .036, haubeWoelb: [.034, .034, .026, .008, 0],
+  fenster: { vorn: .045, ende: .740, glas: [[.080, .470], [.520, .690]], oben: s => s < .5 ? .87 : misch(.87, .50, (s - .5) / .24), rand: .05, unten: .07 }, mass: { tuer: [.48, -99, -.54, 9], nr: [-.02, .63, .36] }, spiegelSchwarz: 1, ab: { backen: 3 }, leiste: 23,
+  gesicht(B, P, sp, q) {
+    const f = P.vorn; streifen(B, f, [.95, 2, 3, 4], [3.10, 3.05, 3.05, 3.05], [5.05, 5.08, 5.08, 5.08], .004, 6); lampenpaar(B, P, [1.34], 4.10, .094, { raus: .018, nei: .03 }); for (const y of [3.25, 3.65, 4.05, 4.45, 4.80]) streifen(B, f, [1.85, 3, 4], [y, y, y], [y + .14, y + .14, y + .14], .012, 2); streifen(B, f, [.95, 2, 3, 4], [5.05, 5.08, 5.08, 5.08], [5.22, 5.25, 5.25, 5.25], .012, LACK, { v: 4 }); streifen(B, f, [.38, .84], [3.5, 3.5], [4.3, 4.3], .012, 7);
+    griff(B, q, -.34, .820); if (sp.bau.backen === 3) radlauf(B, P, LACK, { breit: .078, raus: .066, v: 0, bis: .25 }); for (let i = 0; i < 3; i++) B.platte([q(.72 - i * .0, .70 - i * .075, .004), q(.72, .74 - i * .075, .004), q(.56, .735 - i * .075, .004), q(.56, .70 - i * .075, .004)], [.006, 0, 0], 6);
+  },
+  rueck(B, P) { const h = P.hinten; streifen(B, h, [.90, 2, 3], [3.20, 3.20, 3.20], [5.0, 5.0, 5.0], .006, 2); streifen(B, h, [1.02, 2.15], [3.45, 3.45], [4.75, 4.75], .014, 4); streifen(B, h, [1.16, 2.02], [3.80, 3.80], [4.40, 4.40], .018, 2); streifen(B, h, [1.24, 1.94], [3.92, 3.92], [4.28, 4.28], .022, 7); streifen(B, h, [2.5, 3], [3.55, 3.55], [4.6, 4.6], .014, 18); },
+  haube(B, P, sp, o) { // hohe Hutze mit zwei Mäulern
+    const w = .235, zv = 1.50, zh = .84, a = o(w, zv)[1], b = o(w, zh)[1], t = [[w * .94, a + .082, zv - .025], [w * .86, b + .050, zh + .10]]; B.vier(t[0], [0, t[0][1] + .006, zv - .025], [0, t[1][1] + .006, zh + .10], t[1], LACK, { v: 3, zu: [0, 0, 1.1] }).vier([w, a - .012, zv], t[0], t[1], [w, b - .004, zh], LACK, { v: 3, zu: [0, .7, 1.1] }).vier(t[1], [0, t[1][1] + .006, zh + .10], [0, o(0, zh - .04)[1], zh - .04], [w, b, zh], LACK, { v: 3, zu: [0, 0, 1.2] }).vier([w, a - .012, zv], [0, a - .012, zv], [0, a + .088, zv - .025], t[0], LACK, { v: 3, zu: [0, a, 1] }).vier([w * .90, a + .010, zv + .004], [.018, a + .012, zv + .004], [.018, a + .074, zv - .016], [w * .84, a + .068, zv - .016], 6, { zu: [.1, a, 1] });
+    schlitz(B, o, [[.42, 1.30], [.58, 1.27], [.58, 1.14], [.42, 1.17]], { n: 3, h: .010, rand: .9 });
+  },
+  schuerze(B, P) { const f = P.vorn; streifen(B, f, [2.1, 3, 4], [1.1, 1.0, 1.0], [2.25, 2.35, 2.35], .012, 6); streifen(B, f, [1.18, 1.85], [1.25, 1.2], [2.1, 2.1], .012, 6); },
+  schuerzeH(B, P) { const h = P.hinten; streifen(B, h, [1.9, 2, 3], [.1, .1, .1], [1.05, 1.05, 1.05], .012, 6); },
+  fluegel: [3, (B, P, sp, fa) => { const y = 1.225, z = -1.60, w = .84; for (const x of [.44]) stuetze(B, P, x, y + .01, -1.66, z - .08, fa); blatt(B, w, y, z, .34, .060, .034, fa); blatt(B, w, y + .120, z - .24, .20, .070, .024, fa); B.platte([[w, y - .09, z + .01], [w, y + .05, z + .04], [w, y + .16, z - .22], [w, y + .225, z - .46], [w, y - .01, z - .44], [w, y - .11, z - .26]], [.018, 0, 0], fa).platte([[w + .0185, y - .03, z - .06], [w + .0185, y + .02, z - .03], [w + .0185, y + .16, z - .40], [w + .0185, y + .09, z - .40]], [.002, 0, 0], 17); }],
+};
+export const AUTOS = { nachtfalke: NACHTFALKE, wuestenluchs: WUESTENLUCHS, nordlicht: NORDLICHT, hakenschlag: HAKENSCHLAG, seitenwind: SEITENWIND, querkopf: QUERKOPF, kreisel: KREISEL, blitz: BLITZ, eisblitz: EISBLITZ, keilblitz: KEILBLITZ, jungfuchs: JUNGFUCHS, schotterstern: SCHOTTERSTERN, boxerfeile: BOXERFEILE };
