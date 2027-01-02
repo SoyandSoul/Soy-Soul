@@ -10,7 +10,7 @@ export { BOATS, BOAT };
 /* ---------------- Modelle ---------------- */
 /* Rumpf aus Querschnitten: w(t) halbe Breite, top(t) Bordkante, keel(t) Kiel, t von -1 (Heck) bis 1 (Bug).
    rows = [Anteil der Höhe von, bis, Farbe, Versatz nach außen], in = Farbe innen */
-function hull({ L, n = 14, w, top, keel, rows, inner, rim, innerS = S.WOOD, rimW = 0.05, thick = 0.05, full = 2.2 }) {
+export function hull({ L, n = 14, w, top, keel, rows, inner, rim, innerS = S.WOOD, rimW = 0.05, thick = 0.05, full = 2.2 }) {
   const ps = [], T = i => -1 + 2 * i / n, pt = (t, s, off = 0) => { const k = keel(t), h = top(t), W = Math.max(0, w(t) + off * Math.min(1, w(t) * 4)); return [W * (1 - Math.pow(1 - s, full)), k + (h - k) * Math.pow(s, 1.25), t * L / 2]; };
   const strip = (f, color, surf, flip) => { const q = []; for (let i = 0; i < n; i++) { const a = f(T(i), 0), b = f(T(i + 1), 0), c = f(T(i), 1), d = f(T(i + 1), 1); for (const sx of [1, -1]) { const m = v => [v[0] * sx, v[1], v[2]], A = m(a), B = m(b), C = m(c), D = m(d); if ((sx > 0) !== !!flip) q.push(...A, ...C, ...B, ...B, ...C, ...D); else q.push(...A, ...B, ...C, ...B, ...D, ...C); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); ps.push(part(g, color, undefined, undefined, undefined, surf)); };
@@ -22,8 +22,8 @@ function hull({ L, n = 14, w, top, keel, rows, inner, rim, innerS = S.WOOD, rimW
   return ps;
 }
 /* Halbe Breite des Rumpfs auf Höhe y, für Böden, die genau hineinpassen */
-const wAt = (w, top, keel, y, full = 2.2) => t => { const k = keel(t), q = Math.max(0, Math.min(1, (y - k) / (top(t) - k))); return Math.max(0, w(t) * (1 - Math.pow(1 - Math.pow(q, 1 / 1.25), full))); };
-function floor(F, L, t0, t1, y, d, color) { const s = new THREE.Shape(), N = 20, P = []; for (let i = 0; i <= N; i++) { const t = t0 + (t1 - t0) * i / N; P.push([Math.max(0.01, F(t)), -t * L / 2]); } s.moveTo(...P[0]); for (const q of P.slice(1)) s.lineTo(...q); for (const q of P.reverse()) s.lineTo(-q[0], q[1]); return part(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }), color, [0, y, 0], [-Math.PI / 2, 0, 0], undefined, S.WOOD); }
+export const wAt = (w, top, keel, y, full = 2.2) => t => { const k = keel(t), q = Math.max(0, Math.min(1, (y - k) / (top(t) - k))); return Math.max(0, w(t) * (1 - Math.pow(1 - Math.pow(q, 1 / 1.25), full))); };
+export function floor(F, L, t0, t1, y, d, color) { const s = new THREE.Shape(), N = 20, P = []; for (let i = 0; i <= N; i++) { const t = t0 + (t1 - t0) * i / N; P.push([Math.max(0.01, F(t)), -t * L / 2]); } s.moveTo(...P[0]); for (const q of P.slice(1)) s.lineTo(...q); for (const q of P.reverse()) s.lineTo(-q[0], q[1]); return part(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }), color, [0, y, 0], [-Math.PI / 2, 0, 0], undefined, S.WOOD); }
 const ell = (p, q) => t => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), p)), q);
 
 const MAKE = {
@@ -84,7 +84,7 @@ function parts() {
 export class BoatModel {
   constructor(id, mat) {
     this.def = BOAT[id]; this.g = new THREE.Group(); this.t = 0; this.row = 0; const P = parts(), add = (geo, to = this.g) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
-    add(boatGeo(id)); this.g.rotation.order = 'YXZ';
+    add(boatGeo(id)); this.g.rotation.order = 'YXZ'; if (this.def.big) return;
     if (this.def.oars) this.oars = [1, -1].map(s => { const o = new THREE.Group(); o.position.set(s * 0.585, 0.4, 0.12); o.rotation.order = 'YZX'; const m = add(P.oar, o); if (s < 0) m.scale.x = -1; this.g.add(o); return o; });
     if (this.def.tiller) { this.motor = add(P.motor); this.motor.position.set(0, 0.1, -1.47); }
     if (this.def.stand) { this.wheel = add(P.wheel); this.wheel.position.set(-0.12, 0.98, -0.1); this.wheel.rotation.x = -0.25; }
@@ -109,13 +109,15 @@ export class BoatModel {
 /* ---------------- Liegeplatz und Fahrt ---------------- */
 /* Punkte am Rumpf, die im Wasser liegen müssen */
 export function hullPoints(def, x, z, r) { const s = Math.sin(r), c = Math.cos(r), a = def.L * 0.42, b = def.W * 0.42; return [[x + s * a, z + c * a], [x - s * a, z - c * a], [x + c * b, z - s * b], [x - c * b, z + s * b], [x + s * a * 0.5 + c * b * 0.9, z + c * a * 0.5 - s * b * 0.9], [x + s * a * 0.5 - c * b * 0.9, z + c * a * 0.5 + s * b * 0.9]]; }
-export function fits(world, def, x, z, r) { if (!world.seaWater(x, z)) return -1; let n = 0; for (const [a, b] of hullPoints(def, x, z, r)) if (world.seaWater(a, b)) n++; return n; }
+const deep = (world, def, x, z) => !def.draft || world.offshore(x, z) > 0 || world.heightAt(x, z) < -def.draft * 0.85; // große Kutter brauchen Wasser unter dem Kiel
+export function fits(world, def, x, z, r) { if (!world.seaWater(x, z)) return -1; if (def.big) { const s = Math.sin(r), c = Math.cos(r), a = def.L * 0.48; let n = 0, k = 0; for (let t = -1; t <= 1.001; t += 0.2) { const w = def.W * 0.5 * (t > 0.3 ? Math.max(0.1, 1 - ((t - 0.3) / 0.7) ** 2) : 1) + 0.15; for (const q of [-w, 0, w]) { const X = x + s * a * t + c * q, Z = z + c * a * t - s * q; k++; if (world.seaWater(X, Z) && !world.onDock(X, Z) && deep(world, def, X, Z)) n++; } } return n === k ? 6 : Math.min(5, n / k * 6); } // lange Rümpfe an vielen Stellen prüfen, sonst passt ein Steg dazwischen
+  let n = 0; for (const [a, b] of hullPoints(def, x, z, r)) if (world.seaWater(a, b) && deep(world, def, a, b)) n++; return n; }
 /* Nächster freier Platz am Ufer, möglichst nah am Zelt */
 export function findMooring(world, def, canStand) {
   const m = world.map, t = m.objects.find(o => o.t === 'tent') || { x: m.w / 2, z: m.h / 2 }, big = def.L > 4, hard = m.objects.filter(o => ['boat', 'waterrock', 'boje', 'buhne', 'wasserfall'].includes(o.t)); let best = null, bs = 1e9;
   for (let z = 1; z < m.h - 1; z++) for (let x = 1; x < m.w - 1; x++) {
-    if (!m.water[z * m.w + x]) continue; const X = x + 0.5, Z = z + 0.5, d = world.dist[z * m.w + x], D = Math.hypot(X - t.x, Z - t.z); if (d > (big ? 6 : 3) || D > bs) continue;
-    if (hard.some(o => { const l = o.len || 0, s = Math.sin(o.r || 0), c = Math.cos(o.r || 0), k = Math.max(0, Math.min(l, (X - o.x) * s + (Z - o.z) * c)); return Math.hypot(X - o.x - s * k, Z - o.z - c * k) < def.L * 0.5 + 0.9; })) continue;
+    if (!m.water[z * m.w + x]) continue; const X = x + 0.5, Z = z + 0.5, d = world.dist[z * m.w + x], D = Math.hypot(X - t.x, Z - t.z); if (d > (big ? Math.max(6, def.L * 0.55) : 3) || D > bs) continue;
+    if (hard.some(o => { const l = o.len || 0, s = Math.sin(o.r || 0), c = Math.cos(o.r || 0), k = Math.max(0, Math.min(l, (X - o.x) * s + (Z - o.z) * c)); return Math.hypot(X - o.x - s * k, Z - o.z - c * k) < (def.big ? def.W * 0.5 + 1.6 : def.L * 0.5 + 0.9); })) continue;
     if (big && world.heightAt(X, Z) > -0.3) continue;
     for (let i = 0; i < 8; i++) { const r = i / 8 * Math.PI * 2; if (fits(world, def, X, Z, r) < 6) continue; const s = landing(world, def, X, Z, r, canStand); if (!s) continue; const sc = D + s[2] * 0.8 + (big ? 0 : Math.abs(Math.sin(i)) * 0.05); if (sc < bs) { bs = sc; best = { x: X, z: Z, r }; } }
   }

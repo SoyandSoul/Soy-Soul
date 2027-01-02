@@ -1,5 +1,6 @@
 // Angelspiel – Fortschritt: Sterne je Art, Tagesaufträge, legendäre Fische. Reine Logik.
 import { FISH, FISH_BY_ID, BAITS, PHASES, speciesWeights } from './fishdata.js';
+import { CRABS } from './crabs.js';
 import { GEAR } from './gear.js';
 
 /* ---------------- Sterne ----------------
@@ -8,7 +9,7 @@ export const BIG = 0.45, HUGE = 0.8;
 export const tierOf = size => size >= HUGE ? 2 : size >= BIG ? 1 : 0;
 export const starsOf = (save, id) => save.counts && save.counts[id] ? 1 + (save.medals?.[id] ?? 0) : 0;
 export const bigLen = f => Math.ceil(f.len[0] + (f.len[1] - f.len[0]) * BIG), hugeLen = f => Math.ceil(f.len[0] + (f.len[1] - f.len[0]) * HUGE);
-export const totalStars = save => FISH.reduce((s, f) => s + starsOf(save, f.id), 0) + legendsCaught(save) * 3;
+export const totalStars = save => [...FISH, ...CRABS].reduce((s, f) => s + starsOf(save, f.id), 0) + legendsCaught(save) * 3;
 export const mapStars = (save, m) => (m.species || []).reduce((s, id) => s + starsOf(save, id), 0);
 
 /* ---------------- Legenden ----------------
@@ -29,7 +30,7 @@ export const LEGENDS = [
   { map: 'ostsee', id: 'seatrout', name: 'Die Kreidekönigin', len: 118, weight: 17200, reward: 2400, when: { phase: ['dawn', 'dusk'], bait: ['spinner', 'lure'], weather: ['wind', 'cloud', 'rain'], shallow: 3 },
     story: 'Eine Meerforelle, so hell wie die Felsen. Tausend Würfe reichen für sie nicht, sagt man auf der Seebrücke.', hints: ['Eine silberne Wanderin, die unter den Kreidefelsen jagt.', 'Sie mag es ungemütlich: Wind, Wolken oder Regen, morgens oder abends.', 'Spinner oder Gummifisch, aber nicht ins Tiefe. Sie zieht dicht am Ufer entlang.'] }
 ];
-export const MAX_STARS = FISH.length * 3 + LEGENDS.length * 3;
+export const MAX_STARS = (FISH.length + CRABS.length) * 3 + LEGENDS.length * 3;
 export const legendsCaught = save => LEGENDS.filter(l => (save.legends || {})[l.map]).length;
 export const legendOf = map => LEGENDS.find(l => l.map === map);
 export function legendReady(l, ctx, time) {

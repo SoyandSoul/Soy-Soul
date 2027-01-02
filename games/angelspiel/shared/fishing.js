@@ -9,6 +9,8 @@ import { School } from './school.js';
 const V = () => new THREE.Vector3();
 
 export class Fishing {
+  /* Standort der Figur: auf großen Kuttern steht sie ein ganzes Stück neben der Bootsmitte */
+  get org() { const p = this.player; return p.boat?.def?.big && p.seatP ? p.seatP : p; }
   constructor(world, scene, player, emit) {
     this.world = world; this.scene = scene; this.player = player; this.emit = emit || (() => {});
     this.state = 'off'; this.rod = RODS[0]; this.bait = BAITS[0];
@@ -82,7 +84,7 @@ export class Fishing {
     const p = this.player, w = this.world;
     this.castDist = 2 + this.power * (this.rod.range - 2);
     const side = (Math.random() - 0.5) * 0.12;
-    this.to.copy(this.dir).multiplyScalar(this.castDist).add(this.tmp.set(p.x, 0, p.z)).add(this.tmp2.set(this.dir.z * side, 0, -this.dir.x * side));
+    this.to.copy(this.dir).multiplyScalar(this.castDist).add(this.tmp.set(this.org.x, 0, this.org.z)).add(this.tmp2.set(this.dir.z * side, 0, -this.dir.x * side));
     this.onWater = w.castWater(this.to.x, this.to.z);
     this.to.y = this.onWater ? w.surfaceAt(this.to.x, this.to.z) : w.heightAt(this.to.x, this.to.z) + 0.05;
     this.aim.visible = false; this.setState('casting'); this.flight = 0.5 + this.castDist * 0.055; this.emit('cast', this.power);
@@ -134,7 +136,7 @@ export class Fishing {
   update(dt) {
     const p = this.player;
     for (const r of this.rings) if (r.t < 1) { r.t = Math.min(1, r.t + dt * 1.6); const k = 0.15 + r.t * 0.6 * r.s; r.m.scale.set(k, k, k); r.m.material.opacity = (1 - r.t) * 0.8; if (r.t >= 1) r.m.visible = false; }
-    const S0 = this.state; this.time = (this.time || 0) + dt; this.school.update(dt, p.x, p.z);
+    const S0 = this.state; this.time = (this.time || 0) + dt; this.school.update(dt, this.org.x, this.org.z);
     p.hook = S0 === 'off' || S0 === 'ready' ? null : (S0 === 'casting' || S0 === 'retrieve') && this.bob.visible ? this.bobPos : 'weg'; p.crankV = S0 === 'retrieve' || S0 === 'fight' && this.input.hold ? 22 : 0;
     if (this.state === 'off') return null;
     this.t += dt;
@@ -142,7 +144,7 @@ export class Fishing {
     // Haltung der Figur: Gesamtwinkel der Rute (0 = senkrecht, + = nach vorn)
     let rodAng = 0.95, rodZ = 0, arm = -0.95;
     if (S === 'ready') { if (this.charging) { this.power += this.powerDir * dt / this.chargeTime(); if (this.power >= 1) { this.power = 1; this.powerDir = -1; } if (this.power <= 0) { this.power = 0; this.powerDir = 1; } rodAng = 0.5 - this.power * 0.9; arm = -1.4; } hud.power = this.charging ? this.power : null; hud.range = this.rod.range;
-      const d = 2 + (this.charging ? this.power : 0.5) * (this.rod.range - 2); this.aim.visible = this.charging && !this.ice; if (this.aim.visible) { const x = p.x + this.dir.x * d, z = p.z + this.dir.z * d, wet = this.world.castWater(x, z); this.aim.position.set(x, wet ? this.world.surfaceAt(x, z) + 0.03 : this.world.heightAt(x, z) + 0.06, z); this.aim.material.color.set(!wet ? '#ff6a4a' : this.world.eddyAt(x, z) > 0.25 ? '#a8f07a' : '#fff3c4'); this.aim.scale.setScalar(1 + Math.sin(this.time * 9) * 0.12); } }
+      const d = 2 + (this.charging ? this.power : 0.5) * (this.rod.range - 2); this.aim.visible = this.charging && !this.ice; if (this.aim.visible) { const x = this.org.x + this.dir.x * d, z = this.org.z + this.dir.z * d, wet = this.world.castWater(x, z); this.aim.position.set(x, wet ? this.world.surfaceAt(x, z) + 0.03 : this.world.heightAt(x, z) + 0.06, z); this.aim.material.color.set(!wet ? '#ff6a4a' : this.world.eddyAt(x, z) > 0.25 ? '#a8f07a' : '#fff3c4'); this.aim.scale.setScalar(1 + Math.sin(this.time * 9) * 0.12); } }
     if (S === 'casting') {
       const k = Math.min(1, this.t / 0.18); rodAng = -0.4 + k * 1.5; arm = -1.4 + k * 0.6;
       const ft = Math.max(0, this.t - 0.12) / this.flight;
@@ -163,7 +165,7 @@ export class Fishing {
     if (S === 'wait' && !this.ice && (this.flow.x || this.flow.z) && !(this.world.brook && this.world.brook.poolAt(this.to.x, this.to.z))) { // Strömung: die Pose treibt ab
       const v = dt * 0.55 * (1 - 0.92 * this.world.eddyAt(this.to.x, this.to.z)); // im Kehrwasser bleibt sie fast stehen
       this.to.x += this.flow.x * v; this.to.z += this.flow.z * v;
-      if (!this.world.castWater(this.to.x, this.to.z) || Math.hypot(this.to.x - p.x, this.to.z - p.z) > this.rod.range + 4) { this.bobPos.copy(this.to); this.retrieve('Die Pose ist abgetrieben. Wirf neu aus.'); }
+      if (!this.world.castWater(this.to.x, this.to.z) || Math.hypot(this.to.x - this.org.x, this.to.z - this.org.z) > this.rod.range + 4) { this.bobPos.copy(this.to); this.retrieve('Die Pose ist abgetrieben. Wirf neu aus.'); }
     }
     if (this.state === 'wait') {
       this.bobPos.copy(this.to); this.bobPos.y = (this.ice ? 0.06 : this.world.surfaceAt(this.to.x, this.to.z)) + Math.sin(this.t * 2.2) * 0.015;
@@ -188,8 +190,8 @@ export class Fishing {
       this.tmp.set(this.dir.x * ca + this.dir.z * sa, 0, -this.dir.x * sa + this.dir.z * ca);
       if (this.ice) this.bobPos.set(this.hole.position.x, 0.02 + Math.sin(this.t * 12) * 0.02, this.hole.position.z);
       else { // auf dem Wasser bleiben: näher heran, wenn die Stelle an Land läge
-        let d = f.dist; for (let i = 0; i < 12 && d > 1.4 && !this.world.castWater(p.x + this.tmp.x * d, p.z + this.tmp.z * d); i++) d -= 0.5;
-        this.tmp2.set(p.x + this.tmp.x * d, 0, p.z + this.tmp.z * d); this.bobPos.lerp(this.tmp2, Math.min(1, dt * 7)); this.bobPos.y = this.world.surfaceAt(this.bobPos.x, this.bobPos.z) - 0.06;
+        let d = f.dist; for (let i = 0; i < 12 && d > 1.4 && !this.world.castWater(this.org.x + this.tmp.x * d, this.org.z + this.tmp.z * d); i++) d -= 0.5;
+        this.tmp2.set(this.org.x + this.tmp.x * d, 0, this.org.z + this.tmp.z * d); this.bobPos.lerp(this.tmp2, Math.min(1, dt * 7)); this.bobPos.y = this.world.surfaceAt(this.bobPos.x, this.bobPos.z) - 0.06;
       }
       if ((f.run > 0 && Math.random() < dt * 9) || Math.random() < dt * 1.2) { this.splash(this.bobPos, 0.5 + this.fish.size * 0.8 + (f.run > 0 ? 0.4 : 0)); this.emit('splash', 0.35 + this.fish.size * 0.4); }
       if (f.run > 0 !== this._run) { this._run = f.run > 0; if (this._run) this.emit('run'); }

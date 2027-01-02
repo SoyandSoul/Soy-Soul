@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { HALLS, stockOf, legendStock, BOTTOM, TOP, hallHave, speciesHave, rareList } from './aquadata.js';
 import { FISH, FISH_BY_ID, drawFish, spritesReady } from './fishdata.js';
+import { CRABS, crabsHave } from './crabs.js';
 import { makeFish3, uTimeA, WATER_GLSL, showLen } from './fish3d.js';
 import { CAM_DEFAULT } from './player.js';
 import { blob } from './folk.js';
@@ -108,6 +109,7 @@ export class Aquarium {
     const kx = -5.1, kz = 4.6; B.box(3.1, 1.0, 0.75, kx, 0.5, kz, '#7a4e2c'); B.box(3.3, 0.09, 0.95, kx, 1.04, kz, '#c08a4e'); for (let i = -1; i <= 1; i++) B.box(0.82, 0.66, 0.04, kx + i * 0.98, 0.5, kz + 0.39, '#96643a'); B.box(0.5, 0.34, 0.36, kx - 0.9, 1.26, kz, '#3a4a58'); B.box(0.44, 0.16, 0.05, kx - 0.9, 1.5, kz - 0.06, '#8fe0c0'); B.ball(0.12, kx + 1.05, 1.18, kz + 0.1, gold, 1, 0.7); B.cyl(0.05, 0.16, 0.02, kx + 1.05, 1.1, kz + 0.1, '#5a3c24'); B.box(0.34, 0.03, 0.26, kx + 0.25, 1.1, kz + 0.12, '#f3ead2', 0.3); for (const d of [-1.3, -0.65, 0, 0.65, 1.3]) this.solids.push({ x: kx + d, z: kz, R: 0.55 });
     // Goldener Karpfen auf dem Sockel
     const sx = 5.1, sz = 4.4; B.cyl(0.95, 1.05, 0.3, sx, 0.15, sz, '#8c9298', 12); B.cyl(0.62, 0.72, 0.85, sx, 0.72, sz, '#b4bac0', 12); B.cyl(0.74, 0.66, 0.12, sx, 1.18, sz, '#8c9298', 12); B.cyl(0.035, 0.035, 0.5, sx, 1.45, sz, gold, 6); this.solids.push({ x: sx, z: sz, R: 1.1 }); this.statue = [sx, 1.95, sz];
+    this._crabPool(r, B, -5.3, 7.05);
     this._bench(B, -5.2, 9.4, 0); this._bench(B, 5.2, 9.4, 0); this._palm(B, -7, 11, 1.25); this._palm(B, 7, 11, 1.25); this._palm(B, -7.1, 1, 1.35); this._palm(B, 7.1, 1, 1.35); r.g.add(new THREE.Mesh(B.build(), this.vm));
     for (const [x, z] of [[-4.6, 3.2], [4.6, 3.2], [-4.6, 8.4], [4.6, 8.4], [0, 7.4]]) this._lamp(r, x, 3.05, z);
     const fr = (G, hide) => { const g = new THREE.Group(); g.add(new THREE.Mesh(G.build(), this.vm)); this.scene.add(g); this.frames.push({ g, hide }); return g; }; fr(E, (p, c) => c.z > Z - 0.4); const bow = fr(A, (p, c) => p.z < 0 !== c.z < 0.3);
@@ -115,6 +117,19 @@ export class Aquarium {
     const board = (x, f) => this._sign(r.walls, 3.2, 1.75, x, 2.2, 0.03, 0, (g, w, h) => { g.fillStyle = '#5a3c24'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3e7c8'; g.fillRect(6, 6, w - 12, h - 12); g.fillStyle = '#3a2717'; g.textBaseline = 'alphabetic'; f(g, w, h); });
     board(-5.75, (g, w) => { const n = speciesHave(this.save); g.textAlign = 'center'; g.font = '700 20px Pixelify, sans-serif'; g.fillText('Arten im Haus', w / 2, 30); g.font = '700 42px Pixelify, sans-serif'; g.fillStyle = '#a8481c'; g.fillText(`${n} / ${FISH.length}`, w / 2, 72); g.fillStyle = '#cbb391'; g.fillRect(18, 86, w - 36, 12); g.fillStyle = '#6b9b3f'; g.fillRect(18, 86, (w - 36) * n / FISH.length, 12); });
     board(5.75, (g, w) => { const L = legendStock(this.save); g.textAlign = 'center'; g.font = '700 20px Pixelify, sans-serif'; g.fillText('Großes Becken', w / 2, 30); g.font = '700 42px Pixelify, sans-serif'; g.fillStyle = '#a8481c'; g.fillText(`${L.length} / 7`, w / 2, 72); g.fillStyle = '#3a2717'; g.font = '600 15px Pixelify, sans-serif'; g.fillText('Legenden', w / 2, 96); });
+  }
+  /* Rundes Becken zum Hineinschauen: hier wohnen die Krebse aus den Körben */
+  _crabPool(r, B, x, z) {
+    const R = 1.28, S = this.save, have = CRABS.filter(c => (S.counts || {})[c.id]); this.pool = { x, z, R, name: 'Krebsbecken', crabs: true, g: r.g }; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, c = Math.cos(a), s = Math.sin(a); B.box(0.5, 0.56, 0.24, x + s * R, 0.28, z + c * R, sh('#7d8a90', 0.9 + (i * 7 % 5) * 0.05), a); B.box(0.53, 0.09, 0.36, x + s * R, 0.6, z + c * R, '#c08a4e', a); } B.cyl(R, R, 0.1, x, 0.1, z, '#d2b985', 20);
+    const Q = seedR(41); for (let i = 0; i < 9; i++) { const a = Q() * 6.28, d = 0.35 + Q() * 0.72; B.rock(0.12 + Q() * 0.13, x + Math.cos(a) * d, 0.18, z + Math.sin(a) * d, i % 2 ? '#6d7478' : '#8b7f6c', Q); } for (let i = 0; i < 16; i++) { const a = Q() * 6.28, d = 0.5 + Q() * 0.62; B.blade(x + Math.cos(a) * d, 0.14, z + Math.sin(a) * d, 0.2 + Q() * 0.14, 0.06, i % 3 ? '#6f8a3a' : '#8a5a34', Q); }
+    const w = new THREE.Mesh(new THREE.CircleGeometry(R - 0.1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fd2de', transparent: true, opacity: 0.15, depthWrite: false })); w.position.set(x, 0.47, z); w.renderOrder = 4; r.g.add(w); const L = this._halo('#6fb8c8', 1.9); L.position.set(x, 0.75, z); r.g.add(L); this._lamp(r, x, 2.7, z, '#d8f4ff');
+    have.flatMap(c => Array.from({ length: c.id === 'shrimp' ? 4 : c.id === 'lobster' ? 1 : Math.min(3, 1 + ((S.counts[c.id] - 1) >> 1)) }, (_, i) => [c, i])).forEach(([c, i], n) => {
+      const cv = document.createElement('canvas'); drawFish(cv, c.id); const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; this.trash.push(t); setTimeout(() => { drawFish(cv, c.id); t.needsUpdate = true; }, 700); const len = (S.records || {})[c.id]?.len || c.len[0], W = clamp(c.mass === 'Breite' ? 0.26 + len * 0.019 : c.id === 'shrimp' ? 0.24 : 0.3 + len * 0.011, 0.2, 0.86) * (i ? 0.84 : 1);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W / 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide })), s = m.clone(); s.material = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, color: '#000000', transparent: true, opacity: 0.35, depthWrite: false }); r.g.add(m, s); const o = { a: n * 2.4, d: 0.3 + (n * 0.37 % 0.62), h: n * 1.7, w: 0, t: n * 1.3, go: 0 };
+      this.ticks.push((T, dt) => { const k = Math.min(0.05, dt || 0.016); if ((o.t -= k) < 0) { o.go = o.go ? 0 : (Math.random() < 0.5 ? -1 : 1) * rnd(0.08, 0.2); o.t = o.go ? rnd(0.8, 2.4) : rnd(1.5, 5); } const side = c.mass === 'Breite'; if (o.go) { const q = o.h + (side ? 0 : 0), nx = Math.cos(o.a) * o.d + Math.cos(q) * o.go * k, nz = Math.sin(o.a) * o.d - Math.sin(q) * o.go * k, d = Math.hypot(nx, nz); if (d > R - 0.26 - W * 0.3) { o.go *= -1; o.h += 0.5; } else { o.a = Math.atan2(nz, nx); o.d = d; } } const X = x + Math.cos(o.a) * o.d, Z = z + Math.sin(o.a) * o.d, wob = o.go ? Math.sin(T * 16 + n) * 0.05 : 0; m.position.set(X, 0.235 + n * 0.004, Z); m.rotation.y = o.h + wob; s.position.set(X + 0.03, 0.17, Z + 0.03); s.rotation.y = m.rotation.y; });
+    });
+    for (let i = 0; i < 6; i++) this.solids.push({ x: x + Math.cos(i * 1.047) * 0.62, z: z + Math.sin(i * 1.047) * 0.62, R: 1.0 });
+    this._sign(r.walls, 2.3, 0.5, -7.93, 2.35, z, Math.PI / 2, (g, W, H2) => { g.fillStyle = '#1c120a'; g.fillRect(0, 0, W, H2); g.fillStyle = '#a8482e'; g.fillRect(3, 3, W - 6, H2 - 6); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff3d6'; g.font = '700 15px Pixelify, sans-serif'; g.fillText(`Krebsbecken ${crabsHave(this.save)}/${CRABS.length}`, W / 2, H2 / 2 + 1); });
   }
   _gang() {
     const r = this._room('Gang'), wm = this._toon(wallTex('#35526e', '#4e3420', 1)); this._floor(r, -PW, END, PW, 0, floorTex('#c4b99e', '#7f9296')); this._ceil(r, -PW, END, PW, 0, '#4f3a28');
@@ -229,13 +244,14 @@ export class Aquarium {
       if (all) on = Math.abs((r.z ?? p.z) - p.z) < BAY * 2 || !r.def; r.g.visible = on; r.walls.visible = r === me || (r !== cr && !(me && me.def && r === this.rooms[1])); if (!on || !r.list) continue;
       if (r.glass) r.glass.visible = Math.abs(camera.position.x) < GX - 0.1; if (!r.ready && spritesReady()) this._stock(r); r.bub.userData.tick(this.t); for (const f of r.fish) r.def ? this._swim(f, dt) : this._cruise(f, dt);
     }
+    if (this.rooms[0].g.visible) for (const f of this.ticks) f(this.t, dt);
     this.shell.visible = camera.position.z > END - 6; if (me === this.big) { const c = camera.position, ax = c.x, az = c.z, dx = p.x - ax, dz = p.z - az, q = dx * dx + dz * dz || 1; for (const b of this.ribs) b.m.visible = !b.pts.some(([x, z]) => { const k = clamp(((x - ax) * dx + (z - az) * dz) / q, 0, 0.7); return Math.hypot(ax + dx * k - x, az + dz * k - z) < 1.0; }); }
     for (const f of this.frames) f.g.visible = !f.hide(p, camera.position);
     if (!this.gold && spritesReady()) { this.gold = makeFish3('carp', 'gold', 1.5, { uWater: { value: C('#fff') }, uGlass: { value: new THREE.Vector3() }, uGlassN: { value: new THREE.Vector3() }, uDen: { value: 0 }, uT: uTimeA }); this.gold.position.set(...this.statue); this.gold.rotation.set(-0.35, -1.1, 0); this.gold.material.uniforms.uSwim.value = 0; this.scene.add(this.gold); for (const f of this.labels) f(); }
   }
   /* Der Fisch, den man gerade ansieht: nah an der Bildmitte und nicht zu weit weg */
-  lookedAt(camera, p) { const r = this.here; if (!r || !r.fish) return null; let b = null, bs = 0.42; const v = new THREE.Vector3(); for (const f of r.fish) { const d = Math.hypot(f.o.position.x - p.x, f.o.position.z - p.z); if (d > (r.def ? 7 : 12)) continue; v.copy(f.o.position).project(camera); if (v.z > 1) continue; const s = Math.hypot(v.x * camera.aspect, v.y - 0.1) + d * 0.02 - (f === this._last ? 0.1 : 0) - f.L * 0.03; if (s < bs) { bs = s; b = f; } } return this._last = b; }
-  atGlass(p) { const r = this.here; return r && r.def && r.open && Math.abs(p.x) > 7.2 ? r : r === this.big && p.z < END - 3 ? r : null; }
+  lookedAt(camera, p) { const r = this.here; if (!r || !r.fish || this.atGlass(p) === this.pool) return null; let b = null, bs = 0.42; const v = new THREE.Vector3(); for (const f of r.fish) { const d = Math.hypot(f.o.position.x - p.x, f.o.position.z - p.z); if (d > (r.def ? 7 : 12)) continue; v.copy(f.o.position).project(camera); if (v.z > 1) continue; const s = Math.hypot(v.x * camera.aspect, v.y - 0.1) + d * 0.02 - (f === this._last ? 0.1 : 0) - f.L * 0.03; if (s < bs) { bs = s; b = f; } } return this._last = b; }
+  atGlass(p) { const q = this.pool; if (q && Math.hypot(p.x - q.x, p.z - q.z) < q.R + 1.4) return q; const r = this.here; return r && r.def && r.open && Math.abs(p.x) > 7.2 ? r : r === this.big && p.z < END - 3 ? r : null; }
   dispose() { this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); m.dispose(); } }); }
 }
 function rnd2(R, a, b) { return a + R() * (b - a); }

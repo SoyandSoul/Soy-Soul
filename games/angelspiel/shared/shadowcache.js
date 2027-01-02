@@ -26,8 +26,8 @@ export class ShadowCache {
   }
   /* Wo steht die Figur in der Schattenkarte? Danach richten sich das Ausblenden am Rand (verpackt in shadow.radius) und der Ausschnitt, den ihr Schatten höchstens berührt */
   _place(sh, n) {
-    sh.updateMatrices(this.w.sun); Q.copy(this.p).applyMatrix4(sh.matrix); const pack = v => Math.round(THREE.MathUtils.clamp(v - 0.5, -0.45, 0.45) * 1000) + 500, m = Math.ceil(5.5 * n / (2 * this.w.shadowR)), c = v => Math.round(THREE.MathUtils.clamp(v, 0, n));
-    sh.radius = pack(Q.x) * 1000 + pack(Q.y); this.last = this.box; this.box = [c(Q.x * n - m), c(Q.y * n - m), c(Q.x * n + m), c(Q.y * n + m)];
+    sh.updateMatrices(this.w.sun); Q.copy(this.p).applyMatrix4(sh.matrix); const pack = v => Math.round(THREE.MathUtils.clamp(v - 0.5, -0.45, 0.45) * 1000) + 500, m = Math.ceil((this.reach || 5.5) * n / (2 * this.w.shadowR)), c = v => Math.round(THREE.MathUtils.clamp(v, 0, n));
+    sh.radius = pack(Q.x) * 1000 + pack(Q.y); this.w._water(u => { if (u.uSr) u.uSr.value = sh.radius; }); this.last = this.box; this.box = [c(Q.x * n - m), c(Q.y * n - m), c(Q.x * n + m), c(Q.y * n + m)];
   }
   /* Ausschnitt [x0, y0, x1, y1] in Bildpunkten kopieren (Farbe und Tiefe) */
   _blit(a, b, q) {

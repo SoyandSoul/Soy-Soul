@@ -82,6 +82,7 @@ export function buyGear(save, kind, id, stars = 999) {
   save.money = (save.money | 0) - it.price;
   if (kind === 'cooler') { save.coolerLevel = (save.coolerLevel | 0) + 1; return { ok: true, msg: `${it.name} mit ${it.cap} Plätzen!` }; }
   if (kind === 'bait') { save.baits[id] = Math.max(0, num(save.baits[id], 0)) + it.pack; return { ok: true, msg: `+${it.pack} ${BAITS.find(b => b.id === id).name}` }; }
+  if (kind === 'boat') save.fuel = { ...(save.fuel || {}), ...(it.tank ? { [id]: it.tank } : {}) };
   save.own[kind].push(id); if (START[kind] || kind === 'boat') save[kind] = id; if (kind === 'rod' && !save.rodsOwned.includes(id)) save.rodsOwned.push(id);
   return { ok: true, msg: `${it.name} gekauft!`, item: it };
 }

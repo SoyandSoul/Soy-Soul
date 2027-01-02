@@ -2,6 +2,7 @@
 import { KINDS, VARIANTS, drawFishV } from './variants.js';
 import { starsOf, bigLen, hugeLen } from './progress.js';
 import { baitIcon, starRow, medalIcon, MEDAL_NAME } from './icons.js';
+import { CRABS, crabsHave } from './crabs.js';
 import { FISH, FISH_BY_ID, BAITS, PHASES, SEASONS, WATER_NAMES, levelFromXp, drawFish } from './fishdata.js';
 
 const CSS = `
@@ -68,7 +69,7 @@ const CREDIT = { brooktrout: ['Rawpixel', 'https://commons.wikimedia.org/wiki/Fi
 const credit = id => { const c = CREDIT[id]; return `<p class="enc-sum" style="margin-top:16px">${c ? `Bild nach <a href="${c[1]}" target="_blank" rel="noopener" style="text-decoration:underline">${c[0]}</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener" style="text-decoration:underline">CC BY-SA 4.0</a>, verkleinert und verpixelt.` : 'Bild nach einer alten Zeichentafel, gemeinfrei.'}</p>`; };
 export function renderEncyclopedia(root, { save = {}, maps = [], here = '', open = '' } = {}) {
   ensureCss();
-  const counts = save.counts || {}, records = save.records || {}, FILTERS = [['all', 'Alle'], ['got', 'Gefangen'], ...(here ? [['here', 'Hier']] : []), ...maps.filter(m => m.species).map(m => [m.id, m.name]), ['ice', 'Unter Eis']];
+  const counts = save.counts || {}, records = save.records || {}, FILTERS = [['all', 'Alle'], ['got', 'Gefangen'], ...(here ? [['here', 'Hier']] : []), ...maps.filter(m => m.species).map(m => [m.id, m.name]), ['ice', 'Unter Eis'], ['crab', 'Krebstiere']];
   const st = { filter: 'all', q: '' };
   if (open) detail(open); else list();
 
@@ -76,13 +77,14 @@ export function renderEncyclopedia(root, { save = {}, maps = [], here = '', open
     const got = FISH.filter(f => counts[f.id]).length;
     root.innerHTML = `<div class="enc-ctl"><div class="enc-top"><input type="search" placeholder="Fisch suchen …" value="${esc(st.q)}"></div>
       <div class="enc-filter">${FILTERS.map(([k, n]) => `<button data-f="${k}" class="${st.filter === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-      <p class="enc-sum">${got} von ${FISH.length} Arten gefangen. Tippe auf einen Fisch für alle Infos.</p>${got ? `<div class="enc-meds">${[2, 1, 0].map(t => `<span>${medalIcon(t)}${FISH.filter(f => counts[f.id] && (save.medals?.[f.id] ?? 0) === t).length} ${MEDAL_NAME[t]}</span>`).join('')}</div>` : ''}
+      <p class="enc-sum">${got} von ${FISH.length} Arten gefangen${crabsHave(save) || (save.pots && save.pots.own) ? ` und ${crabsHave(save)} von ${CRABS.length} Krebstieren` : ''}. Tippe auf ein Bild für alle Infos.</p>${got ? `<div class="enc-meds">${[2, 1, 0].map(t => `<span>${medalIcon(t)}${FISH.filter(f => counts[f.id] && (save.medals?.[f.id] ?? 0) === t).length} ${MEDAL_NAME[t]}</span>`).join('')}</div>` : ''}
       <div class="enc-grid"></div>`;
     const grid = root.querySelector('.enc-grid');
     const q = st.q.trim().toLowerCase();
-    for (const f of FISH) {
+    for (const f of [...FISH, ...CRABS]) {
+      if (st.filter === 'crab' && !f.crab) continue; if (st.filter === 'ice' && f.crab) continue;
       if (st.filter === 'got' && !counts[f.id]) continue;
-      const mp = maps.find(m => m.id === (st.filter === 'here' ? here : st.filter)); if (mp && !mp.species?.includes(f.id)) continue;
+      const mp = maps.find(m => m.id === (st.filter === 'here' ? here : st.filter)); if (mp && !(f.crab ? f.w[mp.id] > 0 : mp.species?.includes(f.id))) continue;
       if (st.filter === 'ice' && !f.ice) continue;
       if (q && !(f.name.toLowerCase().includes(q) || (f.latin || '').toLowerCase().includes(q))) continue;
       const b = document.createElement('button');
@@ -110,15 +112,15 @@ export function renderEncyclopedia(root, { save = {}, maps = [], here = '', open
     root.innerHTML = `<button class="enc-back">‹ Alle Fische</button><div class="enc-d">
       <div class="enc-l"><div class="enc-pic"></div><h3>${esc(f.name)}</h3><p class="enc-sub"><i>${esc(f.latin || '')}</i><br>${esc(f.family || '')}</p>
         ${n ? `<div class="enc-tiles"><div><b>${n}×</b><span>gefangen</span></div><div><b>${rec ? num(rec.len) + ' cm' : '–'}</b><span>Rekord</span></div><div><b>${rec ? kg(rec.weight) : '–'}</b><span>Gewicht</span></div></div>` : '<p class="enc-none">Noch nicht gefangen</p>'}</div>
-      <div class="enc-r"><div class="enc-stars">${[['Fangen', 1], [`ab ${bigLen(f)} cm`, 2], [`ab ${hugeLen(f)} cm`, 3]].map(([t, k]) => `<div class="${starsOf(save, id) >= k ? 'on' : ''}">${starRow(k, k)}<small>${t}</small></div>`).join('')}</div>${n ? vars(id) : ''}<div class="enc-sec">So fängst du ihn</div>
+      <div class="enc-r"><div class="enc-stars">${[['Fangen', 1], [`ab ${bigLen(f)} cm`, 2], [`ab ${hugeLen(f)} cm`, 3]].map(([t, k]) => `<div class="${starsOf(save, id) >= k ? 'on' : ''}">${starRow(k, k)}<small>${t}</small></div>`).join('')}</div>${n && !f.crab ? vars(id) : ''}<div class="enc-sec">${f.crab ? 'So kommst du dran' : 'So fängst du ihn'}</div>
         ${e.tipp ? `<p class="enc-tip">${esc(e.tipp)}</p>` : ''}
-        <div class="enc-lab">Köder</div><div class="enc-baits">${baits.map(([b, v], i) => { const bb = BAIT_NAME[b] || { name: b, color: '#ccc' }; return `<span class="${i ? '' : 'best'}">${baitIcon({ id: b, ...bb })}${esc(bb.name)}${i ? '' : ' <small>am besten</small>'}</span>`; }).join('')}</div>
+        ${f.crab ? facts([['Fang', `Krabbenkorb, ab ${f.days === 1 ? 'einem Tag' : f.days + ' Tagen'} am Grund`], ['Karten', maps.filter(m => f.w[m.id] > 0).map(m => m.name).join(', ')], ['Boot', 'Fischerboot oder Kutter']]) : `<div class="enc-lab">Köder</div><div class="enc-baits">${baits.map(([b, v], i) => { const bb = BAIT_NAME[b] || { name: b, color: '#ccc' }; return `<span class="${i ? '' : 'best'}">${baitIcon({ id: b, ...bb })}${esc(bb.name)}${i ? '' : ' <small>am besten</small>'}</span>`; }).join('')}</div>
         <div class="enc-lab">Tageszeit</div>${when(f.times || {}, SHORT)}
         <div class="enc-lab">Jahreszeit</div>${when(f.seasons || {}, SEASONS)}
-        <div class="enc-lab">Ort</div>${facts([['Karten', maps.filter(m => m.species && m.species.includes(id)).map(m => m.name).join(', ')], ['Gewässer', f.waters.map(w => WATER_NAMES[w] || w).join(', ') + (f.ice ? ', auch unter Eis' : '')], ['Standort', (HAB[f.habitat] || '–') + (f.reeds > 1.2 ? ', gern am Schilf' : '')]])}
-        <div class="enc-sec">Über den Fisch</div><p class="enc-txt">${esc(e.text || f.info || '')}</p>
-        ${facts([['Größe im Spiel', `${f.len[0]}–${f.len[1]} cm`], ['In der Natur', f.maxCm && `bis etwa ${f.maxCm} cm${f.recordKg ? `, Rekord um ${num(f.recordKg)} kg` : ''}`], ['Lebensraum', esc(e.lebensraum)], ['Nahrung', esc(e.nahrung)], ['Laichzeit', esc(e.laichzeit)], ['Verbreitung', esc(e.verbreitung)], ['Marktwert', f.protect ? 'Geschützt, wird nicht verkauft' : `${f.value || 4} Münzen pro kg`]])}
-        ${(e.fakten || []).length ? `<div class="enc-sec">Wusstest du?</div><ul class="enc-list">${e.fakten.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${credit(id)}</div></div>`;
+        <div class="enc-lab">Ort</div>${facts([['Karten', maps.filter(m => m.species && m.species.includes(id)).map(m => m.name).join(', ')], ['Gewässer', f.waters.map(w => WATER_NAMES[w] || w).join(', ') + (f.ice ? ', auch unter Eis' : '')], ['Standort', (HAB[f.habitat] || '–') + (f.reeds > 1.2 ? ', gern am Schilf' : '')]])}`}
+        <div class="enc-sec">${f.crab ? 'Über das Tier' : 'Über den Fisch'}</div><p class="enc-txt">${esc(e.text || f.info || '')}</p>
+        ${facts([[f.crab ? f.mass + ' im Spiel' : 'Größe im Spiel', `${f.len[0]}–${f.len[1]} cm`], ['In der Natur', f.maxCm && `bis etwa ${f.maxCm} cm${f.recordKg ? `, Rekord um ${num(f.recordKg)} kg` : ''}`], ['Lebensraum', esc(e.lebensraum)], ['Nahrung', esc(e.nahrung)], ['Laichzeit', esc(e.laichzeit)], ['Verbreitung', esc(e.verbreitung)], ['Marktwert', f.protect ? 'Geschützt, wird nicht verkauft' : `${f.value || 4} Münzen pro kg`]])}
+        ${(e.fakten || []).length ? `<div class="enc-sec">Wusstest du?</div><ul class="enc-list">${e.fakten.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${f.crab ? '<p class="enc-sum" style="margin-top:16px">Bild: eigene Zeichnung für dieses Spiel.</p>' : credit(id)}</div></div>`;
     root.querySelector('.enc-pic').prepend(sprite(id, 5)); root.querySelectorAll('.enc-vars canvas').forEach(c => drawFishV(c, id, c.dataset.v));
     root.querySelector('.enc-back').onclick = list;
     const sc = root.closest('.sh-body'); if (sc) sc.scrollTop = 0;

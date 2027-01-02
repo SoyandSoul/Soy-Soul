@@ -521,8 +521,11 @@ function makeWaterMaterial() {
     uSky: { value: new THREE.Color('#9fd0f0') }, uSpark: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uAlpha: { value: 0.66 },
     uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.5).normalize() }, uFlow: { value: new THREE.Vector2() }, uFlowOff: { value: new THREE.Vector2() },
     uStyle: { value: 0 }, uWSize: { value: new THREE.Vector2(1, 1) },
-    uTS: { value: new THREE.Color() }, uTD: { value: new THREE.Color() }, uTK: { value: 0 }, uSea: { value: 0 }, uWave: { value: new THREE.Vector2() }
+    uTS: { value: new THREE.Color() }, uTD: { value: new THREE.Color() }, uTK: { value: 0 }, uSea: { value: 0 }, uWave: { value: new THREE.Vector2() },
+    uSMs: { value: 2048 }, uSK: { value: 0 }, uSr: { value: 0 }, uHq: { value: 0 }, uH: { value: new THREE.Vector4() }, uH2: { value: new THREE.Vector4(1, 1, 0.5, 0) }, uH3: { value: new THREE.Vector4(0, 0, 0, 0) }, uHb: { value: new THREE.Vector2(0, 0) },
+    uHc: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()] }
   }]);
+  uniforms.uSM = { value: blank }; uniforms.uSMx = { value: new THREE.Matrix4() };
   uniforms.uWData = { value: blank }; uniforms.uWAmp = { value: blank };
   return new THREE.ShaderMaterial({
     transparent: true, fog: true, uniforms,
@@ -541,7 +544,16 @@ function makeWaterMaterial() {
     fragmentShader: `
       uniform vec3 uColor, uLight, uSky, uSpark, uSunDir; uniform float uTime, uRain, uAlpha, uStyle;
       uniform vec2 uFlow, uFlowOff, uWSize, uWave; uniform sampler2D uWData; varying vec3 vW; varying vec4 vWv; uniform vec3 uTS, uTD; uniform float uTK, uSea;
+      uniform sampler2D uSM; uniform mat4 uSMx; uniform float uSMs, uSK, uSr, uHq; uniform vec4 uH, uH2, uH3; uniform vec2 uHb; uniform vec3 uHc[4];
+      #include <packing>
       #include <fog_pars_fragment>
+      // Schatten von Booten, Stegen, Bäumen und Figuren auf der Wasserfläche: 1 = voll im Schatten
+      float smp(vec2 u, float z){ return step(unpackRGBAToDepth(texture2D(uSM, u)), z); }
+      float wshade(vec3 p){ vec4 c = uSMx * vec4(p, 1.0); vec3 q = c.xyz / c.w; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 0.0;
+        float e = 1.3 / uSMs, z = q.z - 0.0009, s = (smp(q.xy, z) * 2.0 + smp(q.xy + vec2(e, 0.0), z) + smp(q.xy - vec2(e, 0.0), z) + smp(q.xy + vec2(0.0, e), z) + smp(q.xy - vec2(0.0, e), z)) / 6.0;
+        vec2 so = uSr < 1000.0 ? vec2(0.0) : vec2(floor(uSr / 1000.0) - 500.0, mod(uSr, 1000.0) - 500.0) / 1000.0; return s * (1.0 - smoothstep(0.36, 0.455, length(q.xy - 0.5 - so))); }
+      // Umriss des Boots: halbe Breite an der Stelle t (-1 Heck, 1 Bug)
+      float hw(float t){ float a = uHb.x < 0.5 ? pow(max(0.0, 1.0 - pow(abs(t), 2.3)), 0.56) : t < 0.05 ? 1.0 - 0.1 * t * t : pow(max(0.0, 1.0 - pow((t - 0.05) / 0.95, 2.1)), 0.92); return a * uH2.y; }
       float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
       float vn(vec2 x){ vec2 i = floor(x), f = fract(x), u = f*f*(3.0-2.0*f);
         return mix(mix(h12(i), h12(i+vec2(1.0,0.0)), u.x), mix(h12(i+vec2(0.0,1.0)), h12(i+vec2(1.0,1.0)), u.x), u.y); }
@@ -600,10 +612,37 @@ function makeWaterMaterial() {
         float crest = smoothstep(0.56, 0.64, hgt) * (1.0 - smoothstep(0.66, 0.8, hgt)) * (1.0 - sK);
         col += (uSpark * 0.6 + uSky * uLight * 0.4) * crest * (0.045 + 0.02 * sG);
 
+        // Schatten: im Pixelraster der Welt, von den Wellen leicht verzogen
+        float shd = uSK > 0.01 ? wshade(vec3((floor(vW.x * 26.0) + 0.5) / 26.0 + big.y * 0.16, vW.y, (floor(vW.z * 26.0) + 0.5) / 26.0 + big.z * 0.16)) * uSK : 0.0;
+        col *= mix(vec3(1.0), vec3(0.2, 0.3, 0.45), shd); wline *= 1.0 - shd * 0.55;
+
         // Himmelsspiegelung bei flachem Blickwinkel (Fresnel)
         float ndv = clamp(dot(N, V), 0.0, 1.0);
         float fr = clamp(0.02 + 0.8 * pow(1.0 - ndv, 3.4), 0.0, 0.6);
         col = mix(col, mix(uSky, uSky * mix(vec3(0.42, 0.92, 0.95), uTS / max(dot(uTS, vec3(0.3, 0.59, 0.11)), 0.02) * 0.75, uTK * 0.75), 0.8) * (0.66 + 0.2 * uLight), fr * 0.52);
+
+        // Boot im Wasser: dunkle Kante am Rumpf, Spiegelbild, Schaumsaum
+        float hFoam = 0.0, hA = 0.0;
+        if (uHq > 0.5) {
+          vec2 hr = vW.xz - uH.xy, q = vec2(hr.x * uH.w - hr.y * uH.z, hr.x * uH.z + hr.y * uH.w); float hl = uH2.x;
+          if (abs(q.x) < uH2.y + 9.0 && abs(q.y) < hl + 9.0) {
+            float ht = q.y / hl, w = hw(clamp(ht, -1.0, 1.0)), hd = abs(ht) < 1.0 ? (abs(q.x) - w) * (ht > 0.5 ? 0.75 : 1.0) : length(vec2(max(abs(q.x) - w, 0.0), (abs(ht) - 1.0) * hl)), fast = clamp(uH2.w / 5.0, 0.0, 1.0);
+            if (hd < -0.06) discard; // im Boot ist es trocken, auch wenn eine Welle höher steht als die Planken
+            float dk = exp(-max(hd, 0.0) * 2.6); col *= 1.0 - 0.5 * dk; hA = dk;
+            if (uHq > 1.5) { // Spiegelbild: vom Wasserpunkt schräg nach oben zum Rumpf
+              vec3 cv = vW - cameraPosition; float ch = length(cv.xz), tanE = max(0.06, -cv.y / ch); vec2 dw = cv.xz / ch, u = vec2(dw.x * uH.w - dw.y * uH.z, dw.x * uH.z + dw.y * uH.w); float mx = min(max(uH2.z, uH3.w) / tanE, 9.0), st = mx / 11.0, row = (vn(vec2(dot(pg, vec2(-dw.y, dw.x)) * 1.2, dot(pg, dw) * 6.0) + t * 0.35) - 0.5), hit = 0.0; vec3 rc = vec3(0.0);
+              vec2 sd = vec2(-u.y, u.x); float s0 = 0.0; bool inH = false;
+              if (hd < mx) for (int i = 0; i < 11; i++) { float s = (float(i) + 0.55) * st, h = s * tanE; vec2 b = q + u * s + sd * row * (0.12 + s * 0.16); float bt = b.y / hl;
+                if (!inH && abs(bt) < 1.0 && abs(b.x) < hw(bt)) { // Rumpf getroffen: Stelle genau einkreisen, damit die Farbbänder glatt bleiben
+                  inH = true; float lo = s0, hi = s; for (int k = 0; k < 5; k++) { float m = (lo + hi) * 0.5; vec2 e = q + u * m + sd * row * (0.12 + m * 0.16); if (abs(e.y) < hl && abs(e.x) < hw(e.y / hl)) hi = m; else lo = m; }
+                  float hh = hi * tanE, tp = uH2.z + uHb.y * pow(max(bt, 0.0), 2.0); if (hh < tp) { rc = hh < tp * 0.1 ? uHc[0] : hh > tp * 0.86 ? uHc[2] : uHc[1]; hit = 1.0 - 0.45 * hh / max(uH3.w, tp); break; } }
+                if (h < uH3.w && b.y > uH3.x && b.y < uH3.y && abs(b.x) < uH3.z) { rc = uHc[3]; hit = 1.0 - 0.45 * h / uH3.w; break; } s0 = s; }
+              col = mix(col, rc * uLight * 0.62 * (1.0 - 0.45 * shd), hit * (0.44 + 0.3 * fr) * (0.82 + 0.36 * row)); hA = max(hA, hit * 0.5);
+            }
+            float fz = vn(pg * 3.4 + vec2(t * 0.5, -t * 0.35)), bow = smoothstep(0.1, 0.85, ht) * fast; // Saum am Rumpf, am Bug mit der Fahrt breiter
+            hFoam = step(hd, 0.035 + 0.05 * fz * fz + bow * (0.1 + 0.34 * fz) + fast * 0.05 * fz) * step(-0.13, hd) * max(step(0.3, bow), step(0.5 - 0.2 * fast, vn(pg * vec2(1.7, 1.7) + t * 0.22))) * (0.55 + 0.45 * fast);
+          }
+        }
 
         col = mix(col, mix(shal * 1.5, uSky, 0.35) * uLight, wline * 0.7 * lfade); col *= 1.0 - wsh * 0.14 * lfade;
 
@@ -615,7 +654,7 @@ function makeWaterMaterial() {
         float dash = smoothstep(0.52, 0.78, vn(vec2(dot(p, vp) * 0.55, dot(p, lz) * 4.2) + vec2(t * 0.1, t * 0.3)));
         float sd = max(dot(reflect(-V, N), L), 0.0);
         float gl = env * (0.01 + 0.13 * step(0.5, dash) + 0.3 * smoothstep(0.97, 0.995, sd));
-        col += uSpark * gl;
+        gl *= 1.0 - min(1.0, shd * 1.25); col += uSpark * gl;
 
         // Glitzer: feine, einzelne Funken, die weich auf- und abblenden
         float spark = 0.0;
@@ -671,14 +710,14 @@ function makeWaterMaterial() {
         if (uSea > 0.5) { // Brecher vor dem Strand, bei Wind auch Schaumkronen draußen
           float nz = vn(pg * 2.6 + vec2(t * 0.25, -t * 0.2)) * 0.6 + vn(pg * 6.5) * 0.4; foam = max(foam, step(1.02 - 0.5 * smoothstep(0.02, 0.16, uWave.y), vWv.y * 0.62 + nz * 0.55) * 0.95);
           foam = max(foam, step(0.66, vn(pg * vec2(0.8, 1.7) + vec2(-t * 0.35, t * 0.2)) * 0.62 + clamp(vWv.x / max(uWave.x, 0.02) * 0.2, 0.0, 0.42) * smoothstep(0.07, 0.2, uWave.x) + (h12(floor(p * 13.0)) - 0.5) * 0.06) * smoothstep(0.07, 0.14, uWave.x) * 0.8); }
-        vec3 foamCol = mix(vec3(0.9, 0.95, 1.0), uSky, 0.15) * uLight;
+        foam = max(foam, hFoam); vec3 foamCol = mix(vec3(0.9, 0.95, 1.0), uSky, 0.15) * uLight * (1.0 - 0.45 * shd);
         col = mix(col, foamCol, foam * 0.85);
 
         // Transparenz: flach durchsichtiger, tief satter
         float a = mix(0.3, 0.985, smoothstep(0.0, mix(0.95, 1.5, uSea), dc)) * min(1.0, uAlpha / 0.66);
         a += (wline * 0.35 + wsh * 0.06) * lfade;
         a = mix(a, 0.95, fr * 0.5 + foam * 0.55);
-        a += gl * 0.5 + spark * 0.3 + band * 0.12 + rings * uRain * 0.1 + streak * 0.05;
+        a = mix(a, max(a, 0.62), shd * 0.55); a = mix(a, max(a, 0.9), hA); a += gl * 0.5 + spark * 0.3 + band * 0.12 + rings * uRain * 0.1 + streak * 0.05;
         gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
         #include <fog_fragment>
       }`
@@ -695,10 +734,10 @@ export class PixelPass {
     this.mat = new THREE.ShaderMaterial({
       uniforms: { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, res: { value: new THREE.Vector2() }, near: { value: 0.1 }, far: { value: 300 }, uOut: { value: 0.55 }, uLevels: { value: 28 },
         uSat: { value: 1 }, uCon: { value: 1 }, uBri: { value: 1 }, uWarm: { value: 0 }, uShade: { value: C() }, uLite: { value: C() }, uTint: { value: 0 }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFocD: { value: 8 },
-        uVig: { value: 0 }, uDith: { value: 0 }, uPaint: { value: 0 }, uK: { value: 1 }, uPal: { value: Array.from({ length: 14 }, () => new THREE.Vector3()) }, uPalN: { value: 0 }, uClassic: { value: 0 }, uFogD: { value: 0 } },
+        uVig: { value: 0 }, uDith: { value: 0 }, uPaint: { value: 0 }, uK: { value: 1 }, uPal: { value: Array.from({ length: 14 }, () => new THREE.Vector3()) }, uPalN: { value: 0 }, uClassic: { value: 0 }, uFogD: { value: 0 }, uAO: { value: 0 }, uFoc: { value: 400 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }',
       fragmentShader: `
-        uniform sampler2D tC, tD; uniform vec2 res; uniform float near, far, uOut, uLevels, uClassic, uFogD; varying vec2 vUv;
+        uniform sampler2D tC, tD; uniform vec2 res; uniform float near, far, uOut, uLevels, uClassic, uFogD, uAO, uFoc; varying vec2 vUv;
         uniform float uSat, uCon, uBri, uWarm, uTint, uBloom, uBlur, uFocD, uVig, uDith, uPaint, uK; uniform vec3 uShade, uLite, uPal[14]; uniform int uPalN;
         float lin(vec2 uv){ float z = texture2D(tD, uv).r*2.0-1.0; return (2.0*near*far)/(far+near - z*(far-near)); }
         float h2(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -716,6 +755,9 @@ export class PixelPass {
             float coc = smoothstep(0.25, 1.9, abs(d - uFocD) / uFocD) * uBlur;
             if (coc > 0.04) { vec3 s = c; float w = 1.0; for (int i = 0; i < 10; i++) { float a = float(i)*2.399, rr = sqrt((float(i)+0.6)/10.0)*3.6*coc*uK; vec2 o = uv + vec2(cos(a), sin(a))*rr*px; float dd = lin(o); float k = dd > uFocD*0.75 || d < uFocD ? 1.0 : 0.15; s += texture2D(tC, o).rgb*k; w += k; } c = s/w; }
           }
+          // Kontaktschatten: dunkel wird es, wo beidseits eines Punkts etwas näher an der Kamera liegt (Fugen, Füße, Kanten am Boden)
+          if (uAO > 0.01 && d < 42.0) { float ao = 0.0, bj = bayer(gl_FragCoord.xy); for (int i = 0; i < 6; i++) { float a = (float(i) + bj) * 0.5236 + 0.26, R = (i % 2 == 0 ? 0.3 : 0.58) * (1.0 + 0.5 * bj); vec2 o = vec2(cos(a), sin(a)) * clamp(R * uFoc / d, 1.5, 46.0) * px; float A = d - lin(uv + o), B = d - lin(uv - o), m = R * 1.15; if (A > m * 1.7 || B > m * 1.7) continue; ao += clamp((clamp(A, -m, m) + clamp(B, -m, m)) / R - 0.05, 0.0, 1.0); }
+            ao = min(1.0, ao / 6.0 * 2.3) * uAO * (1.0 - smoothstep(26.0, 42.0, d)); c *= mix(vec3(1.0), vec3(0.34, 0.32, 0.44), ao); }
           float fv = exp(-uFogD*uFogD*d*d), ou = uOut * smoothstep(0.0, 0.75, fv); // im Nebel verschwinden auch die Konturen
           if (ou > 0.01) {
             float dl = lin(uv-vec2(px.x,0.0)), dr = lin(uv+vec2(px.x,0.0)), du = lin(uv+vec2(0.0,px.y)), dd = lin(uv-vec2(0.0,px.y)), m = max(max(dl, dr), max(du, dd)); if (min(min(dl, dr), min(du, dd)) - d > 0.05 * d) m = d; // einzelne Punkte (Überblendung) bekommen keine schwarze Kontur
@@ -768,7 +810,7 @@ export class PixelPass {
   }
   render(scene, camera) {
     const u = this.mat.uniforms; u.near.value = camera.near; u.far.value = camera.far; u.uOut.value = this.outline; u.uLevels.value = this.levels; u.uFocD.value = this.focusD; u.uClassic.value = this.classic ? 1 : 0;
-    u.uFogD.value = scene.fog ? scene.fog.density : 0;
+    u.uFogD.value = scene.fog ? scene.fog.density : 0; u.uAO.value = this.classic ? 0 : this.ao || 0; u.uFoc.value = u.res.value.y / (2 * Math.tan(camera.fov * Math.PI / 360));
     this.r.setRenderTarget(this.rt); this.r.render(scene, camera);
     this.r.setRenderTarget(null); this.r.render(this.scene, this.cam);
   }
@@ -1016,6 +1058,8 @@ export class World {
   }
   seaFollow(x, z) { if (this._seaKey === 'sea') { this.water.position.x = Math.round(x); this.water.position.z = Math.round(z); } }
   _water(f) { f((this.waterFine || this.water.material).uniforms); }
+  /* Boot im Wasser: o = { x, z, r, def, v }, q = 0 aus, 1 Saum und Kante, 2 dazu Spiegelbild */
+  setHull(o, q) { this._water(u => { if (!u.uHq) return; u.uHq.value = o ? q : 0; if (!o) return; const d = o.def, M = d.mirror; u.uH.value.set(o.x, o.z, Math.sin(o.r), Math.cos(o.r)); u.uH2.value.set(d.L * (M.round ? 0.46 : 0.478), d.W * (M.k || 0.48), M.top, o.v || 0); u.uHb.value.set(M.round ? 0 : 1, M.rise || 0); u.uH3.value.set(...(M.cab || [0, 0, 0, 0])); if (this._hullOf !== d.id) { this._hullOf = d.id; M.col.forEach((c, i) => u.uHc.value[i].set(c)); } }); }
   setWaves(swell, surf) { this._water(u => u.uWave.value.set(swell, surf)); }
   // Wellenhöhe des Meeres, gleiche Rechnung wie im Vertex-Shader
   waveAt(x, z) {
@@ -1621,6 +1665,7 @@ export class World {
   /* ---------- Animation ---------- */
   update(dt, camTarget, camera) {
     this.seaFollow(camTarget.x, camTarget.z); this.time += dt; const t = this.time; this.uTime.value = t;
+    this._water(u => { if (!u.uSM) return; const L = this.sun, m = L.castShadow && L.shadow.map; u.uSK.value = m && !this.classic ? Math.min(0.92, L.intensity * 0.36) : 0; if (m) { u.uSM.value = m.texture; u.uSMx.value = L.shadow.matrix; u.uSMs.value = L.shadow.mapSize.x; u.uSr.value = L.shadow.radius; } });
     if (this.shadowCache && this.shadowFocus) this.shadowCache.follow(dt, camTarget);
     else if (this.shadowFocus && this.sunDir) {
       // Schattenkarte folgt der Figur nur in ganzen Bildpunkten der Karte, sonst flimmern alle Schattenkanten beim Laufen

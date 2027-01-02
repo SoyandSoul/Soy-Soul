@@ -1,5 +1,6 @@
 // Angelspiel – Fische, Köder, Ruten, Level und Drill-Logik (ohne three.js, auch in Node testbar)
 
+import { CRABS, CRAB_ATLAS } from './crabs.js';
 import { MORE_FISH } from './fishmore.js';
 
 /* Köder: lvl = ab welchem Level freigeschaltet */
@@ -437,7 +438,7 @@ export const FISH = [
 
   ...MORE_FISH
 ];
-export const FISH_BY_ID = Object.fromEntries(FISH.map(f => [f.id, f]));
+export const FISH_BY_ID = Object.fromEntries([...FISH, ...CRABS].map(f => [f.id, f])); // auch Krebse aus den Körben, damit Kühlbox, Preise und Bilder sie kennen
 
 /* Gewicht in g bei Länge len (cm), ohne Zufall */
 export function fishWeight(f, len) { if (typeof f === 'string') f = FISH_BY_ID[f]; return f.a * Math.pow(len, f.b); }
@@ -631,8 +632,8 @@ try {
 } catch (e) { }
 /* Fischbilder: ein großes Bild mit allen Arten (nach alten Zeichentafeln, Köpfe rechts) */
 export const ATLAS = {"crucian":[0,0,138,99],"plaice":[139,0,138,86],"turbot":[278,0,138,86],"silverbream":[417,0,138,83],"bream":[556,0,138,79],"gibel":[695,0,138,79],"flounder":[834,0,138,78],"garfish":[0,100,138,78],"rudd":[139,100,138,76],"tench":[278,100,138,72],"asp":[417,100,138,71],"roach":[556,100,138,71],"carp":[695,100,138,71],"perch":[834,100,138,69],"ruffe":[0,179,138,67],"vimba":[139,179,138,66],"dace":[278,179,138,66],"ide":[417,179,137,64],"brooktrout":[555,179,138,63],"barbel":[694,179,138,62],"grayling":[833,179,138,62],"whitefish":[0,247,138,61],"chub":[139,247,138,59],"nase":[278,247,138,59],"wels":[417,247,135,59],"smelt":[553,247,138,58],"rainbowtrout":[692,247,138,58],"stickleback":[831,247,138,57],"zander":[0,309,138,57],"gudgeon":[139,309,138,55],"seabass":[278,309,138,55],"bleak":[417,309,138,52],"herring":[556,309,138,52],"whiting":[695,309,138,52],"salmon":[834,309,138,51],"eel":[0,367,138,49],"browntrout":[139,367,138,48],"mackerel":[278,367,138,46],"char":[417,367,138,45],"pike":[556,367,137,42],"seatrout":[694,367,138,41],"sturgeon":[833,367,137,40],"loach":[0,417,138,40],"saithe":[139,417,138,40],"burbot":[278,417,138,26],"cod":[417,417,138,57]};
-let atlas = null; const waiting = new Set();
-if (typeof Image !== 'undefined') { atlas = new Image(); atlas.onload = () => { for (const f of waiting) f(); waiting.clear(); }; atlas.src = new URL('./fische.png', import.meta.url).href; }
+let atlas = null, crabs = null; const waiting = new Set();
+if (typeof Image !== 'undefined') { atlas = new Image(); atlas.onload = () => { for (const f of waiting) f(); waiting.clear(); }; atlas.src = new URL('./fische.png', import.meta.url).href; crabs = new Image(); crabs.src = new URL('./krebse.png', import.meta.url).href; }
 export const spritesReady = () => !atlas || (atlas.complete && atlas.naturalWidth > 0);
 export function whenSprites(f) { spritesReady() ? f() : waiting.add(f); }
 function blitSprite(canvas, img, r) {
@@ -643,6 +644,7 @@ function blitSprite(canvas, img, r) {
 export function drawFish(canvas, id) {
   const own = SPRITES[id], go = i => blitSprite(canvas, i, [0, 0, i.naturalWidth, i.naturalHeight]);
   if (own) { if (own.complete && own.naturalWidth) return go(own); own.addEventListener('load', () => go(own), { once: true }); canvas.width = 140; canvas.height = 70; return; }
+  if (CRAB_ATLAS[id]) { const q = () => blitSprite(canvas, crabs, CRAB_ATLAS[id]); if (!crabs) return drawFishProcedural(canvas, id, 4); if (crabs.complete && crabs.naturalWidth) return q(); canvas.width = 140; canvas.height = 70; crabs.addEventListener('load', q, { once: true }); return; }
   if (!atlas || !ATLAS[id]) return drawFishProcedural(canvas, id, 4);
   if (spritesReady()) return blitSprite(canvas, atlas, ATLAS[id]);
   canvas.width = 140; canvas.height = 70; waiting.add(() => blitSprite(canvas, atlas, ATLAS[id]));

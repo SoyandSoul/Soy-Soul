@@ -26,7 +26,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
-const pix = new PixelPass(renderer);
+const pix = new PixelPass(renderer); pix.ao = 0.75;
 const world = new World(scene);
 const controls = new OrbitControls(camera, canvas);
 controls.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: -1 }; // rechts löscht, die Mitte dreht (mit Shift verschieben), Alt + links dreht auch

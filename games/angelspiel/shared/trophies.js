@@ -1,5 +1,6 @@
 // Angelspiel – Trophäen: Ziele für lange Zeit. Belohnungen sind Münzen, Hüte, Rutenfarben und Sachen fürs Camp. Reine Logik, ohne DOM.
 import { FISH, FISH_BY_ID } from './fishdata.js';
+import { CRABS, crabsHave } from './crabs.js';
 import { KINDS, VARIANTS, variantCount } from './variants.js';
 import { LEGENDS, legendsCaught } from './progress.js';
 
@@ -26,6 +27,8 @@ export const TROPHIES = [
   { id: 'c2000', name: 'Eine Legende am Wasser', text: '2.000 Fische fangen', need: 2000, have: caught, reward: { coins: 5000 }, tier: 2 },
   { id: 'k15', name: 'Artenkenner', text: '15 verschiedene Arten fangen', need: 15, have: kinds, reward: { deco: 'karpfenfahne' }, tier: 0 },
   { id: 'k30', name: 'Wandelndes Fischbuch', text: '30 verschiedene Arten fangen', need: 30, have: kinds, reward: { hat: 'fish' }, tier: 1 },
+  { id: 'krebs', name: 'Scherenparade', text: 'Alle fünf Krebstiere aus den Körben holen', need: CRABS.length, have: crabsHave, reward: { coins: 1500 }, tier: 1 },
+  { id: 'netz', name: 'Kutterkapitän', text: '40-mal ein Netz einholen', need: 40, have: st('nets'), reward: { coins: 4000 }, tier: 2 },
   { id: 'kall', name: 'Alle beisammen', text: 'Jede Art mindestens einmal fangen', need: (s, all) => all, have: kinds, reward: { deco: 'goldfisch' }, tier: 2 },
   { id: 'b5', name: 'Fünf Prachtkerle', text: 'Bei 5 Arten drei Sterne holen', need: 5, have: big, reward: { coins: 400 }, tier: 0 },
   { id: 'b20', name: 'Riesenjäger', text: 'Bei 20 Arten drei Sterne holen', need: 20, have: big, reward: { coins: 3000 }, tier: 2 },

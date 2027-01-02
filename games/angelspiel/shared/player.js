@@ -60,7 +60,7 @@ export class Player {
   /* Eigenes Boot fahren: Der Rumpf dreht sich träge zum Joystick hin und fährt immer in Bugrichtung */
   drive(dt, moving, l, D) {
     const b = this.boat, d = b.def, W = this.world, off = W.offshore(this.x, this.z), E = this.boatEnv || {}, sm = (a, c, v) => { v = clamp((v - a) / (c - a), 0, 1); return v * v * (3 - 2 * v); };
-    const empty = !!d.tank && !((E.fuel ? E.fuel(d) : 1) > 0), gale = W.gale || 0; let vm = d.v * (1 - 0.35 * gale);
+    const empty = !!d.tank && !((E.fuel ? E.fuel(d) : 1) > 0), gale = W.gale || 0; let vm = d.v * (1 - 0.35 * gale); if (E.cap) vm = Math.min(vm, E.cap(d));
     if (d.oars) vm *= 1 - 0.66 * sm(4, 48, off); else if (W.map.waterType !== 'sea') vm *= 0.72; if (empty) vm = 0.85;
     let diff = moving ? Math.atan2(D[0], D[1]) - this.hull : 0; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     const want = moving ? vm * Math.min(1, l) * Math.max(0.16, Math.cos(diff)) : 0, acc = d.oars ? 2.2 : d.stand ? 1.5 : 2.6; this.speed += clamp(want - this.speed, -acc * 1.3 * dt, acc * dt);
@@ -78,8 +78,8 @@ export class Player {
   floatBoat(dt) {
     const b = this.boat, d = b.def, W = this.world, fishing = this.mode !== 'walk'; if (!d.stand && fishing) this.hull = this.rot;
     b.o.x = this.x; b.o.z = this.z; b.o.r = this.hull; poseBoat(b, W, this.t, this.speed, this.steer || 0, dt); b.model.animate(dt, fishing ? 0 : this.go || 0, this.steer || 0, fishing);
-    const S = fishing && d.deck ? d.deck : d.seat, q = this.seat || (this.seat = [S[0], S[1]]), k = 1 - Math.exp(-dt * 5); q[0] += (S[0] - q[0]) * k; q[1] += (S[1] - q[1]) * k;
-    b.g.updateMatrixWorld(true); return b.g.localToWorld((this._sv || (this._sv = new THREE.Vector3())).set(q[0], d.sy, q[1]));
+    const onDeck = fishing && d.deck || this.onDeck && d.big, S = onDeck ? d.deck : d.seat, q = this.seat || (this.seat = [S[0], S[1]]), k = d.big ? 1 : 1 - Math.exp(-dt * 5); q[0] += (S[0] - q[0]) * k; q[1] += (S[1] - q[1]) * k;
+    b.g.updateMatrixWorld(true); return b.g.localToWorld((this._sv || (this._sv = new THREE.Vector3())).set(q[0], onDeck && d.deckY != null ? d.deckY : d.sy, q[1]));
   }
   spawn() {
     this.boat = null;
@@ -224,9 +224,9 @@ export class Player {
       if (this.mode === 'free') { const want = this.rot / D + (this.freeYaw || 0); v.yaw += wrap(want - v.yaw) * ease(0.18); } v.vYaw = 0;
     } else if (this.mode === 'fish') {
       const want = this.rot / D + 180 + c.fishAngle + A.fish.yaw; v.yaw += wrap(want - v.yaw) * ease(0.55); v.vYaw = 0;
-      pitch = clamp(c.fishPitch + A.fish.pitch, 3, 78); dist = c.fishDist; side = 0; tau = 0.35;
+      pitch = clamp(c.fishPitch + A.fish.pitch, 3, 78); dist = c.fishDist; side = 0; tau = 0.35; const B = this.boat?.def?.big && this.seatP ? this.seatP : this; if (B !== this) { f.x = B.x; f.z = B.z; f.y = this.y + 1.1; pitch += 6; }
       if (this.camFocus) {
-        const sep = Math.hypot(this.camFocus.x - this.x, this.camFocus.z - this.z), need = sep * 0.95 / (2 * Math.tan(fov * D / 2) * Math.min(1, camera.aspect * 1.25));
+        const sep = Math.hypot(this.camFocus.x - B.x, this.camFocus.z - B.z), need = sep * 0.95 / (2 * Math.tan(fov * D / 2) * Math.min(1, camera.aspect * 1.25));
         dist = Math.max(dist, Math.min(16, need + 1.5)); f.lerp(this.camFocus, portrait ? 0.42 : 0.4); f.y = this.y + 0.6;
       }
       dist *= A.fish.zoom;
@@ -243,7 +243,7 @@ export class Player {
       if (portrait) { dist *= 1.22; fov += 5; side *= 0.5; } // hochkant ist das Bild seitlich sehr schmal: weiter weg, etwas höher
       v.vYaw += (rate - v.vYaw) * ease(0.08 + c.lag * 0.35); v.yaw += v.vYaw * dt;
       const ld = c.lead * k; f.x += Math.sin(this.rot) * ld; f.z += Math.cos(this.rot) * ld;
-      if (this.boat?.def) { pitch = Math.max(3, pitch - (this.world.map.waterType === 'sea' ? 9 : 4)); dist += this.boat.def.stand ? 3.4 : 1.3; f.y += this.boat.def.stand ? 0.35 : 0; }
+      if (this.boat?.def) { pitch = Math.max(3, pitch - (this.world.map.waterType === 'sea' ? 9 : 4)); const B = this.boat.def, q = B.cam; if (q) { f.x = this.x; f.z = this.z; f.y = q[1] + 0.6; pitch += q[2]; dist += q[0]; } else { dist += B.stand ? 3.4 : 1.3; f.y += B.stand ? 0.35 : 0; } }
       if (this.speed > 3.4) { dist += 0.5; fov += 3; }
     }
     v.yaw = ((v.yaw % 360) + 360) % 360;

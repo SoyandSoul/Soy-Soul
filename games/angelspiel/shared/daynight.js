@@ -233,8 +233,8 @@ export function applyEnvironment(world, clock) {
   if (fg > 0) { // Nebel: Himmel und Ferne werden zu einem hellen, milchigen Ton, nachts bleibt er blau und dunkel
     _c.copy(p.fog).lerp(_c2.setRGB(0.5, 0.6, 0.66), 0.85 * day); p.fog.lerp(_c, fg); p.sky.lerp(p.fog, fg * 0.92);
   }
-  const sunI = p.sunI * kl.fade * (1 - 0.62 * k) * (1 - 0.35 * r) * (1 - 0.45 * fg) * (1 - 0.3 * dk);
-  const hemiI = p.hemiI * (1 + k * (0.3 * day - 0.12)) * (1 + 0.1 * r);
+  const sunI = p.sunI * 1.1 * kl.fade * (1 - 0.62 * k) * (1 - 0.35 * r) * (1 - 0.45 * fg) * (1 - 0.3 * dk);
+  const hemiI = p.hemiI * 0.9 * (1 + k * (0.3 * day - 0.12)) * (1 + 0.1 * r);
   const fogD = p.fogD + 0.009 * k + 0.01 * r + 0.034 * fg + 0.012 * (clock.snowK || 0) + 0.004 * dk;
 
   // Sonne / Mond

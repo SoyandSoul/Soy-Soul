@@ -147,6 +147,8 @@ export class GameAudio {
     if (!this.eng) { const g = c.createGain(), lp = c.createBiquadFilter(), a = c.createOscillator(), b = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), tr = c.createGain(); g.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 0.6; a.type = 'sawtooth'; b.type = 'square'; l.type = 'sine'; lg.gain.value = 0.35; tr.gain.value = 0.65; l.connect(lg).connect(tr.gain); const bg = c.createGain(); bg.gain.value = 0.35; a.connect(tr); b.connect(bg).connect(tr); tr.connect(lp).connect(g).connect(this.sfxBus); for (const o of [a, b, l]) o.start(); this.eng = { g, lp, a, b, l }; }
     const E = this.eng, f = deep ? 34 + 30 * k : 52 + 62 * k; E.a.frequency.setTargetAtTime(f, t, 0.18); E.b.frequency.setTargetAtTime(f * 0.503, t, 0.18); E.l.frequency.setTargetAtTime(f / (deep ? 4 : 5), t, 0.2); E.lp.frequency.setTargetAtTime((deep ? 200 : 300) + 420 * k, t, 0.2); E.g.gain.setTargetAtTime(k ? (deep ? 0.06 : 0.042) * (0.45 + 0.55 * k) : 0, t, k ? 0.12 : 0.2);
   }
+  /* Winde auf dem Kutter: Klacken der Sperrklinke und ein tiefes Brummen */
+  winch() { if (!this.ok) return; const t = this.ctx.currentTime; for (let i = 0; i < 4; i++) this._burst(t + i * 0.13, { type: 'bandpass', f0: 620 + (i % 2) * 160, q: 3.2, dur: 0.05, amp: 0.05 }); this._tone(t, { type: 'sawtooth', f0: 62, f1: 58, dur: 0.55, amp: 0.018 }); }
   /* Donner: near 0 (fern, nur Grollen) bis 1 (nah, mit Krachen) */
   thunder(near = 0.5) {
     if (!this.ctx || !this.s.amb) return; const c = this.ctx, t = c.currentTime + 0.02, pan = rnd(-0.5, 0.5);

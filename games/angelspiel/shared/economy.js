@@ -345,7 +345,7 @@ export function renderCooler(root, opts, state) {
       h += `<div class="eco-fish${tro ? ' trophy' : ''}"><canvas data-eco-sprite="${esc(f.id)}" data-eco-v="${f.v || ''}" width="160" height="80"></canvas>
         <div class="eco-fi"><b>${esc(fishName(f.id))}${vName(f) ? ` <em class="eco-tro var-${f.v}">${vName(f)}</em>` : ''}${tro ? ' <em class="eco-tro">Prachtstück</em>' : ''}${f.smoked ? ' <em class="eco-tro smk">Geräuchert</em>' : ''}</b>${opts.fresh ? opts.fresh(f) : ''}<span>${fL(f.len)} · ${fW(f.weight)}</span>${f.water ? `<span>${esc((opts.waterName || (x => x))(f.water))}</span>` : ''}</div>
         <div class="eco-price">${COIN}${fmtN(p)}</div>
-        <div class="eco-acts${opts.pond && !f.smoked ? ' three' : ''}"><button class="eco-btn pri" data-eco="sell" data-i="${i}"><span class="eco-l">Verkaufen</span></button>${opts.pond && !f.smoked ? `<button class="eco-btn" data-eco="pond" data-i="${i}" ${opts.pond.room ? "" : "disabled"}><span class="eco-l">${opts.pond.room ? "In den Teich" : "Teich voll"}</span></button>` : ""}<button class="eco-btn ghost" data-eco="free" data-i="${i}"><span class="eco-l">Freilassen</span></button></div></div>`;
+        <div class="eco-acts${opts.pond && !f.smoked && !FISH_BY_ID[f.id]?.crab ? ' three' : ''}"><button class="eco-btn pri" data-eco="sell" data-i="${i}"><span class="eco-l">Verkaufen</span></button>${opts.pond && !f.smoked && !FISH_BY_ID[f.id]?.crab ? `<button class="eco-btn" data-eco="pond" data-i="${i}" ${opts.pond.room ? "" : "disabled"}><span class="eco-l">${opts.pond.room ? "In den Teich" : "Teich voll"}</span></button>` : ""}<button class="eco-btn ghost" data-eco="free" data-i="${i}"><span class="eco-l">Freilassen</span></button></div></div>`;
     });
     h += '</div>';
   }
